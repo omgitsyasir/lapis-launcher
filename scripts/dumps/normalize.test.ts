@@ -72,6 +72,18 @@ test('store HTML becomes plain text', () => {
   assert.equal(plainText('<br>'), null);
 });
 
+test('a repeated store category gives one feature', () => {
+  const categories = [
+    { id: 2, description: 'Single-player' },
+    { id: 22, description: 'Steam Achievements' },
+    { id: 99, description: 'Single-player' },
+  ];
+  assert.deepEqual(normalize(dump({ store: { categories } })).features, [
+    'Single-player',
+    'Steam Achievements',
+  ]);
+});
+
 test('string numbers, logo position and review score are coerced', () => {
   const common = {
     review_score: '8',

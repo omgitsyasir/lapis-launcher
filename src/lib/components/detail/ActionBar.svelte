@@ -2,6 +2,7 @@
   import Download from 'lucide-svelte/icons/download';
   import Play from 'lucide-svelte/icons/play';
   import Square from 'lucide-svelte/icons/square';
+  import { isPreviewData } from '../../api';
   import { formatBytes, formatDate, formatPlaytime, reviewLabel } from '../../format';
   import type { GameView } from '../../game';
   import type { GameDetails } from '../../media-types';
@@ -25,7 +26,12 @@
   let feedback = $derived(library.feedback.get(game.id));
   let resumable = $derived(transfers.resumableFor(game.id));
   let status = $derived(GAME_STATUS[game.state]);
-  let profiles = $derived(details?.launchProfiles ?? []);
+  // Live, the engine launches only its own actions; sidecar names would be refused.
+  let profiles = $derived(
+    isPreviewData
+      ? (details?.launchProfiles ?? [])
+      : game.actions.map((name) => ({ name, requiresDlc: false })),
+  );
   let chosen = $state<string | null>(null);
   let review = $derived(details?.review ?? null);
   let reviewText = $derived(review ? reviewLabel(review.score) : null);

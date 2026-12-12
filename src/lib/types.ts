@@ -43,6 +43,8 @@ export interface GameEntity {
     genres: string[];
   };
   artwork: { images: ArtworkImage[] };
+  /** The only names a `LaunchRequest` may carry. The preview's games have none. */
+  actions?: { name: string; isPrimary: boolean }[];
   playtime: { devices: Record<string, DevicePlaytime> };
   capabilities: { canPlay: boolean };
 }

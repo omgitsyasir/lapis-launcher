@@ -144,7 +144,7 @@ export function normalize(dump: Dump): GameDetails {
     publishers: publishers.length ? publishers : strings(extended.publisher),
     releaseDate: text(record(store.release_date).date),
     genres: descriptions(store.genres),
-    features: descriptions(store.categories),
+    features: [...new Set(descriptions(store.categories))],
     controllerSupport: controller === 'full' || controller === 'partial' ? controller : null,
     deck: deck === 1 || deck === 2 || deck === 3 ? DECK[deck] : null,
     buildId: text(record(branches.public).buildid),

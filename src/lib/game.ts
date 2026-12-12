@@ -18,6 +18,8 @@ export interface GameView {
   lastPlayed: string | null;
   sizeBytes: number | null;
   canPlay: boolean;
+  /** Launch action names, the one the engine runs when none is named first. */
+  actions: string[];
 }
 
 // Only images the window can load as they are: inline, same origin, or the asset protocol.
@@ -31,6 +33,12 @@ function imageOf(game: GameEntity, kind: 'Poster' | 'Header'): string | null {
     .filter((image) => image.kind === kind)
     .sort((a, b) => a.sortOrder - b.sortOrder);
   return images.map((image) => image.remoteUrl).find(loadable) ?? null;
+}
+
+// A name can repeat, once per operating system.
+function actionNames(actions: NonNullable<GameEntity['actions']>): string[] {
+  const ordered = [...actions].sort((a, b) => Number(b.isPrimary) - Number(a.isPrimary));
+  return [...new Set(ordered.map((action) => action.name))];
 }
 
 export function toGameView(game: GameEntity): GameView {
@@ -56,5 +64,6 @@ export function toGameView(game: GameEntity): GameView {
     lastPlayed: lastPlayed ?? null,
     sizeBytes: game.installSizeBytes,
     canPlay: game.capabilities.canPlay,
+    actions: actionNames(game.actions ?? []),
   };
 }
