@@ -1,35 +1,54 @@
 <script lang="ts">
+  import Clock from 'lucide-svelte/icons/clock';
+  import HardDrive from 'lucide-svelte/icons/hard-drive';
+  import Library from 'lucide-svelte/icons/library';
+  import type { GameView } from '../../game';
   import { library } from '../../stores/library.svelte';
   import { ui, type Filter, type Section, type Sort } from '../../stores/ui.svelte';
-  import type { Game } from '../../types';
   import Button from '../ui/Button.svelte';
+  import EmptyLibrary from './EmptyLibrary.svelte';
   import GameTile from './GameTile.svelte';
 
   let { section }: { section: Section } = $props();
 
   const TITLES: Record<Section, string> = { recent: 'Recent', all: 'All Games', installed: 'Installed' };
-  const isInstalled = (game: Game) => game.state === 'installed' || game.state === 'running';
-  const FILTERS: Record<Filter, (game: Game) => boolean> = {
+  const isInstalled = (game: GameView) => game.state === 'Installed' || game.state === 'Running';
+  const FILTERS: Record<Filter, (game: GameView) => boolean> = {
     any: () => true,
     installed: isInstalled,
-    not_installed: (game) => game.state === 'not_installed',
-    attention: (game) => game.state === 'queued' || game.state === 'failed',
+    not_installed: (game) => game.state === 'Catalog' || game.state === 'Available',
+    attention: (game) => ['Queued', 'Transferring', 'Staged', 'Broken'].includes(game.state),
   };
-  const byRecent = (a: Game, b: Game) => (b.lastPlayed ?? '').localeCompare(a.lastPlayed ?? '');
-  const byTitle = (a: Game, b: Game) => a.title.localeCompare(b.title);
-  const SORTS: Record<Exclude<Sort, 'default'>, (a: Game, b: Game) => number> = {
+  const EMPTY: Record<Section, { icon: typeof Clock; heading: string; text: string }> = {
+    all: {
+      icon: Library,
+      heading: 'Your library is empty',
+      text: 'Games appear here once something installs them.',
+    },
+    recent: { icon: Clock, heading: 'Nothing played yet', text: 'Games you play show up here.' },
+    installed: {
+      icon: HardDrive,
+      heading: 'Nothing installed',
+      text: 'Installed games are listed here.',
+    },
+  };
+  const byRecent = (a: GameView, b: GameView) => (b.lastPlayed ?? '').localeCompare(a.lastPlayed ?? '');
+  const byTitle = (a: GameView, b: GameView) => a.title.localeCompare(b.title);
+  const SORTS: Record<Exclude<Sort, 'default'>, (a: GameView, b: GameView) => number> = {
     title: byTitle,
     playtime: (a, b) => b.playtimeMinutes - a.playtimeMinutes,
     recent: byRecent,
   };
 
-  let games = $derived.by(() => {
-    const query = ui.search.trim().toLowerCase();
-    const inSection = library.games.filter((game) => {
+  let inSection = $derived(
+    library.games.filter((game) => {
       if (section === 'installed') return isInstalled(game);
       if (section === 'recent') return game.lastPlayed !== null;
       return true;
-    });
+    }),
+  );
+  let games = $derived.by(() => {
+    const query = ui.search.trim().toLowerCase();
     const fallback = section === 'recent' ? byRecent : byTitle;
     return inSection
       .filter(FILTERS[ui.filter])
@@ -73,6 +92,8 @@
       </li>
     {/each}
   </ul>
+{:else if inSection.length === 0}
+  <EmptyLibrary {...EMPTY[library.games.length === 0 ? 'all' : section]} />
 {:else}
   <div class="empty">
     <p class="muted">No games match this view.</p>

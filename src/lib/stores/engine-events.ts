@@ -1,0 +1,114 @@
+import { api, toEngineError } from '../api';
+import { noticeText } from '../status';
+import type { EngineEvent, ExitSummary, StartupReport } from '../types';
+import { activity } from './activity.svelte';
+import { extensions } from './extensions.svelte';
+import { library } from './library.svelte';
+import { saves } from './saves.svelte';
+import { transfers } from './transfers.svelte';
+
+const readFailed = (error: unknown) =>
+  activity.add('error', 'engine', `Could not read: ${toEngineError(error).message}`);
+
+/** Only a failed library read fails the whole; the other reads report their own. */
+const readAll = () =>
+  Promise.all([
+    library.readAll(),
+    transfers.readAll().catch(readFailed),
+    saves.readAll().catch(readFailed),
+    extensions.reread(),
+  ]);
+
+function exited(gameId: string, summary: ExitSummary): void {
+  const title = library.title(gameId);
+  const code = summary.exitCode === null ? '' : ` with code ${summary.exitCode}`;
+  activity.add('info', 'launch', `${title} exited${code}`);
+  for (const notice of summary.notices) {
+    activity.add('warn', 'launch', `${title}: ${noticeText(notice)}`);
+  }
+  for (const error of summary.errors) activity.add('error', 'launch', `${title}: ${error}`);
+}
+
+function apply(event: EngineEvent): void {
+  switch (event.type) {
+    case 'transferChanged':
+      transfers.upsert(event.job);
+      break;
+    case 'transferRemoved':
+      transfers.drop(event.id);
+      break;
+    case 'gameStarted':
+      activity.add('info', 'launch', `Started ${library.title(event.gameId)}`);
+      void library.refresh(event.gameId);
+      break;
+    case 'gameExited':
+      exited(event.gameId, event.summary);
+      void library.refresh(event.gameId);
+      void saves.refresh(event.gameId);
+      break;
+    case 'gameStateChanged':
+      if (event.state === null) {
+        library.remove(event.gameId);
+        saves.drop(event.gameId);
+      } else {
+        void library.refresh(event.gameId);
+      }
+      break;
+    case 'saveConflict':
+      saves.markConflict(event.gameId, event.saveId);
+      activity.add('warn', 'saves', `${library.title(event.gameId)} has a save conflict`);
+      void saves.refresh(event.gameId);
+      break;
+    case 'extensionsChanged':
+      void extensions.reread();
+      break;
+    case 'connectivityChanged':
+      void library.readAll().catch(readFailed);
+      break;
+    case 'resync':
+      void readAll().catch(readFailed);
+      break;
+    case 'shutDown':
+      activity.add('info', 'engine', 'The engine shut down');
+  }
+}
+
+function logStartup({ deviceId, transfers: jobs, launches, extensionErrors }: StartupReport): void {
+  activity.add('info', 'engine', `Engine opened as device ${deviceId.slice(0, 8)}`);
+  if (jobs.interrupted.length) {
+    activity.add('warn', 'transfers', `${jobs.interrupted.length} transfer(s) were interrupted`);
+  }
+  for (const failed of jobs.failed) activity.add('error', 'transfers', failed.reason);
+  if (launches.stillRunning.length) {
+    activity.add('info', 'launch', `${launches.stillRunning.length} game(s) still running`);
+  }
+  for (const failed of launches.failed) activity.add('error', 'launch', failed.reason);
+  for (const error of extensionErrors) {
+    activity.add('warn', 'extensions', `${error.extensionId ?? error.folder}: ${error.message}`);
+  }
+}
+
+let started = false;
+
+/** Subscribes first, reads, then applies whatever arrived while reading. */
+export async function startEngine(): Promise<void> {
+  if (started) return;
+  started = true;
+  const early: EngineEvent[] = [];
+  let live = false;
+  try {
+    await api.subscribe((event) => (live ? apply(event) : early.push(event)));
+    const status = await api.status();
+    if (status.connected) {
+      if (status.report) logStartup(status.report);
+      await readAll();
+    } else {
+      library.error = status.error ?? { code: 'internal', message: 'The engine is not connected.' };
+    }
+  } catch (error) {
+    library.error = toEngineError(error);
+  }
+  live = true;
+  early.splice(0).forEach(apply);
+  library.loaded = true;
+}

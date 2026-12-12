@@ -1,17 +1,20 @@
 <script lang="ts">
-  import { formatBytes, formatDate } from '../../format';
+  import { formatDate, shortId } from '../../format';
   import { library } from '../../stores/library.svelte';
+  import { entryKey, saves } from '../../stores/saves.svelte';
   import Card from '../ui/Card.svelte';
   import Pill from '../ui/Pill.svelte';
 </script>
 
 <ul>
-  {#each library.saves as save (save.id)}
+  {#each saves.entries as save, index (entryKey(save, index))}
     <Card as="li">
-      <h3>{save.title}</h3>
-      <p>{save.label}</p>
-      <p class="mono muted">{formatDate(save.createdAt)} · {formatBytes(save.sizeBytes)}</p>
-      {#if save.conflict}
+      <h3>{library.title(save.gameId)}</h3>
+      {#if save.note}
+        <p>{save.note}</p>
+      {/if}
+      <p class="mono muted">{shortId(save.saveId)} · {formatDate(save.savedAt)} · {save.provider}</p>
+      {#if saves.hasConflict(save)}
         <Pill tone="warn">Conflict</Pill>
       {/if}
     </Card>

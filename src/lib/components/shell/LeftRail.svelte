@@ -10,6 +10,7 @@
   import Save from 'lucide-svelte/icons/save';
   import Settings from 'lucide-svelte/icons/settings';
   import { library } from '../../stores/library.svelte';
+  import { transfers } from '../../stores/transfers.svelte';
   import { ui, type Section } from '../../stores/ui.svelte';
   import { presetById } from '../../theme/presets';
   import { theme } from '../../theme/theme.svelte';
@@ -72,7 +73,7 @@
   <SidebarItem
     icon={Download}
     label="Transfers"
-    count={library.activeTransfers}
+    count={transfers.active}
     onclick={() => ui.openDrawer('transfers')}
   />
 

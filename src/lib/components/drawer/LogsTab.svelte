@@ -1,9 +1,9 @@
 <script lang="ts">
-  import { library } from '../../stores/library.svelte';
+  import { activity } from '../../stores/activity.svelte';
 </script>
 
 <ul class="mono">
-  {#each library.logs as line (line.id)}
+  {#each activity.lines as line (line.id)}
     <li class={line.level}>
       <span class="muted">{line.at} {line.source}</span>
       {#if line.level !== 'info'}<strong>{line.level}</strong>{/if}

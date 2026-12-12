@@ -1,11 +1,12 @@
 <script lang="ts">
   import { formatPlaytime } from '../../format';
+  import type { GameView } from '../../game';
   import { GAME_STATUS } from '../../status';
-  import type { Game } from '../../types';
   import Card from '../ui/Card.svelte';
   import Pill from '../ui/Pill.svelte';
+  import Cover from './Cover.svelte';
 
-  type Props = { game: Game; onopen: () => void; onkeydown: (event: KeyboardEvent) => void };
+  type Props = { game: GameView; onopen: () => void; onkeydown: (event: KeyboardEvent) => void };
 
   let { game, onopen, onkeydown }: Props = $props();
   let status = $derived(GAME_STATUS[game.state]);
@@ -13,7 +14,7 @@
 
 <button type="button" class="tile" data-tile onclick={onopen} {onkeydown}>
   <Card as="span" padded={false}>
-    <img src={game.cover} alt="" width="300" height="400" />
+    <Cover title={game.title} cover={game.cover} />
     <span class="info">
       <span class="title">{game.title}</span>
       <span class="meta">
@@ -35,13 +36,6 @@
   .tile:hover :global(.card) {
     border-color: var(--border-strong);
     background: var(--bg-hover);
-  }
-
-  img {
-    width: 100%;
-    height: auto;
-    aspect-ratio: 3 / 4;
-    object-fit: cover;
   }
 
   .info {

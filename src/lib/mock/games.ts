@@ -1,4 +1,4 @@
-import type { Game, GameState } from '../types';
+import type { DevicePlaytime, GameEntity, GameState } from '../types';
 import emberVault from '../assets/covers/ember-vault.svg';
 import saffronSkies from '../assets/covers/saffron-skies.svg';
 import goldenRelay from '../assets/covers/golden-relay.svg';
@@ -16,24 +16,36 @@ type Row = [
 ];
 
 const rows: Row[] = [
-  ['ember-vault', 'Ember Vault', 'Kiln & Co', 'Action RPG', emberVault, 'installed', 2540, '2026-12-09T20:15:00Z', 38.2, 'Descend a furnace city and bargain with the things that keep it lit.'],
-  ['saffron-skies', 'Saffron Skies', 'Paper Kite Works', 'Adventure', saffronSkies, 'installed', 615, '2026-11-28T18:40:00Z', 12.4, 'Pilot a mail glider across desert towns that only meet by letter.'],
-  ['golden-relay', 'Golden Relay', 'Halfstep Games', 'Puzzle', goldenRelay, 'not_installed', 0, null, 3.1, 'Route sunlight through a clockwork observatory before dusk.'],
-  ['verdant-hollow', 'Verdant Hollow', 'Mossback Studio', 'Survival', verdantHollow, 'running', 4890, '2026-12-12T09:02:00Z', 21.7, 'Rebuild a village inside a forest that rearranges itself nightly.'],
-  ['tidewake', 'Tidewake', 'Saltline', 'Exploration', tidewake, 'installed', 1320, '2026-12-01T22:05:00Z', 27.9, 'Chart drowned districts from a boat that remembers its old crew.'],
-  ['frostline-survey', 'Frostline Survey', 'North Desk', 'Simulation', frostlineSurvey, 'queued', 45, '2026-10-17T12:00:00Z', 9.6, 'Run a polar weather station where every reading matters.'],
-  ['orchid-protocol', 'Orchid Protocol', 'Quiet Signal', 'Stealth', orchidProtocol, 'not_installed', 180, '2026-08-02T16:30:00Z', 44.0, 'Infiltrate a greenhouse arcology one maintenance shift at a time.'],
-  ['neon-courier', 'Neon Courier', 'Latchkey', 'Racing', neonCourier, 'installed', 905, '2026-12-10T23:48:00Z', 16.3, 'Deliver contraband across a rain-slick ring road on two wheels.'],
-  ['rosewire-arena', 'Rosewire Arena', 'Bright Fuse', 'Fighting', rosewireArena, 'failed', 260, '2026-09-21T19:10:00Z', 31.5, 'Stage duels with puppet champions strung on living wire.'],
-  ['gravel-and-ash', 'Gravel & Ash', 'Plain Stone', 'Tactics', gravelAndAsh, 'installed', 1475, '2026-11-14T14:20:00Z', 7.8, 'Command a small company through a war drawn entirely in charcoal.'],
+  ['ember-vault', 'Ember Vault', 'Kiln & Co', 'Action RPG', emberVault, 'Installed', 2540, '2026-12-09T20:15:00Z', 38.2, 'Descend a furnace city and bargain with the things that keep it lit.'],
+  ['saffron-skies', 'Saffron Skies', 'Paper Kite Works', 'Adventure', saffronSkies, 'Installed', 615, '2026-11-28T18:40:00Z', 12.4, 'Pilot a mail glider across desert towns that only meet by letter.'],
+  ['golden-relay', 'Golden Relay', 'Halfstep Games', 'Puzzle', goldenRelay, 'Available', 0, null, 3.1, 'Route sunlight through a clockwork observatory before dusk.'],
+  ['verdant-hollow', 'Verdant Hollow', 'Mossback Studio', 'Survival', verdantHollow, 'Running', 4890, '2026-12-12T09:02:00Z', 21.7, 'Rebuild a village inside a forest that rearranges itself nightly.'],
+  ['tidewake', 'Tidewake', 'Saltline', 'Exploration', tidewake, 'Installed', 1320, '2026-12-01T22:05:00Z', 27.9, 'Chart drowned districts from a boat that remembers its old crew.'],
+  ['frostline-survey', 'Frostline Survey', 'North Desk', 'Simulation', frostlineSurvey, 'Transferring', 45, '2026-10-17T12:00:00Z', 9.6, 'Run a polar weather station where every reading matters.'],
+  ['orchid-protocol', 'Orchid Protocol', 'Quiet Signal', 'Stealth', orchidProtocol, 'Available', 180, '2026-08-02T16:30:00Z', 44.0, 'Infiltrate a greenhouse arcology one maintenance shift at a time.'],
+  ['neon-courier', 'Neon Courier', 'Latchkey', 'Racing', neonCourier, 'Installed', 905, '2026-12-10T23:48:00Z', 16.3, 'Deliver contraband across a rain-slick ring road on two wheels.'],
+  ['rosewire-arena', 'Rosewire Arena', 'Bright Fuse', 'Fighting', rosewireArena, 'Broken', 260, '2026-09-21T19:10:00Z', 31.5, 'Stage duels with puppet champions strung on living wire.'],
+  ['gravel-and-ash', 'Gravel & Ash', 'Plain Stone', 'Tactics', gravelAndAsh, 'Staged', 1475, '2026-11-14T14:20:00Z', 7.8, 'Command a small company through a war drawn entirely in charcoal.'],
 ];
 
-export function mockGames(): Game[] {
+function devicesFor(minutes: number, lastPlayed: string | null): Record<string, DevicePlaytime> {
+  if (!minutes) return {};
+  return { preview: { seconds: minutes * 60, sessions: 1, firstPlayed: lastPlayed, lastPlayed } };
+}
+
+export function mockGames(): GameEntity[] {
   return rows.map(
-    ([id, title, developer, genre, cover, state, playtimeMinutes, lastPlayed, gigabytes, description]) => ({
-      id, title, developer, genre, cover, state, playtimeMinutes, lastPlayed, description,
-      version: 'v1.4.2',
-      sizeBytes: Math.round(gigabytes * 1e9),
+    ([id, title, developer, genre, cover, state, minutes, lastPlayed, gigabytes, description]) => ({
+      id,
+      canonicalId: `local:${id}`,
+      title,
+      state,
+      stateDetail: state === 'Broken' ? 'Its files do not match their hash.' : null,
+      installSizeBytes: Math.round(gigabytes * 1e9),
+      metadata: { description, shortDescription: null, developers: [developer], genres: [genre] },
+      artwork: { images: [{ kind: 'Poster', localPath: null, remoteUrl: cover, sortOrder: 0 }] },
+      playtime: { devices: devicesFor(minutes, lastPlayed) },
+      capabilities: { canPlay: state === 'Installed' },
     }),
   );
 }

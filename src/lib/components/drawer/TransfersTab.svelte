@@ -1,23 +1,83 @@
 <script lang="ts">
   import { formatBytes } from '../../format';
-  import { TRANSFER_STATUS } from '../../status';
-  import { library } from '../../stores/library.svelte';
+  import { TRANSFER_STATUS, transferActions } from '../../status';
+  import { transfers } from '../../stores/transfers.svelte';
+  import Button from '../ui/Button.svelte';
   import Card from '../ui/Card.svelte';
   import Pill from '../ui/Pill.svelte';
+
+  /** The job whose discard is waiting for a second click. */
+  let confirming = $state<string | null>(null);
 </script>
 
 <ul>
-  {#each library.transfers as item (item.id)}
-    {@const status = TRANSFER_STATUS[item.state]}
-    {@const percent = Math.round((item.bytesDone / item.bytesTotal) * 100)}
+  {#each transfers.jobs as job (job.id)}
+    {@const status = TRANSFER_STATUS[job.state]}
+    {@const actions = transferActions(job)}
+    {@const busy = transfers.busy.has(job.id)}
+    {@const percent = job.bytesTotal
+      ? Math.min(100, Math.round((job.bytesDone / job.bytesTotal) * 100))
+      : null}
     <Card as="li">
-      <h3>{item.title}</h3>
+      <h3>{job.title}</h3>
       <Pill tone={status.tone}>{status.label}</Pill>
-      <progress max="100" value={percent} aria-label="{item.title} progress"></progress>
+      {#if percent !== null}
+        <progress max="100" value={percent} aria-label="{job.title} progress"></progress>
+      {:else if job.state === 'Running'}
+        <progress aria-label="{job.title} progress"></progress>
+      {/if}
       <p class="mono muted">
-        {percent}% · {formatBytes(item.bytesDone)} / {formatBytes(item.bytesTotal)}
-        {#if item.state === 'active'}· {formatBytes(item.speedBps)}/s{/if}
+        {#if percent !== null}{percent}% ·{/if}
+        {formatBytes(job.bytesDone)}
+        {#if job.bytesTotal !== null}/ {formatBytes(job.bytesTotal)}{/if}
+        {#if job.state === 'Running' && job.bytesPerSecond !== null}
+          · {formatBytes(job.bytesPerSecond)}/s
+        {/if}
       </p>
+      {#if job.error}
+        <p>{job.error.message}</p>
+        {#if job.error.action}
+          <p class="muted">{job.error.action}</p>
+        {/if}
+      {/if}
+      {#if confirming === job.id}
+        <p>
+          {job.state === 'Completed'
+            ? 'Remove this finished transfer from the list? The installed files are kept.'
+            : 'Discard this transfer and its downloaded files?'}
+        </p>
+        <div class="buttons">
+          <Button
+            size="sm"
+            variant="primary"
+            disabled={busy}
+            onclick={() => {
+              confirming = null;
+              void transfers.discard(job);
+            }}
+          >
+            Confirm discard
+          </Button>
+          <Button size="sm" onclick={() => (confirming = null)}>Keep</Button>
+        </div>
+      {:else}
+        <div class="buttons">
+          {#if actions.pause}
+            <Button size="sm" disabled={busy} onclick={() => void transfers.pause(job)}>Pause</Button>
+          {/if}
+          {#if actions.resume}
+            <Button size="sm" disabled={busy} onclick={() => void transfers.resume(job)}>Resume</Button>
+          {/if}
+          {#if actions.cancel}
+            <Button size="sm" disabled={busy} onclick={() => void transfers.cancel(job)}>Cancel</Button>
+          {/if}
+          {#if actions.discard}
+            <Button size="sm" variant="ghost" disabled={busy} onclick={() => (confirming = job.id)}>
+              Discard
+            </Button>
+          {/if}
+        </div>
+      {/if}
     </Card>
   {:else}
     <li class="muted">No transfers.</li>
@@ -58,7 +118,33 @@
     background: var(--accent);
   }
 
+  progress:indeterminate {
+    background: linear-gradient(90deg, var(--bg-active) 30%, var(--accent) 50%, var(--bg-active) 70%);
+    background-size: 200% 100%;
+    animation: sweep 1.4s linear infinite;
+  }
+
+  progress:indeterminate::-webkit-progress-bar {
+    background: transparent;
+  }
+
+  @keyframes sweep {
+    from {
+      background-position: 100% 0;
+    }
+    to {
+      background-position: -100% 0;
+    }
+  }
+
   p {
     font-size: 0.75rem;
+  }
+
+  .buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.375rem;
+    margin-top: 0.5rem;
   }
 </style>

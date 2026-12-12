@@ -1,50 +1,175 @@
-export type GameState = 'installed' | 'not_installed' | 'running' | 'queued' | 'failed';
+// The engine's wire types (lapis-engine v0.1.0-beta.1), field for field.
 
-export interface Game {
-  id: string;
-  title: string;
-  developer: string;
-  genre: string;
-  description: string;
-  version: string;
-  cover: string;
-  state: GameState;
-  playtimeMinutes: number;
+export type GameState =
+  | 'Catalog' | 'Available' | 'Queued' | 'Transferring'
+  | 'Staged' | 'Installed' | 'Running' | 'Broken';
+
+export type TransferState =
+  | 'Queued' | 'Running' | 'Paused' | 'Completed' | 'Failed' | 'Cancelled' | 'Interrupted';
+
+export type TransferKind = 'ServerDownload' | 'ToolRun' | 'Depot' | 'Swarm' | 'Packaging';
+
+export type ExtensionKind =
+  | 'Overlay' | 'Discover' | 'ManifestSource' | 'Acquisition' | 'SaveSync' | 'Preset';
+
+export interface ArtworkImage {
+  kind: 'Poster' | 'Hero' | 'Logo' | 'Header' | 'Icon' | 'Screenshot' | 'Video' | 'Other';
+  localPath: string | null;
+  remoteUrl: string | null;
+  sortOrder: number;
+}
+
+export interface DevicePlaytime {
+  seconds: number;
+  sessions: number;
+  firstPlayed: string | null;
   lastPlayed: string | null;
-  sizeBytes: number;
 }
 
-export type TransferState = 'active' | 'paused' | 'queued' | 'failed' | 'done';
-
-export interface Transfer {
+/** Only what the launcher reads of the engine's `GameEntity`. */
+export interface GameEntity {
   id: string;
-  gameId: string;
+  canonicalId: string;
   title: string;
+  state: GameState;
+  stateDetail: string | null;
+  installSizeBytes: number | null;
+  metadata: {
+    description: string | null;
+    shortDescription: string | null;
+    developers: string[];
+    genres: string[];
+  };
+  artwork: { images: ArtworkImage[] };
+  playtime: { devices: Record<string, DevicePlaytime> };
+  capabilities: { canPlay: boolean };
+}
+
+export interface TransferJob {
+  id: string;
+  kind: TransferKind;
   state: TransferState;
-  bytesDone: number;
-  bytesTotal: number;
-  speedBps: number;
-}
-
-export interface SaveSnapshot {
-  id: string;
-  gameId: string;
+  gameId: string | null;
   title: string;
-  label: string;
+  steps: { name: string; state: TransferState; progress: number | null }[];
+  bytesDone: number;
+  bytesTotal: number | null;
+  bytesPerSecond: number | null;
+  logTail: string[];
+  error: { code: string; message: string; retryable: boolean; action: string | null } | null;
+  pendingCommit: object | null;
+  attempt: number;
   createdAt: string;
-  sizeBytes: number;
-  hash: string;
-  conflict: boolean;
+  updatedAt: string;
 }
 
-export type LogLevel = 'info' | 'warn' | 'error';
+export interface SaveLineageEntry {
+  gameId: string;
+  provider: string;
+  saveId: string;
+  parentSaveId: string | null;
+  deviceId: string | null;
+  savedAt: string;
+  recordedAt: string;
+  note: string | null;
+}
 
-export interface LogLine {
-  id: number;
-  at: string;
-  level: LogLevel;
-  source: string;
+export type LaunchNotice =
+  | { type: 'conflictCopy'; saveId: string }
+  | { type: 'changedOutside' | 'skippedLinks' | 'skippedSaveRules' | 'overlayRemoved' }
+  | { type: 'prefixNotInitialised' | 'sessionNotRecorded' }
+  | { type: 'skippedConfigSession'; gameId: string; reason: string }
+  | { type: 'scriptFailed'; hook: 'preLaunch' | 'postLaunch' | 'postExit'; reason: string };
+
+export interface EngineError {
+  code: string;
   message: string;
+  notices?: LaunchNotice[];
+}
+
+export interface LaunchRequest {
+  gameId: string;
+}
+
+export interface LaunchResult {
+  sessionId: string | null;
+  pid: number | null;
+  notices: LaunchNotice[];
+}
+
+export interface SnapshotResult {
+  fingerprint: string | null;
+  change: 'noSaves' | 'firstSeen' | 'unchanged' | 'changedOutside';
+  skippedLinks: string[];
+  conflictCopy: string | null;
+}
+
+export interface RestoreResult {
+  diverged: boolean;
+  preserved: string | null;
+}
+
+export interface ExitSummary {
+  exitCode: number | null;
+  playedSeconds: number;
+  saveId: string | null;
+  notices: LaunchNotice[];
+  errors: string[];
+  detached: boolean;
+}
+
+export type ConflictReason = 'conflictCopy' | 'changedOutside' | 'diverged';
+
+export type EngineEvent =
+  | { type: 'transferChanged'; job: TransferJob }
+  | { type: 'transferRemoved'; id: string }
+  | { type: 'gameStarted'; gameId: string; sessionId: string | null; pid: number | null }
+  | { type: 'gameExited'; gameId: string; summary: ExitSummary }
+  | { type: 'gameStateChanged'; gameId: string; state: GameState | null }
+  | { type: 'saveConflict'; gameId: string; reason: ConflictReason; saveId: string | null }
+  | { type: 'extensionsChanged' | 'connectivityChanged' | 'resync' | 'shutDown' };
+
+export interface InstalledExtension {
+  id: string;
+  version: string;
+  kind: ExtensionKind;
+  displayName: string;
+  enabled: boolean;
+  isExecutable: boolean;
+  folder: string;
+  publisherKey: string | null;
+  permissions: ('network' | 'server' | 'gameFiles')[];
+}
+
+export interface ExtensionLoadError {
+  folder: string;
+  extensionId: string | null;
+  message: string;
+}
+
+export interface TrustedPublisher {
+  key: string;
+  name: string;
+  addedAt: string;
+}
+
+export interface ExtensionsOverview {
+  extensions: InstalledExtension[];
+  errors: ExtensionLoadError[];
+  publishers: TrustedPublisher[];
+}
+
+export interface StartupReport {
+  deviceId: string;
+  transfers: { interrupted: string[]; committed: string[]; failed: { id: string; reason: string }[] };
+  launches: { stillRunning: string[]; failed: { gameId: string | null; reason: string }[] };
+  extensionErrors: ExtensionLoadError[];
+}
+
+export interface EngineStatus {
+  connected: boolean;
+  error: EngineError | null;
+  report: StartupReport | null;
 }
 
 export interface PlaytimeDay {
@@ -52,19 +177,29 @@ export interface PlaytimeDay {
   minutes: number;
 }
 
-export interface PlaytimeStats {
-  days: PlaytimeDay[];
-  totalMinutes: number;
-}
-
-export interface EngineStatus {
-  connected: boolean;
-}
-
 export interface LapisApi {
-  listGames(): Promise<Game[]>;
-  listTransfers(): Promise<Transfer[]>;
-  listSaves(): Promise<SaveSnapshot[]>;
-  listLogs(): Promise<LogLine[]>;
-  getPlaytimeStats(): Promise<PlaytimeStats>;
+  status(): Promise<EngineStatus>;
+  listGames(): Promise<GameEntity[]>;
+  getGame(id: string): Promise<GameEntity | null>;
+  launchGame(request: LaunchRequest): Promise<LaunchResult>;
+  stopGame(gameId: string): Promise<void>;
+  listTransfers(limit: number): Promise<TransferJob[]>;
+  pauseTransfer(id: string): Promise<TransferJob>;
+  resumeTransfer(id: string): Promise<TransferJob>;
+  cancelTransfer(id: string): Promise<TransferJob>;
+  discardTransfer(id: string): Promise<void>;
+  snapshotSaves(request: LaunchRequest): Promise<SnapshotResult>;
+  restoreSaves(request: LaunchRequest, saveId: string): Promise<RestoreResult>;
+  saveHistory(gameId: string, limit: number): Promise<SaveLineageEntry[]>;
+  listSaves(limitPerGame: number): Promise<SaveLineageEntry[]>;
+  listExtensions(): Promise<ExtensionsOverview>;
+  reloadExtensions(): Promise<void>;
+  setExtensionEnabled(id: string, enabled: boolean): Promise<void>;
+  approveExtension(id: string, version: string): Promise<void>;
+  revokeExtensionApproval(id: string, version: string): Promise<void>;
+  trustPublisher(key: string, name: string): Promise<void>;
+  untrustPublisher(key: string): Promise<void>;
+  /** Daily playtime, or `null` when the source keeps no history (the engine does not). */
+  playtimeDays(): Promise<PlaytimeDay[] | null>;
+  subscribe(handler: (event: EngineEvent) => void): Promise<() => void>;
 }

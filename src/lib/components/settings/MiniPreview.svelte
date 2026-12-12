@@ -1,6 +1,7 @@
 <script lang="ts">
   import Play from 'lucide-svelte/icons/play';
   import { library } from '../../stores/library.svelte';
+  import Cover from '../library/Cover.svelte';
   import Button from '../ui/Button.svelte';
   import Card from '../ui/Card.svelte';
   import Pill from '../ui/Pill.svelte';
@@ -21,7 +22,11 @@
     <div class="tiles">
       {#each tiles as game (game.id)}
         <Card padded={false}>
-          <img src={game.cover} alt="" width="300" height="400" />
+          <Cover title={game.title} cover={game.cover} />
+        </Card>
+      {:else}
+        <Card padded={false}>
+          <Cover title="Your game" cover={null} />
         </Card>
       {/each}
     </div>
@@ -73,10 +78,5 @@
     grid-template-columns: 1fr 1fr;
     gap: 0.375rem;
     width: 100%;
-  }
-
-  img {
-    width: 100%;
-    height: auto;
   }
 </style>

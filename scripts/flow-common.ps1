@@ -7,7 +7,7 @@ function Read-FlowJson {
     param([Parameter(Mandatory)][string]$Name)
 
     $path = Join-Path $Flow $Name
-    if (-not (Test-Path -LiteralPath $path)) { throw ".lapis/$Name is missing. Run: just reset-flow" }
+    if (-not (Test-Path -LiteralPath $path)) { throw ".lapis/$Name is missing. Restore it: Copy-Item .lapis/templates/$Name .lapis/$Name" }
     try { $json = Get-Content -Raw -LiteralPath $path | ConvertFrom-Json -NoEnumerate }
     catch { throw ".lapis/$Name is not valid JSON: $($_.Exception.Message)" }
     if ($json -isnot [pscustomobject]) { throw ".lapis/$Name must be a JSON object" }

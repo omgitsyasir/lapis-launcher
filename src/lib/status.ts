@@ -1,19 +1,61 @@
-import type { GameState, TransferState } from './types';
+import type { GameState, LaunchNotice, TransferJob, TransferState } from './types';
 
 export type PillTone = 'neutral' | 'accent' | 'installed' | 'running' | 'warn' | 'error';
 
 export const GAME_STATUS: Record<GameState, { label: string; tone: PillTone }> = {
-  installed: { label: 'Installed', tone: 'installed' },
-  not_installed: { label: 'Not installed', tone: 'neutral' },
-  running: { label: 'Running', tone: 'running' },
-  queued: { label: 'Queued', tone: 'warn' },
-  failed: { label: 'Failed', tone: 'error' },
+  Catalog: { label: 'In catalog', tone: 'neutral' },
+  Available: { label: 'Available', tone: 'neutral' },
+  Queued: { label: 'Queued', tone: 'warn' },
+  Transferring: { label: 'Transferring', tone: 'accent' },
+  Staged: { label: 'Needs setup', tone: 'warn' },
+  Installed: { label: 'Installed', tone: 'installed' },
+  Running: { label: 'Running', tone: 'running' },
+  Broken: { label: 'Broken', tone: 'error' },
 };
 
 export const TRANSFER_STATUS: Record<TransferState, { label: string; tone: PillTone }> = {
-  active: { label: 'Downloading', tone: 'accent' },
-  paused: { label: 'Paused', tone: 'warn' },
-  queued: { label: 'Queued', tone: 'warn' },
-  failed: { label: 'Failed', tone: 'error' },
-  done: { label: 'Done', tone: 'installed' },
+  Queued: { label: 'Queued', tone: 'warn' },
+  Running: { label: 'Downloading', tone: 'accent' },
+  Paused: { label: 'Paused', tone: 'warn' },
+  Completed: { label: 'Done', tone: 'installed' },
+  Failed: { label: 'Failed', tone: 'error' },
+  Cancelled: { label: 'Cancelled', tone: 'neutral' },
+  Interrupted: { label: 'Interrupted', tone: 'warn' },
 };
+
+/** Which controls the engine accepts for a job as it is now. */
+export function transferActions({ state, error, pendingCommit }: TransferJob) {
+  return {
+    pause: state === 'Queued' || state === 'Running',
+    resume:
+      state === 'Paused' || state === 'Interrupted' || state === 'Cancelled' ||
+      (state === 'Failed' && (error?.retryable ?? true)),
+    // Once the new files are being swapped in, it can only go forward.
+    cancel: pendingCommit === null && state !== 'Completed' && state !== 'Cancelled',
+    discard: state !== 'Queued' && state !== 'Running',
+  };
+}
+
+type Plain = Exclude<LaunchNotice['type'], 'conflictCopy' | 'scriptFailed' | 'skippedConfigSession'>;
+
+const NOTICES: Record<Plain, string> = {
+  changedOutside: 'The saves changed while Lapis was not watching.',
+  skippedLinks: 'Links among the saves are not backed up.',
+  skippedSaveRules: 'Some save paths cannot be used on this device.',
+  overlayRemoved: 'The game is protected, so its overlay was removed.',
+  prefixNotInitialised: 'The first run creates the prefix; saves wait until then.',
+  sessionNotRecorded: 'This session could not be recorded, so playtime may be lost.',
+};
+
+export function noticeText(notice: LaunchNotice): string {
+  switch (notice.type) {
+    case 'conflictCopy':
+      return `Changes from an interrupted restore were kept as ${notice.saveId.slice(0, 8)}.`;
+    case 'scriptFailed':
+      return `A ${notice.hook} script failed: ${notice.reason}`;
+    case 'skippedConfigSession':
+      return `Another game's config session is unreadable: ${notice.reason}`;
+    default:
+      return NOTICES[notice.type];
+  }
+}

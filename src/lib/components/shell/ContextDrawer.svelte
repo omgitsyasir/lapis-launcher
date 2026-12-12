@@ -63,13 +63,15 @@
 
   [role='tablist'] {
     display: flex;
-    gap: 0.25rem;
-    padding: 0.625rem 0.75rem 0;
+    gap: 0.125rem;
+    padding: 0.625rem 0.5rem 0;
     border-bottom: 1px solid var(--border-subtle);
   }
 
   [role='tab'] {
-    padding: 0.375rem 0.625rem;
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 0.375rem 0.25rem;
     border-bottom: 2px solid transparent;
     color: var(--text-secondary);
   }

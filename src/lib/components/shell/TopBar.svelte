@@ -34,7 +34,7 @@
     <option value="any">All states</option>
     <option value="installed">Installed</option>
     <option value="not_installed">Not installed</option>
-    <option value="attention">Queued or failed</option>
+    <option value="attention">Needs attention</option>
   </select>
   <select aria-label="Sort games" bind:value={ui.sort} onchange={revealLibrary}>
     <option value="default">Default order</option>

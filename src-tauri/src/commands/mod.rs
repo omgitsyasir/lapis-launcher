@@ -1,0 +1,28 @@
+//! Thin async wrappers over the engine, returning its own DTOs and errors.
+
+pub mod extensions;
+pub mod library;
+pub mod saves;
+pub mod transfers;
+
+use lapis_engine::{EngineError, StartupReport};
+use serde::Serialize;
+use tauri::State;
+
+use crate::engine::EngineState;
+
+#[derive(Serialize)]
+pub struct EngineStatus {
+    connected: bool,
+    error: Option<EngineError>,
+    report: Option<StartupReport>,
+}
+
+#[tauri::command]
+pub async fn get_engine_status(state: State<'_, EngineState>) -> Result<EngineStatus, EngineError> {
+    Ok(EngineStatus {
+        connected: state.engine().is_ok(),
+        error: state.error(),
+        report: state.report(),
+    })
+}

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import Card from './lib/components/ui/Card.svelte';
   import GameDetail from './lib/components/detail/GameDetail.svelte';
   import LibraryView from './lib/components/library/LibraryView.svelte';
   import SettingsModal from './lib/components/settings/SettingsModal.svelte';
@@ -9,6 +10,7 @@
   import ExtensionsView from './lib/components/views/ExtensionsView.svelte';
   import SavesView from './lib/components/views/SavesView.svelte';
   import StatsView from './lib/components/views/StatsView.svelte';
+  import { startEngine } from './lib/stores/engine-events';
   import { library } from './lib/stores/library.svelte';
   import { ui } from './lib/stores/ui.svelte';
   import { theme } from './lib/theme/theme.svelte';
@@ -25,7 +27,7 @@
   });
   $effect(() => theme.apply());
 
-  onMount(() => void library.load());
+  onMount(() => void startEngine());
 </script>
 
 <div class="app">
@@ -34,7 +36,13 @@
     <TopBar />
     <main>
       {#if library.error}
-        <p role="alert">Could not load the library: {library.error}</p>
+        <div role="alert">
+          <Card>
+            <h1>The engine is not available</h1>
+            <p>{library.error.message}</p>
+            <p class="mono muted">{library.error.code}</p>
+          </Card>
+        </div>
       {:else if !library.loaded}
         <p class="muted">Loading library…</p>
       {:else if ui.view.kind === 'library'}

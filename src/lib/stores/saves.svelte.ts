@@ -1,0 +1,79 @@
+import { SvelteSet } from 'svelte/reactivity';
+import { api, toEngineError } from '../api';
+import { shortId } from '../format';
+import type { SaveLineageEntry } from '../types';
+import { activity } from './activity.svelte';
+import { library } from './library.svelte';
+
+const PER_GAME = 20;
+
+// As the engine orders history: a restored entry keeps the original's savedAt.
+const newestFirst = (a: SaveLineageEntry, b: SaveLineageEntry) =>
+  Date.parse(b.recordedAt) - Date.parse(a.recordedAt);
+
+/** Unique per history entry: a restore records the same saveId again. */
+export const entryKey = (entry: SaveLineageEntry, index: number) =>
+  `${entry.gameId}:${entry.saveId}:${entry.recordedAt}:${index}`;
+
+class SavesStore {
+  entries = $state<SaveLineageEntry[]>([]);
+  /** Games and saves a conflict was reported for in this session. */
+  conflictGames = new SvelteSet<string>();
+  conflictSaves = new SvelteSet<string>();
+  #turns = new Map<string, number>();
+
+  async readAll(): Promise<void> {
+    this.entries = (await api.listSaves(PER_GAME)).sort(newestFirst);
+  }
+
+  of(gameId: string): SaveLineageEntry[] {
+    return this.entries.filter((entry) => entry.gameId === gameId);
+  }
+
+  hasConflict(entry: SaveLineageEntry): boolean {
+    return this.conflictSaves.has(`${entry.gameId}:${entry.saveId}`);
+  }
+
+  markConflict(gameId: string, saveId: string | null): void {
+    this.conflictGames.add(gameId);
+    if (saveId) this.conflictSaves.add(`${gameId}:${saveId}`);
+  }
+
+  async refresh(gameId: string): Promise<void> {
+    const turn = (this.#turns.get(gameId) ?? 0) + 1;
+    this.#turns.set(gameId, turn);
+    try {
+      const history = await api.saveHistory(gameId, PER_GAME);
+      if (this.#turns.get(gameId) !== turn) return;
+      const others = this.entries.filter((entry) => entry.gameId !== gameId);
+      this.entries = [...others, ...history].sort(newestFirst);
+    } catch (error) {
+      activity.add('error', 'saves', `Could not read saves: ${toEngineError(error).message}`);
+    }
+  }
+
+  drop(gameId: string): void {
+    this.entries = this.entries.filter((entry) => entry.gameId !== gameId);
+  }
+
+  backUp(gameId: string): Promise<void> {
+    return library.act(gameId, 'backingUp', async () => {
+      const result = await api.snapshotSaves({ gameId });
+      await this.refresh(gameId);
+      if (!result.fingerprint) return ['This game has no saves to back up yet.'];
+      activity.add('info', 'saves', `${library.title(gameId)}: backed up ${shortId(result.fingerprint)}`);
+      return result.skippedLinks.length ? ['Links among the saves are not backed up.'] : [];
+    });
+  }
+
+  restore(gameId: string, saveId: string): Promise<void> {
+    return library.act(gameId, 'restoring', async () => {
+      await api.restoreSaves({ gameId }, saveId);
+      await this.refresh(gameId);
+      activity.add('info', 'saves', `${library.title(gameId)}: restored ${shortId(saveId)}`);
+      return [];
+    });
+  }
+}
+
+export const saves = new SavesStore();

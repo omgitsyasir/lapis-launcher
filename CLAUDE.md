@@ -17,7 +17,7 @@ Desktop game launcher UI for Lapis (Tauri 2 + Svelte 5 + TypeScript + Vite, pnpm
 | Design tokens, theme presets, base styles | `src/lib/styles` |
 | Theme store, persistence, artwork color extraction | `src/lib/theme` |
 | Library and UI state | `src/lib/stores` |
-| Data adapter and DTOs (Tauri or mock) | `src/lib/api.ts`, `src/lib/types.ts` |
+| Data adapter and DTOs (Tauri or mock) | `src/lib/api.ts`, `src/lib/adapter`, `src/lib/types.ts` |
 | Mock data and cover art | `src/lib/mock`, `src/lib/assets` |
 | The six UI primitives | `src/lib/components/ui` |
 | Rail, top bar, drawer | `src/lib/components/shell`, `.../drawer` |

@@ -1,6 +1,7 @@
 <script lang="ts">
-  import { formatBytes, formatDate } from '../../format';
+  import { formatDate, shortId } from '../../format';
   import { library } from '../../stores/library.svelte';
+  import { entryKey, saves } from '../../stores/saves.svelte';
   import { ui } from '../../stores/ui.svelte';
   import Button from '../ui/Button.svelte';
   import Card from '../ui/Card.svelte';
@@ -9,15 +10,17 @@
 
 <h1>Saves & Profiles</h1>
 <ul>
-  {#each library.saves as save (save.id)}
+  {#each saves.entries as save, index (entryKey(save, index))}
     <Card as="li">
       <div class="row">
         <div class="text">
-          <h2>{save.title}</h2>
-          <p>{save.label}</p>
-          <p class="mono muted">{formatDate(save.createdAt)} · {formatBytes(save.sizeBytes)} · {save.hash}</p>
+          <h2>{library.title(save.gameId)}</h2>
+          {#if save.note}
+            <p>{save.note}</p>
+          {/if}
+          <p class="mono muted">{shortId(save.saveId)} · {formatDate(save.savedAt)} · {save.provider}</p>
         </div>
-        {#if save.conflict}
+        {#if saves.hasConflict(save)}
           <Pill tone="warn">Save conflict</Pill>
         {/if}
         <Button size="sm" onclick={() => ui.go({ kind: 'game', id: save.gameId })}>Open game</Button>

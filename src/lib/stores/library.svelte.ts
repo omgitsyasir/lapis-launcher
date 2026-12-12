@@ -1,63 +1,130 @@
-import { connect } from '../api';
-import type { Game, GameState, LogLine, PlaytimeStats, SaveSnapshot, Transfer } from '../types';
+import { SvelteMap } from 'svelte/reactivity';
+import { api, isPreviewData, toEngineError } from '../api';
+import { toGameView, type GameView } from '../game';
+import { noticeText } from '../status';
+import type { EngineError, GameEntity, PlaytimeDay } from '../types';
+import { activity } from './activity.svelte';
 
-/** What the mock Play/Install button does from each state; queued waits. */
-const NEXT_STATE: Partial<Record<GameState, { state: GameState; log: string }>> = {
-  installed: { state: 'running', log: 'Started' },
-  running: { state: 'installed', log: 'Stopped' },
-  not_installed: { state: 'installed', log: 'Installed' },
-  failed: { state: 'installed', log: 'Repaired' },
-};
+export type Pending = 'launching' | 'stopping' | 'backingUp' | 'restoring';
+
+/** What the last action on a game had to say. */
+export interface Feedback {
+  error: EngineError | null;
+  notices: string[];
+}
 
 class LibraryStore {
-  games = $state<Game[]>([]);
-  transfers = $state<Transfer[]>([]);
-  saves = $state<SaveSnapshot[]>([]);
-  logs = $state<LogLine[]>([]);
-  stats = $state<PlaytimeStats>({ days: [], totalMinutes: 0 });
-  isPreviewData = $state(false);
+  #games = $state<GameView[]>([]);
+  /** Bumped on every read of one game, so an older answer is dropped. */
+  #turns = new Map<string, number>();
+
+  pending = new SvelteMap<string, Pending>();
+  feedback = new SvelteMap<string, Feedback>();
+  days = $state<PlaytimeDay[] | null>(null);
   loaded = $state(false);
-  error = $state<string | null>(null);
+  error = $state<EngineError | null>(null);
+  isPreviewData = isPreviewData;
 
-  running = $derived(this.games.find((game) => game.state === 'running'));
-  installedCount = $derived(
-    this.games.filter((game) => game.state === 'installed' || game.state === 'running').length,
+  // While saves are copied the engine can still report `Running`; the game is not.
+  games = $derived(
+    this.#games.map((game) => {
+      const busy = this.pending.get(game.id);
+      const held = game.state === 'Running' && (busy === 'backingUp' || busy === 'restoring');
+      return held ? { ...game, state: 'Installed' as const } : game;
+    }),
   );
-  activeTransfers = $derived(this.transfers.filter((item) => item.state === 'active').length);
+  running = $derived(this.games.find((game) => game.state === 'Running'));
+  installedCount = $derived(
+    this.games.filter((game) => game.state === 'Installed' || game.state === 'Running').length,
+  );
+  totalMinutes = $derived(this.games.reduce((sum, game) => sum + game.playtimeMinutes, 0));
 
-  async load(): Promise<void> {
-    try {
-      const { api, isPreviewData } = await connect();
-      [this.games, this.transfers, this.saves, this.logs, this.stats] = await Promise.all([
-        api.listGames(),
-        api.listTransfers(),
-        api.listSaves(),
-        api.listLogs(),
-        api.getPlaytimeStats(),
-      ]);
-      this.isPreviewData = isPreviewData;
-    } catch (error) {
-      this.error = error instanceof Error ? error.message : String(error);
-    }
-    this.loaded = true;
-  }
-
-  find(id: string): Game | undefined {
+  find(id: string): GameView | undefined {
     return this.games.find((game) => game.id === id);
   }
 
-  toggle(id: string): void {
-    const game = this.find(id);
-    const next = game && NEXT_STATE[game.state];
-    if (!game || !next) return;
-    game.state = next.state;
-    if (next.state === 'running') game.lastPlayed = new Date().toISOString();
-    this.logs.push({
-      id: this.logs.reduce((max, line) => Math.max(max, line.id), 0) + 1,
-      at: new Date().toLocaleTimeString('en-GB'),
-      level: 'info',
-      source: 'launch',
-      message: `${next.log} ${game.title}`,
+  title(id: string | null): string {
+    return (id && this.find(id)?.title) || 'Unknown game';
+  }
+
+  async readAll(): Promise<void> {
+    const before = new Map(this.#turns);
+    const [games, days] = await Promise.all([api.listGames(), api.playtimeDays()]);
+    // A game read on its own meanwhile is newer than this list.
+    const moved = (id: string) => this.#turns.get(id) !== before.get(id);
+    this.#games = [
+      ...games.filter((game) => !moved(game.id)).map(toGameView),
+      ...this.#games.filter((game) => moved(game.id)),
+    ];
+    this.days = days;
+  }
+
+  async refresh(id: string): Promise<void> {
+    const turn = this.#bump(id);
+    try {
+      const game = await api.getGame(id);
+      if (this.#turns.get(id) === turn) this.#put(id, game);
+    } catch (error) {
+      activity.add('error', 'library', `Could not read a game: ${toEngineError(error).message}`);
+    }
+  }
+
+  remove(id: string): void {
+    this.#bump(id);
+    this.#put(id, null);
+  }
+
+  #bump(id: string): number {
+    const turn = (this.#turns.get(id) ?? 0) + 1;
+    this.#turns.set(id, turn);
+    return turn;
+  }
+
+  #put(id: string, game: GameEntity | null): void {
+    const index = this.#games.findIndex((item) => item.id === id);
+    if (game === null) {
+      if (index >= 0) this.#games.splice(index, 1);
+    } else if (index >= 0) {
+      this.#games[index] = toGameView(game);
+    } else {
+      this.#games.push(toGameView(game));
+    }
+  }
+
+  /** Runs one action on a game, holding its buttons, then reads the game again. */
+  async act(id: string, kind: Pending, work: () => Promise<string[]>): Promise<void> {
+    if (this.pending.has(id)) return;
+    this.pending.set(id, kind);
+    this.feedback.delete(id);
+    let error: EngineError | null = null;
+    let notices: string[] = [];
+    const source = kind === 'launching' || kind === 'stopping' ? 'launch' : 'saves';
+    try {
+      notices = await work();
+    } catch (caught) {
+      error = toEngineError(caught);
+      notices = (error.notices ?? []).map(noticeText);
+      activity.add('error', source, `${this.title(id)}: ${error.message} (${error.code})`);
+    } finally {
+      for (const notice of notices) activity.add('warn', source, `${this.title(id)}: ${notice}`);
+      this.feedback.set(id, { error, notices });
+      // The engine can leave `Running` behind with no event to correct it.
+      await this.refresh(id);
+      this.pending.delete(id);
+    }
+  }
+
+  launch(id: string): Promise<void> {
+    return this.act(id, 'launching', async () => {
+      const result = await api.launchGame({ gameId: id });
+      return result.notices.map(noticeText);
+    });
+  }
+
+  stop(id: string): Promise<void> {
+    return this.act(id, 'stopping', async () => {
+      await api.stopGame(id);
+      return [];
     });
   }
 }

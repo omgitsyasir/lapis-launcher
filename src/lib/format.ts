@@ -12,3 +12,8 @@ export function formatBytes(bytes: number): string {
 export function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 }
+
+export const formatClock = (date = new Date()): string => date.toLocaleTimeString('en-GB');
+
+/** A save id without its algorithm prefix, short enough to read. */
+export const shortId = (id: string): string => id.slice(id.lastIndexOf(':') + 1).slice(0, 8);
