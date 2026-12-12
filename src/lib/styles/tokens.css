@@ -22,6 +22,10 @@
   --status-warn: #f59e0b;
   --status-error: #ef4444;
 
+  /* Behind a hero logo, which is mostly light: dark in every preset. */
+  --hero-shade: oklch(0.12 0.02 var(--seed-h) / 0.75);
+  --hero-text: oklch(0.96 0.01 var(--seed-h));
+
   transition:
     --seed-h 300ms ease,
     --seed-c 300ms ease,

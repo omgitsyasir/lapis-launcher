@@ -1,5 +1,7 @@
 // The engine's wire types (lapis-engine v0.1.0-beta.1), field for field.
 
+import type { GameDetails } from './media-types';
+
 export type GameState =
   | 'Catalog' | 'Available' | 'Queued' | 'Transferring'
   | 'Staged' | 'Installed' | 'Running' | 'Broken';
@@ -89,6 +91,8 @@ export interface EngineError {
 
 export interface LaunchRequest {
   gameId: string;
+  /** A launch action by name; the primary one if absent. */
+  action?: string;
 }
 
 export interface LaunchResult {
@@ -181,6 +185,10 @@ export interface LapisApi {
   status(): Promise<EngineStatus>;
   listGames(): Promise<GameEntity[]>;
   getGame(id: string): Promise<GameEntity | null>;
+  /** Store data the engine does not carry, or `null` when there is none. */
+  gameDetails(canonicalId: string): Promise<GameDetails | null>;
+  /** Turns an asset path into a URL the window can load. */
+  assetUrl(path: string): string;
   launchGame(request: LaunchRequest): Promise<LaunchResult>;
   stopGame(gameId: string): Promise<void>;
   listTransfers(limit: number): Promise<TransferJob[]>;

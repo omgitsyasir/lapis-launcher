@@ -1,11 +1,25 @@
 <script lang="ts">
-  type Props = { title: string; cover: string | null; class?: string };
+  type Props = { title: string; cover: string | null; header?: string | null; class?: string };
 
-  let { title, cover, class: extra = '' }: Props = $props();
+  let { title, cover, header = null, class: extra = '' }: Props = $props();
+
+  let broken = $state<string[]>([]);
+  // The cover, then the header image, then the title as text.
+  let source = $derived([cover, header].find((url) => url !== null && !broken.includes(url)));
 </script>
 
-{#if cover}
-  <img class={['art', extra]} src={cover} alt="" width="300" height="400" />
+{#if source}
+  <!-- `crossorigin` matches the colour extraction, which reads the same URL. -->
+  <img
+    class={['art', extra]}
+    src={source}
+    alt=""
+    width="600"
+    height="900"
+    loading="lazy"
+    crossorigin={source.startsWith('data:') ? undefined : 'anonymous'}
+    onerror={() => (broken = [...broken, source])}
+  />
 {:else}
   <span class={['art', 'placeholder', extra]} aria-hidden="true">
     <span class="name">{title}</span>
@@ -17,7 +31,7 @@
     display: block;
     width: 100%;
     height: auto;
-    aspect-ratio: 3 / 4;
+    aspect-ratio: 2 / 3;
     object-fit: cover;
   }
 

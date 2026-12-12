@@ -18,7 +18,7 @@ Components NEVER use raw hex/rgb values. Every color, radius, and font flows fro
 
 ## 2. Theme Presets & Adaptive Color
 - **Presets:** `Lapis Default` (deep slate + cobalt), `AMOLED` (pure `#000000` canvas, `#0B0B0D` cards), `Catppuccin`, `Tokyo Night`, `Breeze`.
-- **Adapt Colors to Artwork (toggle):** Extracts a dominant vibrant seed from the currently selected (or running) game's cover art and updates `--seed-h` / `--seed-c` across canvas, rail, borders, and accent. Turning it off reverts cleanly to the chosen preset + primary accent override.
+- **Adapt Colors to Artwork (toggle):** Extracts a dominant vibrant seed from the currently selected (or running) game's cover art and updates `--seed-h` / `--seed-c` across canvas, rail, and borders. The accent follows the artwork only while the accent swatch is Automatic; a picked swatch wins over it. Turning the toggle off reverts cleanly to the chosen preset + primary accent override.
 - **Wallpaper Palette (future Linux hook):** Reserved slot in the theme store for Matugen / pywal / wallust palettes.
 
 ## 3. Typography & Icons

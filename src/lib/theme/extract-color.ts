@@ -69,6 +69,8 @@ function read(url: string): Promise<Seed | null> {
       }
     };
     image.onerror = () => resolve(null);
+    // Without this the canvas is tainted by asset-protocol images and cannot be read.
+    if (!url.startsWith('data:')) image.crossOrigin = 'anonymous';
     image.src = url;
   });
 }

@@ -6,3 +6,5 @@ src-tauri/gen/
 /.lapis/audit.json
 /.lapis/change.json
 /.lapis/checks/
+
+mock_dumps/

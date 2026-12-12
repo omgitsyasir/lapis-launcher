@@ -14,7 +14,7 @@
 
 <button type="button" class="tile" data-tile onclick={onopen} {onkeydown}>
   <Card as="span" padded={false}>
-    <Cover title={game.title} cover={game.cover} />
+    <Cover title={game.title} cover={game.cover} header={game.header} />
     <span class="info">
       <span class="title">{game.title}</span>
       <span class="meta">

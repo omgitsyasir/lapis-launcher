@@ -1,6 +1,6 @@
 //! Opening the engine for this app and closing it on exit.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use lapis_engine::{EngineConfig, EngineError, LapisEngine, StartupReport};
 use tauri::{AppHandle, Emitter, Manager, Runtime};
@@ -11,6 +11,7 @@ use crate::events::{forward, EVENT_NAME};
 pub struct EngineState {
     engine: Result<LapisEngine, EngineError>,
     report: Option<StartupReport>,
+    media_dir: Option<PathBuf>,
 }
 
 impl EngineState {
@@ -20,6 +21,11 @@ impl EngineState {
 
     pub fn error(&self) -> Option<EngineError> {
         self.engine.as_ref().err().cloned()
+    }
+
+    /// Where sidecars live; `None` if the engine did not open.
+    pub fn media_dir(&self) -> Option<PathBuf> {
+        self.media_dir.clone()
     }
 
     pub fn report(&self) -> Option<StartupReport> {
@@ -39,9 +45,28 @@ fn data_dir<R: Runtime>(app: &AppHandle<R>) -> Result<PathBuf, EngineError> {
     })
 }
 
+/// Lets the window load files under `<data_dir>/media`, and nothing else.
+fn allow_media<R: Runtime>(app: &AppHandle<R>, data_dir: &Path) -> PathBuf {
+    let media = data_dir.join("media");
+    if let Err(error) = std::fs::create_dir_all(&media) {
+        eprintln!("could not create the media folder: {error}");
+    }
+    if let Err(error) = app.asset_protocol_scope().allow_directory(&media, true) {
+        eprintln!("could not open the media folder to the window: {error}");
+    }
+    media
+}
+
 async fn open<R: Runtime>(app: AppHandle<R>) -> EngineState {
+    let mut media_dir = None;
     let opened = match data_dir(&app) {
-        Ok(dir) => LapisEngine::open(EngineConfig::new(dir)).await,
+        Ok(dir) => {
+            let opened = LapisEngine::open(EngineConfig::new(dir.clone())).await;
+            if opened.is_ok() {
+                media_dir = Some(allow_media(&app, &dir));
+            }
+            opened
+        }
         Err(error) => Err(error),
     };
     match opened {
@@ -56,6 +81,7 @@ async fn open<R: Runtime>(app: AppHandle<R>) -> EngineState {
             EngineState {
                 engine: Ok(engine),
                 report: Some(report),
+                media_dir,
             }
         }
         Err(error) => {
@@ -63,6 +89,7 @@ async fn open<R: Runtime>(app: AppHandle<R>) -> EngineState {
             EngineState {
                 engine: Err(error),
                 report: None,
+                media_dir: None,
             }
         }
     }

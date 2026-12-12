@@ -2,7 +2,7 @@ mod commands;
 mod engine;
 mod events;
 
-use commands::{extensions, library, saves, transfers};
+use commands::{extensions, library, media, saves, transfers};
 
 pub fn run() {
     let built = tauri::Builder::default()
@@ -14,6 +14,7 @@ pub fn run() {
             commands::get_engine_status,
             library::list_games,
             library::get_game,
+            media::game_media,
             library::launch_game,
             library::stop_game,
             transfers::list_transfers,

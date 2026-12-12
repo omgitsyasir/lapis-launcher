@@ -1,3 +1,5 @@
+import { prefs } from './prefs.svelte';
+
 export type Section = 'recent' | 'all' | 'installed';
 
 export type View =
@@ -11,14 +13,17 @@ export type DrawerTab = 'transfers' | 'saves' | 'logs';
 export type Filter = 'any' | 'installed' | 'not_installed' | 'attention';
 export type Sort = 'default' | 'title' | 'playtime' | 'recent';
 
+/** The drawer's default when the user has not chosen. */
+export const drawerFitsWindow = (): boolean => window.innerWidth >= 1200;
+
 class UiStore {
-  #history = $state<View[]>([{ kind: 'library', section: 'all' }]);
+  #history = $state<View[]>([{ kind: 'library', section: prefs.values.startPage }]);
   #index = $state(0);
 
   search = $state('');
   filter = $state<Filter>('any');
   sort = $state<Sort>('default');
-  drawerOpen = $state(window.innerWidth >= 1200);
+  drawerOpen = $state(prefs.values.drawerOnStartup ?? drawerFitsWindow());
   drawerTab = $state<DrawerTab>('transfers');
   settingsOpen = $state(false);
 

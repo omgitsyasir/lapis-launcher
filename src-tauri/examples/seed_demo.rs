@@ -1,9 +1,11 @@
 //! Puts one game into an engine data folder, for trying the launcher by hand.
 //!
-//! `cargo run --example seed_demo -- <data_dir> <source_dir>`
+//! `cargo run --example seed_demo -- <data_dir> <source_dir> [<canonical_id> [<title>]]`
 //!
 //! `source_dir` holds an executable. Its top-level files are installed into
 //! `<data_dir>/games/demo`, with `save/` there declared as the game's save folder.
+//! With a canonical id such as `steam:620` they go into `games/steam_620` instead,
+//! and the game carries no metadata, so a media sidecar can supply it.
 
 use std::error::Error;
 use std::path::{Path, PathBuf};
@@ -96,8 +98,10 @@ fn find_executable(source: &Path) -> Result<String, Box<dyn Error>> {
 async fn main() -> Result<(), Box<dyn Error>> {
     let mut args = std::env::args_os().skip(1);
     let (Some(data_dir), Some(source_dir)) = (args.next(), args.next()) else {
-        return Err("usage: seed_demo <data_dir> <source_dir>".into());
+        return Err("usage: seed_demo <data_dir> <source_dir> [<canonical_id> [<title>]]".into());
     };
+    let mut text = || args.next().and_then(|arg| arg.into_string().ok());
+    let game = Game::new(text(), text())?;
     let data_dir = std::path::absolute(data_dir)?;
     let source = std::path::absolute(source_dir)?;
     let executable = find_executable(&source)?;
@@ -105,29 +109,71 @@ async fn main() -> Result<(), Box<dyn Error>> {
     let mut config = EngineConfig::new(data_dir.clone());
     config.providers = vec![Arc::new(LocalFolder { source, executable })];
     let (engine, _) = LapisEngine::open(config).await?;
-    let outcome = install(&engine, data_dir.join("games").join("demo")).await;
+    let outcome = install(&engine, data_dir.join("games"), game).await;
     engine.shutdown().await;
     outcome
 }
 
-async fn install(engine: &LapisEngine, destination: PathBuf) -> Result<(), Box<dyn Error>> {
+/// The game to put in, the demo one unless another is named.
+struct Game {
+    canonical_id: CanonicalId,
+    title: String,
+    folder: String,
+    source_key: String,
+    metadata: GameMetadata,
+}
+
+impl Game {
+    fn new(canonical_id: Option<String>, title: Option<String>) -> Result<Self, Box<dyn Error>> {
+        let Some(id) = canonical_id else {
+            return Ok(Self {
+                canonical_id: CanonicalId::parse("local:seed-demo")?,
+                title: "Seed Demo".to_owned(),
+                folder: "demo".to_owned(),
+                source_key: "seed-demo".to_owned(),
+                metadata: GameMetadata {
+                    description: Some("A game installed by the seed_demo example.".to_owned()),
+                    developers: vec!["Lapis".to_owned()],
+                    genres: vec!["Demo".to_owned()],
+                    ..Default::default()
+                },
+            });
+        };
+        let canonical_id_parsed = CanonicalId::parse(&id)?;
+        let folder: String = id
+            .chars()
+            .map(|c| {
+                if c.is_ascii_alphanumeric() || c == '-' {
+                    c
+                } else {
+                    '_'
+                }
+            })
+            .collect();
+        Ok(Self {
+            canonical_id: canonical_id_parsed,
+            title: title.unwrap_or_else(|| id.clone()),
+            source_key: folder.clone(),
+            folder,
+            metadata: GameMetadata::default(),
+        })
+    }
+}
+
+async fn install(engine: &LapisEngine, games: PathBuf, game: Game) -> Result<(), Box<dyn Error>> {
+    let title = game.title.clone();
     let mut events = engine.subscribe();
     let queued = engine
         .enqueue(TransferRequestDto {
-            canonical_id: CanonicalId::parse("local:seed-demo")?,
-            title: "Seed Demo".to_owned(),
-            source: GameSource::new(GameSourceKind::Local, "local", "seed-demo"),
+            canonical_id: game.canonical_id,
+            title: game.title,
+            source: GameSource::new(GameSourceKind::Local, "local", &game.source_key),
             driver_key: "local".to_owned(),
             kind: TransferKind::Depot,
-            destination,
+            destination: games.join(&game.folder),
             expected_tree_hash: None,
             driver_state: None,
-            metadata: GameMetadata {
-                description: Some("A game installed by the seed_demo example.".to_owned()),
-                developers: vec!["Lapis".to_owned()],
-                genres: vec!["Demo".to_owned()],
-                ..Default::default()
-            },
+            metadata: game.metadata,
         })
         .await?;
 
@@ -150,7 +196,7 @@ async fn install(engine: &LapisEngine, destination: PathBuf) -> Result<(), Box<d
     }
     match (job.state, job.error) {
         (TransferState::Completed, _) => {
-            println!("installed Seed Demo");
+            println!("installed {title}");
             Ok(())
         }
         (_, Some(error)) => Err(format!("{}: {}", error.code, error.message).into()),

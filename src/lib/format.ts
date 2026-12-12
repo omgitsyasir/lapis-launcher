@@ -17,3 +17,11 @@ export const formatClock = (date = new Date()): string => date.toLocaleTimeStrin
 
 /** A save id without its algorithm prefix, short enough to read. */
 export const shortId = (id: string): string => id.slice(id.lastIndexOf(':') + 1).slice(0, 8);
+
+/** The store's 1–9 review score in its own words. */
+const REVIEWS = [
+  'Overwhelmingly Negative', 'Very Negative', 'Negative', 'Mostly Negative', 'Mixed',
+  'Mostly Positive', 'Positive', 'Very Positive', 'Overwhelmingly Positive',
+];
+
+export const reviewLabel = (score: number): string | null => REVIEWS[score - 1] ?? null;

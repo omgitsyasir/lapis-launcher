@@ -11,7 +11,8 @@
     { key: 'fontHeading', title: 'Heading font' },
   ] as const;
 
-  const isAccent = (h: number) => settings.accentOverride?.h === h;
+  const isAccent = (h: number, c: number) =>
+    settings.accentOverride?.h === h && settings.accentOverride.c === c;
 </script>
 
 <SettingsRow title="Theme preset">
@@ -36,21 +37,21 @@
   {/snippet}
 </SettingsRow>
 
-<SettingsRow title="Primary accent" description="Artwork color takes over while a cover is tinting.">
+<SettingsRow title="Primary accent" description="Automatic follows the artwork, or the preset without any.">
   {#snippet control()}
     <Button
       size="sm"
       aria-pressed={settings.accentOverride === null}
       onclick={() => (theme.settings.accentOverride = null)}
     >
-      Preset default
+      Automatic
     </Button>
     {#each ACCENT_SWATCHES as swatch (swatch.name)}
       <Button
         size="sm"
         aria-label="{swatch.name} accent"
         title={swatch.name}
-        aria-pressed={isAccent(swatch.h)}
+        aria-pressed={isAccent(swatch.h, swatch.c)}
         onclick={() => (theme.settings.accentOverride = { h: swatch.h, c: swatch.c })}
       >
         <span class="chip swatch-chip" style="--swatch-h: {swatch.h}; --swatch-c: {swatch.c}"></span>

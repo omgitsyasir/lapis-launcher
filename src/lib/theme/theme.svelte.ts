@@ -39,7 +39,7 @@ class ThemeStore {
     const preset = presetById(s.preset);
     const art = s.adaptArtwork ? this.artworkSeed : null;
     const seed = art ?? preset.seed;
-    const accent = art ?? s.accentOverride ?? preset.accent;
+    const accent = s.accentOverride ?? art ?? preset.accent;
     this.#seedHue = nearestHue(this.#seedHue ?? seed.h, seed.h);
     this.#accentHue = nearestHue(this.#accentHue ?? accent.h, accent.h);
 

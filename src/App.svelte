@@ -19,7 +19,8 @@
   let artwork = $derived.by(() => {
     if (!theme.settings.adaptArtwork) return null;
     const selected = ui.view.kind === 'game' ? library.find(ui.view.id) : undefined;
-    return (selected ?? library.running)?.cover ?? null;
+    const game = selected ?? library.running;
+    return game?.cover ?? game?.header ?? null;
   });
 
   $effect(() => {

@@ -22,7 +22,7 @@
     <div class="tiles">
       {#each tiles as game (game.id)}
         <Card padded={false}>
-          <Cover title={game.title} cover={game.cover} />
+          <Cover title={game.title} cover={game.cover} header={game.header} />
         </Card>
       {:else}
         <Card padded={false}>

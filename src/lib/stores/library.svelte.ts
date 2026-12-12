@@ -114,9 +114,9 @@ class LibraryStore {
     }
   }
 
-  launch(id: string): Promise<void> {
+  launch(id: string, action?: string): Promise<void> {
     return this.act(id, 'launching', async () => {
-      const result = await api.launchGame({ gameId: id });
+      const result = await api.launchGame({ gameId: id, action });
       return result.notices.map(noticeText);
     });
   }

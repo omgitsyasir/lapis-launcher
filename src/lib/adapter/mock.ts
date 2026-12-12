@@ -1,11 +1,11 @@
-import { mockSaves, mockTransfers } from '../mock/activity';
 import { mockExtensions } from '../mock/extensions';
-import { mockGames } from '../mock/games';
+import { dumpUrl, loadLibrary, type MockMode } from '../mock/library';
 import { mockPlaytime } from '../mock/stats';
 import type {
   EngineError, EngineEvent, ExtensionsOverview, GameEntity, GameState,
   LapisApi, SaveLineageEntry, TransferJob, TransferState,
 } from '../types';
+import type { GameDetails } from '../media-types';
 
 const fail = (code: string, message: string): never => {
   throw { code, message } satisfies EngineError;
@@ -15,10 +15,15 @@ const now = () => new Date().toISOString();
 const newSaveId = () => Math.random().toString(16).slice(2, 10);
 
 /** The engine as a browser preview sees it: the same shapes and events, kept in memory. */
-export function createMockApi(empty: boolean): LapisApi {
-  const games: GameEntity[] = empty ? [] : mockGames();
-  let jobs: TransferJob[] = empty ? [] : mockTransfers();
-  const saves: SaveLineageEntry[] = empty ? [] : mockSaves();
+export function createMockApi(mode: MockMode): LapisApi {
+  const empty = mode === 'empty';
+  let games: GameEntity[] = [];
+  let jobs: TransferJob[] = [];
+  let saves: SaveLineageEntry[] = [];
+  let details = new Map<string, GameDetails>();
+  const ready = loadLibrary(mode).then((library) => {
+    ({ games, jobs, saves, details } = library);
+  });
   const overview: ExtensionsOverview = empty
     ? { extensions: [], errors: [], publishers: [] }
     : mockExtensions();
@@ -81,10 +86,12 @@ export function createMockApi(empty: boolean): LapisApi {
     emit({ type: 'gameExited', gameId, summary });
   }
 
-  return {
+  return afterLoad(ready, {
     status: async () => ({ connected: true, error: null, report: null }),
     listGames: async () => structuredClone(games),
     getGame: async (id) => structuredClone(games.find((item) => item.id === id) ?? null),
+    gameDetails: async (canonicalId) => structuredClone(details.get(canonicalId) ?? null),
+    assetUrl: dumpUrl,
     launchGame: async ({ gameId }) => {
       if (!game(gameId).capabilities.canPlay) fail('game.notInstalled', 'The game is not installed.');
       move(gameId, 'Running');
@@ -164,5 +171,15 @@ export function createMockApi(empty: boolean): LapisApi {
       handlers.add(handler);
       return () => void handlers.delete(handler);
     },
-  };
+  });
+}
+
+/** Every call waits for the library to load; `assetUrl` needs none of it. */
+function afterLoad(ready: Promise<void>, api: LapisApi): LapisApi {
+  const { assetUrl, ...calls } = api;
+  const waiting = Object.entries(calls).map(([name, call]) => {
+    const run = call as (...args: unknown[]) => Promise<unknown>;
+    return [name, (...args: unknown[]) => ready.then(() => run(...args))];
+  });
+  return { ...(Object.fromEntries(waiting) as typeof calls), assetUrl };
 }
