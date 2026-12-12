@@ -1,0 +1,56 @@
+/* Single source of truth for color, geometry and type. Lightness is fixed per
+   preset (presets.css); only hue and chroma follow the seed, so contrast holds. */
+@property --seed-h { syntax: '<number>'; inherits: true; initial-value: 264; }
+@property --seed-c { syntax: '<number>'; inherits: true; initial-value: 0.08; }
+@property --accent-h { syntax: '<number>'; inherits: true; initial-value: 267; }
+@property --accent-c { syntax: '<number>'; inherits: true; initial-value: 0.17; }
+
+:root {
+  --radius-base: 8px;
+  --ui-scale: 1;
+
+  --font-inter: 'Inter Variable', system-ui, sans-serif;
+  --font-oxanium: 'Oxanium Variable', system-ui, sans-serif;
+  --font-plex: 'IBM Plex Sans', system-ui, sans-serif;
+  --font-ui: var(--font-inter);
+  --font-heading: var(--font-plex);
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
+
+  /* Semantic statuses: fixed, never tinted by artwork. */
+  --status-installed: #22c55e;
+  --status-running: #4f7cff;
+  --status-warn: #f59e0b;
+  --status-error: #ef4444;
+
+  transition:
+    --seed-h 300ms ease,
+    --seed-c 300ms ease,
+    --accent-h 300ms ease,
+    --accent-c 300ms ease;
+}
+
+/* Re-derived on any element that sets data-theme, so previews can be nested. */
+:root,
+[data-theme] {
+  --chroma-surface: min(calc(var(--seed-c) * var(--k-surface)), var(--chroma-max));
+  --bg-canvas: oklch(var(--l-canvas) var(--chroma-surface) var(--seed-h));
+  --bg-rail: oklch(var(--l-rail) var(--chroma-surface) var(--seed-h));
+  --bg-surface: oklch(var(--l-surface) var(--chroma-surface) var(--seed-h));
+  --bg-elevated: oklch(var(--l-elevated) var(--chroma-surface) var(--seed-h));
+  --bg-hover: oklch(var(--l-hover) var(--chroma-surface) var(--seed-h));
+  --bg-active: oklch(var(--l-active) var(--chroma-surface) var(--seed-h));
+
+  --border-subtle: oklch(var(--l-border) var(--chroma-surface) var(--seed-h));
+  --border-strong: oklch(var(--l-border-strong) clamp(0.02, var(--seed-c), 0.11) var(--seed-h));
+
+  --text-primary: oklch(var(--l-text) 0.008 var(--seed-h));
+  --text-secondary: oklch(var(--l-text-2) 0.014 var(--seed-h));
+  --text-muted: oklch(var(--l-text-3) 0.018 var(--seed-h));
+
+  --accent: oklch(var(--l-accent) clamp(0.05, var(--accent-c), 0.16) var(--accent-h));
+  --accent-soft: color-mix(in oklab, var(--accent) 18%, transparent);
+  --accent-fg: oklch(var(--l-accent-fg) 0.02 var(--accent-h));
+
+  --scrim: color-mix(in oklab, var(--bg-canvas) 70%, transparent);
+  --shadow-color: color-mix(in oklab, var(--bg-canvas) 40%, transparent);
+}

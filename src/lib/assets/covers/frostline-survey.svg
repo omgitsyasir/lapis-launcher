@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="400" viewBox="0 0 300 400">
+<rect width="300" height="400" fill="hsl(202 85% 24%)"/>
+<circle cx="150" cy="185" r="115" fill="hsl(202 85% 38%)"/><circle cx="150" cy="185" r="78" fill="none" stroke="hsl(202 85% 54%)" stroke-width="22"/><circle cx="150" cy="185" r="30" fill="hsl(202 85% 54%)"/>
+<rect y="352" width="300" height="48" fill="hsl(202 85% 8%)"/>
+<text x="150" y="382" text-anchor="middle" font-family="sans-serif" font-size="20" font-weight="700" letter-spacing="2" fill="hsl(202 85% 96%)">FROSTLINE SURVEY</text>
+</svg>

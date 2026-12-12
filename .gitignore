@@ -1,0 +1,8 @@
+node_modules/
+dist/
+src-tauri/target/
+src-tauri/gen/
+/.lapis/plan.json
+/.lapis/audit.json
+/.lapis/change.json
+/.lapis/checks/

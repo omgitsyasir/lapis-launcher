@@ -1,0 +1,159 @@
+<script lang="ts">
+  import X from 'lucide-svelte/icons/x';
+  import { ui } from '../../stores/ui.svelte';
+  import Button from '../ui/Button.svelte';
+  import AppearancePanel from './AppearancePanel.svelte';
+  import MiniPreview from './MiniPreview.svelte';
+
+  const sections = [
+    { id: 'appearance', label: 'Appearance', keywords: 'theme preset accent color artwork radius scale font' },
+    { id: 'general', label: 'General', keywords: 'language startup' },
+    { id: 'library', label: 'Library', keywords: 'folders games scan' },
+    { id: 'downloads', label: 'Downloads', keywords: 'bandwidth transfers' },
+    { id: 'saves', label: 'Saves', keywords: 'cloud snapshots profiles' },
+    { id: 'about', label: 'About', keywords: 'version' },
+  ];
+
+  let dialog = $state<HTMLDialogElement>();
+  let searchInput = $state<HTMLInputElement>();
+  let query = $state('');
+  let current = $state('appearance');
+  let opener: HTMLElement | null = null;
+
+  let matches = $derived(
+    sections.filter((s) => `${s.label} ${s.keywords}`.toLowerCase().includes(query.trim().toLowerCase())),
+  );
+  let title = $derived(sections.find((s) => s.id === current)?.label ?? '');
+
+  $effect(() => {
+    if (!dialog) return;
+    if (ui.settingsOpen && !dialog.open) {
+      opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      dialog.showModal();
+    } else if (!ui.settingsOpen && dialog.open) {
+      dialog.close();
+    }
+  });
+
+  function onclose(): void {
+    ui.settingsOpen = false;
+    query = '';
+    opener?.focus();
+  }
+
+  function onkeydown(event: KeyboardEvent): void {
+    if (!ui.settingsOpen || event.key !== '/') return;
+    event.preventDefault();
+    searchInput?.focus();
+  }
+</script>
+
+<svelte:window {onkeydown} />
+
+<dialog bind:this={dialog} {onclose} aria-label="Settings">
+  {#if ui.settingsOpen}
+    <div class="layout">
+      <nav aria-label="Settings sections">
+        <input
+          bind:this={searchInput}
+          bind:value={query}
+          type="text"
+          placeholder="Search settings ( / )"
+          aria-label="Search settings"
+        />
+        {#each matches as section (section.id)}
+          <Button
+            variant="ghost"
+            aria-current={current === section.id ? 'page' : undefined}
+            onclick={() => (current = section.id)}
+          >
+            {section.label}
+          </Button>
+        {:else}
+          <p class="muted">No matching settings.</p>
+        {/each}
+      </nav>
+      <section aria-labelledby="settings-title">
+        <header>
+          <h2 id="settings-title">{title}</h2>
+          <Button variant="ghost" icon={X} aria-label="Close settings" onclick={() => dialog?.close()} />
+        </header>
+        {#if current === 'appearance'}
+          <AppearancePanel />
+        {:else}
+          <p class="muted">{title} settings are not available yet.</p>
+        {/if}
+      </section>
+      <aside aria-label="Live preview">
+        <MiniPreview />
+      </aside>
+    </div>
+  {/if}
+</dialog>
+
+<style>
+  dialog {
+    width: min(60rem, 100vw - 2rem);
+    max-width: none;
+    height: min(40rem, 100vh - 2rem);
+    max-height: none;
+    margin: auto;
+    background: var(--bg-elevated);
+    color: var(--text-primary);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-base);
+    box-shadow: 0 1.5rem 4rem var(--shadow-color);
+    overflow: hidden;
+  }
+
+  dialog::backdrop {
+    background: var(--scrim);
+  }
+
+  .layout {
+    display: grid;
+    grid-template-columns: minmax(0, 11rem) minmax(0, 1fr) minmax(0, 15rem);
+    grid-template-rows: minmax(0, 1fr);
+    height: 100%;
+  }
+
+  nav {
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+    overflow-y: auto;
+    padding: 0.75rem;
+    border-right: 1px solid var(--border-subtle);
+  }
+
+  nav input {
+    width: 100%;
+    margin-bottom: 0.5rem;
+  }
+
+  nav :global(.button) {
+    justify-content: flex-start;
+  }
+
+  nav :global(.button[aria-current='page']) {
+    background: var(--bg-active);
+    color: var(--text-primary);
+  }
+
+  section {
+    overflow-y: auto;
+    padding: 0.75rem 1rem 1rem;
+  }
+
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  aside {
+    overflow-y: auto;
+    padding: 0.75rem;
+    border-left: 1px solid var(--border-subtle);
+  }
+</style>
