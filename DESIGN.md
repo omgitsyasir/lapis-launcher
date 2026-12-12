@@ -1,0 +1,52 @@
+# Lapis Launcher — Design System (`DESIGN.md`)
+
+## Philosophy
+Combine **GOG Galaxy's library structure** (clear left-rail grouping, crisp box-art grid, atmospheric game detail headers) with **Limusic's adaptive, token-driven styling** (dynamic artwork tinting, 1px hairline borders, readable line icons, granular appearance controls with a live mini-preview).
+
+## 1. Token Architecture (Zero Hardcoded Colors)
+Components NEVER use raw hex/rgb values. Every color, radius, and font flows from `src/lib/styles/tokens.css`:
+- **Dynamic Seed:** `--seed-h` (hue), `--seed-c` (chroma). Surfaces and borders derive automatically using `oklch()` / `color-mix()` so switching themes or game artwork transitions smoothly (`300ms ease`) without breaking text contrast.
+- **Surfaces:** `--bg-canvas` (deepest), `--bg-rail` (sidebar), `--bg-surface` (cards/panels), `--bg-elevated` (modals/popovers), `--bg-hover`, `--bg-active`.
+- **Borders:** `--border-subtle` (1px crisp hairline), `--border-strong` (focused/selected).
+- **Accent:** `--accent` (primary buttons, active indicators, progress bars), `--accent-soft` (tinted pill/badge fills), `--accent-fg` (high-contrast text on `--accent`).
+- **Semantic Statuses (fixed, never overridden by artwork tint):**
+  - `--status-installed`: Emerald (`#22C55E`)
+  - `--status-running`: Lapis Cobalt (`#4F7CFF`)
+  - `--status-warn`: Amber (`#F59E0B`) — paused, queued, save conflict notice
+  - `--status-error`: Rose (`#EF4444`) — broken, failed, protected overlay block
+- **Geometry & Scale:** `--radius-base` (user slider `0px–16px`, default `8px`; cards use `var(--radius-base)`, pills use `999px`, inputs use `calc(var(--radius-base) * 0.75)`), `--ui-scale` (`80%–130%`, default `100%`).
+
+## 2. Theme Presets & Adaptive Color
+- **Presets:** `Lapis Default` (deep slate + cobalt), `AMOLED` (pure `#000000` canvas, `#0B0B0D` cards), `Catppuccin`, `Tokyo Night`, `Breeze`.
+- **Adapt Colors to Artwork (toggle):** Extracts a dominant vibrant seed from the currently selected (or running) game's cover art and updates `--seed-h` / `--seed-c` across canvas, rail, borders, and accent. Turning it off reverts cleanly to the chosen preset + primary accent override.
+- **Wallpaper Palette (future Linux hook):** Reserved slot in the theme store for Matugen / pywal / wallust palettes.
+
+## 3. Typography & Icons
+- **Fonts:** Bundled locally (offline-first, zero external CDN calls).
+  - `--font-ui`: Interface body font (default: `Inter` or `Oxanium`, swappable in Appearance settings).
+  - `--font-heading`: Page/section titles (default: `IBM Plex Sans`, swappable).
+  - `--font-mono`: `JetBrains Mono` strictly for download speeds, playtime, hashes, paths, and version tags (`font-variant-numeric: tabular-nums` required on all ticking numbers).
+- **Icons:** `lucide-svelte` only, consistent `1.5px` stroke width, `16px` in rails/buttons, `18px` in section headers.
+
+## 4. Layout Shell
+- **Slim Left Rail (`220px`):**
+  - App title + quick toggles (Fullscreen/Controller mode, Theme quick-toggle).
+  - **Library:** `Recent`, `All Games` (count badge), `Installed` (count badge), `Transfers` (active count badge).
+  - **Tools:** `Saves & Profiles`, `Stats` (playtime heatmap), `Extensions`.
+  - **Footer:** `Settings` button (opens modal, `/` focuses settings search).
+- **Main Canvas:** Top bar (back/forward, global search, filter/sort) + active view (Library box-art grid, Game Detail hero with optional blurred cover tint, or Stats view).
+- **Right Contextual Drawer (collapsible, tabbed):** `Transfers` | `Saves` | `Logs` — lets the user monitor activity without leaving the library.
+- **Settings Modal:** 2-column layout (searchable left nav + scrollable controls) with a **live mini-launcher preview** pinned on the right for the `Appearance` tab (presets, primary accent swatches, adaptive artwork toggle, roundness slider, interface scale, font selectors, reset button).
+
+## 5. Dual-Mode Input (Desktop + Controller/Handheld)
+- Every interactive control has a distinct `:focus-visible` ring (`2px solid var(--accent)` + soft outer glow) separate from mouse `:hover`.
+- All clickable items use semantic `<button>` / `<a>` elements with clean keyboard tab/arrow navigation so gamepad/spatial navigation layers cleanly on top.
+
+## 6. Six Core Primitives (`src/lib/components/ui/`)
+All screens compose these shared primitives rather than ad-hoc markup:
+`Card`, `Button`, `Pill`, `Toggle`, `SidebarItem`, `SettingsRow`.
+
+## 7. Browser-First Preview Adapter (`src/lib/api.ts`)
+- Detects Tauri runtime (`'__TAURI_INTERNALS__' in window`).
+- Inside Tauri: calls Rust `invoke()` commands.
+- In a standard browser (`pnpm dev` / Claude Code Browser side panel): returns rich mock data (8+ sample games with local generated cover art so adaptive color extraction works live in the browser, mock active transfer, mock save snapshots, mock playtime heatmap data).
