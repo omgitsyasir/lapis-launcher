@@ -57,19 +57,7 @@
           <p class="muted">{problem}</p>
         {/each}
         {#if extension.isExecutable}
-          {#if !blocked}
-            <Button
-              size="sm"
-              disabled={extensions.busy}
-              onclick={() => void extensions.revoke(extension.id, extension.version)}
-            >
-              Revoke approval
-            </Button>
-          {:else if confirming !== extension.id}
-            <Button size="sm" disabled={extensions.busy} onclick={() => (confirming = extension.id)}>
-              Approve
-            </Button>
-          {:else}
+          {#if confirming === extension.id && blocked}
             <p>This program will run with your own user rights. It is not sandboxed.</p>
             <div class="buttons">
               <Button
@@ -84,6 +72,23 @@
                 Confirm approval
               </Button>
               <Button size="sm" onclick={() => (confirming = null)}>Cancel</Button>
+            </div>
+          {:else}
+            <div class="buttons">
+              {#if blocked}
+                <Button size="sm" disabled={extensions.busy} onclick={() => (confirming = extension.id)}>
+                  Approve
+                </Button>
+              {/if}
+              {#if extensions.mayBeApproved(extension)}
+                <Button
+                  size="sm"
+                  disabled={extensions.busy}
+                  onclick={() => void extensions.revoke(extension.id, extension.version)}
+                >
+                  Revoke approval
+                </Button>
+              {/if}
             </div>
           {/if}
         {/if}

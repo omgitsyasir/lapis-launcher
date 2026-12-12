@@ -2,14 +2,20 @@
   import { formatBytes } from '../../format';
   import { TRANSFER_STATUS, transferActions } from '../../status';
   import { transfers } from '../../stores/transfers.svelte';
+  import type { TransferJob } from '../../types';
+  import ReadError from '../shell/ReadError.svelte';
   import Button from '../ui/Button.svelte';
   import Card from '../ui/Card.svelte';
   import Pill from '../ui/Pill.svelte';
 
-  /** The job whose discard is waiting for a second click. */
+  /** The job, as it was, whose discard is waiting for a second click. */
   let confirming = $state<string | null>(null);
+
+  // Any change to the job, such as a resume elsewhere, drops the pending confirm.
+  const asShown = (job: TransferJob) => `${job.id}:${job.state}:${job.updatedAt}`;
 </script>
 
+<ReadError what="transfers" error={transfers.error} />
 <ul>
   {#each transfers.jobs as job (job.id)}
     {@const status = TRANSFER_STATUS[job.state]}
@@ -40,7 +46,7 @@
           <p class="muted">{job.error.action}</p>
         {/if}
       {/if}
-      {#if confirming === job.id}
+      {#if confirming === asShown(job)}
         <p>
           {job.state === 'Completed'
             ? 'Remove this finished transfer from the list? The installed files are kept.'
@@ -72,7 +78,7 @@
             <Button size="sm" disabled={busy} onclick={() => void transfers.cancel(job)}>Cancel</Button>
           {/if}
           {#if actions.discard}
-            <Button size="sm" variant="ghost" disabled={busy} onclick={() => (confirming = job.id)}>
+            <Button size="sm" variant="ghost" disabled={busy} onclick={() => (confirming = asShown(job))}>
               Discard
             </Button>
           {/if}
@@ -80,7 +86,9 @@
       {/if}
     </Card>
   {:else}
-    <li class="muted">No transfers.</li>
+    {#if !transfers.error}
+      <li class="muted">No transfers.</li>
+    {/if}
   {/each}
 </ul>
 

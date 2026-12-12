@@ -4,8 +4,10 @@
   import { entryKey, saves } from '../../stores/saves.svelte';
   import Card from '../ui/Card.svelte';
   import Pill from '../ui/Pill.svelte';
+  import ReadError from '../shell/ReadError.svelte';
 </script>
 
+<ReadError what="saves" error={saves.error} />
 <ul>
   {#each saves.entries as save, index (entryKey(save, index))}
     <Card as="li">
@@ -19,7 +21,9 @@
       {/if}
     </Card>
   {:else}
-    <li class="muted">No snapshots yet.</li>
+    {#if !saves.error}
+      <li class="muted">No snapshots yet.</li>
+    {/if}
   {/each}
 </ul>
 

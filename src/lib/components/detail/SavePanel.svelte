@@ -7,6 +7,7 @@
   import Button from '../ui/Button.svelte';
   import Card from '../ui/Card.svelte';
   import Pill from '../ui/Pill.svelte';
+  import ReadError from '../shell/ReadError.svelte';
 
   let { game }: { game: GameView } = $props();
 
@@ -28,6 +29,7 @@
       Back up now
     </Button>
   </div>
+  <ReadError what="saves" error={entries.length ? null : saves.error} />
   <ul>
     {#each entries as entry, index (entryKey(entry, index))}
       {@const key = entryKey(entry, index)}
@@ -57,7 +59,9 @@
         {/if}
       </li>
     {:else}
-      <li class="muted">No snapshots yet.</li>
+      {#if !saves.error}
+        <li class="muted">No snapshots yet.</li>
+      {/if}
     {/each}
   </ul>
 </Card>

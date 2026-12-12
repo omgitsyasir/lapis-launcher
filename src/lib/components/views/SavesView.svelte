@@ -6,9 +6,11 @@
   import Button from '../ui/Button.svelte';
   import Card from '../ui/Card.svelte';
   import Pill from '../ui/Pill.svelte';
+  import ReadError from '../shell/ReadError.svelte';
 </script>
 
 <h1>Saves & Profiles</h1>
+<ReadError what="saves" error={saves.error} />
 <ul>
   {#each saves.entries as save, index (entryKey(save, index))}
     <Card as="li">
@@ -27,7 +29,9 @@
       </div>
     </Card>
   {:else}
-    <li class="muted">No snapshots yet.</li>
+    {#if !saves.error}
+      <li class="muted">No snapshots yet.</li>
+    {/if}
   {/each}
 </ul>
 

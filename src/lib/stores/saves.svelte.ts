@@ -1,7 +1,7 @@
 import { SvelteSet } from 'svelte/reactivity';
 import { api, toEngineError } from '../api';
 import { shortId } from '../format';
-import type { SaveLineageEntry } from '../types';
+import type { EngineError, SaveLineageEntry } from '../types';
 import { activity } from './activity.svelte';
 import { library } from './library.svelte';
 
@@ -21,9 +21,16 @@ class SavesStore {
   conflictGames = new SvelteSet<string>();
   conflictSaves = new SvelteSet<string>();
   #turns = new Map<string, number>();
+  /** Why the histories could not be read, so they are not mistaken for empty ones. */
+  error = $state<EngineError | null>(null);
 
   async readAll(): Promise<void> {
-    this.entries = (await api.listSaves(PER_GAME)).sort(newestFirst);
+    const read = await api.listSaves(PER_GAME).catch((error: unknown) => {
+      this.error = toEngineError(error);
+      throw error;
+    });
+    this.error = null;
+    this.entries = read.sort(newestFirst);
   }
 
   of(gameId: string): SaveLineageEntry[] {

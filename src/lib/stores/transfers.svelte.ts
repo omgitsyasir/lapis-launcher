@@ -1,7 +1,7 @@
 import { SvelteSet } from 'svelte/reactivity';
 import { api, toEngineError } from '../api';
 import { TRANSFER_STATUS, transferActions } from '../status';
-import type { TransferJob } from '../types';
+import type { EngineError, TransferJob } from '../types';
 import { activity } from './activity.svelte';
 
 const LIMIT = 100;
@@ -14,11 +14,17 @@ class TransfersStore {
   /** Jobs with a request in flight. */
   busy = new SvelteSet<string>();
   #removed = new Set<string>();
+  /** Why the list could not be read, so it is not mistaken for an empty one. */
+  error = $state<EngineError | null>(null);
 
   active = $derived(this.jobs.filter((job) => job.state === 'Running').length);
 
   async readAll(): Promise<void> {
-    const read = await api.listTransfers(LIMIT);
+    const read = await api.listTransfers(LIMIT).catch((error: unknown) => {
+      this.error = toEngineError(error);
+      throw error;
+    });
+    this.error = null;
     this.jobs = read
       .filter((job) => !this.#removed.has(job.id))
       .map((job) => {
