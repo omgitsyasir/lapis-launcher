@@ -5,6 +5,7 @@
   import { ui } from '../../stores/ui.svelte';
   import Button from '../ui/Button.svelte';
   import AppearancePanel from './AppearancePanel.svelte';
+  import AboutPanel from './AboutPanel.svelte';
   import GeneralPanel from './GeneralPanel.svelte';
   import IdentityPanel from './IdentityPanel.svelte';
   import MiniPreview from './MiniPreview.svelte';
@@ -22,7 +23,7 @@
     { id: 'extensions', label: 'Extensions', keywords: 'providers metadata steam api key' },
     { id: 'downloads', label: 'Downloads', keywords: 'bandwidth transfers' },
     { id: 'saves', label: 'Saves', keywords: 'cloud snapshots profiles' },
-    { id: 'about', label: 'About', keywords: 'version' },
+    { id: 'about', label: 'About', keywords: 'version update updates release' },
   ];
 
   let dialog = $state<HTMLDialogElement>();
@@ -117,6 +118,8 @@
           <PlayPanel />
         {:else if current === 'p2p'}
           <P2pPanel />
+        {:else if current === 'about'}
+          <AboutPanel />
         {:else}
           <p class="muted">{title} settings are not available yet.</p>
         {/if}

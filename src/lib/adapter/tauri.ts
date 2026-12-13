@@ -87,6 +87,9 @@ export const tauriApi: LapisApi = {
   resumeGame: (gameId) => invoke('resume_game', { gameId }),
   uninstallPlan: (gameId, choice) => invoke('uninstall_plan', { gameId, choice }),
   uninstallGame: (gameId, choice) => invoke('uninstall_game', { gameId, choice }),
+  appInfo: () => invoke('app_info'),
+  checkUpdate: () => invoke('check_update'),
+  installUpdate: (version) => invoke('install_update', { version }),
   playtimeDays: async () => null,
   subscribe: (handler) => listen<EngineEvent>('engine-event', (event) => handler(event.payload)),
 };

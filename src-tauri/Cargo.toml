@@ -23,6 +23,7 @@ lapis-p2p = { git = "https://github.com/omgitsyasir/lapis-extensions-official", 
 zip = { version = "4.6", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 uuid = { version = "1", features = ["serde", "v4"] }
 tauri-plugin-dialog = "2"
+tauri-plugin-updater = "2"
 
 [target.'cfg(windows)'.dependencies]
 win32job = "2"

@@ -4,6 +4,7 @@ import type { GameDetails } from './media-types';
 import type { LaunchAction, LibraryEditApi, SavePathRule } from './edit-types';
 import type { ExtensionInstallApi } from './extension-types';
 import type { P2pApi } from './p2p-types';
+import type { UpdateApi } from './update-types';
 import type { GameOverlay, InstallOrigin, PlayApi, Protection } from './play-types';
 
 export type GameState =
@@ -265,7 +266,7 @@ export interface PlaytimeDay {
   minutes: number;
 }
 
-export interface LapisApi extends LibraryEditApi, ExtensionInstallApi, PlayApi, P2pApi {
+export interface LapisApi extends LibraryEditApi, ExtensionInstallApi, PlayApi, P2pApi, UpdateApi {
   status(): Promise<EngineStatus>;
   listGames(): Promise<GameEntity[]>;
   getGame(id: string): Promise<GameEntity | null>;

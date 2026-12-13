@@ -15,6 +15,7 @@ pub mod providers;
 pub mod saves;
 pub mod transfers;
 pub mod uninstall;
+pub mod updates;
 
 use lapis_engine::{EngineError, StartupReport};
 use serde::Serialize;

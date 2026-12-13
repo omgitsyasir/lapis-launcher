@@ -40,3 +40,7 @@ prompt-worker:
 # copy the auditor handoff prompt
 prompt-audit:
     {{run}} prompt-audit
+
+# installers without updater signing (NSIS on Windows)
+bundle:
+    {{run}} bundle

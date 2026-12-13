@@ -4,7 +4,7 @@
 param(
     [Parameter(Position = 0)]
     [ValidateSet('verify', 'dev-web', 'dev', 'ship', 'ship-push', 'ship-dry',
-        'reset-flow', 'prompt-worker', 'prompt-audit')]
+        'reset-flow', 'prompt-worker', 'prompt-audit', 'bundle')]
     [string]$Target = 'verify'
 )
 
@@ -24,6 +24,33 @@ function Invoke-Verify {
     Invoke-Step cargo @('test', '--manifest-path', 'src-tauri/Cargo.toml', '--all-targets')
 }
 
+function Invoke-Bundle {
+    if (-not (Test-Path -LiteralPath (Join-Path $Root 'node_modules'))) {
+        Invoke-Step pnpm @('install', '--frozen-lockfile')
+    }
+    # The base config has createUpdaterArtifacts false, so no signing key is needed here.
+    if ($IsWindows) {
+        Invoke-Step pnpm @('tauri', 'build', '--bundles', 'nsis')
+    }
+    else {
+        Invoke-Step pnpm @('tauri', 'build', '--bundles', 'appimage,deb')
+    }
+    $found = @()
+    foreach ($kind in 'nsis', 'appimage', 'deb') {
+        $dir = Join-Path $Root "src-tauri/target/release/bundle/$kind"
+        if (Test-Path -LiteralPath $dir) {
+            $found += Get-ChildItem -LiteralPath $dir -File |
+                Where-Object { $_.Extension -in '.exe', '.AppImage', '.deb' }
+        }
+    }
+    if ($found.Count -eq 0) {
+        throw 'The build finished but no installer was found under src-tauri/target/release/bundle.'
+    }
+    foreach ($file in $found) {
+        Write-Host ("installer: {0} ({1:N1} MB)" -f $file.FullName, ($file.Length / 1MB))
+    }
+}
+
 Push-Location $Root
 try {
     switch ($Target) {
@@ -36,6 +63,7 @@ try {
         'reset-flow' { & "$PSScriptRoot/reset-flow.ps1" }
         'prompt-worker' { & "$PSScriptRoot/handoff.ps1" -Role worker }
         'prompt-audit' { & "$PSScriptRoot/handoff.ps1" -Role audit }
+        'bundle' { Invoke-Bundle }
     }
 }
 catch {

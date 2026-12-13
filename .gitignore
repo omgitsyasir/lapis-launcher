@@ -8,3 +8,8 @@ src-tauri/gen/
 /.lapis/checks/
 
 mock_dumps/
+
+*.key
+*.key.pub
+*.tauri-key*
+.tauri/

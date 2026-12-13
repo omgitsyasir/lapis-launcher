@@ -15,15 +15,17 @@ mod pack_manifest;
 pub mod play_info;
 mod provider_config;
 pub mod uninstall_options;
+pub mod update_config;
 
 use commands::{
     details, editing, emulator, extensions, installs, library, metadata, p2p as p2p_commands,
-    p2p_offers, play, providers, saves, transfers, uninstall,
+    p2p_offers, play, providers, saves, transfers, uninstall, updates,
 };
 
 pub fn run() {
     let built = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
             p2p::manage(app.handle());
             engine::start(app.handle());
@@ -96,6 +98,9 @@ pub fn run() {
             p2p_offers::p2p_decline,
             p2p_offers::p2p_install_game,
             p2p_offers::p2p_install_extension,
+            updates::app_info,
+            updates::check_update,
+            updates::install_update,
         ])
         .build(tauri::generate_context!());
     match built {
