@@ -1,5 +1,6 @@
 <script lang="ts">
   import Download from 'lucide-svelte/icons/download';
+  import Pencil from 'lucide-svelte/icons/pencil';
   import Play from 'lucide-svelte/icons/play';
   import Square from 'lucide-svelte/icons/square';
   import { isPreviewData } from '../../api';
@@ -8,6 +9,7 @@
   import type { GameDetails } from '../../media-types';
   import { friendly } from '../../play-errors';
   import { GAME_STATUS } from '../../status';
+  import { gameEdit } from '../../stores/game-edit.svelte';
   import { library, type Pending } from '../../stores/library.svelte';
   import { saves } from '../../stores/saves.svelte';
   import { transfers } from '../../stores/transfers.svelte';
@@ -95,6 +97,7 @@
       {/each}
     </select>
   {/if}
+  <Button icon={Pencil} onclick={() => gameEdit.open(game.id)}>Edit</Button>
   <RunControls {game} />
   <SendToFriend {game} />
   <Pill tone={status.tone}>{status.label}</Pill>

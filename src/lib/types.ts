@@ -1,10 +1,12 @@
 // The engine's wire types (lapis-engine v0.1.0-beta.3), field for field.
 
+import type { ArtworkImage } from './artwork-types';
 import type { GameDetails } from './media-types';
 import type { LaunchAction, LibraryEditApi, SavePathRule } from './edit-types';
 import type { ExtensionInstallApi } from './extension-types';
 import type { P2pApi } from './p2p-types'; import type { SearchApi } from './search-types';
 import type { UpdateApi } from './update-types';
+import type { EffectiveDetails, UserDetails, UserDetailsApi } from './user-types';
 import type { GameOverlay, InstallOrigin, PlayApi, Protection } from './play-types';
 
 export type GameState =
@@ -20,17 +22,7 @@ export type ExtensionKind =
   | 'Overlay' | 'Discover' | 'ManifestSource' | 'Acquisition' | 'SaveSync' | 'Preset'
   | 'MetadataProvider' | 'Companion';
 
-export interface ArtworkImage {
-  kind: 'Poster' | 'Hero' | 'Logo' | 'Header' | 'Icon' | 'Screenshot' | 'Video' | 'Other';
-  localPath: string | null;
-  remoteUrl: string | null;
-  sortOrder: number;
-  title?: string | null;
-  thumbPath?: string | null;
-  thumbUrl?: string | null;
-  streamUrl?: string | null;
-  streamKind?: 'Hls' | 'Dash' | null;
-}
+export type { ArtworkImage } from './artwork-types';
 
 export interface GameVersion {
   buildId: string | null;
@@ -74,6 +66,10 @@ export interface GameEntity {
     genres: string[];
     protection?: Protection;
     multiplayerModes?: { mode: string }[];
+    sortTitle?: string | null;
+    releasedOn?: string | null;
+    publishers?: string[];
+    tags?: string[];
   };
   overlay: GameOverlay;
   artwork: {
@@ -86,6 +82,9 @@ export interface GameEntity {
   actions?: LaunchAction[];
   savePaths?: SavePathRule[];
   playtime: { devices: Record<string, DevicePlaytime> };
+  /** The player's overrides and what is shown; beta.3 engines send neither. */
+  user?: UserDetails;
+  effective?: EffectiveDetails;
   capabilities: { canPlay: boolean; canUninstall: boolean; canConfigureOverlay: boolean; canShareP2P?: boolean };
 }
 
@@ -267,7 +266,7 @@ export interface PlaytimeDay {
 }
 
 export interface LapisApi
-  extends LibraryEditApi, ExtensionInstallApi, PlayApi, P2pApi, UpdateApi, SearchApi {
+  extends LibraryEditApi, ExtensionInstallApi, PlayApi, P2pApi, UpdateApi, SearchApi, UserDetailsApi {
   status(): Promise<EngineStatus>;
   listGames(): Promise<GameEntity[]>;
   getGame(id: string): Promise<GameEntity | null>;

@@ -5,6 +5,7 @@ import { mapAssets, type GameDetails } from '../media-types';
 import { open } from '@tauri-apps/plugin-dialog';
 import { tauriP2p } from './tauri-p2p';
 import type { ArtworkImage, EngineEvent, GameEntity, LapisApi } from '../types';
+import type { EffectiveDetails } from '../user-types';
 
 const assetUrl = (path: string): string => convertFileSrc(path);
 
@@ -12,8 +13,19 @@ const assetUrl = (path: string): string => convertFileSrc(path);
 function withUrls(game: GameEntity): GameEntity {
   const image = (item: ArtworkImage): ArtworkImage =>
     item.localPath ? { ...item, remoteUrl: assetUrl(item.localPath) } : item;
-  return { ...game, artwork: { ...game.artwork, images: game.artwork.images.map(image) } };
+  const effective = game.effective && {
+    ...game.effective,
+    icon: game.effective.icon && image(game.effective.icon),
+    cover: game.effective.cover && image(game.effective.cover),
+    background: game.effective.background && image(game.effective.background),
+  } satisfies EffectiveDetails;
+  const urls = { ...game, artwork: { ...game.artwork, images: game.artwork.images.map(image) } };
+  return effective ? { ...urls, effective } : urls;
 }
+
+// The beta.4 engine calls arrive with C4; until then they reject without calling Rust.
+const updateRequired = (): Promise<never> =>
+  Promise.reject({ code: 'engine.updateRequired', message: 'This needs the next engine update.' });
 
 // Search needs the next engine update (C5b); until then it rejects without calling Rust.
 const unavailable = (): Promise<never> =>
@@ -98,6 +110,17 @@ export const tauriApi: LapisApi = {
   discoverTags: unavailable,
   listByTag: unavailable,
   addCatalogGame: unavailable,
+  setUserDetails: updateRequired,
+  setTitle: updateRequired,
+  openMediaFolder: updateRequired,
+  pickImageFile: async () => {
+    const picked = await open({
+      multiple: false,
+      directory: false,
+      filters: [{ name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif', 'ico'] }],
+    });
+    return typeof picked === 'string' ? picked : null;
+  },
   playtimeDays: async () => null,
   subscribe: (handler) => listen<EngineEvent>('engine-event', (event) => handler(event.payload)),
 };

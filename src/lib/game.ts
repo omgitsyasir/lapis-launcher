@@ -1,4 +1,5 @@
 import type { InstallOrigin } from './play-types';
+import { effectiveOf } from './effective';
 import type { GameEntity, GameState } from './types';
 
 /** What the screens show of a game. */
@@ -6,6 +7,10 @@ export interface GameView {
   id: string;
   canonicalId: string;
   title: string;
+  /** What the library sorts by. */
+  sortTitle: string;
+  favorite: boolean;
+  hidden: boolean;
   developer: string;
   genre: string;
   /** The long text and the short one; either can be empty. */
@@ -13,6 +18,8 @@ export interface GameView {
   summary: string;
   cover: string | null;
   header: string | null;
+  /** A background the player chose, if one the window can load. */
+  background: string | null;
   state: GameState;
   stateDetail: string | null;
   playtimeMinutes: number;
@@ -48,26 +55,27 @@ function actionNames(actions: NonNullable<GameEntity['actions']>): string[] {
 }
 
 export function toGameView(game: GameEntity): GameView {
-  const devices = Object.values(game.playtime.devices);
-  const seconds = devices.reduce((sum, device) => sum + device.seconds, 0);
-  const lastPlayed = devices
-    .map((device) => device.lastPlayed)
-    .filter((at): at is string => at !== null)
-    .sort((a, b) => Date.parse(b) - Date.parse(a))[0];
+  const eff = game.effective ?? effectiveOf(game);
+  const chosen = game.user?.background ?? null;
+  const background = chosen ? (eff.background?.remoteUrl ?? null) : null;
   return {
     id: game.id,
     canonicalId: game.canonicalId,
-    title: game.title,
-    developer: game.metadata.developers.join(', '),
-    genre: game.metadata.genres.join(', '),
-    description: game.metadata.description ?? '',
+    title: eff.title,
+    sortTitle: eff.sortTitle,
+    favorite: eff.favorite,
+    hidden: eff.hidden,
+    developer: eff.developers.join(', '),
+    genre: eff.genres.join(', '),
+    description: eff.description ?? '',
     summary: game.metadata.shortDescription ?? '',
-    cover: imageOf(game, 'Poster'),
+    cover: loadable(eff.cover?.remoteUrl ?? null) ? eff.cover!.remoteUrl : imageOf(game, 'Poster'),
     header: imageOf(game, 'Header'),
+    background: loadable(background) ? background : null,
     state: game.state,
     stateDetail: game.stateDetail,
-    playtimeMinutes: Math.floor(seconds / 60),
-    lastPlayed: lastPlayed ?? null,
+    playtimeMinutes: Math.floor(eff.playtimeSeconds / 60),
+    lastPlayed: eff.lastPlayed,
     sizeBytes: game.installSizeBytes,
     canPlay: game.capabilities.canPlay,
     actions: actionNames(game.actions ?? []),

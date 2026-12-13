@@ -17,7 +17,7 @@
   const usable = (url: string | null | undefined) => (url && !broken.includes(url) ? url : null);
   const fail = (url: string) => (broken = [...broken, url]);
 
-  let hero = $derived(usable(details?.art.hero));
+  let hero = $derived(usable(game.background) ?? usable(details?.art.hero));
   let logo = $derived(usable(details?.art.logo));
   let position = $derived(details?.art.logoPosition ?? null);
   let pin = $derived(PINS[position?.pinned ?? 'BottomLeft']);

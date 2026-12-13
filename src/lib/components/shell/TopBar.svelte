@@ -1,5 +1,7 @@
 <script lang="ts">
   import ChevronLeft from 'lucide-svelte/icons/chevron-left';
+  import Eye from 'lucide-svelte/icons/eye';
+  import EyeOff from 'lucide-svelte/icons/eye-off';
   import ChevronRight from 'lucide-svelte/icons/chevron-right';
   import PanelRight from 'lucide-svelte/icons/panel-right';
   import { library } from '../../stores/library.svelte';
@@ -35,6 +37,7 @@
     <option value="installed">Installed</option>
     <option value="not_installed">Not installed</option>
     <option value="attention">Needs attention</option>
+    <option value="favorites">Favorites</option>
   </select>
   <select aria-label="Sort games" bind:value={ui.sort} onchange={revealLibrary}>
     <option value="default">Default order</option>
@@ -42,6 +45,13 @@
     <option value="playtime">Most played</option>
     <option value="recent">Last played</option>
   </select>
+  <Button
+    variant="ghost"
+    icon={ui.showHidden ? Eye : EyeOff}
+    aria-label="Show hidden games"
+    aria-pressed={ui.showHidden}
+    onclick={() => (ui.showHidden = !ui.showHidden)}
+  />
   {#if library.isPreviewData}
     <Pill tone="accent">Preview data</Pill>
   {/if}

@@ -8,9 +8,11 @@
   import Card from '../ui/Card.svelte';
   import ActionRow from './ActionRow.svelte';
 
-  let { game }: { game: GameView } = $props();
+  type Props = { game: GameView; value?: LaunchAction[]; embedded?: boolean };
 
-  let actions = $state<LaunchAction[]>([]);
+  // Embedded, the list is the dialog's draft and the dialog saves it.
+  let { game, value = $bindable([]), embedded = false }: Props = $props();
+
   let error = $state<EngineError | null>(null);
   let saved = $state(false);
   let busy = $state(false);
@@ -18,27 +20,28 @@
 
   // Read again whenever the game changes underneath (a refresh, a save elsewhere).
   $effect(() => {
+    if (embedded) return;
     void game.actions.join('\n');
     void api.getGame(game.id).then((found) => {
-      actions = structuredClone(found?.actions ?? []);
+      value = structuredClone(found?.actions ?? []);
     });
   });
 
   function add(): void {
     saved = false;
-    actions.push({
-      name: '', executable: '', arguments: [], workingDir: null, isPrimary: actions.length === 0,
+    value.push({
+      name: '', executable: '', arguments: [], workingDir: null, isPrimary: value.length === 0,
       os: [], arch: null, kind: 'game',
     });
   }
 
   function makePrimary(index: number): void {
-    actions.forEach((action, at) => (action.isPrimary = at === index));
+    value.forEach((action, at) => (action.isPrimary = at === index));
   }
 
   function remove(index: number): void {
-    const [gone] = actions.splice(index, 1);
-    if (gone?.isPrimary && actions[0]) actions[0].isPrimary = true;
+    const [gone] = value.splice(index, 1);
+    if (gone?.isPrimary && value[0]) value[0].isPrimary = true;
   }
 
   async function save(): Promise<void> {
@@ -46,7 +49,7 @@
     error = null;
     saved = false;
     try {
-      await api.setGameActions(game.id, $state.snapshot(actions));
+      await api.setGameActions(game.id, $state.snapshot(value));
       saved = true;
     } catch (caught) {
       error = toEngineError(caught);
@@ -61,9 +64,9 @@
     <Button size="sm" icon={Plus} disabled={blocked} onclick={add}>Add action</Button>
   </div>
   <ul>
-    {#each actions as _, index (index)}
+    {#each value as _, index (index)}
       <ActionRow
-        bind:action={actions[index]}
+        bind:action={value[index]}
         {index}
         onremove={() => remove(index)}
         onprimary={() => makePrimary(index)}
@@ -75,10 +78,12 @@
   {#if error}
     <p class="error" role="alert">{error.message} ({error.code})</p>
   {/if}
-  <div class="foot">
-    {#if saved}<span class="muted" role="status">Saved.</span>{/if}
-    <Button variant="primary" size="sm" disabled={blocked} onclick={save}>Save actions</Button>
-  </div>
+  {#if !embedded}
+    <div class="foot">
+      {#if saved}<span class="muted" role="status">Saved.</span>{/if}
+      <Button variant="primary" size="sm" disabled={blocked} onclick={save}>Save actions</Button>
+    </div>
+  {/if}
 </Card>
 
 <style>

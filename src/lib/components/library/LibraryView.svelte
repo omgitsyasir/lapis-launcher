@@ -20,6 +20,7 @@
     installed: isInstalled,
     not_installed: (game) => game.state === 'Catalog' || game.state === 'Available',
     attention: (game) => ['Queued', 'Transferring', 'Staged', 'Broken'].includes(game.state),
+    favorites: (game) => game.favorite,
   };
   const EMPTY: Record<Section, { icon: typeof Clock; heading: string; text: string }> = {
     all: {
@@ -35,7 +36,9 @@
     },
   };
   const byRecent = (a: GameView, b: GameView) => (b.lastPlayed ?? '').localeCompare(a.lastPlayed ?? '');
-  const byTitle = (a: GameView, b: GameView) => a.title.localeCompare(b.title);
+  const byTitle = (a: GameView, b: GameView) => a.sortTitle.localeCompare(b.sortTitle);
+  // Favorites first, then by sorting name.
+  const byFavorite = (a: GameView, b: GameView) => Number(b.favorite) - Number(a.favorite) || byTitle(a, b);
   const SORTS: Record<Exclude<Sort, 'default'>, (a: GameView, b: GameView) => number> = {
     title: byTitle,
     playtime: (a, b) => b.playtimeMinutes - a.playtimeMinutes,
@@ -44,6 +47,7 @@
 
   let inSection = $derived(
     library.games.filter((game) => {
+      if (game.hidden && !ui.showHidden) return false;
       if (section === 'installed') return isInstalled(game);
       if (section === 'recent') return game.lastPlayed !== null;
       return true;
@@ -51,7 +55,7 @@
   );
   let games = $derived.by(() => {
     const query = ui.search.trim().toLowerCase();
-    const fallback = section === 'recent' ? byRecent : byTitle;
+    const fallback = section === 'recent' ? byRecent : byFavorite;
     return inSection
       .filter(FILTERS[ui.filter])
       .filter((game) => `${game.title} ${game.developer} ${game.genre}`.toLowerCase().includes(query))

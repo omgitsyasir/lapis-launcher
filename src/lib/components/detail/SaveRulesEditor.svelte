@@ -8,24 +8,27 @@
   import Card from '../ui/Card.svelte';
   import SaveRuleRow from './SaveRuleRow.svelte';
 
-  let { game }: { game: GameView } = $props();
+  type Props = { game: GameView; value?: SavePathRule[]; embedded?: boolean };
 
-  let rules = $state<SavePathRule[]>([]);
+  // Embedded, the list is the dialog's draft and the dialog saves it.
+  let { game, value = $bindable([]), embedded = false }: Props = $props();
+
   let error = $state<EngineError | null>(null);
   let saved = $state(false);
   let busy = $state(false);
   let blocked = $derived(game.state === 'Running' || game.state === 'Suspended' || busy);
 
   $effect(() => {
+    if (embedded) return;
     void game.id;
     void api.getGame(game.id).then((found) => {
-      rules = structuredClone(found?.savePaths ?? []);
+      value = structuredClone(found?.savePaths ?? []);
     });
   });
 
   function add(): void {
     saved = false;
-    rules.push({
+    value.push({
       path: '', kind: 'File', os: [], workingDir: null, isRegex: false, include: [],
       recursive: false, store: null,
     });
@@ -36,7 +39,7 @@
     error = null;
     saved = false;
     try {
-      await api.setGameSavePaths(game.id, $state.snapshot(rules));
+      await api.setGameSavePaths(game.id, $state.snapshot(value));
       saved = true;
     } catch (caught) {
       error = toEngineError(caught);
@@ -55,8 +58,8 @@
     filled in per computer.
   </p>
   <ul>
-    {#each rules as _, index (index)}
-      <SaveRuleRow bind:rule={rules[index]} {index} onremove={() => rules.splice(index, 1)} />
+    {#each value as _, index (index)}
+      <SaveRuleRow bind:rule={value[index]} {index} onremove={() => value.splice(index, 1)} />
     {:else}
       <li class="muted">No rules. Saves are not backed up for this game.</li>
     {/each}
@@ -64,10 +67,12 @@
   {#if error}
     <p class="error" role="alert">{error.message} ({error.code})</p>
   {/if}
-  <div class="foot">
-    {#if saved}<span class="muted" role="status">Saved.</span>{/if}
-    <Button variant="primary" size="sm" disabled={blocked} onclick={save}>Save rules</Button>
-  </div>
+  {#if !embedded}
+    <div class="foot">
+      {#if saved}<span class="muted" role="status">Saved.</span>{/if}
+      <Button variant="primary" size="sm" disabled={blocked} onclick={save}>Save rules</Button>
+    </div>
+  {/if}
 </Card>
 
 <style>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Star from 'lucide-svelte/icons/star';
   import { formatPlaytime } from '../../format';
   import type { GameView } from '../../game';
   import { GAME_STATUS } from '../../status';
@@ -14,11 +15,19 @@
 
 <button type="button" class="tile" data-tile onclick={onopen} {onkeydown}>
   <Card as="span" padded={false}>
-    <Cover title={game.title} cover={game.cover} header={game.header} />
+    <span class="art">
+      <Cover title={game.title} cover={game.cover} header={game.header} />
+      {#if game.favorite}
+        <span class="star" role="img" aria-label="Favorite">
+          <Star size="1rem" strokeWidth={1.5} fill="currentColor" aria-hidden="true" />
+        </span>
+      {/if}
+    </span>
     <span class="info">
       <span class="title">{game.title}</span>
       <span class="meta">
         <Pill tone={status.tone}>{status.label}</Pill>
+        {#if game.hidden}<Pill>Hidden</Pill>{/if}
         <span class="mono muted">{formatPlaytime(game.playtimeMinutes)}</span>
       </span>
     </span>
@@ -36,6 +45,22 @@
   .tile:hover :global(.card) {
     border-color: var(--border-strong);
     background: var(--bg-hover);
+  }
+
+  .art {
+    position: relative;
+    display: block;
+  }
+
+  .star {
+    position: absolute;
+    top: 0.375rem;
+    right: 0.375rem;
+    display: inline-flex;
+    padding: 0.25rem;
+    border-radius: 999px;
+    background: var(--bg-elevated);
+    color: var(--accent);
   }
 
   .info {

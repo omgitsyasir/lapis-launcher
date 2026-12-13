@@ -2,6 +2,7 @@ import { mockExtensions } from '../mock/extensions';
 import { dumpUrl, loadLibrary, type MockMode } from '../mock/library';
 import { withMockP2p } from '../mock/p2p';
 import { mockPlaytime } from '../mock/stats';
+import { createMockDetails, withEffective } from './mock-details';
 import { createMockEdit } from './mock-edit';
 import { createMockInstalls } from './mock-installs';
 import { createMockP2p } from './mock-p2p';
@@ -107,14 +108,18 @@ export function createMockApi(mode: MockMode): LapisApi {
 
   return afterLoad(ready, {
     ...createMockEdit({ games: () => games, game, emit }),
+    ...createMockDetails({ game, emit }),
     ...installs,
     ...p2p.api,
     ...play.api,
     ...createMockSearch({ games: () => games, emit, overview }),
     ...mockUpdates,
     status: async () => ({ connected: true, error: null, report: null }),
-    listGames: async () => structuredClone(games),
-    getGame: async (id) => structuredClone(games.find((item) => item.id === id) ?? null),
+    listGames: async () => games.map(withEffective),
+    getGame: async (id) => {
+      const found = games.find((item) => item.id === id);
+      return found ? withEffective(found) : null;
+    },
     gameDetails: async (canonicalId) => structuredClone(details.get(canonicalId) ?? null),
     assetUrl: dumpUrl,
     launchGame: async ({ gameId }) => {

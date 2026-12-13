@@ -1,6 +1,8 @@
 <script lang="ts">
   import { details as store } from '../../stores/details.svelte';
+  import { gameEdit } from '../../stores/game-edit.svelte';
   import { library } from '../../stores/library.svelte';
+  import EditGameDialog from '../edit/EditGameDialog.svelte';
   import AchievementsTab from './AchievementsTab.svelte';
   import ActionBar from './ActionBar.svelte';
   import DetailTabs, { type TabId } from './DetailTabs.svelte';
@@ -42,6 +44,9 @@
 {#if game}
   <article>
     <HeroBand {game} {details} />
+    {#if gameEdit.openId === game.id}
+      <EditGameDialog id={game.id} />
+    {/if}
     <ActionBar {game} {details} />
     <DetailTabs {tabs} selected={current} onselect={(tab) => (selected = tab)} />
     <div class="panel" id="detail-panel" role="tabpanel" aria-labelledby="detail-tab-{current}">

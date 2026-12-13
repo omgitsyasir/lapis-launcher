@@ -12,7 +12,7 @@ export type View =
   | { kind: 'search' };
 
 export type DrawerTab = 'transfers' | 'saves' | 'logs';
-export type Filter = 'any' | 'installed' | 'not_installed' | 'attention';
+export type Filter = 'any' | 'installed' | 'not_installed' | 'attention' | 'favorites';
 export type Sort = 'default' | 'title' | 'playtime' | 'recent';
 
 /** The drawer's default when the user has not chosen. */
@@ -25,6 +25,7 @@ class UiStore {
   search = $state('');
   filter = $state<Filter>('any');
   sort = $state<Sort>('default');
+  showHidden = $state(false);
   drawerOpen = $state(prefs.values.drawerOnStartup ?? drawerFitsWindow());
   drawerTab = $state<DrawerTab>('transfers');
   settingsOpen = $state(false);
