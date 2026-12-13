@@ -11,8 +11,9 @@ use uuid::Uuid;
 use super::daemon_file::epoch_secs;
 use super::host::{P2pEvent, P2pHost};
 use super::inbox::valid_id;
+use super::offer_deliver::{deliver, Undo};
 use super::offer_extension::{build_package, extension_card};
-use super::offer_game::{game_card, prepare, OfferFile};
+use super::offer_game::{game_card, prepare};
 use super::offers_store::{FriendOffer, OutgoingRecord};
 pub use super::outgoing_list::{OutgoingFriend, OutgoingOffer};
 use super::pairing::{friends, Friend};
@@ -95,33 +96,6 @@ impl P2pHost {
         self.emit(P2pEvent::OutgoingChanged);
     }
 
-    /// Writes the card for each friend, lets them pull the share, and pushes the card.
-    async fn deliver(
-        &self,
-        link: &dyn Link,
-        file: &OfferFile,
-        path: &str,
-        to: &[Friend],
-    ) -> Result<(), EngineError> {
-        let mut cards = Vec::new();
-        for friend in to {
-            let dir = self.paths.outbox().join(&friend.device_id);
-            std::fs::create_dir_all(&dir).map_err(internal)?;
-            let card = dir.join(&file.file_name);
-            lapis_fs::write_atomic(&card, &file.bytes).map_err(internal)?;
-            cards.push((friend.device_id.clone(), card));
-        }
-        let mut list = read_shares(link).await?;
-        to.iter()
-            .for_each(|f| shares::upsert(&mut list, &file.share, path, &f.device_id));
-        write_shares(link, &list).await?;
-        for (peer, card) in cards {
-            let params = json!({"peer": peer, "path": card.to_string_lossy()});
-            link.call("v1.transfer.send", params, CALL_TIMEOUT).await?;
-        }
-        Ok(())
-    }
-
     fn remember(&self, mut record: OutgoingRecord, to: &[Friend]) {
         let mut records = self.store.outgoing();
         let at = now();
@@ -180,13 +154,27 @@ impl P2pHost {
             mirror.clone(),
             prepared.size_bytes,
         );
-        tokio::task::spawn_blocking(move || super::mirror::build(&root, &from, &at, size))
-            .await
-            .map_err(internal)?
-            .map_err(mirror_error)?;
-        let _turn = self.shares.lock().await;
         let path = mirror.to_string_lossy().into_owned();
-        self.deliver(&*link, &file, &path, &to).await?;
+        let hash = prepared.tree_hash.as_str();
+        let reused = (self.store.outgoing().iter()).any(|r| {
+            let (kind, share) = (r.kind.as_str(), r.share.as_str());
+            kind == "game"
+                && share == file.share
+                && super::mirror::matches(&mirror, &r.path, r.tree_hash.as_deref(), hash)
+        });
+        let mirrors = root.clone();
+        if !reused {
+            tokio::task::spawn_blocking(move || super::mirror::build(&root, &from, &at, size))
+                .await
+                .map_err(internal)?
+                .map_err(mirror_error)?;
+        }
+        let undo = Undo {
+            mirror: (!reused).then(|| (mirrors, mirror.clone())),
+            package: None,
+        };
+        let _turn = self.shares.lock().await;
+        let delivery = deliver(&*link, &self.paths.outbox(), &file, &path, &to, &undo).await?;
         let record = OutgoingRecord {
             share: file.share.clone(),
             kind: "game".to_owned(),
@@ -199,8 +187,8 @@ impl P2pHost {
             friends: Vec::new(),
             withdrawn: None,
         };
-        self.remember(record, &to);
-        Ok(())
+        self.remember(record, &delivery.sent);
+        delivery.finish()
     }
 
     pub async fn offer_extension(
@@ -228,10 +216,21 @@ impl P2pHost {
         .map_err(internal)?;
         let _ = std::fs::remove_dir_all(&scratch);
         let package = built?;
-        let file = extension_card(&record, &package, now())?;
-        let _turn = self.shares.lock().await;
         let path = package.zip.to_string_lossy().into_owned();
-        self.deliver(&*link, &file, &path, &to).await?;
+        let fresh = !self.store.outgoing().iter().any(|r| r.path == path);
+        let undo = Undo {
+            mirror: None,
+            package: fresh.then(|| package.zip.clone()),
+        };
+        let file = match extension_card(&record, &package, now()) {
+            Ok(file) => file,
+            Err(e) => {
+                super::offer_deliver::remove_package(&undo);
+                return Err(e);
+            }
+        };
+        let _turn = self.shares.lock().await;
+        let delivery = deliver(&*link, &self.paths.outbox(), &file, &path, &to, &undo).await?;
         let entry = OutgoingRecord {
             share: file.share.clone(),
             kind: "extension".to_owned(),
@@ -244,8 +243,8 @@ impl P2pHost {
             friends: Vec::new(),
             withdrawn: None,
         };
-        self.remember(entry, &to);
-        Ok(())
+        self.remember(entry, &delivery.sent);
+        delivery.finish()
     }
 
     /// Cancels uploads of `path` to `friend` (or to anyone).

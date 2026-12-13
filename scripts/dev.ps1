@@ -16,6 +16,7 @@ function Invoke-Verify {
         Invoke-Step pnpm @('install', '--frozen-lockfile')
     }
     Invoke-Step pnpm @('check')
+    Invoke-Step pnpm @('test')
     # Build before cargo check: tauri::generate_context! needs dist/ to exist.
     Invoke-Step pnpm @('build')
     Invoke-Step cargo @('fmt', '--manifest-path', 'src-tauri/Cargo.toml', '--check')

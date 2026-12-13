@@ -3,7 +3,7 @@ import type { EngineError } from '../types';
 import type { AppInfo, UpdateInfo } from '../update-types';
 import { activity } from './activity.svelte';
 
-type Phase = 'idle' | 'checking' | 'upToDate' | 'available' | 'confirming' | 'installing' | 'error';
+type Phase = 'idle' | 'checking' | 'upToDate' | 'available' | 'confirming' | 'installing' | 'noRelease' | 'error';
 
 /** Settings > About: the version and a manual, confirm-before-install update check. */
 class UpdatesStore {
@@ -29,7 +29,13 @@ class UpdatesStore {
       this.update = await api.checkUpdate();
       this.phase = this.update ? 'available' : 'upToDate';
     } catch (caught) {
-      this.#fail(caught);
+      const error = toEngineError(caught);
+      if (error.code === 'update.noRelease') {
+        this.phase = 'noRelease';
+        activity.add('info', 'update', error.message);
+      } else {
+        this.#fail(caught);
+      }
     }
   }
 

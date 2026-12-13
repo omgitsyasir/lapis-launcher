@@ -44,16 +44,26 @@ fn require_enabled(app: &AppHandle) -> Result<(), EngineError> {
     ))
 }
 
-fn check_failed(cause: impl std::fmt::Display) -> EngineError {
-    let text = cause.to_string();
+/// A missing published release is not a failure; anything else is.
+fn check_error(text: &str) -> EngineError {
     let lower = text.to_lowercase();
-    if lower.contains("404") || lower.contains("not found") {
-        return error("update.checkFailed", "No published release was found.");
+    if lower.contains("404")
+        || lower.contains("not found")
+        || lower.contains("could not fetch a valid release json")
+    {
+        return error(
+            "update.noRelease",
+            "No published release yet. Check back after the next release.",
+        );
     }
     error(
         "update.checkFailed",
         &format!("The update check failed: {text}"),
     )
+}
+
+fn check_failed(cause: impl std::fmt::Display) -> EngineError {
+    check_error(&cause.to_string())
 }
 
 async fn find(app: &AppHandle) -> Result<Option<tauri_plugin_updater::Update>, EngineError> {
@@ -122,4 +132,31 @@ pub async fn install_update(app: AppHandle, version: String) -> Result<(), Engin
             )
         })?;
     app.restart()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn missing_release_json_is_no_release() {
+        let e = check_error("Could not fetch a valid release JSON from the remote");
+        assert_eq!(e.code, "update.noRelease");
+        assert_eq!(
+            e.message,
+            "No published release yet. Check back after the next release."
+        );
+    }
+
+    #[test]
+    fn a_404_is_no_release() {
+        assert_eq!(check_error("404 Not Found").code, "update.noRelease");
+    }
+
+    #[test]
+    fn a_network_error_stays_a_failure() {
+        let e = check_error("error sending request: connection refused");
+        assert_eq!(e.code, "update.checkFailed");
+        assert!(e.message.starts_with("The update check failed: "));
+    }
 }

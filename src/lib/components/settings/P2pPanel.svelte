@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { copyText, P2P_STATUS } from '../../p2p-status';
+  import { copyText, p2pStatusPill } from '../../p2p-status';
   import { p2pErrorText } from '../../p2p-errors';
   import { extensions } from '../../stores/extensions.svelte';
   import { p2p } from '../../stores/p2p.svelte';
@@ -18,7 +18,7 @@
   let enabled = $derived(status?.enabled ?? false);
   let extension = $derived(extensions.overview.extensions.find((item) => item.id === 'lapis-p2p'));
   let usable = $derived(extension !== undefined && extensions.canEnable(extension));
-  let shown = $derived(P2P_STATUS[status?.state ?? 'unavailable']);
+  let shown = $derived(p2pStatusPill(status));
 
   onMount(() => {
     void p2p.refreshStatus().catch(() => undefined);

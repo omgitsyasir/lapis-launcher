@@ -1,5 +1,6 @@
 # Drafts only: this workflow creates a DRAFT release; publishing it is a manual step.
-# latest.json (the updater manifest) resolves only after the draft is published.
+# The `manifest` job then rewrites latest.json to public download URLs and validates it.
+# latest.json (the updater manifest) resolves only after the draft is published as a full release.
 # It refuses to run until a real updater public key is committed (see docs/RELEASING.md).
 name: release
 
@@ -90,3 +91,30 @@ jobs:
           uploadUpdaterJson: true
           updaterJsonPreferNsis: true
           args: --config src-tauri/tauri.release.conf.json
+
+  manifest:
+    name: manifest
+    needs: release
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Rewrite and validate latest.json
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          tag="v$(node -p "require('./package.json').version")"
+          gh api "repos/${{ github.repository }}/releases" --paginate \
+            --jq ".[] | select(.tag_name==\"$tag\") | [.assets[] | {id, name}]" > assets.json
+          test -s assets.json
+          gh release download "$tag" --pattern latest.json --dir manifest --clobber
+          node scripts/release/fix-latest-json.ts manifest/latest.json assets.json "${{ github.repository }}" "$tag"
+          gh release upload "$tag" manifest/latest.json --clobber

@@ -2,6 +2,7 @@
   import { friendly } from '../../play-errors';
   import type { GameView } from '../../game';
   import type { UninstallChoice } from '../../play-types';
+  import { hasWork } from '../../uninstall-plan';
   import { uninstall } from '../../stores/uninstall.svelte';
   import Button from '../ui/Button.svelte';
   import UninstallPlanList from './UninstallPlanList.svelte';
@@ -51,7 +52,8 @@
     else confirming = false;
   }
 
-  let empty = $derived(!uninstall.plan || uninstall.plan.items.length === 0);
+  let empty = $derived(!hasWork(uninstall.plan));
+  let recordOnly = $derived(!!uninstall.plan && uninstall.plan.items.length === 0 && uninstall.plan.removeRecord);
   let busy = $derived(uninstall.planning || uninstall.running);
 </script>
 
@@ -100,7 +102,7 @@
       {:else}
         <span class="danger">
           <Button variant="primary" disabled={busy || empty || !!uninstall.error} onclick={() => (confirming = true)}>
-            Uninstall
+            {recordOnly ? 'Remove from library' : 'Uninstall'}
           </Button>
         </span>
       {/if}

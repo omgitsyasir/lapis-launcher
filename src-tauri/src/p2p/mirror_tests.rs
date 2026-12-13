@@ -91,3 +91,18 @@ fn a_full_volume_fails_the_copy_with_no_space() {
     assert!(no_space(&e).is_some());
     assert!(no_space(&io::Error::other("x")).is_none());
 }
+
+#[test]
+fn a_recorded_mirror_matches_only_on_path_hash_and_folder() -> Test {
+    let dir = Scratch::new()?;
+    let to = dir.0.join("mirror");
+    std::fs::create_dir_all(&to)?;
+    let recorded = to.to_string_lossy().into_owned();
+    assert!(matches(&to, &recorded, Some("h1"), "h1"));
+    assert!(!matches(&to, &recorded, Some("h0"), "h1"));
+    assert!(!matches(&to, &recorded, None, "h1"));
+    assert!(!matches(&to, "elsewhere", Some("h1"), "h1"));
+    let gone = dir.0.join("gone");
+    assert!(!matches(&gone, &gone.to_string_lossy(), Some("h1"), "h1"));
+    Ok(())
+}

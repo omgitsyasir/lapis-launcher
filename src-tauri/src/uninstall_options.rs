@@ -60,6 +60,17 @@ mod tests {
     }
 
     #[test]
+    fn record_only_deletes_nothing_else() {
+        let options = to_options(&UninstallChoice {
+            remove_record: true,
+            ..Default::default()
+        });
+        assert!(options.remove_record);
+        assert!(!options.files && !options.config_profiles && !options.saves);
+        assert!(!options.snapshots && !options.media && !options.caches && !options.allow_adopted);
+    }
+
+    #[test]
     fn unknown_fields_are_refused() {
         assert!(serde_json::from_str::<UninstallChoice>(r#"{"caches":true}"#).is_err());
         assert!(serde_json::from_str::<UninstallChoice>(r#"{"files":true}"#).is_ok());

@@ -40,7 +40,13 @@
       </p>
     {:else if progress.status === 'error'}
       <p class="error" role="alert">
-        {#if progress.error.code === 'metadata.noProvider'}
+        {#if progress.error.code === 'metadata.noProvider' && namespace === 'local'}
+          Local games have no store to pull metadata from. Link a Steam AppID in Edit game &gt; Advanced,
+          or edit the details by hand.
+        {:else if progress.error.code === 'metadata.unsupported'}
+          The metadata provider for <span class="mono">{namespace}:</span> ids cannot refresh this game.
+          Edit the details by hand instead.
+        {:else if progress.error.code === 'metadata.noProvider'}
           No metadata provider is installed and enabled for <span class="mono">{namespace}:</span> ids.
           Install one under Extensions, then try again.
         {:else}

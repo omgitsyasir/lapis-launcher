@@ -83,6 +83,17 @@ impl Mirror {
     }
 }
 
+/// Whether the mirror already at `to` is the one a record describes: same folder, same tree
+/// hash, and the folder still there.
+pub fn matches(
+    to: &Path,
+    recorded_path: &str,
+    recorded_hash: Option<&str>,
+    tree_hash: &str,
+) -> bool {
+    Path::new(recorded_path) == to && recorded_hash == Some(tree_hash) && to.is_dir()
+}
+
 /// Rebuilds `to` (inside `root`) as a mirror of `from`, whose files total `size` bytes.
 pub fn build(root: &Path, from: &Path, to: &Path, size: u64) -> io::Result<()> {
     remove(root, to);

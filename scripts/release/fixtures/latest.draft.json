@@ -1,0 +1,23 @@
+{
+  "version": "0.1.0",
+  "notes": "Lapis Launcher v0.1.0. The Windows build is not code-signed, so SmartScreen may warn: choose More info, then Run anyway.",
+  "pub_date": "2026-12-01T12:00:00.000Z",
+  "platforms": {
+    "windows-x86_64": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IGR1bW15IHdpbmRvd3Mgc2lnbmF0dXJl",
+      "url": "https://api.github.com/repos/omgitsyasir/lapis-launcher/releases/assets/101"
+    },
+    "windows-x86_64-nsis": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IGR1bW15IHdpbmRvd3Mgc2lnbmF0dXJl",
+      "url": "https://api.github.com/repos/omgitsyasir/lapis-launcher/releases/assets/101"
+    },
+    "linux-x86_64": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IGR1bW15IGxpbnV4IHNpZ25hdHVyZQ==",
+      "url": "https://api.github.com/repos/omgitsyasir/lapis-launcher/releases/assets/102"
+    },
+    "linux-x86_64-appimage": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IGR1bW15IGxpbnV4IHNpZ25hdHVyZQ==",
+      "url": "https://api.github.com/repos/omgitsyasir/lapis-launcher/releases/assets/102"
+    }
+  }
+}

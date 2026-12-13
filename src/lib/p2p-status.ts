@@ -1,4 +1,4 @@
-import type { P2pState } from './p2p-types';
+import type { P2pState, P2pStatus } from './p2p-types';
 import type { PillTone } from './status';
 
 export const P2P_STATUS: Record<P2pState, { label: string; tone: PillTone }> = {
@@ -8,6 +8,12 @@ export const P2P_STATUS: Record<P2pState, { label: string; tone: PillTone }> = {
   incompatible: { label: 'Incompatible', tone: 'error' },
   failed: { label: 'Failed', tone: 'error' },
 };
+
+/** The pill for the P2P extension: absent, off, or its running state. */
+export function p2pStatusPill(status: P2pStatus | null): { label: string; tone: PillTone } {
+  if (!status || !status.installed) return { label: 'Not installed', tone: 'neutral' };
+  return P2P_STATUS[status.state];
+}
 
 const CONNECTION: Record<string, string> = {
   disconnected: 'Offline',

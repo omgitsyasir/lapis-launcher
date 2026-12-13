@@ -56,6 +56,8 @@
   {/if}
 {:else if updates.phase === 'installing'}
   <p role="status">Downloading and installing the update...</p>
+{:else if updates.phase === 'noRelease'}
+  <p class="muted" role="status">No published release yet. Check back after the next release.</p>
 {:else if updates.phase === 'error' && updates.error}
   <p role="alert">{updates.error.message} <span class="muted">({updates.error.code})</span></p>
 {/if}
@@ -63,4 +65,10 @@
 <p class="muted">
   Windows builds are not code-signed in v0.1.0, so SmartScreen may warn when you run the
   installer. On Linux only the AppImage updates itself; deb users update by installing a new .deb.
+</p>
+<p class="muted">
+  Logo based on
+  <a href="https://game-icons.net/1x1/lorc/crystalize.html" target="_blank" rel="noreferrer">"Crystalize"</a>
+  by Lorc, game-icons.net,
+  <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noreferrer">CC BY 3.0</a>.
 </p>

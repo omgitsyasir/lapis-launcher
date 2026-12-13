@@ -1,7 +1,7 @@
 <script lang="ts">
   import Copy from 'lucide-svelte/icons/copy';
   import { onMount } from 'svelte';
-  import { P2P_STATUS, copyText } from '../../p2p-status';
+  import { copyText, p2pStatusPill } from '../../p2p-status';
   import { p2p } from '../../stores/p2p.svelte';
   import Button from '../ui/Button.svelte';
   import Card from '../ui/Card.svelte';
@@ -15,7 +15,7 @@
   onMount(() => void p2p.start().then(() => p2p.refreshStatus().catch(() => undefined)));
 
   let status = $derived(p2p.status);
-  let shown = $derived(P2P_STATUS[status?.state ?? 'unavailable']);
+  let shown = $derived(p2pStatusPill(status));
 </script>
 
 <div class="head">

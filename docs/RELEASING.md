@@ -16,12 +16,12 @@ pnpm tauri signer generate -w "$HOME/.tauri/lapis-launcher-updater.key"
   If you lose either, installed copies can never update again.
 - Never commit the private key. `.gitignore` guards `*.key`, `*.key.pub` and `.tauri/`.
 
-## 2. One-time: put the public key in the app
+## 2. The public key in the app
 
-Paste the contents of the `.key.pub` file as `plugins.updater.pubkey` in
-`src-tauri/tauri.conf.json` (it replaces the `REPLACE_WITH...` placeholder), then ship that
-change through the normal flow. Until then Settings > About keeps "Check for updates"
-disabled and the release workflow refuses to run.
+The public key is already set as `plugins.updater.pubkey` in `src-tauri/tauri.conf.json`.
+To rotate it, generate a new key pair (section 1), paste the new `.key.pub` contents there,
+update the environment secrets (section 3) and ship. Copies built with the old key cannot
+verify updates signed with the new one, so every installed copy needs a manual reinstall.
 
 ## 3. One-time: the GitHub environment
 
@@ -39,9 +39,20 @@ Settings > Environments > New environment `release`:
 2. Ship it with the normal flow (`just ship-push`).
 3. Tag and push: `git tag v0.1.0 && git push origin v0.1.0`.
 4. Approve the `release` environment run in the Actions tab.
-5. Open the draft release and check it has: the NSIS `setup.exe` and its `.sig`, the
+5. After the build, the `manifest` job rewrites every URL in `latest.json` to
+   `releases/download/<tag>/<file>` and validates it (version equals the tag, `windows-x86_64`
+   and `linux-x86_64` are present, every signature is non-empty, every file is an asset of the
+   release). Check that job is green; if it fails the draft's `latest.json` is not usable.
+6. Open the draft release and check it has: the NSIS `setup.exe` and its `.sig`, the
    `.AppImage` and its `.sig`, the `.deb`, and `latest.json`.
-6. Publish the draft. `latest.json` is only reachable after publishing.
+7. Publish the draft as a full release: NOT a pre-release, and not left as a draft. The updater
+   reads `releases/latest/download/latest.json`, which only resolves for the latest published
+   non-prerelease release.
+
+To run the script locally, download `latest.json` from the draft, save the release's assets as
+`assets.json` (`gh api repos/<owner>/<repo>/releases --jq '.[] | select(.tag_name=="v0.1.0") | [.assets[] | {id, name}]'`),
+then run `node scripts/release/fix-latest-json.ts latest.json assets.json <owner>/<repo> v0.1.0`.
+It overwrites `latest.json` on success and exits 1 with the problems listed otherwise.
 
 ## 5. Local test build
 

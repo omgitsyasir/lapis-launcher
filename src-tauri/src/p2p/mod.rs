@@ -10,6 +10,7 @@ pub mod inbox;
 mod incoming;
 mod incoming_install;
 pub mod mirror;
+mod offer_deliver;
 pub mod offer_extension;
 pub mod offer_game;
 mod offers_store;
@@ -33,6 +34,8 @@ pub mod supervisor_types;
 pub mod transport;
 mod watch;
 
+#[cfg(test)]
+mod offer_deliver_tests;
 #[cfg(test)]
 mod offer_tests;
 #[cfg(test)]

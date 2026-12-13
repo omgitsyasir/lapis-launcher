@@ -114,7 +114,8 @@ export function createMockEdit({ games, game, emit }: Host): LibraryEditApi {
       const target = game(gameId);
       if (running.has(gameId)) fail('metadata.busy', 'A refresh is already running.');
       if (!target.canonicalId.startsWith('steam:')) {
-        fail('metadata.noProvider', 'No provider is installed for this id.');
+        const ns = target.canonicalId.split(':')[0];
+        fail('metadata.noProvider', `No metadata provider is installed and enabled for ${ns}: ids.`);
       }
       return new Promise<RefreshResult>((resolve, reject) => {
         const timer = setTimeout(() => {
