@@ -15,6 +15,10 @@ function withUrls(game: GameEntity): GameEntity {
   return { ...game, artwork: { ...game.artwork, images: game.artwork.images.map(image) } };
 }
 
+// Search needs the next engine update (C5b); until then it rejects without calling Rust.
+const unavailable = (): Promise<never> =>
+  Promise.reject({ code: 'search.unavailable', message: 'Search needs the next engine update.' });
+
 export const tauriApi: LapisApi = {
   ...tauriP2p,
   status: () => invoke('get_engine_status'),
@@ -90,6 +94,10 @@ export const tauriApi: LapisApi = {
   appInfo: () => invoke('app_info'),
   checkUpdate: () => invoke('check_update'),
   installUpdate: (version) => invoke('install_update', { version }),
+  searchGames: unavailable,
+  discoverTags: unavailable,
+  listByTag: unavailable,
+  addCatalogGame: unavailable,
   playtimeDays: async () => null,
   subscribe: (handler) => listen<EngineEvent>('engine-event', (event) => handler(event.payload)),
 };

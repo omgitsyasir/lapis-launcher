@@ -9,6 +9,8 @@ import orchidProtocol from '../assets/covers/orchid-protocol.svg';
 import neonCourier from '../assets/covers/neon-courier.svg';
 import rosewireArena from '../assets/covers/rosewire-arena.svg';
 import gravelAndAsh from '../assets/covers/gravel-and-ash.svg';
+import celeste from '../assets/covers/celeste.svg';
+import terraria from '../assets/covers/terraria.svg';
 
 type Row = [
   id: string, title: string, developer: string, genre: string, cover: string,
@@ -26,7 +28,13 @@ const rows: Row[] = [
   ['neon-courier', 'Neon Courier', 'Latchkey', 'Racing', neonCourier, 'Installed', 905, '2026-12-10T23:48:00Z', 16.3, 'Deliver contraband across a rain-slick ring road on two wheels.'],
   ['rosewire-arena', 'Rosewire Arena', 'Bright Fuse', 'Fighting', rosewireArena, 'Broken', 260, '2026-09-21T19:10:00Z', 31.5, 'Stage duels with puppet champions strung on living wire.'],
   ['gravel-and-ash', 'Gravel & Ash', 'Plain Stone', 'Tactics', gravelAndAsh, 'Staged', 1475, '2026-11-14T14:20:00Z', 7.8, 'Command a small company through a war drawn entirely in charcoal.'],
+  // After the first ten, so the fixture roles below keep their places. Search finds these by id.
+  ['celeste', 'Celeste', 'Maddy Makes Games', 'Platformer', celeste, 'Installed', 840, '2026-12-08T21:00:00Z', 1.2, 'Help Madeline survive her inner demons on her journey to the top of Celeste Mountain.'],
+  ['terraria', 'Terraria', 'Re-Logic', 'Sandbox', terraria, 'Installed', 3100, '2026-12-05T19:30:00Z', 0.5, 'Dig, fight, explore, build!'],
 ];
+
+/** Games that stand for a Steam title, so search can tell they are already in the library. */
+const STEAM_IDS: Record<string, string> = { celeste: 'steam:504230', terraria: 'steam:105600' };
 
 function devicesFor(minutes: number, lastPlayed: string | null): Record<string, DevicePlaytime> {
   if (!minutes) return {};
@@ -37,7 +45,7 @@ export function mockGames(): GameEntity[] {
   return rows.map(
     ([id, title, developer, genre, cover, state, minutes, lastPlayed, gigabytes, description]) => ({
       id,
-      canonicalId: `local:${id}`,
+      canonicalId: STEAM_IDS[id] ?? `local:${id}`,
       title,
       state,
       stateDetail: state === 'Broken' ? 'Its files do not match their hash.' : null,

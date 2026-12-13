@@ -1,48 +1,52 @@
 <script lang="ts">
-  import { ui } from '../../stores/ui.svelte';
+  import { search } from '../../stores/search.svelte';
+  import GamePreview from '../search/GamePreview.svelte';
+  import DiscoverGrid from '../search/DiscoverGrid.svelte';
+  import RecentSearches from '../search/RecentSearches.svelte';
+  import SearchField from '../search/SearchField.svelte';
+  import SearchResults from '../search/SearchResults.svelte';
+  import TagGames from '../search/TagGames.svelte';
+  import Toggle from '../ui/Toggle.svelte';
 
-  let input = $state<HTMLInputElement>();
-  let query = $state('');
-
-  // Focus on mount and whenever Ctrl+K bumps the counter.
-  $effect(() => {
-    void ui.searchFocus;
-    input?.focus();
-  });
+  let searching = $derived(search.query.trim() !== '');
 </script>
 
-<h1>Search</h1>
-<div class="row">
-  <input
-    bind:this={input}
-    bind:value={query}
-    type="search"
-    aria-label="Search"
-    placeholder="Search games, extensions, friends…"
-  />
-  <kbd class="mono">Ctrl+K</kbd>
+<div class="page">
+  <h1>Search</h1>
+  <SearchField />
+  <div class="toolbar">
+    <Toggle
+      checked={search.hideInstalled}
+      label="Hide already installed games"
+      onchange={(on) => search.setHideInstalled(on)}
+    />
+    <span>Hide already installed games</span>
+  </div>
+  {#if search.recent.length}<RecentSearches />{/if}
+  {#if searching}
+    <SearchResults />
+  {:else if search.tag}
+    <TagGames />
+  {:else}
+    <DiscoverGrid />
+  {/if}
 </div>
-<p class="muted">Full search arrives in a later update.</p>
+<GamePreview />
 
 <style>
-  .row {
+  .page {
+    display: grid;
+    gap: 1.25rem;
+  }
+
+  h1 {
+    margin: 0;
+  }
+
+  .toolbar {
     display: flex;
     align-items: center;
     gap: 0.75rem;
-    max-width: 40rem;
-  }
-
-  input {
-    flex: 1;
-    min-width: 0;
-  }
-
-  kbd {
-    padding: 0.125rem 0.5rem;
-    border: 1px solid var(--border-subtle);
-    border-radius: calc(var(--radius-base) * 0.75);
-    background: var(--bg-surface);
-    color: var(--text-muted);
-    font-size: 0.75rem;
+    color: var(--text-secondary);
   }
 </style>

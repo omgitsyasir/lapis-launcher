@@ -6,6 +6,7 @@ import { createMockEdit } from './mock-edit';
 import { createMockInstalls } from './mock-installs';
 import { createMockP2p } from './mock-p2p';
 import { createMockPlay } from './mock-play';
+import { createMockSearch } from './mock-search';
 import { mockUpdates } from './mock-updates';
 import type {
   EngineError, EngineEvent, ExtensionsOverview, GameEntity, GameState,
@@ -109,6 +110,7 @@ export function createMockApi(mode: MockMode): LapisApi {
     ...installs,
     ...p2p.api,
     ...play.api,
+    ...createMockSearch({ games: () => games, emit, overview }),
     ...mockUpdates,
     status: async () => ({ connected: true, error: null, report: null }),
     listGames: async () => structuredClone(games),

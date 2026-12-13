@@ -3,7 +3,7 @@ import type { GameState, LaunchNotice, TransferJob, TransferState } from './type
 export type PillTone = 'neutral' | 'accent' | 'installed' | 'running' | 'warn' | 'error';
 
 export const GAME_STATUS: Record<GameState, { label: string; tone: PillTone }> = {
-  Catalog: { label: 'In catalog', tone: 'neutral' },
+  Catalog: { label: 'Not installed', tone: 'neutral' },
   Available: { label: 'Available', tone: 'neutral' },
   Queued: { label: 'Queued', tone: 'warn' },
   Transferring: { label: 'Transferring', tone: 'accent' },

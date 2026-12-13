@@ -22,6 +22,16 @@
   --status-warn: #f59e0b;
   --status-error: #ef4444;
 
+  /* Discovery card tints, assigned per tag by tintFor() */
+  --tint-1: oklch(0.68 0.15 255);
+  --tint-2: oklch(0.68 0.15 295);
+  --tint-3: oklch(0.68 0.15 345);
+  --tint-4: oklch(0.68 0.15 25);
+  --tint-5: oklch(0.68 0.15 55);
+  --tint-6: oklch(0.68 0.15 90);
+  --tint-7: oklch(0.68 0.15 150);
+  --tint-8: oklch(0.68 0.15 195);
+
   /* Behind a hero logo, which is mostly light: dark in every preset. */
   --hero-shade: oklch(0.12 0.02 var(--seed-h) / 0.75);
   --hero-text: oklch(0.96 0.01 var(--seed-h));
