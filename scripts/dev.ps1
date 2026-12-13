@@ -19,6 +19,8 @@ function Invoke-Verify {
     # Build before cargo check: tauri::generate_context! needs dist/ to exist.
     Invoke-Step pnpm @('build')
     Invoke-Step cargo @('check', '--manifest-path', 'src-tauri/Cargo.toml')
+    # Builds the seed_demo example too.
+    Invoke-Step cargo @('test', '--manifest-path', 'src-tauri/Cargo.toml', '--all-targets')
 }
 
 Push-Location $Root

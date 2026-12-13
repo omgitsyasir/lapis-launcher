@@ -1,6 +1,6 @@
-// Store data about a game that the engine does not carry (yet). One shape feeds
-// the preview (from mock_dumps/) and live mode (from media.json sidecars).
-// Asset fields hold paths in a sidecar and loadable URLs once an adapter returns them.
+// What the detail view shows of a game. One shape feeds the preview (from mock_dumps/) and
+// live mode (built in Rust from the engine's artwork, metadata, DLC and achievements).
+// Asset fields hold file paths and loadable URLs once an adapter returns them.
 
 export type LogoPin = 'BottomLeft' | 'BottomCenter' | 'CenterCenter' | 'UpperCenter' | 'UpperLeft';
 

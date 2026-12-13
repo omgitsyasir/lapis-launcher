@@ -11,7 +11,7 @@ use crate::events::{forward, EVENT_NAME};
 pub struct EngineState {
     engine: Result<LapisEngine, EngineError>,
     report: Option<StartupReport>,
-    media_dir: Option<PathBuf>,
+    media_root: Option<PathBuf>,
 }
 
 impl EngineState {
@@ -23,9 +23,9 @@ impl EngineState {
         self.engine.as_ref().err().cloned()
     }
 
-    /// Where sidecars live; `None` if the engine did not open.
-    pub fn media_dir(&self) -> Option<PathBuf> {
-        self.media_dir.clone()
+    /// The engine's artwork folder; `None` if the engine did not open.
+    pub fn media_root(&self) -> Option<PathBuf> {
+        self.media_root.clone()
     }
 
     pub fn report(&self) -> Option<StartupReport> {
@@ -45,25 +45,25 @@ fn data_dir<R: Runtime>(app: &AppHandle<R>) -> Result<PathBuf, EngineError> {
     })
 }
 
-/// Lets the window load files under `<data_dir>/media`, and nothing else.
-fn allow_media<R: Runtime>(app: &AppHandle<R>, data_dir: &Path) -> PathBuf {
-    let media = data_dir.join("media");
-    if let Err(error) = std::fs::create_dir_all(&media) {
+/// Lets the window load files under the engine's media folder, and nothing else.
+fn allow_media<R: Runtime>(app: &AppHandle<R>, media: &Path) {
+    if let Err(error) = std::fs::create_dir_all(media) {
         eprintln!("could not create the media folder: {error}");
     }
-    if let Err(error) = app.asset_protocol_scope().allow_directory(&media, true) {
+    if let Err(error) = app.asset_protocol_scope().allow_directory(media, true) {
         eprintln!("could not open the media folder to the window: {error}");
     }
-    media
 }
 
 async fn open<R: Runtime>(app: AppHandle<R>) -> EngineState {
-    let mut media_dir = None;
+    let mut media_root = None;
     let opened = match data_dir(&app) {
         Ok(dir) => {
-            let opened = LapisEngine::open(EngineConfig::new(dir.clone())).await;
-            if opened.is_ok() {
-                media_dir = Some(allow_media(&app, &dir));
+            let opened = LapisEngine::open(EngineConfig::new(dir)).await;
+            if let Ok((engine, _)) = &opened {
+                let root = engine.media_root();
+                allow_media(&app, &root);
+                media_root = Some(root);
             }
             opened
         }
@@ -81,7 +81,7 @@ async fn open<R: Runtime>(app: AppHandle<R>) -> EngineState {
             EngineState {
                 engine: Ok(engine),
                 report: Some(report),
-                media_dir,
+                media_root,
             }
         }
         Err(error) => {
@@ -89,7 +89,7 @@ async fn open<R: Runtime>(app: AppHandle<R>) -> EngineState {
             EngineState {
                 engine: Err(error),
                 report: None,
-                media_dir: None,
+                media_root: None,
             }
         }
     }

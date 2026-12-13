@@ -5,52 +5,24 @@ import type { ArtworkImage, EngineEvent, GameEntity, LapisApi } from '../types';
 
 const assetUrl = (path: string): string => convertFileSrc(path);
 
-/** Sidecar data by canonical id. Extras only: a failed read leaves the games as they are. */
-async function media(canonicalIds: string[]): Promise<Map<string, GameDetails>> {
-  try {
-    const found = await invoke<Record<string, GameDetails>>('game_media', { canonicalIds });
-    return new Map(
-      Object.entries(found).map(([id, details]) => [id, mapAssets(details, assetUrl)]),
-    );
-  } catch {
-    return new Map();
-  }
-}
-
-/** Sidecar artwork sorts after the engine's own, and only gaps in metadata are filled. */
-function merge(game: GameEntity, details: GameDetails | undefined): GameEntity {
-  if (!details) return game;
-  const images: ArtworkImage[] = (
-    [['Poster', details.art.cover], ['Header', details.art.header]] as const
-  ).flatMap(([kind, url]) =>
-    url ? [{ kind, localPath: null, remoteUrl: url, sortOrder: Number.MAX_SAFE_INTEGER }] : [],
-  );
-  const { metadata } = game;
-  return {
-    ...game,
-    artwork: { images: [...game.artwork.images, ...images] },
-    metadata: {
-      description: metadata.description ?? details.about,
-      shortDescription: metadata.shortDescription ?? details.shortDescription,
-      developers: metadata.developers.length ? metadata.developers : details.developers,
-      genres: metadata.genres.length ? metadata.genres : details.genres,
-    },
-  };
+/** The engine hands over absolute files (Rust resolves them); the window needs URLs. */
+function withUrls(game: GameEntity): GameEntity {
+  const image = (item: ArtworkImage): ArtworkImage =>
+    item.localPath ? { ...item, remoteUrl: assetUrl(item.localPath) } : item;
+  return { ...game, artwork: { ...game.artwork, images: game.artwork.images.map(image) } };
 }
 
 export const tauriApi: LapisApi = {
   status: () => invoke('get_engine_status'),
-  listGames: async () => {
-    const games = await invoke<GameEntity[]>('list_games');
-    const found = await media(games.map((game) => game.canonicalId));
-    return games.map((game) => merge(game, found.get(game.canonicalId)));
-  },
+  listGames: async () => (await invoke<GameEntity[]>('list_games')).map(withUrls),
   getGame: async (id) => {
     const game = await invoke<GameEntity | null>('get_game', { id });
-    if (!game) return null;
-    return merge(game, (await media([game.canonicalId])).get(game.canonicalId));
+    return game && withUrls(game);
   },
-  gameDetails: async (canonicalId) => (await media([canonicalId])).get(canonicalId) ?? null,
+  gameDetails: async (canonicalId) => {
+    const found = await invoke<GameDetails | null>('game_details', { canonicalId });
+    return found && mapAssets(found, assetUrl);
+  },
   assetUrl,
   launchGame: (request) => invoke('launch_game', { request }),
   stopGame: (gameId) => invoke('stop_game', { gameId }),

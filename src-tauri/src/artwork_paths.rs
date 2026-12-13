@@ -1,0 +1,90 @@
+//! Artwork paths come from the engine relative to its media folder, with `/`.
+//! The window needs absolute ones. Anything that could leave the folder is dropped.
+
+use std::path::Path;
+
+use lapis_engine::{Achievement, ArtworkImage, GameEntity};
+
+/// `root` plus `relative`, or `None` for an empty, absolute or climbing path.
+pub fn absolute(root: &Path, relative: &str) -> Option<String> {
+    let mut full = root.to_path_buf();
+    for part in relative.split(['/', '\\']) {
+        // An empty first part is a leading slash; `:` is a drive or a stream.
+        if part.is_empty() || part == "." || part == ".." || part.contains(':') {
+            return None;
+        }
+        full.push(part);
+    }
+    full.into_os_string().into_string().ok()
+}
+
+fn fix(path: &mut Option<String>, root: &Path) {
+    *path = path.as_deref().and_then(|path| absolute(root, path));
+}
+
+fn image(image: &mut ArtworkImage, root: &Path) {
+    fix(&mut image.local_path, root);
+    fix(&mut image.thumb_path, root);
+}
+
+/// Makes every local path of the game's artwork and DLC headers absolute.
+pub fn absolutize(game: &mut GameEntity, root: &Path) {
+    game.artwork.images.iter_mut().for_each(|i| image(i, root));
+    for dlc in &mut game.dlc {
+        if let Some(header) = &mut dlc.header {
+            image(header, root);
+        }
+    }
+}
+
+/// Makes every local icon path of the achievements absolute.
+pub fn absolutize_achievements(achievements: &mut [Achievement], root: &Path) {
+    for definition in achievements.iter_mut().map(|a| &mut a.definition) {
+        for icon in [&mut definition.icon, &mut definition.icon_locked]
+            .into_iter()
+            .flatten()
+        {
+            image(icon, root);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use lapis_engine::{ArtworkKind, CanonicalId};
+
+    use super::*;
+
+    #[test]
+    fn relative_paths_go_under_the_root_and_others_are_dropped() {
+        let root = Path::new("media");
+        assert_eq!(
+            absolute(root, "id/poster.png"),
+            Some(
+                root.join("id")
+                    .join("poster.png")
+                    .to_string_lossy()
+                    .into_owned()
+            )
+        );
+        for bad in ["", "/a.png", "../a.png", "a/../b", "C:/a.png", "a\\..\\b"] {
+            assert_eq!(absolute(root, bad), None, "{bad}");
+        }
+    }
+
+    #[test]
+    fn a_game_is_rewritten_in_place() {
+        let mut game = GameEntity::new(CanonicalId::steam(1), "G");
+        let mut poster = ArtworkImage::new(ArtworkKind::Poster);
+        poster.local_path = Some("g/p.png".into());
+        poster.thumb_path = Some("../t.png".into());
+        game.artwork.images.push(poster);
+        absolutize(&mut game, Path::new("media"));
+        let poster = &game.artwork.images[0];
+        assert!(poster
+            .local_path
+            .as_deref()
+            .is_some_and(|p| p.starts_with("media")));
+        assert_eq!(poster.thumb_path, None);
+    }
+}

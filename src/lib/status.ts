@@ -10,6 +10,7 @@ export const GAME_STATUS: Record<GameState, { label: string; tone: PillTone }> =
   Staged: { label: 'Needs setup', tone: 'warn' },
   Installed: { label: 'Installed', tone: 'installed' },
   Running: { label: 'Running', tone: 'running' },
+  Suspended: { label: 'Suspended', tone: 'warn' },
   Broken: { label: 'Broken', tone: 'error' },
 };
 

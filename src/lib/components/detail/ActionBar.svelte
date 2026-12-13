@@ -42,8 +42,10 @@
     return library.launch(game.id, profile === profiles[0] ? undefined : profile?.name);
   }
 
+  let isRunning = $derived(game.state === 'Running' || game.state === 'Suspended');
+
   let action = $derived.by(() => {
-    if (game.state === 'Running') {
+    if (isRunning) {
       return { label: 'Stop', icon: Square, run: () => library.stop(game.id), hint: '' };
     }
     if (game.canPlay) return { label: 'Play', icon: Play, run: play, hint: '' };
@@ -75,7 +77,7 @@
   {#if profiles.length > 1}
     <select
       aria-label="Launch profile"
-      disabled={pending !== undefined || game.state === 'Running'}
+      disabled={pending !== undefined || isRunning}
       value={chosen ?? profiles[0]?.name}
       onchange={(event) => (chosen = event.currentTarget.value)}
     >

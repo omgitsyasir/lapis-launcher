@@ -82,7 +82,9 @@ fn step_progress_speed_and_log_lines_are_held() {
     assert_eq!(job.steps.len(), 1);
     let mut throttle = Throttle::default();
     throttle.push(changed(&job, 1));
-    job.steps.iter_mut().for_each(|step| step.progress = Some(0.5));
+    job.steps
+        .iter_mut()
+        .for_each(|step| step.progress = Some(0.5));
     job.bytes_per_second = Some(10.0);
     job.log_tail.push("half way".to_owned());
     assert!(throttle.push(changed(&job, 1)).is_empty());
@@ -143,8 +145,35 @@ async fn a_lagged_receiver_emits_resync_and_a_closed_one_ends() {
     drop(events);
     let mut out = Vec::new();
     forward(receiver, |event| out.push(event.clone())).await;
+    assert_eq!(out, [EngineEvent::Resync, EngineEvent::ConnectivityChanged]);
+}
+
+#[test]
+fn suspend_and_unlock_events_pass_at_once_with_camel_case_fields() {
+    let game_id = Uuid::new_v4();
+    let unlocked_at = serde_json::from_value(json!("2026-01-02T03:04:05Z")).ok();
+    let mut throttle = Throttle::default();
+    throttle.push(changed(&job(), 1));
+    throttle.push(changed(&job(), 2));
+    let suspended = throttle.push(EngineEvent::GameSuspended { game_id });
+    assert_eq!(suspended, [EngineEvent::GameSuspended { game_id }]);
+    let unlocked = EngineEvent::AchievementUnlocked {
+        game_id,
+        api_name: "ACH_ONE".to_owned(),
+        unlocked_at: unlocked_at.unwrap_or_default(),
+    };
+    assert_eq!(throttle.push(unlocked.clone()), std::slice::from_ref(&unlocked));
+
+    let id = game_id.to_string();
     assert_eq!(
-        out,
-        [EngineEvent::Resync, EngineEvent::ConnectivityChanged]
+        serde_json::to_value(&suspended[0]).ok(),
+        Some(json!({"type": "gameSuspended", "gameId": id}))
+    );
+    assert_eq!(
+        serde_json::to_value(&unlocked).ok(),
+        Some(json!({
+            "type": "achievementUnlocked", "gameId": id,
+            "apiName": "ACH_ONE", "unlockedAt": "2026-01-02T03:04:05Z"
+        }))
     );
 }

@@ -29,13 +29,14 @@ class LibraryStore {
   games = $derived(
     this.#games.map((game) => {
       const busy = this.pending.get(game.id);
-      const held = game.state === 'Running' && (busy === 'backingUp' || busy === 'restoring');
+      const live = game.state === 'Running' || game.state === 'Suspended';
+      const held = live && (busy === 'backingUp' || busy === 'restoring');
       return held ? { ...game, state: 'Installed' as const } : game;
     }),
   );
-  running = $derived(this.games.find((game) => game.state === 'Running'));
+  running = $derived(this.games.find(({ state }) => state === 'Running' || state === 'Suspended'));
   installedCount = $derived(
-    this.games.filter((game) => game.state === 'Installed' || game.state === 'Running').length,
+    this.games.filter(({ state }) => ['Installed', 'Running', 'Suspended'].includes(state)).length,
   );
   totalMinutes = $derived(this.games.reduce((sum, game) => sum + game.playtimeMinutes, 0));
 

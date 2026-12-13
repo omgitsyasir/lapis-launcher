@@ -47,9 +47,6 @@ pub async fn cancel_transfer(
 }
 
 #[tauri::command]
-pub async fn discard_transfer(
-    state: State<'_, EngineState>,
-    id: Uuid,
-) -> Result<(), EngineError> {
+pub async fn discard_transfer(state: State<'_, EngineState>, id: Uuid) -> Result<(), EngineError> {
     state.engine()?.discard(id).await
 }

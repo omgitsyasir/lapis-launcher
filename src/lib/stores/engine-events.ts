@@ -2,6 +2,7 @@ import { api, toEngineError } from '../api';
 import { noticeText } from '../status';
 import type { EngineEvent, ExitSummary, StartupReport } from '../types';
 import { activity } from './activity.svelte';
+import { details } from './details.svelte';
 import { extensions } from './extensions.svelte';
 import { library } from './library.svelte';
 import { saves } from './saves.svelte';
@@ -29,6 +30,12 @@ function exited(gameId: string, summary: ExitSummary): void {
   for (const error of summary.errors) activity.add('error', 'launch', `${title}: ${error}`);
 }
 
+/** Store data of a game is read again, if anyone has opened it. */
+function reloadDetails(gameId: string): void {
+  const canonicalId = library.find(gameId)?.canonicalId;
+  if (canonicalId) details.invalidate(canonicalId);
+}
+
 function apply(event: EngineEvent): void {
   switch (event.type) {
     case 'transferChanged':
@@ -53,6 +60,29 @@ function apply(event: EngineEvent): void {
       } else {
         void library.refresh(event.gameId);
       }
+      break;
+    case 'gameChanged':
+      void library.refresh(event.gameId).then(() => reloadDetails(event.gameId));
+      break;
+    case 'gameSuspended':
+    case 'gameResumed': {
+      const verb = event.type === 'gameSuspended' ? 'Suspended' : 'Resumed';
+      activity.add('info', 'launch', `${verb} ${library.title(event.gameId)}`);
+      void library.refresh(event.gameId);
+      break;
+    }
+    case 'achievementUnlocked':
+      activity.add('info', 'library', `${library.title(event.gameId)}: achievement unlocked`);
+      reloadDetails(event.gameId);
+      break;
+    case 'diagnostic': {
+      const { level, message } = event.diagnostic;
+      if (level === 'error' || level === 'warning') {
+        activity.add(level === 'error' ? 'error' : 'warn', 'engine', message);
+      }
+      break;
+    }
+    case 'richPresence':
       break;
     case 'saveConflict':
       saves.markConflict(event.gameId, event.saveId);

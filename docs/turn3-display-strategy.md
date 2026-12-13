@@ -76,15 +76,16 @@ One normalised shape, `GameDetails`, feeds both.
   serves JSON and assets under `/__dumps/`. Same origin, so colour extraction works. No dumps
   (fresh clone, built bundle): today's 10 invented games. Nothing from Steam ever enters
   `dist/`. `?mock=empty` and `?mock=sample` force those sets.
-- **Live** (Tauri): engine data wins; a per-game sidecar fills gaps, at
-  `<data_dir>/media/<namespace>_<key>/media.json` with assets beside it (paths relative). A
-  Tauri command reads it; `convertFileSrc` turns paths into URLs through the asset protocol,
-  scoped to `media/` only. `beta.1` cannot store artwork itself, so this is how live covers
-  work until `beta.2`. No sidecar: text placeholder cover, Overview and Saves only.
+- **Live** (Tauri): everything comes from engine data. `list_games`/`get_game` return the
+  engine's artwork with paths made absolute under `engine.media_root()`, and `game_details`
+  maps the game, its DLC and its achievements to `GameDetails`. `convertFileSrc` turns paths
+  into URLs through the asset protocol, scoped to the media root only. No artwork: text
+  placeholder cover.
 - Canvas extraction on asset URLs needs `crossOrigin = 'anonymous'`, or it fails silently and
   live mode loses adaptive colour.
-- `pnpm dumps:export <data_dir>` writes sidecars from the dumps, and `seed_demo` can seed a
-  game as `steam:<appid>`, so live mode is testable without `lapis-meta-steam`.
+- `pnpm dumps:export <out_dir>` writes `steam_<appid>/details.json` plus assets from the
+  dumps; `seed_demo ... steam:<appid> <title> --details <that folder>` puts them into an
+  engine through its own calls, so live mode is testable without `lapis-meta-steam`.
 
 ## General settings (proposal; DESIGN.md does not define them)
 

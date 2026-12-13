@@ -1,10 +1,10 @@
-// The engine's wire types (lapis-engine v0.1.0-beta.1), field for field.
+// The engine's wire types (lapis-engine v0.1.0-beta.2), field for field.
 
 import type { GameDetails } from './media-types';
 
 export type GameState =
   | 'Catalog' | 'Available' | 'Queued' | 'Transferring'
-  | 'Staged' | 'Installed' | 'Running' | 'Broken';
+  | 'Staged' | 'Installed' | 'Running' | 'Suspended' | 'Broken';
 
 export type TransferState =
   | 'Queued' | 'Running' | 'Paused' | 'Completed' | 'Failed' | 'Cancelled' | 'Interrupted';
@@ -19,6 +19,29 @@ export interface ArtworkImage {
   localPath: string | null;
   remoteUrl: string | null;
   sortOrder: number;
+  title?: string | null;
+  thumbPath?: string | null;
+  thumbUrl?: string | null;
+  streamUrl?: string | null;
+  streamKind?: 'Hls' | 'Dash' | null;
+}
+
+export interface GameVersion {
+  buildId: string | null;
+  branch: string | null;
+  label: string | null;
+  updatedAt: string | null;
+}
+
+export interface DlcEntry {
+  canonicalId: string | null;
+  name: string;
+  description: string | null;
+  owned: boolean;
+  installed: boolean;
+  sizeBytes: number | null;
+  releasedOn: string | null;
+  header: ArtworkImage | null;
 }
 
 export interface DevicePlaytime {
@@ -42,7 +65,12 @@ export interface GameEntity {
     developers: string[];
     genres: string[];
   };
-  artwork: { images: ArtworkImage[] };
+  artwork: {
+    images: ArtworkImage[];
+    logoPosition?: { pin: string; widthPct: number; heightPct: number } | null;
+  };
+  version?: GameVersion | null;
+  dlc?: DlcEntry[];
   /** The only names a `LaunchRequest` may carry. The preview's games have none. */
   actions?: { name: string; isPrimary: boolean }[];
   playtime: { devices: Record<string, DevicePlaytime> };
@@ -124,6 +152,17 @@ export interface ExitSummary {
   detached: boolean;
 }
 
+export interface Diagnostic {
+  id: number;
+  runId: string;
+  time: string;
+  level: 'info' | 'warning' | 'error';
+  source: 'engine' | 'recovery' | 'extension' | 'launch' | 'transfer';
+  code: string;
+  message: string;
+  game: string | null;
+}
+
 export type ConflictReason = 'conflictCopy' | 'changedOutside' | 'diverged';
 
 export type EngineEvent =
@@ -132,6 +171,18 @@ export type EngineEvent =
   | { type: 'gameStarted'; gameId: string; sessionId: string | null; pid: number | null }
   | { type: 'gameExited'; gameId: string; summary: ExitSummary }
   | { type: 'gameStateChanged'; gameId: string; state: GameState | null }
+  | { type: 'gameChanged'; gameId: string }
+  | { type: 'gameSuspended'; gameId: string }
+  | { type: 'gameResumed'; gameId: string }
+  | { type: 'achievementUnlocked'; gameId: string; apiName: string; unlockedAt: string }
+  | {
+      type: 'richPresence';
+      gameId: string;
+      platform: string;
+      status: string | null;
+      fields: Record<string, string>;
+    }
+  | { type: 'diagnostic'; diagnostic: Diagnostic }
   | { type: 'saveConflict'; gameId: string; reason: ConflictReason; saveId: string | null }
   | { type: 'extensionsChanged' | 'connectivityChanged' | 'resync' | 'shutDown' };
 
@@ -167,6 +218,7 @@ export interface ExtensionsOverview {
 
 export interface StartupReport {
   deviceId: string;
+  runId?: string;
   transfers: { interrupted: string[]; committed: string[]; failed: { id: string; reason: string }[] };
   launches: { stillRunning: string[]; failed: { gameId: string | null; reason: string }[] };
   extensionErrors: ExtensionLoadError[];

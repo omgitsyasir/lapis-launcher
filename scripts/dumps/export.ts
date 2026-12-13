@@ -1,4 +1,5 @@
-// Writes live-mode sidecars from the dumps: `pnpm dumps:export <data_dir>`.
+// Exports the dumps as one folder per game, `<out_dir>/steam_<appid>/details.json` plus its
+// assets: `pnpm dumps:export <out_dir>`. Feed each folder to `seed_demo --details`.
 
 import { copyFile, mkdir, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
@@ -8,13 +9,13 @@ import { dumpFolders, inside, readDump } from './read.ts';
 
 const dumps = resolve(import.meta.dirname, '../../mock_dumps');
 
-async function main(dataDir: string): Promise<void> {
+async function main(outDir: string): Promise<void> {
   const folders = await dumpFolders(dumps);
   if (!folders.length) throw new Error(`no dumps in ${dumps}`);
   for (const { appId, folder } of folders) {
     const source = join(dumps, folder);
     const details = normalize(await readDump(source, appId));
-    const target = join(dataDir, 'media', `steam_${appId}`);
+    const target = join(outDir, `steam_${appId}`);
     const assets = new Set<string>();
     mapAssets(details, (path) => (assets.add(path), path));
     for (const asset of assets) {
@@ -25,14 +26,15 @@ async function main(dataDir: string): Promise<void> {
       await copyFile(from, to);
     }
     await mkdir(target, { recursive: true });
-    await writeFile(join(target, 'media.json'), JSON.stringify(details, null, 2));
+    await writeFile(join(target, 'details.json'), JSON.stringify(details, null, 2));
     console.log(`steam:${appId}  ${assets.size} files`);
   }
 }
 
-const dataDir = process.argv.slice(2).find((arg) => arg !== '--');
-if (!dataDir) {
-  console.error('usage: pnpm dumps:export <data_dir>');
+const outDir = process.argv.slice(2).find((arg) => arg !== '--');
+if (!outDir) {
+  console.error('usage: pnpm dumps:export <out_dir>');
+  console.error('then: cargo run --example seed_demo -- <data_dir> <source_dir> steam:<appid> <title> --details <out_dir>/steam_<appid>');
   process.exit(1);
 }
-await main(resolve(dataDir));
+await main(resolve(outDir));

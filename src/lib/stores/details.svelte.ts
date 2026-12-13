@@ -18,6 +18,11 @@ class DetailsStore {
       activity.add('warn', 'library', `Could not read store data: ${toEngineError(error).message}`);
     }
   }
+
+  /** Reads again what is cached; a game nobody has opened is left alone. */
+  invalidate(canonicalId: string): void {
+    if (this.cache.has(canonicalId)) void this.load(canonicalId);
+  }
 }
 
 export const details = new DetailsStore();

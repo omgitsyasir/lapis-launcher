@@ -63,5 +63,6 @@ Steam formats and storefront content; the sidecar maps them to the neutral types
 - Fetch DLC header and text where missing; always write lists as arrays.
 - Fill missing gray achievement icons; download trailers if offline playback is wanted.
 
-Until `beta.2`, the launcher carries the missing fields in its own `media.json` sidecar (see
-[turn3-display-strategy.md](turn3-display-strategy.md)). Move it onto engine calls when they exist.
+The launcher's `media.json` sidecar was replaced by engine calls in plan `l1-core-beta2`:
+artwork, metadata, DLC and achievements are read from `lapis-engine` `v0.1.0-beta.2`
+(see [turn3-display-strategy.md](turn3-display-strategy.md)).

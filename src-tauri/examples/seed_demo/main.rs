@@ -1,11 +1,18 @@
 //! Puts one game into an engine data folder, for trying the launcher by hand.
 //!
-//! `cargo run --example seed_demo -- <data_dir> <source_dir> [<canonical_id> [<title>]]`
+//! `cargo run --example seed_demo -- <data_dir> <source_dir> [<canonical_id> [<title>]]
+//!   [--details <folder>]`
 //!
 //! `source_dir` holds an executable. Its top-level files are installed into
 //! `<data_dir>/games/demo`, with `save/` there declared as the game's save folder.
 //! With a canonical id such as `steam:620` they go into `games/steam_620` instead,
-//! and the game carries no metadata, so a media sidecar can supply it.
+//! and the game carries no metadata of its own.
+//!
+//! `--details <folder>` (a folder written by `pnpm dumps:export`, holding `details.json`
+//! and its assets) then fills artwork, metadata, DLC and achievements through engine calls.
+
+mod details;
+mod details_file;
 
 use std::error::Error;
 use std::path::{Path, PathBuf};
@@ -96,9 +103,20 @@ fn find_executable(source: &Path) -> Result<String, Box<dyn Error>> {
 
 #[tokio::main(flavor = "multi_thread")]
 async fn main() -> Result<(), Box<dyn Error>> {
-    let mut args = std::env::args_os().skip(1);
+    const USAGE: &str = "usage: seed_demo <data_dir> <source_dir> [<canonical_id> [<title>]] \
+                         [--details <folder>]";
+    let mut args: Vec<_> = std::env::args_os().skip(1).collect();
+    let mut details = None;
+    if let Some(at) = args.iter().position(|arg| arg == "--details") {
+        let mut flag = args.drain(at..);
+        details = flag.nth(1).map(PathBuf::from);
+        if details.is_none() || flag.next().is_some() {
+            return Err(USAGE.into());
+        }
+    }
+    let mut args = args.into_iter();
     let (Some(data_dir), Some(source_dir)) = (args.next(), args.next()) else {
-        return Err("usage: seed_demo <data_dir> <source_dir> [<canonical_id> [<title>]]".into());
+        return Err(USAGE.into());
     };
     let mut text = || args.next().and_then(|arg| arg.into_string().ok());
     let game = Game::new(text(), text())?;
@@ -109,7 +127,14 @@ async fn main() -> Result<(), Box<dyn Error>> {
     let mut config = EngineConfig::new(data_dir.clone());
     config.providers = vec![Arc::new(LocalFolder { source, executable })];
     let (engine, _) = LapisEngine::open(config).await?;
-    let outcome = install(&engine, data_dir.join("games"), game).await;
+    let canonical_id = game.canonical_id.clone();
+    let mut outcome = install(&engine, data_dir.join("games"), game).await;
+    if let (Ok(()), Some(folder)) = (&outcome, details) {
+        outcome = match std::path::absolute(folder) {
+            Ok(folder) => seed_details(&engine, &canonical_id, &folder).await,
+            Err(error) => Err(error.into()),
+        };
+    }
     engine.shutdown().await;
     outcome
 }
@@ -158,6 +183,19 @@ impl Game {
             metadata: GameMetadata::default(),
         })
     }
+}
+
+async fn seed_details(
+    engine: &LapisEngine,
+    canonical_id: &CanonicalId,
+    folder: &Path,
+) -> Result<(), Box<dyn Error>> {
+    let games = engine.games().await?;
+    let game = games
+        .iter()
+        .find(|game| &game.canonical_id == canonical_id)
+        .ok_or("the installed game is not in the library")?;
+    details::seed(engine, game.id, folder).await
 }
 
 async fn install(engine: &LapisEngine, games: PathBuf, game: Game) -> Result<(), Box<dyn Error>> {

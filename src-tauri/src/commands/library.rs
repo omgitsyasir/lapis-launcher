@@ -4,11 +4,16 @@ use lapis_engine::{EngineError, GameEntity, LaunchRequestDto, LaunchResult};
 use tauri::State;
 use uuid::Uuid;
 
+use crate::artwork_paths::absolutize;
 use crate::engine::EngineState;
 
 #[tauri::command]
 pub async fn list_games(state: State<'_, EngineState>) -> Result<Vec<GameEntity>, EngineError> {
-    state.engine()?.games().await
+    let mut games = state.engine()?.games().await?;
+    if let Some(root) = state.media_root() {
+        games.iter_mut().for_each(|game| absolutize(game, &root));
+    }
+    Ok(games)
 }
 
 #[tauri::command]
@@ -16,7 +21,11 @@ pub async fn get_game(
     state: State<'_, EngineState>,
     id: Uuid,
 ) -> Result<Option<GameEntity>, EngineError> {
-    state.engine()?.game(id).await
+    let mut game = state.engine()?.game(id).await?;
+    if let (Some(game), Some(root)) = (game.as_mut(), state.media_root()) {
+        absolutize(game, &root);
+    }
+    Ok(game)
 }
 
 #[tauri::command]

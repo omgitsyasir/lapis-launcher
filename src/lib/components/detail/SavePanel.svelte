@@ -12,7 +12,9 @@
   let { game }: { game: GameView } = $props();
 
   let entries = $derived(saves.of(game.id));
-  let blocked = $derived(game.state === 'Running' || library.pending.has(game.id));
+  let blocked = $derived(
+    game.state === 'Running' || game.state === 'Suspended' || library.pending.has(game.id),
+  );
   /** The history entry whose restore is waiting for a second click. */
   let confirming = $state<string | null>(null);
 

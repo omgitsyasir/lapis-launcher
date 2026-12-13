@@ -45,6 +45,6 @@ pub async fn list_saves(
     for game in engine.games().await? {
         entries.extend(engine.save_history(game.id, limit_per_game).await?);
     }
-    entries.sort_by(|a, b| b.recorded_at.cmp(&a.recorded_at));
+    entries.sort_by_key(|entry| std::cmp::Reverse(entry.recorded_at));
     Ok(entries)
 }
