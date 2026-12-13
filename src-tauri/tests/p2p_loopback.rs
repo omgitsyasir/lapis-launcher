@@ -141,8 +141,9 @@ async fn two_daemons_pair_and_exchange_a_game_and_an_extension() -> Test {
         .await?;
     let installed = until("B's game to install", Duration::from_secs(120), || async {
         let jobs = b.engine.jobs(50).await.ok()?;
-        if jobs.iter().any(|j| j.state == TransferState::Failed) {
-            return None;
+        // A failed job will not recover by waiting: report its error instead of timing out.
+        if let Some(failed) = jobs.iter().find(|j| j.state == TransferState::Failed) {
+            return Some(Err(format!("B's install job failed: {failed:?}")));
         }
         let game = b
             .engine
@@ -151,9 +152,9 @@ async fn two_daemons_pair_and_exchange_a_game_and_an_extension() -> Test {
             .ok()?
             .into_iter()
             .find(|g| g.title == "Loopback Game")?;
-        (game.state == GameState::Installed).then_some(game)
+        (game.state == GameState::Installed).then_some(Ok(game))
     })
-    .await?;
+    .await??;
     assert_eq!(installed.tree_hash.as_deref(), Some(tree.as_str()));
     assert!(installed
         .sources

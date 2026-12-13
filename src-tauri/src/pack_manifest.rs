@@ -60,9 +60,16 @@ pub fn parse(bytes: &[u8]) -> PackRules {
         return PackRules::default();
     };
     let overlay = raw.overlay.unwrap_or_default();
+    // Two adds beside libraries in the same folder land on the same path; show it once.
+    let mut adds: Vec<String> = Vec::new();
+    for path in overlay.add.into_iter().map(shown) {
+        if !adds.contains(&path) {
+            adds.push(path);
+        }
+    }
     PackRules {
         replace_targets: overlay.replace.into_iter().map(|r| r.target).collect(),
-        adds: overlay.add.into_iter().map(shown).collect(),
+        adds,
         readable: true,
     }
 }
@@ -91,6 +98,14 @@ mod tests {
         assert!(rules.readable);
         assert_eq!(rules.replace_targets, vec!["steam_api64.dll"]);
         assert_eq!(rules.adds, vec!["bin/n.txt", "m.txt"]);
+    }
+
+    #[test]
+    fn adds_that_land_on_the_same_path_are_shown_once() {
+        let json = br#"{"overlay":{"add":[
+            {"path":"n.txt","source":"y","beside":"steam_api.dll"},
+            {"path":"n.txt","source":"y","beside":"steam_api64.dll"}]}}"#;
+        assert_eq!(parse(json).adds, vec!["n.txt"]);
     }
 
     #[test]
