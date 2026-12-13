@@ -52,7 +52,7 @@
 {/if}
 <SettingsRow
   title="Suspend and resume"
-  description="Freeze a running game from its page, and let it run again. There is no global hotkey in v0.1.0: Lapis does not grab one."
+  description="Freeze a running game from its page, and let it run again. There is no global hotkey: Lapis does not grab one."
 >
   {#snippet control()}
     <Pill>On the game page</Pill>

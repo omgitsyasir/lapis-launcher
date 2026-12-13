@@ -45,7 +45,7 @@
     min-width: 0;
   }
 
-  .field > :global(:not(.button)) {
+  .field > :global(:not(.button, .toggle)) {
     flex: 1;
     min-width: 0;
   }

@@ -1,6 +1,6 @@
 // The install-folder half of the mock engine: relink, install folder, emulator saves.
 
-import type { EmulatorSaveDir, GameSetupApi } from '../install-types';
+import type { EmulatorSaveDir, EmulatorSaves, GameSetupApi } from '../install-types';
 import { parseStoreId } from '../setup-logic';
 import type { EngineError, EngineEvent, GameEntity } from '../types';
 import { withEffective } from './mock-details';
@@ -21,6 +21,7 @@ const isAbsolute = (path: string) => /^([A-Za-z]:[\\/]|\/|\\\\)/.test(path);
 const live = (game: GameEntity) => game.state === 'Running' || game.state === 'Suspended';
 
 export function createMockSetup({ games, game, emit }: Host): GameSetupApi {
+  let savesMode: EmulatorSaves = 'perGame';
   const changed = (target: GameEntity): GameEntity => {
     emit({ type: 'gameChanged', gameId: target.id });
     return withEffective(target);
@@ -78,8 +79,13 @@ export function createMockSetup({ games, game, emit }: Host): GameSetupApi {
       return {
         path: `C:\\LapisData\\emulator-saves\\${gameId}`,
         exists: target.overlay.layers.length > 0,
-        mode: 'perGame',
+        mode: savesMode,
       };
+    },
+    emulatorSavesMode: async () => savesMode,
+    setEmulatorSavesMode: async (mode) => {
+      if (mode !== 'perGame' && mode !== 'shared') fail('settings.invalid', 'Unknown saves mode.');
+      savesMode = mode;
     },
     openEmulatorSaveDir: async (gameId) => {
       game(gameId);

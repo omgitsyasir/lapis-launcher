@@ -129,7 +129,7 @@ export interface SaveLineageEntry {
 export type LaunchNotice =
   | { type: 'conflictCopy'; saveId: string }
   | { type: 'changedOutside' | 'skippedLinks' | 'skippedSaveRules' | 'overlayRemoved' }
-  | { type: 'prefixNotInitialised' | 'sessionNotRecorded' }
+  | { type: 'prefixNotInitialised' | 'sessionNotRecorded' | 'scriptsSkipped' }
   | { type: 'skippedConfigSession'; gameId: string; reason: string }
   | { type: 'scriptFailed'; hook: 'preLaunch' | 'postLaunch' | 'postExit'; reason: string };
 

@@ -24,6 +24,7 @@
   import P2pPanel from './P2pPanel.svelte';
   import PlayPanel from './PlayPanel.svelte';
   import ProvidersPanel from './ProvidersPanel.svelte';
+  import SavesPanel from './SavesPanel.svelte';
   import ScriptsPanel from './ScriptsPanel.svelte';
 
   const sections = [
@@ -36,7 +37,7 @@
     { id: 'library', icon: LibraryBig, label: 'Library', keywords: 'folders games scan' },
     { id: 'extensions', icon: Puzzle, label: 'Extensions', keywords: 'providers metadata steam api key' },
     { id: 'downloads', icon: Download, label: 'Downloads', keywords: 'bandwidth transfers' },
-    { id: 'saves', icon: Save, label: 'Saves', keywords: 'cloud snapshots profiles' },
+    { id: 'saves', icon: Save, label: 'Saves', keywords: 'cloud snapshots profiles emulator per game shared' },
     { id: 'about', icon: Info, label: 'About', keywords: 'version update updates release' },
   ];
 
@@ -143,6 +144,8 @@
           <ScriptsPanel />
         {:else if current === 'p2p'}
           <P2pPanel />
+        {:else if current === 'saves'}
+          <SavesPanel />
         {:else if current === 'about'}
           <AboutPanel />
         {:else}

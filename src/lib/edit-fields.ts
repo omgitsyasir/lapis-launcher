@@ -23,8 +23,23 @@ export function parsePlaytime(text: string): number | null {
 
 export const formatPlaytimeInput = (seconds: number): string => formatPlaytime(Math.floor(seconds / 60));
 
-export const dateToLastPlayed = (date: string): string => `${date}T00:00:00.000Z`;
-export const lastPlayedToDate = (iso: string): string => iso.slice(0, 10);
+/** A picked day as local midnight, so the day shown later is the day picked. */
+export function dateToLastPlayed(date: string): string {
+  const [y = 0, m = 1, d = 1] = date.split('-').map(Number);
+  const at = new Date(0);
+  at.setFullYear(y, m - 1, d); // unlike `new Date(y, ..)`, keeps years 0-99
+  at.setHours(0, 0, 0, 0);
+  // Out of range: keep the text so the existing validation rejects it.
+  if (Number.isNaN(at.getTime())) return `${date}T00:00:00.000Z`;
+  return at.toISOString();
+}
+
+export function lastPlayedToDate(iso: string): string {
+  const at = new Date(iso);
+  if (Number.isNaN(at.getTime())) return iso.split('T')[0] ?? iso;
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${String(at.getFullYear()).padStart(4, '0')}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`;
+}
 
 /** The list with `text` added: trimmed, and not twice in any letter case. */
 export function addChip(list: string[], text: string): string[] {

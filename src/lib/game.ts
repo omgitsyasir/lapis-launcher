@@ -1,6 +1,7 @@
 import type { SetupStatus } from './install-types';
 import type { InstallOrigin } from './play-types';
 import { effectiveOf } from './effective';
+import { loadable, userLoadable } from './image-url';
 import type { GameEntity, GameState } from './types';
 
 /** What the screens show of a game. */
@@ -40,11 +41,7 @@ export interface GameView {
   canShareP2P: boolean;
 }
 
-// Only images the window can load as they are: inline, same origin, or the asset protocol.
-const ASSET = /^(asset:\/\/|https?:\/\/asset\.localhost\/)/;
-export const loadable = (url: string | null): url is string =>
-  url !== null &&
-  (url.startsWith('data:') || (url.startsWith('/') && !url.startsWith('//')) || ASSET.test(url));
+export { loadable, userLoadable };
 
 function imageOf(game: GameEntity, kind: 'Poster' | 'Header'): string | null {
   const images = game.artwork.images
@@ -63,6 +60,9 @@ export function toGameView(game: GameEntity): GameView {
   const eff = game.effective ?? effectiveOf(game);
   const chosen = game.user?.background ?? null;
   const background = chosen ? (eff.background?.remoteUrl ?? null) : null;
+  const coverUrl = eff.cover?.remoteUrl ?? null;
+  const coverOk = game.user?.cover?.kind === 'remote' ? userLoadable(coverUrl) : loadable(coverUrl);
+  const backgroundOk = chosen?.kind === 'remote' ? userLoadable(background) : loadable(background);
   return {
     id: game.id,
     canonicalId: game.canonicalId,
@@ -74,9 +74,9 @@ export function toGameView(game: GameEntity): GameView {
     genre: eff.genres.join(', '),
     description: eff.description ?? '',
     summary: game.metadata.shortDescription ?? '',
-    cover: loadable(eff.cover?.remoteUrl ?? null) ? eff.cover!.remoteUrl : imageOf(game, 'Poster'),
+    cover: coverOk ? coverUrl : imageOf(game, 'Poster'),
     header: imageOf(game, 'Header'),
-    background: loadable(background) ? background : null,
+    background: backgroundOk ? background : null,
     state: game.state,
     stateDetail: game.stateDetail,
     playtimeMinutes: Math.floor(eff.playtimeSeconds / 60),

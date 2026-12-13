@@ -63,7 +63,7 @@
 {/if}
 
 <p class="muted">
-  Windows builds are not code-signed in v0.1.0, so SmartScreen may warn when you run the
+  Windows builds are not code-signed yet, so SmartScreen may warn when you run the
   installer. On Linux only the AppImage updates itself; deb users update by installing a new .deb.
 </p>
 <p class="muted">

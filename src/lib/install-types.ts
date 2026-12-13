@@ -23,6 +23,8 @@ export interface GameSetupApi {
   recalculateInstallSize(gameId: string): Promise<number>;
   emulatorSaveDir(gameId: string): Promise<EmulatorSaveDir>;
   openEmulatorSaveDir(gameId: string): Promise<void>;
+  emulatorSavesMode(): Promise<EmulatorSaves>;
+  setEmulatorSavesMode(mode: EmulatorSaves): Promise<void>;
   /** A file the person picked, or `null` if they cancelled. */
   pickExecutable(installDir: string | null): Promise<string | null>;
 }

@@ -1,8 +1,10 @@
 <script lang="ts">
   import Clock from 'lucide-svelte/icons/clock';
+  import EyeOff from 'lucide-svelte/icons/eye-off';
   import HardDrive from 'lucide-svelte/icons/hard-drive';
   import Library from 'lucide-svelte/icons/library';
   import type { GameView } from '../../game';
+  import { allHidden } from '../../library-empty';
   import { library } from '../../stores/library.svelte';
   import { ui, type Filter, type Section, type Sort } from '../../stores/ui.svelte';
   import Plus from 'lucide-svelte/icons/plus';
@@ -103,6 +105,13 @@
       </li>
     {/each}
   </ul>
+{:else if inSection.length === 0 && allHidden(library.games, ui.showHidden)}
+  <EmptyLibrary
+    icon={EyeOff}
+    heading="All games are hidden"
+    text="Hidden games are left out of the library."
+  />
+  <div class="empty"><Button onclick={() => (ui.showHidden = true)}>Show hidden games</Button></div>
 {:else if inSection.length === 0}
   <EmptyLibrary {...EMPTY[library.games.length === 0 ? 'all' : section]} />
   {#if library.games.length === 0}

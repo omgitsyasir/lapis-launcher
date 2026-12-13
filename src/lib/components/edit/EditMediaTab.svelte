@@ -2,7 +2,7 @@
   import { api, isPreviewData, toEngineError } from '../../api';
   import { effectiveOf } from '../../effective';
   import type { EditDraft } from '../../edit-logic';
-  import { loadable } from '../../game';
+  import { loadable, userLoadable } from '../../image-url';
   import { toasts } from '../../stores/toasts.svelte';
   import type { EngineError, GameEntity } from '../../types';
   import type { MediaSlot } from '../../user-types';
@@ -23,8 +23,11 @@
   // What the entity shows now, and what the provider alone would show.
   let current = $derived(game.effective ?? effectiveOf(game));
   let provider = $derived(effectiveOf({ ...game, user: undefined }));
-  const url = (image: { remoteUrl: string | null } | null): string | null =>
-    loadable(image?.remoteUrl ?? null) ? image!.remoteUrl : null;
+  // A URL the player set may be https; provider artwork must load as it is.
+  const url = (image: { remoteUrl: string | null } | null, set: boolean): string | null => {
+    const found = image?.remoteUrl ?? null;
+    return (set ? userLoadable(found) : loadable(found)) ? found : null;
+  };
 
   async function openFolder(): Promise<void> {
     error = null;
@@ -43,8 +46,8 @@
       <MediaSlotCard
         {title}
         bind:media={draft.media[slot]}
-        current={url(current[slot])}
-        provider={url(provider[slot])}
+        current={url(current[slot], game.user?.[slot]?.kind === 'remote')}
+        provider={url(provider[slot], false)}
       />
     </div>
   {/each}

@@ -118,6 +118,8 @@ pub fn run() {
             scripts::set_game_scripts,
             scripts::test_script,
             emulator_saves::emulator_save_dir,
+            emulator_saves::emulator_saves_mode,
+            emulator_saves::set_emulator_saves_mode,
             emulator_saves::open_emulator_save_dir,
         ])
         .build(tauri::generate_context!());

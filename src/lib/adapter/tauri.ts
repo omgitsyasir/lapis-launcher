@@ -114,6 +114,8 @@ export const tauriApi: LapisApi = {
   recalculateInstallSize: (gameId) => invoke('recalculate_install_size', { gameId }),
   emulatorSaveDir: (gameId) => invoke('emulator_save_dir', { gameId }),
   openEmulatorSaveDir: (gameId) => invoke('open_emulator_save_dir', { gameId }),
+  emulatorSavesMode: () => invoke('emulator_saves_mode'),
+  setEmulatorSavesMode: (mode) => invoke('set_emulator_saves_mode', { mode }),
   pickExecutable: async (installDir) => {
     const picked = await open({
       multiple: false,

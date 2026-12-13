@@ -1,6 +1,6 @@
 //! Where an emulated game keeps its saves.
 
-use lapis_engine::{EmulatorSaveDir, EngineError};
+use lapis_engine::{EmulatorSaveDir, EmulatorSaves, EngineError};
 use tauri::State;
 use uuid::Uuid;
 
@@ -29,4 +29,19 @@ pub async fn open_emulator_save_dir(
         ));
     }
     open_path::open_dir(&dir.path)
+}
+
+#[tauri::command]
+pub async fn emulator_saves_mode(
+    state: State<'_, EngineState>,
+) -> Result<EmulatorSaves, EngineError> {
+    state.engine()?.emulator_saves_mode().await
+}
+
+#[tauri::command]
+pub async fn set_emulator_saves_mode(
+    state: State<'_, EngineState>,
+    mode: EmulatorSaves,
+) -> Result<(), EngineError> {
+    state.engine()?.set_emulator_saves_mode(mode).await
 }

@@ -6,6 +6,7 @@ import {
 import {
   buildUserDetailsInput, dirtyParts, draftFrom, resetField, tabForError,
 } from '../../src/lib/edit-logic.ts';
+import { formatDate } from '../../src/lib/format.ts';
 import { effectiveOf } from '../../src/lib/effective.ts';
 import {
   checkTitle, checkUserDetails, normalizeDetails, problemText,
@@ -129,8 +130,14 @@ test('playtime and date helpers', () => {
   assert.equal(parsePlaytime('-5'), null);
   assert.equal(parsePlaytime(''), null);
   assert.equal(formatPlaytimeInput(8640), '2h 24m');
-  assert.equal(dateToLastPlayed('2024-03-05'), '2024-03-05T00:00:00.000Z');
+  assert.equal(new Date(dateToLastPlayed('2024-03-05')).getDate(), 5);
+  assert.equal(lastPlayedToDate(dateToLastPlayed('2026-12-01')), '2026-12-01');
+  assert.equal(formatDate(dateToLastPlayed('2026-12-01')), '1 Dec 2026');
   assert.equal(lastPlayedToDate(dateToLastPlayed('2024-03-05')), '2024-03-05');
+  assert.equal(lastPlayedToDate(dateToLastPlayed('0002-12-01')), '0002-12-01');
+  assert.equal(lastPlayedToDate(dateToLastPlayed('0099-01-01')), '0099-01-01');
+  assert.doesNotThrow(() => dateToLastPlayed('275760-09-13'));
+  assert.equal(lastPlayedToDate(dateToLastPlayed('275760-09-13')), '275760-09-13');
   assert.deepEqual(addChip(['A'], ' a '), ['A']);
   assert.deepEqual(addChip(['A'], ' b '), ['A', 'b']);
   assert.deepEqual(addChip(['A'], '  '), ['A']);

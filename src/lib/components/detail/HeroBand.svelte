@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { GameView } from '../../game';
+  import { corsMode } from '../../image-url';
   import type { GameDetails, LogoPin } from '../../media-types';
 
   let { game, details }: { game: GameView; details: GameDetails | null } = $props();
@@ -16,6 +17,12 @@
   let broken = $state<string[]>([]);
   const usable = (url: string | null | undefined) => (url && !broken.includes(url) ? url : null);
   const fail = (url: string) => (broken = [...broken, url]);
+  // A tint that failed with `crossorigin` is tried once without it.
+  let retried = $state<string[]>([]);
+  function failTint(url: string): void {
+    if (corsMode(url) && !retried.includes(url)) retried = [...retried, url];
+    else fail(url);
+  }
 
   let hero = $derived(usable(game.background) ?? usable(details?.art.hero));
   let logo = $derived(usable(details?.art.logo));
@@ -35,8 +42,8 @@
       class="tint"
       src={tint}
       alt=""
-      crossorigin={tint.startsWith('data:') ? undefined : 'anonymous'}
-      onerror={() => fail(tint)}
+      crossorigin={retried.includes(tint) ? undefined : corsMode(tint)}
+      onerror={() => failTint(tint)}
     />
   {/if}
   <div class="place" style="justify-content: {pin.x}; align-items: {pin.y}">

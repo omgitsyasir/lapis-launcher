@@ -55,6 +55,7 @@ const NOTICES: Record<Plain, string> = {
   overlayRemoved: 'The game is protected, so its overlay was removed.',
   prefixNotInitialised: 'The first run creates the prefix; saves wait until then.',
   sessionNotRecorded: 'This session could not be recorded, so playtime may be lost.',
+  scriptsSkipped: 'Scripts are turned off, so this game\'s scripts were skipped.',
 };
 
 export function noticeText(notice: LaunchNotice): string {
@@ -66,6 +67,9 @@ export function noticeText(notice: LaunchNotice): string {
     case 'skippedConfigSession':
       return `Another game's config session is unreadable: ${notice.reason}`;
     default:
-      return NOTICES[notice.type];
+      return (
+        NOTICES[notice.type as Plain] ??
+        `Lapis reported a notice it does not recognise (${String(notice.type)}).`
+      );
   }
 }

@@ -35,6 +35,17 @@ pub fn absolutize(game: &mut GameEntity, root: &Path) {
             image(header, root);
         }
     }
+    let effective = &mut game.effective;
+    for art in [
+        &mut effective.icon,
+        &mut effective.cover,
+        &mut effective.background,
+    ]
+    .into_iter()
+    .flatten()
+    {
+        image(art, root);
+    }
 }
 
 /// Makes every local icon path of the achievements absolute.
@@ -86,5 +97,29 @@ mod tests {
             .as_deref()
             .is_some_and(|p| p.starts_with("media")));
         assert_eq!(poster.thumb_path, None);
+    }
+
+    #[test]
+    fn effective_artwork_is_rewritten_too() {
+        let mut game = GameEntity::new(CanonicalId::steam(1), "G");
+        let mut cover = ArtworkImage::new(ArtworkKind::Poster);
+        cover.local_path = Some("g/user/x.png".into());
+        let mut bad = ArtworkImage::new(ArtworkKind::Poster);
+        bad.local_path = Some("../x.png".into());
+        game.effective.cover = Some(cover);
+        game.effective.background = Some(bad);
+        absolutize(&mut game, Path::new("media"));
+        let cover = game
+            .effective
+            .cover
+            .as_ref()
+            .and_then(|c| c.local_path.as_deref());
+        assert!(cover.is_some_and(|p| p.starts_with("media")));
+        let bad = game
+            .effective
+            .background
+            .as_ref()
+            .map(|b| b.local_path.clone());
+        assert_eq!(bad, Some(None));
     }
 }
