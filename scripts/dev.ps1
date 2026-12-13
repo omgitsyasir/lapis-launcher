@@ -18,7 +18,8 @@ function Invoke-Verify {
     Invoke-Step pnpm @('check')
     # Build before cargo check: tauri::generate_context! needs dist/ to exist.
     Invoke-Step pnpm @('build')
-    Invoke-Step cargo @('check', '--manifest-path', 'src-tauri/Cargo.toml')
+    Invoke-Step cargo @('fmt', '--manifest-path', 'src-tauri/Cargo.toml', '--check')
+    Invoke-Step cargo @('clippy', '--manifest-path', 'src-tauri/Cargo.toml', '--all-targets', '--', '-D', 'warnings')
     # Builds the seed_demo example too.
     Invoke-Step cargo @('test', '--manifest-path', 'src-tauri/Cargo.toml', '--all-targets')
 }

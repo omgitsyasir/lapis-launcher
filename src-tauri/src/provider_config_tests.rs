@@ -28,7 +28,9 @@ impl Drop for Scratch {
 }
 
 fn read(dir: &Path) -> Result<Value, Box<dyn Error>> {
-    Ok(serde_json::from_str(&std::fs::read_to_string(config_path(dir))?)?)
+    Ok(serde_json::from_str(&std::fs::read_to_string(
+        config_path(dir),
+    )?)?)
 }
 
 #[test]
@@ -100,7 +102,9 @@ fn the_file_is_private_on_unix() -> Test {
     use std::os::unix::fs::PermissionsExt;
     let scratch = Scratch::new()?;
     set_steam_key(&scratch.0, SecretKey::new(KEY.to_owned()))?;
-    let mode = std::fs::metadata(config_path(&scratch.0))?.permissions().mode();
+    let mode = std::fs::metadata(config_path(&scratch.0))?
+        .permissions()
+        .mode();
     assert_eq!(mode & 0o777, 0o600);
     Ok(())
 }

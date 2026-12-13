@@ -162,7 +162,10 @@ fn suspend_and_unlock_events_pass_at_once_with_camel_case_fields() {
         api_name: "ACH_ONE".to_owned(),
         unlocked_at: unlocked_at.unwrap_or_default(),
     };
-    assert_eq!(throttle.push(unlocked.clone()), std::slice::from_ref(&unlocked));
+    assert_eq!(
+        throttle.push(unlocked.clone()),
+        std::slice::from_ref(&unlocked)
+    );
 
     let id = game_id.to_string();
     assert_eq!(

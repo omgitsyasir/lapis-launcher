@@ -29,7 +29,10 @@ pub struct AddGameInput {
     pub canonical_id: Option<String>,
 }
 
-pub async fn add_local(engine: &LapisEngine, input: AddGameInput) -> Result<GameEntity, EngineError> {
+pub async fn add_local(
+    engine: &LapisEngine,
+    input: AddGameInput,
+) -> Result<GameEntity, EngineError> {
     let title = input.title.trim();
     if title.is_empty() {
         return Err(error("library.invalidTitle", "Give the game a title."));

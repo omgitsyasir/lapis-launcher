@@ -6,7 +6,7 @@ use std::error::Error;
 use std::path::PathBuf;
 
 use lapis_engine::{
-    Arch, ActionKind, EngineConfig, EngineError, GameState, InstallOrigin, LapisEngine,
+    ActionKind, Arch, EngineConfig, EngineError, GameState, InstallOrigin, LapisEngine,
     LaunchAction, Os, SavePathRule,
 };
 use uuid::Uuid;
@@ -94,7 +94,13 @@ async fn bad_input_is_refused_with_stable_codes() -> Test {
             "game.invalidInstallDir"
         );
         assert_eq!(
-            code(add_local(&engine, input("X", std::path::Path::new("games/demo"), None)).await)?,
+            code(
+                add_local(
+                    &engine,
+                    input("X", std::path::Path::new("games/demo"), None)
+                )
+                .await
+            )?,
             "game.invalidInstallDir"
         );
         assert_eq!(
