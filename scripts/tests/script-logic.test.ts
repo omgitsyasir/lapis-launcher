@@ -73,6 +73,10 @@ test('hookDraftProblem', () => {
   );
   // A bad timeout still reaches the engine as written, so it can refuse the save.
   assert.equal(hookFromDraft({ ...base, mode: 'inline', text: 'x', timeout: '0' })?.timeoutSeconds, 0);
+  for (const timeout of ['0x10', '1e1', '5.0', '+5']) {
+    assert.equal(hookFromDraft({ ...base, mode: 'inline', text: 'x', timeout })?.timeoutSeconds, 0);
+  }
+  assert.equal(hookFromDraft({ ...base, mode: 'inline', text: 'x', timeout: '900' })?.timeoutSeconds, 900);
 });
 
 test('reportSummary', () => {

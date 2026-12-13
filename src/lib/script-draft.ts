@@ -47,6 +47,12 @@ export function parseTimeout(text: string): number | null | 'invalid' {
   return seconds >= 1 && seconds <= 600 ? seconds : 'invalid';
 }
 
+/** An invalid timeout is sent as an out-of-range integer so the engine refuses the save. */
+function invalidSeconds(text: string): number {
+  const trimmed = text.trim();
+  return /^-?\d+$/.test(trimmed) ? Number(trimmed) : 0;
+}
+
 export function hookDraftFrom(hook: ScriptHook | null): HookDraft {
   if (!hook) {
     return {
@@ -78,7 +84,7 @@ export function hookFromDraft(draft: HookDraft): ScriptHook | null {
   const parsed = parseTimeout(draft.timeout);
   const common = {
     // A bad timeout is sent as written (0 when not a number) so the engine refuses the save.
-    timeoutSeconds: parsed === 'invalid' ? Number(draft.timeout.trim()) || 0 : parsed,
+    timeoutSeconds: parsed === 'invalid' ? invalidSeconds(draft.timeout) : parsed,
     continueOnError: draft.continueOnError,
     runGlobal: draft.runGlobal,
   };

@@ -39,9 +39,6 @@
         {reportSummary(result)}
         {#if result.timedOut}<Pill tone="warn">Timed out</Pill>{/if}
       </p>
-      {#if result.exitCode !== null}
-        <p class="muted">Exit code <span class="mono">{result.exitCode}</span></p>
-      {/if}
       {#if result.stdoutTail}<pre class="mono">{result.stdoutTail}</pre>{/if}
       {#if result.stderrTail}<pre class="mono error">{result.stderrTail}</pre>{/if}
     {/if}
