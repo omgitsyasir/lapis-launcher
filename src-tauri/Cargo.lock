@@ -1882,8 +1882,8 @@ dependencies = [
 
 [[package]]
 name = "lapis-domain"
-version = "0.1.0-beta.3"
-source = "git+https://github.com/omgitsyasir/lapis-core?tag=v0.1.0-beta.3#6f9de8d08e121c204ffa5fb9d86f8d6c15f0fdb2"
+version = "0.1.0-beta.4"
+source = "git+https://github.com/omgitsyasir/lapis-core?tag=v0.1.0-beta.4#e299a213f58413c05a32f4bd1426818dea249207"
 dependencies = [
  "chrono",
  "serde",
@@ -1893,8 +1893,8 @@ dependencies = [
 
 [[package]]
 name = "lapis-engine"
-version = "0.1.0-beta.3"
-source = "git+https://github.com/omgitsyasir/lapis-core?tag=v0.1.0-beta.3#6f9de8d08e121c204ffa5fb9d86f8d6c15f0fdb2"
+version = "0.1.0-beta.4"
+source = "git+https://github.com/omgitsyasir/lapis-core?tag=v0.1.0-beta.4#e299a213f58413c05a32f4bd1426818dea249207"
 dependencies = [
  "chrono",
  "lapis-domain",
@@ -1913,8 +1913,8 @@ dependencies = [
 
 [[package]]
 name = "lapis-extensions"
-version = "0.1.0-beta.3"
-source = "git+https://github.com/omgitsyasir/lapis-core?tag=v0.1.0-beta.3#6f9de8d08e121c204ffa5fb9d86f8d6c15f0fdb2"
+version = "0.1.0-beta.4"
+source = "git+https://github.com/omgitsyasir/lapis-core?tag=v0.1.0-beta.4#e299a213f58413c05a32f4bd1426818dea249207"
 dependencies = [
  "base64 0.22.1",
  "chrono",
@@ -1937,8 +1937,8 @@ dependencies = [
 
 [[package]]
 name = "lapis-extpack"
-version = "0.1.0-beta.3"
-source = "git+https://github.com/omgitsyasir/lapis-core?tag=v0.1.0-beta.3#6f9de8d08e121c204ffa5fb9d86f8d6c15f0fdb2"
+version = "0.1.0-beta.4"
+source = "git+https://github.com/omgitsyasir/lapis-core?tag=v0.1.0-beta.4#e299a213f58413c05a32f4bd1426818dea249207"
 dependencies = [
  "base64 0.22.1",
  "ed25519-dalek",
@@ -1956,8 +1956,8 @@ dependencies = [
 
 [[package]]
 name = "lapis-fs"
-version = "0.1.0-beta.3"
-source = "git+https://github.com/omgitsyasir/lapis-core?tag=v0.1.0-beta.3#6f9de8d08e121c204ffa5fb9d86f8d6c15f0fdb2"
+version = "0.1.0-beta.4"
+source = "git+https://github.com/omgitsyasir/lapis-core?tag=v0.1.0-beta.4#e299a213f58413c05a32f4bd1426818dea249207"
 dependencies = [
  "blake3",
  "chrono",
@@ -1969,8 +1969,8 @@ dependencies = [
 
 [[package]]
 name = "lapis-launch"
-version = "0.1.0-beta.3"
-source = "git+https://github.com/omgitsyasir/lapis-core?tag=v0.1.0-beta.3#6f9de8d08e121c204ffa5fb9d86f8d6c15f0fdb2"
+version = "0.1.0-beta.4"
+source = "git+https://github.com/omgitsyasir/lapis-core?tag=v0.1.0-beta.4#e299a213f58413c05a32f4bd1426818dea249207"
 dependencies = [
  "chrono",
  "lapis-domain",
@@ -2022,8 +2022,8 @@ dependencies = [
 
 [[package]]
 name = "lapis-proc"
-version = "0.1.0-beta.3"
-source = "git+https://github.com/omgitsyasir/lapis-core?tag=v0.1.0-beta.3#6f9de8d08e121c204ffa5fb9d86f8d6c15f0fdb2"
+version = "0.1.0-beta.4"
+source = "git+https://github.com/omgitsyasir/lapis-core?tag=v0.1.0-beta.4#e299a213f58413c05a32f4bd1426818dea249207"
 dependencies = [
  "rustix",
  "thiserror 2.0.21",
@@ -2033,8 +2033,8 @@ dependencies = [
 
 [[package]]
 name = "lapis-rpc"
-version = "0.1.0-beta.3"
-source = "git+https://github.com/omgitsyasir/lapis-core?tag=v0.1.0-beta.3#6f9de8d08e121c204ffa5fb9d86f8d6c15f0fdb2"
+version = "0.1.0-beta.4"
+source = "git+https://github.com/omgitsyasir/lapis-core?tag=v0.1.0-beta.4#e299a213f58413c05a32f4bd1426818dea249207"
 dependencies = [
  "lapis-proc",
  "rustix",
@@ -2046,8 +2046,8 @@ dependencies = [
 
 [[package]]
 name = "lapis-saves"
-version = "0.1.0-beta.3"
-source = "git+https://github.com/omgitsyasir/lapis-core?tag=v0.1.0-beta.3#6f9de8d08e121c204ffa5fb9d86f8d6c15f0fdb2"
+version = "0.1.0-beta.4"
+source = "git+https://github.com/omgitsyasir/lapis-core?tag=v0.1.0-beta.4#e299a213f58413c05a32f4bd1426818dea249207"
 dependencies = [
  "chrono",
  "lapis-domain",
@@ -2061,8 +2061,8 @@ dependencies = [
 
 [[package]]
 name = "lapis-store"
-version = "0.1.0-beta.3"
-source = "git+https://github.com/omgitsyasir/lapis-core?tag=v0.1.0-beta.3#6f9de8d08e121c204ffa5fb9d86f8d6c15f0fdb2"
+version = "0.1.0-beta.4"
+source = "git+https://github.com/omgitsyasir/lapis-core?tag=v0.1.0-beta.4#e299a213f58413c05a32f4bd1426818dea249207"
 dependencies = [
  "chrono",
  "lapis-domain",
@@ -2075,8 +2075,8 @@ dependencies = [
 
 [[package]]
 name = "lapis-transfers"
-version = "0.1.0-beta.3"
-source = "git+https://github.com/omgitsyasir/lapis-core?tag=v0.1.0-beta.3#6f9de8d08e121c204ffa5fb9d86f8d6c15f0fdb2"
+version = "0.1.0-beta.4"
+source = "git+https://github.com/omgitsyasir/lapis-core?tag=v0.1.0-beta.4#e299a213f58413c05a32f4bd1426818dea249207"
 dependencies = [
  "chrono",
  "lapis-domain",
@@ -4091,7 +4091,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
 dependencies = [
  "fastrand",
- "getrandom 0.4.4",
+ "getrandom 0.3.4",
  "once_cell",
  "rustix",
  "windows-sys 0.61.2",

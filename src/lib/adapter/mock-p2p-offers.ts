@@ -79,7 +79,7 @@ export function createMockOffers(context: P2pContext, seed: IncomingOffer[]): Mo
       metadata: { description: null, shortDescription: null, developers: [], genres: [] },
       artwork: { images: [] }, overlay: { layers: [] }, actions: [], savePaths: [],
       playtime: { devices: {} },
-      capabilities: { canPlay: false, canUninstall: false, canConfigureOverlay: false, canShareP2P: false },
+      capabilities: { canPlay: false, canUninstall: false, canConfigureOverlay: false, canShareP2P: false, setup: 'notInstalled' },
     };
     host.games().push(game);
     host.emit({ type: 'gameStateChanged', gameId: game.id, state: 'Transferring' });
@@ -112,8 +112,11 @@ export function createMockOffers(context: P2pContext, seed: IncomingOffer[]): Mo
       updatedAt: new Date().toISOString(),
     });
     host.emit({ type: 'transferChanged', job: structuredClone(job) });
-    Object.assign(game, { state: 'Installed', installDir: `${destination}\\${game.title}` });
-    Object.assign(game.capabilities, { canPlay: true, canUninstall: true, canShareP2P: true });
+    Object.assign(game, {
+      state: 'Installed', installDir: `${destination}\\${game.title}`,
+      actions: [{ name: 'Play', isPrimary: true, executable: 'Game.exe' }],
+    });
+    Object.assign(game.capabilities, { canPlay: true, canUninstall: true, canShareP2P: true, setup: 'ready' });
     host.emit({ type: 'gameStateChanged', gameId: game.id, state: 'Installed' });
   }
 

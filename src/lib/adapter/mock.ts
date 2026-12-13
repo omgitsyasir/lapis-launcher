@@ -7,7 +7,9 @@ import { createMockEdit } from './mock-edit';
 import { createMockInstalls } from './mock-installs';
 import { createMockP2p } from './mock-p2p';
 import { createMockPlay } from './mock-play';
+import { createMockScripts } from './mock-scripts';
 import { createMockSearch } from './mock-search';
+import { createMockSetup } from './mock-setup';
 import { mockUpdates } from './mock-updates';
 import type {
   EngineError, EngineEvent, ExtensionsOverview, GameEntity, GameState,
@@ -109,6 +111,8 @@ export function createMockApi(mode: MockMode): LapisApi {
   return afterLoad(ready, {
     ...createMockEdit({ games: () => games, game, emit }),
     ...createMockDetails({ game, emit }),
+    ...createMockSetup({ games: () => games, game, emit }),
+    ...createMockScripts({ game, emit }),
     ...installs,
     ...p2p.api,
     ...play.api,

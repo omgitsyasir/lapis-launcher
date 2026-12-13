@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { GAME_STATUS } from '../../status';
+  import { statusOf } from '../../status';
   import type { GameView } from '../../game';
   import { search } from '../../stores/search.svelte';
   import { ui } from '../../stores/ui.svelte';
@@ -21,7 +21,7 @@
         <button type="button" class="row" onclick={() => open(game)}>
           <span class="thumb"><Cover title={game.title} cover={game.cover} header={game.header} /></span>
           <span class="title">{game.title}</span>
-          <Pill tone={GAME_STATUS[game.state].tone}>{GAME_STATUS[game.state].label}</Pill>
+          <Pill tone={statusOf(game).tone}>{statusOf(game).label}</Pill>
         </button>
       </li>
     {/each}

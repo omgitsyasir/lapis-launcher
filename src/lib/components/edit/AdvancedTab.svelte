@@ -4,23 +4,31 @@
   import { dateToLastPlayed, formatPlaytimeInput, lastPlayedToDate, parsePlaytime } from '../../edit-fields';
   import { resetField, type EditDraft } from '../../edit-logic';
   import { formatDate } from '../../format';
+  import { library } from '../../stores/library.svelte';
   import type { GameEntity } from '../../types';
   import { MAX_PLAY_COUNT } from '../../user-types';
   import Button from '../ui/Button.svelte';
   import Toggle from '../ui/Toggle.svelte';
   import FieldRow from './FieldRow.svelte';
+  import RelinkDialog from './RelinkDialog.svelte';
 
   type Props = { draft: EditDraft; game: GameEntity };
 
   let { draft = $bindable(), game }: Props = $props();
 
+  let relink = $state<RelinkDialog>();
+
   const LIBRARIES: Record<string, string> = { steam: 'Steam', local: 'Local' };
 
   let details = $derived(draft.details);
+  // The dialog holds the game as it was opened; a relink changes the library's copy.
+  let current = $derived(library.find(game.id));
+  let storeId = $derived(current?.canonicalId ?? game.canonicalId);
+  let live = $derived(current?.state === 'Running' || current?.state === 'Suspended');
   // What the ledger holds, with no override on top.
   let ledger = $derived(effectiveOf({ ...game, user: undefined }));
-  let namespace = $derived(game.canonicalId.split(':')[0] ?? '');
-  let gameId = $derived(game.canonicalId.slice(game.canonicalId.indexOf(':') + 1));
+  let namespace = $derived(storeId.split(':')[0] ?? '');
+  let gameId = $derived(storeId.slice(storeId.indexOf(':') + 1));
 
   // The text shows the effective time; only a valid edit becomes an override.
   let playText = $state('');
@@ -117,11 +125,14 @@
       <input id="edit-library" type="text" readonly value={LIBRARIES[namespace] ?? namespace} />
     </FieldRow>
     <FieldRow label="Linked store id" id="edit-store-id">
-      <input id="edit-store-id" class="mono" type="text" readonly value={game.canonicalId} />
-      <Button disabled title="Available after update">Change…</Button>
+      <input id="edit-store-id" class="mono" type="text" readonly value={storeId} />
+      <Button disabled={live} title={live ? 'Close the game first' : undefined} onclick={() => relink?.show()}>
+        Change…
+      </Button>
     </FieldRow>
   </div>
 </div>
+<RelinkDialog bind:this={relink} gameId={game.id} fallbackId={game.canonicalId} />
 
 <style>
   .cols {

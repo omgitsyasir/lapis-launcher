@@ -1,5 +1,7 @@
 <script lang="ts">
   import { candidateArt } from '../../search-logic';
+  import { PROVIDER_MISSING } from '../../search-types';
+  import { libraryEdit } from '../../stores/library-edit.svelte';
   import { search } from '../../stores/search.svelte';
   import { ui } from '../../stores/ui.svelte';
   import Button from '../ui/Button.svelte';
@@ -9,6 +11,7 @@
   let opener: HTMLElement | null = null;
   let preview = $derived(search.preview);
   let adding = $derived(!!preview && search.adding.includes(preview.canonicalId));
+  let fetched = $derived(preview?.inLibrary ? libraryEdit.refreshOf(preview.inLibrary) : null);
 
   $effect(() => {
     if (!dialog) return;
@@ -53,6 +56,22 @@
       {/if}
       {#if preview.shortDescription}<p>{preview.shortDescription}</p>{/if}
       {#if search.addError}<p class="error" role="alert">{search.addError}</p>{/if}
+      {#if preview.inLibrary && fetched?.status === 'running'}
+        <p class="muted" role="status">Fetching details…</p>
+      {:else if preview.inLibrary && fetched?.status === 'error'}
+        {#if PROVIDER_MISSING.has(fetched.error.code)}
+          <p class="muted" role="status">
+            Details need the lapis-meta-steam extension. Install or enable it in Extensions.
+          </p>
+        {:else}
+          <p class="error" role="alert">
+            {fetched.error.message} <span class="mono muted">{fetched.error.code}</span>
+            <Button size="sm" onclick={() => void libraryEdit.startRefresh(preview.inLibrary ?? '', false)}>
+              Retry
+            </Button>
+          </p>
+        {/if}
+      {/if}
       <div class="actions">
         <Button variant="ghost" onclick={() => dialog?.close()}>Close</Button>
         {#if preview.inLibrary}

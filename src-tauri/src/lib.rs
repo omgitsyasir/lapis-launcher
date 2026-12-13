@@ -10,6 +10,7 @@ mod events;
 pub mod extension_install;
 pub mod identity;
 pub mod library_edit;
+pub mod open_path;
 pub mod p2p;
 mod pack_manifest;
 pub mod play_info;
@@ -18,8 +19,9 @@ pub mod uninstall_options;
 pub mod update_config;
 
 use commands::{
-    details, editing, emulator, extensions, installs, library, metadata, p2p as p2p_commands,
-    p2p_offers, play, providers, saves, transfers, uninstall, updates,
+    details, editing, emulator, emulator_saves, extensions, game_record, installs, library,
+    metadata, p2p as p2p_commands, p2p_offers, play, providers, saves, scripts, search, transfers,
+    uninstall, updates, user_details,
 };
 
 pub fn run() {
@@ -101,6 +103,22 @@ pub fn run() {
             updates::app_info,
             updates::check_update,
             updates::install_update,
+            search::search_games,
+            search::discover_tags,
+            search::list_by_tag,
+            game_record::add_catalog_game,
+            game_record::relink_game,
+            game_record::set_install_dir,
+            game_record::recalculate_install_size,
+            user_details::set_user_details,
+            user_details::set_title,
+            user_details::open_media_folder,
+            scripts::scripts_settings,
+            scripts::set_scripts_settings,
+            scripts::set_game_scripts,
+            scripts::test_script,
+            emulator_saves::emulator_save_dir,
+            emulator_saves::open_emulator_save_dir,
         ])
         .build(tauri::generate_context!());
     match built {

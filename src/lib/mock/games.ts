@@ -1,3 +1,4 @@
+import { deriveSetup } from '../setup-logic';
 import type { DevicePlaytime, GameEntity, GameState } from '../types';
 import emberVault from '../assets/covers/ember-vault.svg';
 import saffronSkies from '../assets/covers/saffron-skies.svg';
@@ -43,7 +44,8 @@ function devicesFor(minutes: number, lastPlayed: string | null): Record<string, 
 
 export function mockGames(): GameEntity[] {
   return rows.map(
-    ([id, title, developer, genre, cover, state, minutes, lastPlayed, gigabytes, description]) => ({
+    ([id, title, developer, genre, cover, state, minutes, lastPlayed, gigabytes, description]) => {
+      const game: GameEntity = {
       id,
       canonicalId: STEAM_IDS[id] ?? `local:${id}`,
       title,
@@ -60,8 +62,12 @@ export function mockGames(): GameEntity[] {
         canPlay: state === 'Installed',
         canUninstall: ['Installed', 'Running', 'Suspended', 'Broken', 'Staged'].includes(state),
         canConfigureOverlay: state === 'Installed',
+        setup: 'notInstalled',
       },
-    }),
+      };
+      game.capabilities.setup = deriveSetup(game);
+      return game;
+    },
   );
 }
 

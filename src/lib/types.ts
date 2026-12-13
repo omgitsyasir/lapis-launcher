@@ -1,10 +1,11 @@
-// The engine's wire types (lapis-engine v0.1.0-beta.3), field for field.
+// The engine's wire types (lapis-engine v0.1.0-beta.4), field for field.
 
 import type { ArtworkImage } from './artwork-types';
 import type { GameDetails } from './media-types';
 import type { LaunchAction, LibraryEditApi, SavePathRule } from './edit-types';
 import type { ExtensionInstallApi } from './extension-types';
-import type { P2pApi } from './p2p-types'; import type { SearchApi } from './search-types';
+import type { GameSetupApi, SetupStatus } from './install-types'; import type { P2pApi } from './p2p-types';
+import type { ScriptsApi, GameScripts } from './script-types'; import type { SearchApi } from './search-types';
 import type { UpdateApi } from './update-types';
 import type { EffectiveDetails, UserDetails, UserDetailsApi } from './user-types';
 import type { GameOverlay, InstallOrigin, PlayApi, Protection } from './play-types';
@@ -82,10 +83,13 @@ export interface GameEntity {
   actions?: LaunchAction[];
   savePaths?: SavePathRule[];
   playtime: { devices: Record<string, DevicePlaytime> };
-  /** The player's overrides and what is shown; beta.3 engines send neither. */
+  /** The player's overrides and what is shown. */
   user?: UserDetails;
   effective?: EffectiveDetails;
-  capabilities: { canPlay: boolean; canUninstall: boolean; canConfigureOverlay: boolean; canShareP2P?: boolean };
+  scripts?: GameScripts;
+  capabilities: {
+    canPlay: boolean; canUninstall: boolean; canConfigureOverlay: boolean; canShareP2P?: boolean; setup: SetupStatus;
+  };
 }
 
 export interface TransferJob {
@@ -154,10 +158,7 @@ export interface SnapshotResult {
   conflictCopy: string | null;
 }
 
-export interface RestoreResult {
-  diverged: boolean;
-  preserved: string | null;
-}
+export interface RestoreResult { diverged: boolean; preserved: string | null }
 
 export interface ExitSummary {
   exitCode: number | null;
@@ -229,11 +230,7 @@ export interface ExtensionLoadError {
   message: string;
 }
 
-export interface TrustedPublisher {
-  key: string;
-  name: string;
-  addedAt: string;
-}
+export interface TrustedPublisher { key: string; name: string; addedAt: string }
 
 export interface ExtensionsOverview {
   extensions: InstalledExtension[];
@@ -260,13 +257,11 @@ export interface EngineStatus {
   report: StartupReport | null;
 }
 
-export interface PlaytimeDay {
-  date: string;
-  minutes: number;
-}
+export interface PlaytimeDay { date: string; minutes: number }
 
 export interface LapisApi
-  extends LibraryEditApi, ExtensionInstallApi, PlayApi, P2pApi, UpdateApi, SearchApi, UserDetailsApi {
+  extends LibraryEditApi, ExtensionInstallApi, PlayApi, P2pApi, UpdateApi, SearchApi, UserDetailsApi,
+    GameSetupApi, ScriptsApi {
   status(): Promise<EngineStatus>;
   listGames(): Promise<GameEntity[]>;
   getGame(id: string): Promise<GameEntity | null>;

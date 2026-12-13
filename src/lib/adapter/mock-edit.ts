@@ -4,6 +4,7 @@ import type {
   AddGameInput, LaunchAction, LibraryEditApi, RefreshResult, SavePathRule,
 } from '../edit-types';
 import type { EngineError, EngineEvent, GameEntity } from '../types';
+import { withEffective } from './mock-details';
 
 const fail = (code: string, message: string): never => {
   throw { code, message } satisfies EngineError;
@@ -45,7 +46,7 @@ export function createMockEdit({ games, game, emit }: Host): LibraryEditApi {
     actions: [],
     savePaths: [],
     playtime: { devices: {} },
-    capabilities: { canPlay: false, canUninstall: true, canConfigureOverlay: false },
+    capabilities: { canPlay: false, canUninstall: true, canConfigureOverlay: false, setup: 'needsSetup' },
   });
 
   function checkActions(actions: LaunchAction[]): void {
@@ -66,7 +67,7 @@ export function createMockEdit({ games, game, emit }: Host): LibraryEditApi {
 
   function changed(target: GameEntity): GameEntity {
     emit({ type: 'gameChanged', gameId: target.id });
-    return structuredClone(target);
+    return withEffective(target);
   }
 
   return {
@@ -96,8 +97,9 @@ export function createMockEdit({ games, game, emit }: Host): LibraryEditApi {
       if (target.state === 'Running') fail('game.running', 'Close the game first.');
       checkActions(actions);
       target.actions = structuredClone(actions);
-      if (actions.length && target.state === 'Staged') {
+      if (actions.length && (target.state === 'Staged' || target.state === 'Broken')) {
         target.state = 'Installed';
+        target.stateDetail = null;
         target.capabilities.canPlay = true;
         emit({ type: 'gameStateChanged', gameId, state: 'Installed' });
       }

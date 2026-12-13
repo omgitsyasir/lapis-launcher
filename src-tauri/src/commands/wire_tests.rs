@@ -1,0 +1,95 @@
+//! The JSON shapes the window's TypeScript types rely on.
+
+use std::error::Error;
+
+use lapis_engine::{
+    CandidateArtwork, CanonicalId, EmulatorSaveDir, EmulatorSaves, GameCapabilities, Hook,
+    LibraryCandidate, ScriptReport, ScriptShell, SearchCandidate,
+};
+use serde_json::{json, Value};
+use uuid::Uuid;
+
+type Test = Result<(), Box<dyn Error>>;
+
+#[test]
+fn a_library_candidate_is_flat_and_camel_case() -> Test {
+    let candidate = LibraryCandidate {
+        candidate: SearchCandidate {
+            canonical_id: CanonicalId::parse("steam:1245620")?,
+            title: "Elden".to_owned(),
+            release_year: Some(2022),
+            tags: Vec::new(),
+            artwork: CandidateArtwork::default(),
+            short_description: None,
+        },
+        in_library: Some(Uuid::nil()),
+    };
+    let value = serde_json::to_value(candidate)?;
+    assert_eq!(value["canonicalId"], "steam:1245620");
+    assert_eq!(value["releaseYear"], 2022);
+    assert!(value.get("inLibrary").is_some());
+    assert!(value.get("candidate").is_none());
+    Ok(())
+}
+
+#[test]
+fn a_script_report_uses_camel_case_keys() -> Test {
+    let report: ScriptReport = serde_json::from_value(json!({
+        "hook": "postExit", "exitCode": 3, "timedOut": false, "durationMs": 7,
+        "stdoutTail": "a", "stderrTail": "b",
+    }))?;
+    let value = serde_json::to_value(report)?;
+    for key in [
+        "exitCode",
+        "timedOut",
+        "durationMs",
+        "stdoutTail",
+        "stderrTail",
+    ] {
+        assert!(value.get(key).is_some(), "{key}");
+    }
+    assert_eq!(value["hook"], "postExit");
+    Ok(())
+}
+
+#[test]
+fn the_emulator_save_dir_names_its_mode() -> Test {
+    let dir = EmulatorSaveDir {
+        path: "saves".into(),
+        exists: false,
+        mode: EmulatorSaves::PerGame,
+    };
+    let value = serde_json::to_value(dir)?;
+    assert_eq!(value["mode"], "perGame");
+    assert_eq!(value["exists"], false);
+    assert_eq!(serde_json::to_value(EmulatorSaves::Shared)?, "shared");
+    Ok(())
+}
+
+#[test]
+fn shells_hooks_and_setup_have_the_names_the_window_uses() -> Test {
+    assert_eq!(serde_json::to_value(ScriptShell::Powershell)?, "powershell");
+    assert_eq!(
+        serde_json::from_value::<Hook>(json!("preLaunch"))?,
+        Hook::PreLaunch
+    );
+    let capabilities = serde_json::to_value(GameCapabilities::default())?;
+    assert!(matches!(
+        capabilities["setup"].as_str(),
+        Some("notInstalled" | "needsSetup" | "ready")
+    ));
+    for (text, ok) in [
+        ("notInstalled", true),
+        ("needsSetup", true),
+        ("ready", true),
+        ("x", false),
+    ] {
+        let mut value: Value = capabilities.clone();
+        value["setup"] = json!(text);
+        assert_eq!(
+            serde_json::from_value::<GameCapabilities>(value).is_ok(),
+            ok
+        );
+    }
+    Ok(())
+}

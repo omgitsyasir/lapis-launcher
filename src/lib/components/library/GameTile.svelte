@@ -2,7 +2,7 @@
   import Star from 'lucide-svelte/icons/star';
   import { formatPlaytime } from '../../format';
   import type { GameView } from '../../game';
-  import { GAME_STATUS } from '../../status';
+  import { statusOf } from '../../status';
   import Card from '../ui/Card.svelte';
   import Pill from '../ui/Pill.svelte';
   import Cover from './Cover.svelte';
@@ -10,7 +10,7 @@
   type Props = { game: GameView; onopen: () => void; onkeydown: (event: KeyboardEvent) => void };
 
   let { game, onopen, onkeydown }: Props = $props();
-  let status = $derived(GAME_STATUS[game.state]);
+  let status = $derived(statusOf(game));
 </script>
 
 <button type="button" class="tile" data-tile onclick={onopen} {onkeydown}>

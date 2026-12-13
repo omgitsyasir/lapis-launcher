@@ -8,7 +8,7 @@ use crate::artwork_paths::absolutize;
 use crate::engine::EngineState;
 use crate::library_edit::{self, AddGameInput};
 
-fn shown(state: &EngineState, mut game: GameEntity) -> GameEntity {
+pub(crate) fn shown(state: &EngineState, mut game: GameEntity) -> GameEntity {
     if let Some(root) = state.media_root() {
         absolutize(&mut game, &root);
     }

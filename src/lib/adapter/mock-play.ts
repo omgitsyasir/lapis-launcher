@@ -258,7 +258,7 @@ export function createMockPlay(host: Host): MockPlay {
         host.games().splice(host.games().indexOf(target), 1);
         emit({ type: 'gameStateChanged', gameId: id, state: null });
       } else if (choice.files) {
-        target.capabilities = { canPlay: false, canUninstall: false, canConfigureOverlay: false };
+        target.capabilities = { canPlay: false, canUninstall: false, canConfigureOverlay: false, setup: 'notInstalled' };
         target.installSizeBytes = null;
         host.move(id, 'Available');
       }

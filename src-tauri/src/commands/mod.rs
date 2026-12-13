@@ -3,7 +3,9 @@
 pub mod details;
 pub mod editing;
 pub mod emulator;
+pub mod emulator_saves;
 pub mod extensions;
+pub mod game_record;
 pub mod identity;
 pub mod installs;
 pub mod library;
@@ -13,9 +15,16 @@ pub mod p2p_offers;
 pub mod play;
 pub mod providers;
 pub mod saves;
+pub mod scripts;
+pub mod search;
 pub mod transfers;
 pub mod uninstall;
 pub mod updates;
+pub mod user_details;
+
+#[cfg(test)]
+#[path = "wire_tests.rs"]
+mod wire_tests;
 
 use lapis_engine::{EngineError, StartupReport};
 use serde::Serialize;

@@ -1,8 +1,10 @@
 <script lang="ts">
+  import { api, toEngineError } from '../../api';
   import { formatBytes } from '../../format';
   import { toGameView } from '../../game';
   import type { EditDraft } from '../../edit-logic';
-  import type { GameEntity } from '../../types';
+  import { library } from '../../stores/library.svelte';
+  import type { EngineError, GameEntity } from '../../types';
   import ActionsEditor from '../detail/ActionsEditor.svelte';
   import SaveRulesEditor from '../detail/SaveRulesEditor.svelte';
   import Button from '../ui/Button.svelte';
@@ -13,12 +15,40 @@
   let { draft = $bindable(), game }: Props = $props();
 
   let view = $derived(toGameView(game));
+  // The dialog holds the game as it was opened; these two change while it is open.
+  let current = $derived(library.find(game.id));
+  let installDir = $derived(current ? current.installDir : game.installDir);
+  let sizeBytes = $derived(current ? current.sizeBytes : game.installSizeBytes);
+  let live = $derived(current?.state === 'Running' || current?.state === 'Suspended');
+
+  let busy = $state<'browse' | 'size' | null>(null);
+  let error = $state<EngineError | null>(null);
+
+  async function run(kind: 'browse' | 'size', work: () => Promise<unknown>): Promise<void> {
+    busy = kind;
+    error = null;
+    try {
+      await work();
+      await library.refresh(game.id);
+    } catch (caught) {
+      error = toEngineError(caught);
+    } finally {
+      busy = null;
+    }
+  }
+
+  const browse = () =>
+    run('browse', async () => {
+      const picked = await api.pickFolder();
+      if (picked) await api.setInstallDir(game.id, picked);
+    });
+  const calculate = () => run('size', () => api.recalculateInstallSize(game.id));
 </script>
 
 <div class="stack">
   <FieldRow label="Installation folder" id="edit-install-dir">
-    <input id="edit-install-dir" class="mono" type="text" readonly value={game.installDir ?? 'Not set'} />
-    <Button disabled title="Available after update">Browse…</Button>
+    <input id="edit-install-dir" class="mono" type="text" readonly value={installDir ?? 'Not set'} />
+    <Button disabled={busy !== null || live} onclick={() => void browse()}>Browse…</Button>
   </FieldRow>
   <FieldRow label="Install size" id="edit-install-size">
     <input
@@ -26,10 +56,15 @@
       class="mono"
       type="text"
       readonly
-      value={game.installSizeBytes === null ? 'Unknown' : formatBytes(game.installSizeBytes)}
+      value={sizeBytes === null ? 'Unknown' : formatBytes(sizeBytes)}
     />
-    <Button disabled title="Available after update">Calculate</Button>
+    <Button disabled={busy !== null || installDir === null} onclick={() => void calculate()}>
+      {busy === 'size' ? 'Calculating…' : 'Calculate'}
+    </Button>
   </FieldRow>
+  {#if error}
+    <p class="error" role="alert">{error.message} <span class="mono">{error.code}</span></p>
+  {/if}
   <ActionsEditor game={view} embedded bind:value={draft.actions} />
   <SaveRulesEditor game={view} embedded bind:value={draft.savePaths} />
 </div>
@@ -38,5 +73,10 @@
   .stack {
     display: grid;
     gap: 0.75rem;
+  }
+
+  .error {
+    color: var(--status-error);
+    overflow-wrap: anywhere;
   }
 </style>

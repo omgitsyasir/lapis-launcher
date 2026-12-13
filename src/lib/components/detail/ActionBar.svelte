@@ -3,12 +3,14 @@
   import Pencil from 'lucide-svelte/icons/pencil';
   import Play from 'lucide-svelte/icons/play';
   import Square from 'lucide-svelte/icons/square';
+  import Wrench from 'lucide-svelte/icons/wrench';
   import { isPreviewData } from '../../api';
   import { formatBytes, formatDate, formatPlaytime, reviewLabel } from '../../format';
   import type { GameView } from '../../game';
   import type { GameDetails } from '../../media-types';
   import { friendly } from '../../play-errors';
-  import { GAME_STATUS } from '../../status';
+  import { primaryAction } from '../../setup-logic';
+  import { statusOf } from '../../status';
   import { gameEdit } from '../../stores/game-edit.svelte';
   import { library, type Pending } from '../../stores/library.svelte';
   import { saves } from '../../stores/saves.svelte';
@@ -16,6 +18,7 @@
   import Button from '../ui/Button.svelte';
   import Pill from '../ui/Pill.svelte';
   import RunControls from './RunControls.svelte';
+  import SetupDialog from './SetupDialog.svelte';
   import SendToFriend from './SendToFriend.svelte';
   import SessionSummary from './SessionSummary.svelte';
 
@@ -34,7 +37,8 @@
   let pending = $derived(library.pending.get(game.id));
   let feedback = $derived(library.feedback.get(game.id));
   let resumable = $derived(transfers.resumableFor(game.id));
-  let status = $derived(GAME_STATUS[game.state]);
+  let status = $derived(statusOf(game));
+  let setupDialog = $state<SetupDialog>();
   // Live, the engine launches only its own actions; sidecar names would be refused.
   let profiles = $derived(
     isPreviewData
@@ -54,23 +58,34 @@
   let isRunning = $derived(game.state === 'Running' || game.state === 'Suspended');
 
   let action = $derived.by(() => {
-    if (isRunning) {
-      return { label: 'Stop', icon: Square, run: () => library.stop(game.id), hint: '' };
+    const kind = primaryAction({ setup: game.setup, canPlay: game.canPlay, running: isRunning, resumable: !!resumable });
+    switch (kind) {
+      case 'stop':
+        return { label: 'Stop', icon: Square, run: () => library.stop(game.id), hint: '' };
+      case 'play':
+        return { label: 'Play', icon: Play, run: play, hint: '' };
+      case 'setup':
+        return {
+          label: 'Set up…', icon: Wrench, run: () => setupDialog?.show(),
+          hint: game.state === 'Installed'
+            ? 'This game has nothing to launch yet. Choose its program to set it up.'
+            : '',
+        };
+      case 'resume': {
+        const job = resumable;
+        return { label: 'Resume', icon: Download, run: job ? () => transfers.resume(job) : null, hint: '' };
+      }
+      case 'unavailable':
+        return {
+          label: 'Unavailable', icon: Download, run: null,
+          hint: 'This game cannot be played on this device.',
+        };
+      default:
+        return {
+          label: 'Not installed', icon: Download, run: null,
+          hint: 'Games appear as playable once something installs them.',
+        };
     }
-    if (game.canPlay) return { label: 'Play', icon: Play, run: play, hint: '' };
-    if (resumable) {
-      const job = resumable;
-      return { label: 'Resume', icon: Download, run: () => transfers.resume(job), hint: '' };
-    }
-    const installed = game.state === 'Installed';
-    return {
-      label: installed ? 'Unavailable' : 'Not installed',
-      icon: Download,
-      run: null,
-      hint: installed
-        ? 'This game cannot be played on this device.'
-        : 'Games appear as playable once something installs them.',
-    };
   });
 </script>
 
@@ -130,6 +145,7 @@
     </div>
   </dl>
 </div>
+<SetupDialog bind:this={setupDialog} {game} />
 <SessionSummary {game} />
 {#if game.stateDetail}
   <p>{game.stateDetail}</p>

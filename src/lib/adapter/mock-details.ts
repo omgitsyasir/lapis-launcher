@@ -2,6 +2,7 @@
 
 import { dumpUrl } from '../mock/library';
 import { effectiveOf } from '../effective';
+import { deriveSetup } from '../setup-logic';
 import { checkTitle, checkUserDetails, normalizeDetails, problemText } from '../user-details-check';
 import type { DetailsProblem } from '../user-details-check';
 import type { ArtworkImage } from '../artwork-types';
@@ -28,6 +29,7 @@ interface Host {
 export function withEffective(game: GameEntity): GameEntity {
   const copy = structuredClone(game);
   copy.user ??= defaultUserDetails();
+  copy.capabilities.setup = deriveSetup(copy);
   const effective = effectiveOf(copy);
   // A picked file is a path the window loads through the dump server (or as it is).
   for (const slot of ['icon', 'cover', 'background'] as const) {

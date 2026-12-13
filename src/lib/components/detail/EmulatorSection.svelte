@@ -7,6 +7,7 @@
   import Card from '../ui/Card.svelte';
   import Pill from '../ui/Pill.svelte';
   import EmulatorConfirm from './EmulatorConfirm.svelte';
+  import EmulatorSavesRow from './EmulatorSavesRow.svelte';
 
   let { game }: { game: GameView } = $props();
 
@@ -88,6 +89,7 @@
         </ul>
       </details>
       <Button disabled={busy} onclick={() => void emulator.clear(game.id)}>Remove emulator</Button>
+      <EmulatorSavesRow {game} />
     {:else if usable.length === 0}
       <p class="muted">
         No emulator is ready. Install, approve and enable one in Extensions.

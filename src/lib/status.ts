@@ -1,3 +1,4 @@
+import type { SetupStatus } from './install-types';
 import type { GameState, LaunchNotice, TransferJob, TransferState } from './types';
 
 export type PillTone = 'neutral' | 'accent' | 'installed' | 'running' | 'warn' | 'error';
@@ -13,6 +14,14 @@ export const GAME_STATUS: Record<GameState, { label: string; tone: PillTone }> =
   Suspended: { label: 'Suspended', tone: 'warn' },
   Broken: { label: 'Broken', tone: 'error' },
 };
+
+/** The pill for a game: an installed game with nothing to launch still needs setup. */
+export function statusOf(game: { state: GameState; setup: SetupStatus }): { label: string; tone: PillTone } {
+  if (game.state === 'Installed' && game.setup === 'needsSetup') {
+    return { label: 'Needs setup', tone: 'warn' };
+  }
+  return GAME_STATUS[game.state];
+}
 
 export const TRANSFER_STATUS: Record<TransferState, { label: string; tone: PillTone }> = {
   Queued: { label: 'Queued', tone: 'warn' },

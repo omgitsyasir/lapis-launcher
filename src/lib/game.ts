@@ -1,3 +1,4 @@
+import type { SetupStatus } from './install-types';
 import type { InstallOrigin } from './play-types';
 import { effectiveOf } from './effective';
 import type { GameEntity, GameState } from './types';
@@ -26,10 +27,14 @@ export interface GameView {
   lastPlayed: string | null;
   sizeBytes: number | null;
   canPlay: boolean;
+  /** Whether it can be launched here; `needsSetup` has nothing to run yet. */
+  setup: SetupStatus;
   /** Launch action names, the one the engine runs when none is named first. */
   actions: string[];
   /** Provider keys of the overlay layers on the game now. */
   overlays: string[];
+  /** Where the game's files are, if anywhere. */
+  installDir: string | null;
   installOrigin: InstallOrigin;
   canUninstall: boolean;
   canShareP2P: boolean;
@@ -78,8 +83,10 @@ export function toGameView(game: GameEntity): GameView {
     lastPlayed: eff.lastPlayed,
     sizeBytes: game.installSizeBytes,
     canPlay: game.capabilities.canPlay,
+    setup: game.capabilities.setup,
     actions: actionNames(game.actions ?? []),
     overlays: game.overlay.layers.map((layer) => layer.providerKey),
+    installDir: game.installDir,
     installOrigin: game.installOrigin,
     canUninstall: game.capabilities.canUninstall,
     canShareP2P: game.capabilities.canShareP2P === true,

@@ -104,7 +104,7 @@ export function createMockSearch({ games, emit, overview }: Deps): SearchApi {
         overlay: { layers: [] },
         artwork: { images: [{ kind: 'Poster', localPath: null, remoteUrl: url, sortOrder: 0 }] },
         playtime: { devices: {} },
-        capabilities: { canPlay: false, canUninstall: true, canConfigureOverlay: false },
+        capabilities: { canPlay: false, canUninstall: true, canConfigureOverlay: false, setup: 'notInstalled' },
       };
       all.push(entity);
       emit({ type: 'gameStateChanged', gameId: entity.id, state: 'Catalog' });

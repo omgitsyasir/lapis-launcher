@@ -2,6 +2,7 @@ import { api, toEngineError } from '../api';
 import { parseRecent, pushRecent, removeRecent } from '../search-logic';
 import type { Candidate, DiscoveredTag, SearchResult, TagCatalog } from '../search-types';
 import type { EngineError } from '../types';
+import { libraryEdit } from './library-edit.svelte';
 import { library } from './library.svelte';
 import { toasts } from './toasts.svelte';
 
@@ -150,7 +151,7 @@ class SearchStore {
     this.preview = candidate;
   }
 
-  /** Adds a catalog game. Fetching its metadata afterwards is C5b. */
+  /** Adds a catalog game, then fills its details from the provider in the background. */
   async add(candidate: Candidate): Promise<void> {
     if (this.adding.includes(candidate.canonicalId)) return;
     this.adding = [...this.adding, candidate.canonicalId];
@@ -158,6 +159,7 @@ class SearchStore {
     try {
       const game = await api.addCatalogGame(candidate.canonicalId, candidate.title);
       await library.refresh(game.id);
+      void libraryEdit.startRefresh(game.id, false);
       for (const list of [this.results, this.tagResult]) {
         list?.candidates.forEach((item) => {
           if (item.canonicalId === candidate.canonicalId) item.inLibrary = game.id;

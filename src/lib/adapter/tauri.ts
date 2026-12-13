@@ -23,14 +23,6 @@ function withUrls(game: GameEntity): GameEntity {
   return effective ? { ...urls, effective } : urls;
 }
 
-// The beta.4 engine calls arrive with C4; until then they reject without calling Rust.
-const updateRequired = (): Promise<never> =>
-  Promise.reject({ code: 'engine.updateRequired', message: 'This needs the next engine update.' });
-
-// Search needs the next engine update (C5b); until then it rejects without calling Rust.
-const unavailable = (): Promise<never> =>
-  Promise.reject({ code: 'search.unavailable', message: 'Search needs the next engine update.' });
-
 export const tauriApi: LapisApi = {
   ...tauriP2p,
   status: () => invoke('get_engine_status'),
@@ -106,13 +98,39 @@ export const tauriApi: LapisApi = {
   appInfo: () => invoke('app_info'),
   checkUpdate: () => invoke('check_update'),
   installUpdate: (version) => invoke('install_update', { version }),
-  searchGames: unavailable,
-  discoverTags: unavailable,
-  listByTag: unavailable,
-  addCatalogGame: unavailable,
-  setUserDetails: updateRequired,
-  setTitle: updateRequired,
-  openMediaFolder: updateRequired,
+  searchGames: (query, limit) => invoke('search_games', { query, limit }),
+  discoverTags: () => invoke('discover_tags'),
+  listByTag: (tagId, limit) => invoke('list_by_tag', { tagId, limit }),
+  addCatalogGame: async (canonicalId, title) =>
+    withUrls(await invoke<GameEntity>('add_catalog_game', { canonicalId, title })),
+  setUserDetails: async (gameId, input) =>
+    withUrls(await invoke<GameEntity>('set_user_details', { gameId, input })),
+  setTitle: async (gameId, title) => withUrls(await invoke<GameEntity>('set_title', { gameId, title })),
+  openMediaFolder: (gameId) => invoke('open_media_folder', { gameId }),
+  relinkGame: async (gameId, canonicalId) =>
+    withUrls(await invoke<GameEntity>('relink_game', { gameId, canonicalId })),
+  setInstallDir: async (gameId, path) =>
+    withUrls(await invoke<GameEntity>('set_install_dir', { gameId, path })),
+  recalculateInstallSize: (gameId) => invoke('recalculate_install_size', { gameId }),
+  emulatorSaveDir: (gameId) => invoke('emulator_save_dir', { gameId }),
+  openEmulatorSaveDir: (gameId) => invoke('open_emulator_save_dir', { gameId }),
+  pickExecutable: async (installDir) => {
+    const picked = await open({
+      multiple: false,
+      directory: false,
+      defaultPath: installDir ?? undefined,
+      filters: [
+        { name: 'Programs', extensions: ['exe', 'bat', 'cmd', 'sh', 'x86_64', 'AppImage'] },
+        { name: 'All files', extensions: ['*'] },
+      ],
+    });
+    return typeof picked === 'string' ? picked : null;
+  },
+  scriptsSettings: () => invoke('scripts_settings'),
+  setScriptsSettings: (settings) => invoke('set_scripts_settings', { settings }),
+  setGameScripts: async (gameId, scripts) =>
+    withUrls(await invoke<GameEntity>('set_game_scripts', { gameId, scripts })),
+  testScript: (gameId, hook, script) => invoke('test_script', { gameId, hook, script }),
   pickImageFile: async () => {
     const picked = await open({
       multiple: false,
