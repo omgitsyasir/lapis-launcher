@@ -13,7 +13,8 @@
 <div class="frame" inert>
   <div class="rail">
     <strong>Lapis</strong>
-    <span class="active">All Games</span>
+    <span>Search</span>
+    <span class="active">Library</span>
     <span>Installed</span>
     <span>Stats</span>
   </div>
@@ -51,10 +52,21 @@
     display: flex;
     flex-direction: column;
     gap: 0.25rem;
+    flex: 0 0 5.5rem;
+    min-width: 0;
     padding: 0.5rem 0.375rem;
     background: var(--bg-rail);
     border-right: 1px solid var(--border-subtle);
     color: var(--text-secondary);
+  }
+
+  .rail > *,
+  .canvas h3,
+  .canvas .mono {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .active {
@@ -71,6 +83,7 @@
     gap: 0.5rem;
     min-width: 0;
     padding: 0.5rem;
+    background: var(--ambient-layer) no-repeat;
   }
 
   .tiles {

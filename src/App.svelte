@@ -11,6 +11,7 @@
   import FriendsView from './lib/components/views/FriendsView.svelte';
   import ExtensionsView from './lib/components/views/ExtensionsView.svelte';
   import SavesView from './lib/components/views/SavesView.svelte';
+  import SearchView from './lib/components/views/SearchView.svelte';
   import StatsView from './lib/components/views/StatsView.svelte';
   import { startEngine } from './lib/stores/engine-events';
   import { library } from './lib/stores/library.svelte';
@@ -36,6 +37,15 @@
     void p2p.start();
   });
 </script>
+
+<svelte:window
+  onkeydown={(event) => {
+    if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === 'k') {
+      event.preventDefault();
+      ui.openSearch();
+    }
+  }}
+/>
 
 <div class="app">
   <LeftRail />
@@ -64,6 +74,8 @@
         <StatsView />
       {:else if ui.view.kind === 'friends'}
         <FriendsView />
+      {:else if ui.view.kind === 'search'}
+        <SearchView />
       {:else}
         <ExtensionsView />
       {/if}
@@ -87,6 +99,7 @@
     flex: 1;
     flex-direction: column;
     min-width: 0;
+    background: var(--ambient-layer) no-repeat;
   }
 
   main {

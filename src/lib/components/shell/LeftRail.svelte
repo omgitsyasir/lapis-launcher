@@ -4,12 +4,14 @@
   import Users from 'lucide-svelte/icons/users';
   import Download from 'lucide-svelte/icons/download';
   import HardDrive from 'lucide-svelte/icons/hard-drive';
-  import LayoutGrid from 'lucide-svelte/icons/layout-grid';
+  import LibraryBig from 'lucide-svelte/icons/library-big';
   import Maximize from 'lucide-svelte/icons/maximize';
   import Palette from 'lucide-svelte/icons/palette';
   import Puzzle from 'lucide-svelte/icons/puzzle';
+  import Search from 'lucide-svelte/icons/search';
   import Save from 'lucide-svelte/icons/save';
   import Settings from 'lucide-svelte/icons/settings';
+  import logo from '../../assets/lapis.svg';
   import { library } from '../../stores/library.svelte';
   import { transfers } from '../../stores/transfers.svelte';
   import { ui, type Section } from '../../stores/ui.svelte';
@@ -35,6 +37,7 @@
 
 <nav class="rail" aria-label="Main">
   <header>
+    <img class="logo" src={logo} alt="" width="20" height="20" />
     <span class="title">Lapis</span>
     <Button
       variant="ghost"
@@ -56,10 +59,16 @@
   </header>
 
   <h2>Library</h2>
+  <SidebarItem
+    icon={Search}
+    label="Search"
+    active={ui.view.kind === 'search'}
+    onclick={() => ui.openSearch()}
+  />
   <SidebarItem icon={Clock} label="Recent" active={inSection('recent')} onclick={() => show('recent')} />
   <SidebarItem
-    icon={LayoutGrid}
-    label="All Games"
+    icon={LibraryBig}
+    label="Library"
     count={library.games.length}
     active={inSection('all')}
     onclick={() => show('all')}
@@ -126,6 +135,13 @@
     display: flex;
     align-items: center;
     gap: 0.25rem;
+  }
+
+  .logo {
+    width: 1.25rem;
+    height: 1.25rem;
+    flex-shrink: 0;
+    margin-right: 0.25rem;
   }
 
   .title {

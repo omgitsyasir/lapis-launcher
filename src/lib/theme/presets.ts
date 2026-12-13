@@ -3,17 +3,20 @@ export interface Seed {
   c: number;
 }
 
-export type PresetId = 'lapis' | 'amoled' | 'catppuccin' | 'tokyo-night' | 'breeze';
+export type PresetId = 'lapis-oled' | 'lapis' | 'amoled' | 'catppuccin' | 'tokyo-night' | 'breeze';
 
 export interface Preset {
   id: PresetId;
   name: string;
   seed: Seed;
   accent: Seed;
+  /** Artwork may tint only the accent and ambient glow; surfaces stay on the preset seed. */
+  neutralSurfaces?: boolean;
 }
 
 export const PRESETS: readonly Preset[] = [
-  { id: 'lapis', name: 'Lapis Default', seed: { h: 264, c: 0.08 }, accent: { h: 267, c: 0.16 } },
+  { id: 'lapis-oled', name: 'Lapis OLED', seed: { h: 268, c: 0.06 }, accent: { h: 272, c: 0.17 }, neutralSurfaces: true },
+  { id: 'lapis', name: 'Lapis Navy', seed: { h: 264, c: 0.08 }, accent: { h: 267, c: 0.16 } },
   { id: 'amoled', name: 'AMOLED', seed: { h: 264, c: 0.08 }, accent: { h: 267, c: 0.16 } },
   { id: 'catppuccin', name: 'Catppuccin', seed: { h: 285, c: 0.085 }, accent: { h: 305, c: 0.12 } },
   { id: 'tokyo-night', name: 'Tokyo Night', seed: { h: 278, c: 0.1 }, accent: { h: 262, c: 0.13 } },

@@ -17,7 +17,7 @@ Components NEVER use raw hex/rgb values. Every color, radius, and font flows fro
 - **Geometry & Scale:** `--radius-base` (user slider `0px–16px`, default `8px`; cards use `var(--radius-base)`, pills use `999px`, inputs use `calc(var(--radius-base) * 0.75)`), `--ui-scale` (`80%–130%`, default `100%`).
 
 ## 2. Theme Presets & Adaptive Color
-- **Presets:** `Lapis Default` (deep slate + cobalt), `AMOLED` (pure `#000000` canvas, `#0B0B0D` cards), `Catppuccin`, `Tokyo Night`, `Breeze`.
+- **Presets:** `Lapis OLED` (default: near-black OLED surfaces, ambient lapis/indigo radial glow behind the content top, crisp accent), `Lapis Navy` (deep slate + cobalt, the v0.1.0 default), `AMOLED` (pure `#000000` canvas, `#0B0B0D` cards), `Catppuccin`, `Tokyo Night`, `Breeze`. The ambient layer is token-driven (`--ambient-mix` per preset, 0 = flat).
 - **Adapt Colors to Artwork (toggle):** Extracts a dominant vibrant seed from the currently selected (or running) game's cover art and updates `--seed-h` / `--seed-c` across canvas, rail, and borders. The accent follows the artwork only while the accent swatch is Automatic; a picked swatch wins over it. Turning the toggle off reverts cleanly to the chosen preset + primary accent override.
 - **Wallpaper Palette (future Linux hook):** Reserved slot in the theme store for Matugen / pywal / wallust palettes.
 
@@ -30,13 +30,13 @@ Components NEVER use raw hex/rgb values. Every color, radius, and font flows fro
 
 ## 4. Layout Shell
 - **Slim Left Rail (`220px`):**
-  - App title + quick toggles (Fullscreen/Controller mode, Theme quick-toggle).
-  - **Library:** `Recent`, `All Games` (count badge), `Installed` (count badge), `Transfers` (active count badge).
+  - App logo + title + quick toggles (Fullscreen/Controller mode, Theme quick-toggle).
+  - **Library:** `Search` (Ctrl+K), `Recent`, `Library` (count badge), `Installed` (count badge), `Transfers` (active count badge). Active item = tinted background + left accent bar.
   - **Tools:** `Saves & Profiles`, `Stats` (playtime heatmap), `Extensions`.
   - **Footer:** `Settings` button (opens modal, `/` focuses settings search).
 - **Main Canvas:** Top bar (back/forward, global search, filter/sort) + active view (Library box-art grid, Game Detail hero with optional blurred cover tint, or Stats view).
 - **Right Contextual Drawer (collapsible, tabbed):** `Transfers` | `Saves` | `Logs` — lets the user monitor activity without leaving the library.
-- **Settings Modal:** 2-column layout (searchable left nav + scrollable controls) with a **live mini-launcher preview** pinned on the right for the `Appearance` tab (presets, primary accent swatches, adaptive artwork toggle, roundness slider, interface scale, font selectors, reset button).
+- **Settings Modal:** 2-column layout (searchable left nav + scrollable controls) with a **live mini-launcher preview** shown on the right only on the `Appearance` tab (other tabs use the full width; every category has an icon) (presets, primary accent swatches, adaptive artwork toggle, roundness slider, interface scale, font selectors, reset button).
 
 ## 5. Dual-Mode Input (Desktop + Controller/Handheld)
 - Every interactive control has a distinct `:focus-visible` ring (`2px solid var(--accent)` + soft outer glow) separate from mouse `:hover`.

@@ -22,6 +22,7 @@
 
 <style>
   .item {
+    position: relative;
     display: flex;
     align-items: center;
     gap: 0.625rem;
@@ -40,8 +41,23 @@
 
   .item[aria-current='page'] {
     background: var(--bg-active);
-    border-color: var(--border-strong);
+    border-color: transparent;
     color: var(--text-primary);
+  }
+
+  .item[aria-current='page']::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0.375rem;
+    bottom: 0.375rem;
+    width: 3px;
+    border-radius: 999px;
+    background: var(--active-bar);
+  }
+
+  .item[aria-current='page'] :global(svg) {
+    color: var(--accent);
   }
 
   .label {

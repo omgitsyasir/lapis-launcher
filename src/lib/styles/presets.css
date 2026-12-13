@@ -1,5 +1,26 @@
 /* Each preset fixes lightness and chroma limits. Seed hues live in theme/presets.ts. */
+/* Official default: near-black OLED surfaces with an ambient lapis glow. */
 :root,
+[data-theme='lapis-oled'] {
+  color-scheme: dark;
+  --k-surface: 0.08;
+  --chroma-max: 0.008;
+  --l-canvas: 0.12;
+  --l-rail: 0.135;
+  --l-surface: 0.165;
+  --l-elevated: 0.195;
+  --l-hover: 0.225;
+  --l-active: 0.26;
+  --l-border: 0.245;
+  --l-border-strong: 0.6;
+  --l-text: 0.96;
+  --l-text-2: 0.82;
+  --l-text-3: 0.72;
+  --l-accent: 0.7;
+  --l-accent-fg: 0.14;
+  --ambient-mix: 41%;
+}
+
 [data-theme='lapis'],
 [data-theme='amoled'] {
   color-scheme: dark;
@@ -18,6 +39,7 @@
   --l-text-3: 0.74;
   --l-accent: 0.71;
   --l-accent-fg: 0.16;
+  --ambient-mix: 14%;
 }
 
 [data-theme='amoled'] {
@@ -28,6 +50,7 @@
   --l-hover: 0.23;
   --l-active: 0.27;
   --l-border: 0.27;
+  --ambient-mix: 0%;
 }
 
 [data-theme='catppuccin'] {
@@ -47,6 +70,7 @@
   --l-text-3: 0.77;
   --l-accent: 0.77;
   --l-accent-fg: 0.2;
+  --ambient-mix: 0%;
 }
 
 [data-theme='tokyo-night'] {
@@ -66,6 +90,7 @@
   --l-text-3: 0.75;
   --l-accent: 0.74;
   --l-accent-fg: 0.17;
+  --ambient-mix: 0%;
 }
 
 [data-theme='breeze'] {
@@ -85,4 +110,5 @@
   --l-text-3: 0.45;
   --l-accent: 0.49;
   --l-accent-fg: 0.98;
+  --ambient-mix: 0%;
 }

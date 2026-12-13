@@ -13,7 +13,7 @@
 
   let { section }: { section: Section } = $props();
 
-  const TITLES: Record<Section, string> = { recent: 'Recent', all: 'All Games', installed: 'Installed' };
+  const TITLES: Record<Section, string> = { recent: 'Recent', all: 'Library', installed: 'Installed' };
   const isInstalled = (game: GameView) => game.state === 'Installed' || game.state === 'Running' || game.state === 'Suspended';
   const FILTERS: Record<Filter, (game: GameView) => boolean> = {
     any: () => true,

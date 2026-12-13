@@ -38,7 +38,7 @@ class ThemeStore {
     const s = this.settings;
     const preset = presetById(s.preset);
     const art = s.adaptArtwork ? this.artworkSeed : null;
-    const seed = art ?? preset.seed;
+    const seed = preset.neutralSurfaces ? preset.seed : (art ?? preset.seed);
     const accent = s.accentOverride ?? art ?? preset.accent;
     this.#seedHue = nearestHue(this.#seedHue ?? seed.h, seed.h);
     this.#accentHue = nearestHue(this.#accentHue ?? accent.h, accent.h);
@@ -56,6 +56,14 @@ class ThemeStore {
       '--font-heading': `var(--font-${s.fontHeading})`,
     };
     for (const [name, value] of Object.entries(properties)) root.style.setProperty(name, value);
+    // Neutral-surface presets keep a fixed preset-coloured glow; artwork tints only the accent.
+    if (preset.neutralSurfaces) {
+      root.style.setProperty('--ambient-h', String(preset.accent.h));
+      root.style.setProperty('--ambient-c', String(preset.accent.c));
+    } else {
+      root.style.removeProperty('--ambient-h');
+      root.style.removeProperty('--ambient-c');
+    }
     saveSettings(s);
   }
 }

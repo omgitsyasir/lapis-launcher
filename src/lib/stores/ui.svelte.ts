@@ -8,7 +8,8 @@ export type View =
   | { kind: 'saves' }
   | { kind: 'stats' }
   | { kind: 'extensions' }
-  | { kind: 'friends' };
+  | { kind: 'friends' }
+  | { kind: 'search' };
 
 export type DrawerTab = 'transfers' | 'saves' | 'logs';
 export type Filter = 'any' | 'installed' | 'not_installed' | 'attention';
@@ -27,6 +28,7 @@ class UiStore {
   drawerOpen = $state(prefs.values.drawerOnStartup ?? drawerFitsWindow());
   drawerTab = $state<DrawerTab>('transfers');
   settingsOpen = $state(false);
+  searchFocus = $state(0);
 
   view = $derived(this.#history[this.#index]!);
   canBack = $derived(this.#index > 0);
@@ -44,6 +46,13 @@ class UiStore {
 
   forward(): void {
     if (this.canForward) this.#index += 1;
+  }
+
+  /** Bumps searchFocus even when already on Search so Ctrl+K refocuses the input. */
+  openSearch(): void {
+    this.settingsOpen = false;
+    this.go({ kind: 'search' });
+    this.searchFocus += 1;
   }
 
   openDrawer(tab: DrawerTab): void {

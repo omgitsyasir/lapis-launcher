@@ -3,12 +3,26 @@
 </script>
 
 <script lang="ts">
+  import FileText from 'lucide-svelte/icons/file-text';
+  import Images from 'lucide-svelte/icons/images';
+  import PackagePlus from 'lucide-svelte/icons/package-plus';
+  import Save from 'lucide-svelte/icons/save';
+  import Trophy from 'lucide-svelte/icons/trophy';
+  import type { IconComponent } from '../../icon';
   import Button from '../ui/Button.svelte';
 
   type Props = {
     tabs: { id: TabId; label: string }[];
     selected: TabId;
     onselect: (id: TabId) => void;
+  };
+
+  const ICONS: Record<TabId, IconComponent> = {
+    overview: FileText,
+    achievements: Trophy,
+    media: Images,
+    dlc: PackagePlus,
+    saves: Save,
   };
 
   let { tabs, selected, onselect }: Props = $props();
@@ -34,6 +48,7 @@
   {#each tabs as tab (tab.id)}
     <Button
       variant="ghost"
+      icon={ICONS[tab.id]}
       role="tab"
       id="detail-tab-{tab.id}"
       aria-selected={selected === tab.id}

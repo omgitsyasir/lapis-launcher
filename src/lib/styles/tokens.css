@@ -1,8 +1,8 @@
 /* Single source of truth for color, geometry and type. Lightness is fixed per
    preset (presets.css); only hue and chroma follow the seed, so contrast holds. */
-@property --seed-h { syntax: '<number>'; inherits: true; initial-value: 264; }
-@property --seed-c { syntax: '<number>'; inherits: true; initial-value: 0.08; }
-@property --accent-h { syntax: '<number>'; inherits: true; initial-value: 267; }
+@property --seed-h { syntax: '<number>'; inherits: true; initial-value: 268; }
+@property --seed-c { syntax: '<number>'; inherits: true; initial-value: 0.06; }
+@property --accent-h { syntax: '<number>'; inherits: true; initial-value: 272; }
 @property --accent-c { syntax: '<number>'; inherits: true; initial-value: 0.17; }
 
 :root {
@@ -54,6 +54,11 @@
   --accent: oklch(var(--l-accent) clamp(0.05, var(--accent-c), 0.16) var(--accent-h));
   --accent-soft: color-mix(in oklab, var(--accent) 18%, transparent);
   --accent-fg: oklch(var(--l-accent-fg) 0.02 var(--accent-h));
+
+  /* Ambient glow behind the content top: follows the accent unless --ambient-h/-c pin it (neutralSurfaces presets); --ambient-mix (per preset) 0 = flat. */
+  --ambient-tint: oklch(0.46 clamp(0.08, var(--ambient-c, var(--accent-c)), 0.19) var(--ambient-h, var(--accent-h)));
+  --ambient-layer: radial-gradient(ellipse 90% 70% at 35% 0%, color-mix(in oklab, var(--ambient-tint) var(--ambient-mix), transparent), transparent 78%);
+  --active-bar: var(--accent);
 
   --scrim: color-mix(in oklab, var(--bg-canvas) 70%, transparent);
   --shadow-color: color-mix(in oklab, var(--bg-canvas) 40%, transparent);

@@ -14,7 +14,7 @@ const KEY = 'lapis.theme.v1';
 
 export function defaultSettings(): ThemeSettings {
   return {
-    preset: 'lapis',
+    preset: 'lapis-oled',
     accentOverride: null,
     adaptArtwork: true,
     roundness: 8,

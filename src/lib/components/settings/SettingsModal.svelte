@@ -1,4 +1,14 @@
 <script lang="ts">
+  import Palette from 'lucide-svelte/icons/palette';
+  import SlidersHorizontal from 'lucide-svelte/icons/sliders-horizontal';
+  import UserRound from 'lucide-svelte/icons/user-round';
+  import Gamepad2 from 'lucide-svelte/icons/gamepad-2';
+  import Network from 'lucide-svelte/icons/network';
+  import LibraryBig from 'lucide-svelte/icons/library-big';
+  import Puzzle from 'lucide-svelte/icons/puzzle';
+  import Download from 'lucide-svelte/icons/download';
+  import Save from 'lucide-svelte/icons/save';
+  import Info from 'lucide-svelte/icons/info';
   import X from 'lucide-svelte/icons/x';
   import { identity } from '../../stores/identity.svelte';
   import { p2p } from '../../stores/p2p.svelte';
@@ -14,16 +24,16 @@
   import ProvidersPanel from './ProvidersPanel.svelte';
 
   const sections = [
-    { id: 'appearance', label: 'Appearance', keywords: 'theme preset accent color artwork radius scale font' },
-    { id: 'general', label: 'General', keywords: 'startup start page drawer achievements trailers' },
-    { id: 'identity', label: 'Identity', keywords: 'steam id account name language emulator fake' },
-    { id: 'play', label: 'Play', keywords: 'hud overlay companion suspend resume hotkey' },
-    { id: 'p2p', label: 'P2P', keywords: 'peer friends pairing p2p device' },
-    { id: 'library', label: 'Library', keywords: 'folders games scan' },
-    { id: 'extensions', label: 'Extensions', keywords: 'providers metadata steam api key' },
-    { id: 'downloads', label: 'Downloads', keywords: 'bandwidth transfers' },
-    { id: 'saves', label: 'Saves', keywords: 'cloud snapshots profiles' },
-    { id: 'about', label: 'About', keywords: 'version update updates release' },
+    { id: 'appearance', icon: Palette, label: 'Appearance', keywords: 'theme preset accent color artwork radius scale font' },
+    { id: 'general', icon: SlidersHorizontal, label: 'General', keywords: 'startup start page drawer achievements trailers' },
+    { id: 'identity', icon: UserRound, label: 'Identity', keywords: 'steam id account name language emulator fake' },
+    { id: 'play', icon: Gamepad2, label: 'Play', keywords: 'hud overlay companion suspend resume hotkey' },
+    { id: 'p2p', icon: Network, label: 'P2P', keywords: 'peer friends pairing p2p device' },
+    { id: 'library', icon: LibraryBig, label: 'Library', keywords: 'folders games scan' },
+    { id: 'extensions', icon: Puzzle, label: 'Extensions', keywords: 'providers metadata steam api key' },
+    { id: 'downloads', icon: Download, label: 'Downloads', keywords: 'bandwidth transfers' },
+    { id: 'saves', icon: Save, label: 'Saves', keywords: 'cloud snapshots profiles' },
+    { id: 'about', icon: Info, label: 'About', keywords: 'version update updates release' },
   ];
 
   let dialog = $state<HTMLDialogElement>();
@@ -80,7 +90,7 @@
 
 <dialog bind:this={dialog} {onclose} aria-label="Settings">
   {#if ui.settingsOpen}
-    <div class="layout">
+    <div class="layout" class:with-preview={current === 'appearance'}>
       <nav aria-label="Settings sections">
         <input
           bind:this={searchInput}
@@ -92,6 +102,7 @@
         {#each matches as section (section.id)}
           <Button
             variant="ghost"
+            icon={section.icon}
             aria-current={current === section.id ? 'page' : undefined}
             onclick={() => (current = section.id)}
           >
@@ -124,9 +135,11 @@
           <p class="muted">{title} settings are not available yet.</p>
         {/if}
       </section>
-      <aside aria-label="Live preview">
-        <MiniPreview />
-      </aside>
+      {#if current === 'appearance'}
+        <aside aria-label="Live preview">
+          <MiniPreview />
+        </aside>
+      {/if}
     </div>
   {/if}
 </dialog>
@@ -152,9 +165,13 @@
 
   .layout {
     display: grid;
-    grid-template-columns: minmax(0, 11rem) minmax(0, 1fr) minmax(0, 15rem);
+    grid-template-columns: minmax(0, 11rem) minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr);
     height: 100%;
+  }
+
+  .layout.with-preview {
+    grid-template-columns: minmax(0, 11rem) minmax(0, 1fr) minmax(0, 15rem);
   }
 
   nav {

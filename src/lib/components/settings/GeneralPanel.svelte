@@ -6,7 +6,7 @@
   import Toggle from '../ui/Toggle.svelte';
 
   const START_PAGES: { id: Section; name: string }[] = [
-    { id: 'all', name: 'All Games' },
+    { id: 'all', name: 'Library' },
     { id: 'recent', name: 'Recent' },
     { id: 'installed', name: 'Installed' },
   ];
