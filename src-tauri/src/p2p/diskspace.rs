@@ -36,7 +36,11 @@ pub fn free_bytes(dir: &Path) -> Option<u64> {
     }
     // SAFETY: statvfs returned 0, so the struct is initialized.
     let stat = unsafe { stat.assume_init() };
-    Some((stat.f_bavail as u64).saturating_mul(stat.f_frsize as u64))
+    // The field widths differ by platform (u64 on Linux, u32 on macOS), so the casts are
+    // needed there even though clippy calls them unnecessary on Linux.
+    #[allow(clippy::unnecessary_cast)]
+    let free = (stat.f_bavail as u64).saturating_mul(stat.f_frsize as u64);
+    Some(free)
 }
 
 #[cfg(not(any(windows, unix)))]
