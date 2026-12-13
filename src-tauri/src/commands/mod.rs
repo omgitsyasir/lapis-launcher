@@ -1,8 +1,11 @@
 //! Thin async wrappers over the engine, returning its own DTOs and errors.
 
 pub mod details;
+pub mod editing;
 pub mod extensions;
 pub mod library;
+pub mod metadata;
+pub mod providers;
 pub mod saves;
 pub mod transfers;
 

@@ -4,11 +4,14 @@ mod details_dto;
 mod details_map;
 mod engine;
 mod events;
+mod library_edit;
+mod provider_config;
 
-use commands::{details, extensions, library, saves, transfers};
+use commands::{details, editing, extensions, library, metadata, providers, saves, transfers};
 
 pub fn run() {
     let built = tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             engine::start(app.handle());
             Ok(())
@@ -37,6 +40,13 @@ pub fn run() {
             extensions::revoke_extension_approval,
             extensions::trust_publisher,
             extensions::untrust_publisher,
+            editing::add_local_game,
+            editing::set_game_actions,
+            editing::set_game_save_paths,
+            metadata::refresh_metadata,
+            metadata::cancel_metadata_refresh,
+            providers::steam_key_status,
+            providers::set_steam_key,
         ])
         .build(tauri::generate_context!());
     match built {

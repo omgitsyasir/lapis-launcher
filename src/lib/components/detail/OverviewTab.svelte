@@ -3,6 +3,7 @@
   import type { GameDetails } from '../../media-types';
   import Card from '../ui/Card.svelte';
   import Pill from '../ui/Pill.svelte';
+  import MetadataRefresh from './MetadataRefresh.svelte';
 
   let { game, details }: { game: GameView; details: GameDetails | null } = $props();
 
@@ -25,6 +26,7 @@
   );
 </script>
 
+<MetadataRefresh {game} />
 <Card>
   <h2>About</h2>
   {#if summary && summary !== about}

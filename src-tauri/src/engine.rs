@@ -12,6 +12,7 @@ pub struct EngineState {
     engine: Result<LapisEngine, EngineError>,
     report: Option<StartupReport>,
     media_root: Option<PathBuf>,
+    data_dir: Option<PathBuf>,
 }
 
 impl EngineState {
@@ -26,6 +27,11 @@ impl EngineState {
     /// The engine's artwork folder; `None` if the engine did not open.
     pub fn media_root(&self) -> Option<PathBuf> {
         self.media_root.clone()
+    }
+
+    /// The folder the engine opened; `None` if it did not open.
+    pub fn data_dir(&self) -> Option<PathBuf> {
+        self.data_dir.clone()
     }
 
     pub fn report(&self) -> Option<StartupReport> {
@@ -57,13 +63,15 @@ fn allow_media<R: Runtime>(app: &AppHandle<R>, media: &Path) {
 
 async fn open<R: Runtime>(app: AppHandle<R>) -> EngineState {
     let mut media_root = None;
+    let mut opened_dir = None;
     let opened = match data_dir(&app) {
         Ok(dir) => {
-            let opened = LapisEngine::open(EngineConfig::new(dir)).await;
+            let opened = LapisEngine::open(EngineConfig::new(dir.clone())).await;
             if let Ok((engine, _)) = &opened {
                 let root = engine.media_root();
                 allow_media(&app, &root);
                 media_root = Some(root);
+                opened_dir = Some(dir);
             }
             opened
         }
@@ -82,6 +90,7 @@ async fn open<R: Runtime>(app: AppHandle<R>) -> EngineState {
                 engine: Ok(engine),
                 report: Some(report),
                 media_root,
+                data_dir: opened_dir,
             }
         }
         Err(error) => {
@@ -90,6 +99,7 @@ async fn open<R: Runtime>(app: AppHandle<R>) -> EngineState {
                 engine: Err(error),
                 report: None,
                 media_root: None,
+                data_dir: None,
             }
         }
     }

@@ -1,6 +1,8 @@
 import { convertFileSrc, invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
+import type { RefreshResult } from '../edit-types';
 import { mapAssets, type GameDetails } from '../media-types';
+import { open } from '@tauri-apps/plugin-dialog';
 import type { ArtworkImage, EngineEvent, GameEntity, LapisApi } from '../types';
 
 const assetUrl = (path: string): string => convertFileSrc(path);
@@ -42,6 +44,22 @@ export const tauriApi: LapisApi = {
   revokeExtensionApproval: (id, version) => invoke('revoke_extension_approval', { id, version }),
   trustPublisher: (key, name) => invoke('trust_publisher', { key, name }),
   untrustPublisher: (key) => invoke('untrust_publisher', { key }),
+  pickFolder: async () => {
+    const picked = await open({ directory: true, multiple: false });
+    return typeof picked === 'string' ? picked : null;
+  },
+  addLocalGame: async (input) => withUrls(await invoke<GameEntity>('add_local_game', { input })),
+  setGameActions: async (gameId, actions) =>
+    withUrls(await invoke<GameEntity>('set_game_actions', { gameId, actions })),
+  setGameSavePaths: async (gameId, rules) =>
+    withUrls(await invoke<GameEntity>('set_game_save_paths', { gameId, rules })),
+  refreshMetadata: async (gameId, replace) => {
+    const result = await invoke<RefreshResult>('refresh_metadata', { gameId, replace });
+    return { ...result, game: withUrls(result.game) };
+  },
+  cancelMetadataRefresh: (gameId) => invoke('cancel_metadata_refresh', { gameId }),
+  steamKeyStatus: () => invoke('steam_key_status'),
+  setSteamKey: (key) => invoke('set_steam_key', { key }),
   playtimeDays: async () => null,
   subscribe: (handler) => listen<EngineEvent>('engine-event', (event) => handler(event.payload)),
 };

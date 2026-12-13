@@ -1,6 +1,7 @@
 // The engine's wire types (lapis-engine v0.1.0-beta.2), field for field.
 
 import type { GameDetails } from './media-types';
+import type { LaunchAction, LibraryEditApi, SavePathRule } from './edit-types';
 
 export type GameState =
   | 'Catalog' | 'Available' | 'Queued' | 'Transferring'
@@ -72,7 +73,8 @@ export interface GameEntity {
   version?: GameVersion | null;
   dlc?: DlcEntry[];
   /** The only names a `LaunchRequest` may carry. The preview's games have none. */
-  actions?: { name: string; isPrimary: boolean }[];
+  actions?: LaunchAction[];
+  savePaths?: SavePathRule[];
   playtime: { devices: Record<string, DevicePlaytime> };
   capabilities: { canPlay: boolean };
 }
@@ -235,7 +237,7 @@ export interface PlaytimeDay {
   minutes: number;
 }
 
-export interface LapisApi {
+export interface LapisApi extends LibraryEditApi {
   status(): Promise<EngineStatus>;
   listGames(): Promise<GameEntity[]>;
   getGame(id: string): Promise<GameEntity | null>;

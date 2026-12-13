@@ -1,6 +1,7 @@
 import { mockExtensions } from '../mock/extensions';
 import { dumpUrl, loadLibrary, type MockMode } from '../mock/library';
 import { mockPlaytime } from '../mock/stats';
+import { createMockEdit } from './mock-edit';
 import type {
   EngineError, EngineEvent, ExtensionsOverview, GameEntity, GameState,
   LapisApi, SaveLineageEntry, TransferJob, TransferState,
@@ -87,6 +88,7 @@ export function createMockApi(mode: MockMode): LapisApi {
   }
 
   return afterLoad(ready, {
+    ...createMockEdit({ games: () => games, game, emit }),
     status: async () => ({ connected: true, error: null, report: null }),
     listGames: async () => structuredClone(games),
     getGame: async (id) => structuredClone(games.find((item) => item.id === id) ?? null),

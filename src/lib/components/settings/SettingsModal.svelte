@@ -5,11 +5,13 @@
   import AppearancePanel from './AppearancePanel.svelte';
   import GeneralPanel from './GeneralPanel.svelte';
   import MiniPreview from './MiniPreview.svelte';
+  import ProvidersPanel from './ProvidersPanel.svelte';
 
   const sections = [
     { id: 'appearance', label: 'Appearance', keywords: 'theme preset accent color artwork radius scale font' },
     { id: 'general', label: 'General', keywords: 'startup start page drawer achievements trailers' },
     { id: 'library', label: 'Library', keywords: 'folders games scan' },
+    { id: 'extensions', label: 'Extensions', keywords: 'providers metadata steam api key' },
     { id: 'downloads', label: 'Downloads', keywords: 'bandwidth transfers' },
     { id: 'saves', label: 'Saves', keywords: 'cloud snapshots profiles' },
     { id: 'about', label: 'About', keywords: 'version' },
@@ -81,6 +83,8 @@
         </header>
         {#if current === 'appearance'}
           <AppearancePanel />
+        {:else if current === 'extensions'}
+          <ProvidersPanel />
         {:else if current === 'general'}
           <GeneralPanel />
         {:else}

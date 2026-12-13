@@ -3,12 +3,16 @@
   import type { GameDetails } from '../../media-types';
   import Card from '../ui/Card.svelte';
   import Pill from '../ui/Pill.svelte';
+  import ActionsEditor from './ActionsEditor.svelte';
   import SavePanel from './SavePanel.svelte';
+  import SaveRulesEditor from './SaveRulesEditor.svelte';
 
   let { game, details }: { game: GameView; details: GameDetails | null } = $props();
 </script>
 
 <SavePanel {game} />
+<ActionsEditor {game} />
+<SaveRulesEditor {game} />
 {#if details}
   <Card>
     <h2>Save locations</h2>
