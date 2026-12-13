@@ -95,6 +95,8 @@ test('draft round trip and dirtyParts', () => {
   assert.deepEqual(change((d) => (d.media.cover = { kind: 'clear' })), ['details']);
   assert.deepEqual(change((d) => d.actions.push({ name: 'x', isPrimary: false })), ['actions']);
   assert.deepEqual(change((d) => d.savePaths.push({ path: 'p' } as never)), ['saveRules']);
+  assert.deepEqual(change((d) => (d.scripts.preLaunch.mode = 'inline')), ['scripts']);
+  assert.deepEqual(change((d) => (d.scripts.postExit.runGlobal = false)), ['scripts']);
   const media = structuredClone(original);
   media.media.icon = { kind: 'file', source: 's', preview: 'p' };
   media.media.cover = { kind: 'url', url: 'https://u' };

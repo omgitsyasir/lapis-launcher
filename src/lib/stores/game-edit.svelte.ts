@@ -1,5 +1,6 @@
 import { api, toEngineError } from '../api';
 import { buildUserDetailsInput, dirtyParts, type EditDraft, type Part } from '../edit-logic';
+import { scriptsFromDraft } from '../script-draft';
 import type { EngineError } from '../types';
 import { activity } from './activity.svelte';
 import { library } from './library.svelte';
@@ -15,6 +16,7 @@ export const PART_LABELS: Record<Part, string> = {
   details: 'Details',
   actions: 'Launch actions',
   saveRules: 'Save rules',
+  scripts: 'Scripts',
 };
 
 class GameEditStore {
@@ -36,6 +38,7 @@ class GameEditStore {
       details: () => api.setUserDetails(gameId, buildUserDetailsInput(draft)),
       actions: () => api.setGameActions(gameId, draft.actions),
       saveRules: () => api.setGameSavePaths(gameId, draft.savePaths),
+      scripts: () => api.setGameScripts(gameId, scriptsFromDraft(draft.scripts)),
     };
     const name = library.title(gameId);
     const results: PartResult[] = [];

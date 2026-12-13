@@ -2,6 +2,7 @@
 // Pure, so node --test can load it.
 
 import type { LaunchAction, SavePathRule } from './edit-types';
+import { scriptsDraftFrom, type ScriptsDraft } from './script-draft.ts';
 import type { GameEntity } from './types';
 import { defaultUserDetails } from './user-types.ts';
 import type { MediaOverrideInput, MediaSlot, UserDetails, UserDetailsInput } from './user-types';
@@ -13,8 +14,8 @@ export type MediaDraft =
   | { kind: 'url'; url: string };
 
 export type DraftDetails = Omit<UserDetails, MediaSlot>;
-export type Part = 'title' | 'details' | 'actions' | 'saveRules';
-export type EditTab = 'general' | 'advanced' | 'media' | 'links' | 'install';
+export type Part = 'title' | 'details' | 'actions' | 'saveRules' | 'scripts';
+export type EditTab = 'general' | 'advanced' | 'media' | 'links' | 'install' | 'scripts';
 
 export interface EditDraft {
   title: string;
@@ -22,6 +23,7 @@ export interface EditDraft {
   media: Record<MediaSlot, MediaDraft>;
   actions: LaunchAction[];
   savePaths: SavePathRule[];
+  scripts: ScriptsDraft;
 }
 
 export const MEDIA_SLOTS: MediaSlot[] = ['icon', 'cover', 'background'];
@@ -36,6 +38,7 @@ export function draftFrom(game: GameEntity): EditDraft {
     media: { icon: { kind: 'keep' }, cover: { kind: 'keep' }, background: { kind: 'keep' } },
     actions: structuredClone(game.actions ?? []),
     savePaths: structuredClone(game.savePaths ?? []),
+    scripts: scriptsDraftFrom(game.scripts),
   };
 }
 
@@ -66,6 +69,7 @@ export function dirtyParts(draft: EditDraft, original: EditDraft): Part[] {
   if (mediaChanged || !same(draft.details, original.details)) parts.push('details');
   if (!same(draft.actions, original.actions)) parts.push('actions');
   if (!same(draft.savePaths, original.savePaths)) parts.push('saveRules');
+  if (!same(draft.scripts, original.scripts)) parts.push('scripts');
   return parts;
 }
 

@@ -1,5 +1,6 @@
 // The scripts half of the mock engine: validation as the engine does it, kept in memory.
 
+import { hookProblem } from '../script-check';
 import type {
   GameScripts, Hook, ScriptHook, ScriptReport, ScriptsApi, ScriptsSettings,
 } from '../script-types';
@@ -19,12 +20,33 @@ const none = (): GameScripts => ({ preLaunch: null, postLaunch: null, postExit: 
 
 function check(hook: ScriptHook | null): void {
   if (!hook) return;
-  const { timeoutSeconds: seconds, script, path } = hook;
-  if (seconds !== null && !(Number.isInteger(seconds) && seconds >= 1 && seconds <= 600)) {
-    fail('script.invalid', `The timeout must be 1 to 600 seconds, not ${seconds}.`);
+  const problem = hookProblem(hook);
+  if (problem) fail('script.invalid', problem);
+  // The mock is a Windows host.
+  if (hook.script !== null && hook.shell === 'sh') {
+    fail('script.invalid', 'Sh scripts are not supported on Windows.');
   }
-  if (script !== null && !script.trim()) fail('script.invalid', 'The script text is empty.');
-  if (script?.trim() && path.trim()) fail('script.invalid', 'A script has a path or inline text, not both.');
+}
+
+/** A deterministic run, decided by the text alone: `sleep` times out, `exit N` exits with N. */
+function run(hook: Hook, script: ScriptHook): ScriptReport {
+  const base = { hook, timedOut: false, durationMs: 42, stderrTail: '' };
+  if (script.script === null) {
+    const name = script.path.split(/[/\\]/).pop() ?? script.path;
+    return { ...base, exitCode: 0, stdoutTail: `ran ${name}` };
+  }
+  const text = script.script;
+  if (text.includes('sleep')) {
+    const seconds = script.timeoutSeconds ?? 30;
+    return { ...base, exitCode: null, timedOut: true, durationMs: seconds * 1000, stdoutTail: '', stderrTail: 'timed out' };
+  }
+  const code = /exit\s+(\d+)/.exec(text)?.[1];
+  if (code !== undefined) {
+    const exitCode = Number(code);
+    return { ...base, exitCode, stdoutTail: '', stderrTail: exitCode === 0 ? '' : `exited with ${exitCode}` };
+  }
+  const last = text.trim().split(/\r?\n/).pop()?.trim().slice(0, 200) ?? '';
+  return { ...base, exitCode: 0, stdoutTail: last };
 }
 
 const checkAll = (scripts: GameScripts) =>
@@ -52,7 +74,7 @@ export function createMockScripts({ game, emit }: Host): ScriptsApi {
       if (gameId !== null && game(gameId).installDir === null) {
         fail('game.notInstalled', 'The game is not installed here.');
       }
-      return { hook, exitCode: 0, timedOut: false, durationMs: 42, stdoutTail: 'preview', stderrTail: '' };
+      return run(hook, script);
     },
   };
 }

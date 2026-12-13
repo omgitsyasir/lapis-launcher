@@ -14,6 +14,7 @@
   import GeneralTab from './GeneralTab.svelte';
   import InstallTab from './InstallTab.svelte';
   import LinksTab from './LinksTab.svelte';
+  import ScriptsTab from './ScriptsTab.svelte';
   import UnsavedConfirm from './UnsavedConfirm.svelte';
 
   let { id }: { id: string } = $props();
@@ -60,7 +61,9 @@
   const tabOf = (result: PartResult): EditTab =>
     result.part === 'actions' || result.part === 'saveRules'
       ? 'install'
-      : tabForError(result.error?.message ?? '');
+      : result.part === 'scripts'
+        ? 'scripts'
+        : tabForError(result.error?.message ?? '');
 
   /** Parts that saved become the new baseline, shown as the engine now holds them. */
   function rebase(fresh: EditDraft, parts: Part[]): void {
@@ -79,6 +82,10 @@
       if (part === 'saveRules') {
         original.savePaths = structuredClone(fresh.savePaths);
         draft.savePaths = structuredClone(fresh.savePaths);
+      }
+      if (part === 'scripts') {
+        original.scripts = structuredClone(fresh.scripts);
+        draft.scripts = structuredClone(fresh.scripts);
       }
     }
   }
@@ -129,7 +136,9 @@
           <EditMediaTab bind:draft {game} />
         {:else if tab === 'links'}
           <LinksTab bind:draft />
-        {:else}
+        {:else if tab === 'scripts'}
+          <ScriptsTab bind:draft {game} />
+        {:else if tab === 'install'}
           <InstallTab bind:draft {game} />
         {/if}
       {:else if loadError}
@@ -154,6 +163,7 @@
       <EditFooter
         gameId={game.id}
         canonicalId={game.canonicalId}
+        title={game.title}
         {dirty}
         {saving}
         onsave={() => void save()}

@@ -3,6 +3,7 @@
   import Image from 'lucide-svelte/icons/image';
   import Info from 'lucide-svelte/icons/info';
   import Link from 'lucide-svelte/icons/link';
+  import ScrollText from 'lucide-svelte/icons/scroll-text';
   import SlidersHorizontal from 'lucide-svelte/icons/sliders-horizontal';
   import type { EditTab } from '../../edit-logic';
   import type { IconComponent } from '../../icon';
@@ -16,6 +17,7 @@
     { id: 'media', label: 'Media', icon: Image },
     { id: 'links', label: 'Links', icon: Link },
     { id: 'install', label: 'Installation & Launch', icon: HardDrive },
+    { id: 'scripts', label: 'Scripts', icon: ScrollText },
   ];
 
   let { selected, onselect }: Props = $props();

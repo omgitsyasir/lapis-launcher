@@ -3,6 +3,7 @@
   import SlidersHorizontal from 'lucide-svelte/icons/sliders-horizontal';
   import UserRound from 'lucide-svelte/icons/user-round';
   import Gamepad2 from 'lucide-svelte/icons/gamepad-2';
+  import ScrollText from 'lucide-svelte/icons/scroll-text';
   import Network from 'lucide-svelte/icons/network';
   import LibraryBig from 'lucide-svelte/icons/library-big';
   import Puzzle from 'lucide-svelte/icons/puzzle';
@@ -12,6 +13,7 @@
   import X from 'lucide-svelte/icons/x';
   import { identity } from '../../stores/identity.svelte';
   import { p2p } from '../../stores/p2p.svelte';
+  import { scripts } from '../../stores/scripts.svelte';
   import { ui } from '../../stores/ui.svelte';
   import Button from '../ui/Button.svelte';
   import AppearancePanel from './AppearancePanel.svelte';
@@ -22,12 +24,14 @@
   import P2pPanel from './P2pPanel.svelte';
   import PlayPanel from './PlayPanel.svelte';
   import ProvidersPanel from './ProvidersPanel.svelte';
+  import ScriptsPanel from './ScriptsPanel.svelte';
 
   const sections = [
     { id: 'appearance', icon: Palette, label: 'Appearance', keywords: 'theme preset accent color artwork radius scale font' },
     { id: 'general', icon: SlidersHorizontal, label: 'General', keywords: 'startup start page drawer achievements trailers' },
     { id: 'identity', icon: UserRound, label: 'Identity', keywords: 'steam id account name language emulator fake' },
     { id: 'play', icon: Gamepad2, label: 'Play', keywords: 'hud overlay companion suspend resume hotkey' },
+    { id: 'scripts', icon: ScrollText, label: 'Scripts', keywords: 'scripts hooks pre-launch post-exit powershell cmd shell' },
     { id: 'p2p', icon: Network, label: 'P2P', keywords: 'peer friends pairing p2p device' },
     { id: 'library', icon: LibraryBig, label: 'Library', keywords: 'folders games scan' },
     { id: 'extensions', icon: Puzzle, label: 'Extensions', keywords: 'providers metadata steam api key' },
@@ -52,6 +56,14 @@
     if (!identity.wanted) return;
     identity.wanted = false;
     current = 'identity';
+    query = '';
+  });
+
+  // Likewise for Scripts.
+  $effect(() => {
+    if (!scripts.wanted) return;
+    scripts.wanted = false;
+    current = 'scripts';
     query = '';
   });
 
@@ -127,6 +139,8 @@
           <IdentityPanel />
         {:else if current === 'play'}
           <PlayPanel />
+        {:else if current === 'scripts'}
+          <ScriptsPanel />
         {:else if current === 'p2p'}
           <P2pPanel />
         {:else if current === 'about'}

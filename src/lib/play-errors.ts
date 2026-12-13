@@ -36,6 +36,10 @@ const TEXT: Record<string, string> = {
   'transfer.active': 'A transfer for this game is still running.',
   'transfer.halfApplied': 'An update to this game was only half applied.',
   'saves.restorePending': 'A restore is still waiting to finish.',
+  'script.failed': 'A launch script failed.',
+  'script.timedOut': 'A launch script took too long and was stopped.',
+  'script.skipped': 'Launch scripts were skipped because game scripts are turned off.',
+  'script.invalid': 'That script cannot be used.',
   'launch.runnerRequired': 'This game needs a runner (Wine or Proton) set up first.',
 };
 

@@ -1,11 +1,15 @@
 <script lang="ts">
   import Download from 'lucide-svelte/icons/download';
+  import { isLinkedToSteam } from '../../metadata-match';
   import { libraryEdit } from '../../stores/library-edit.svelte';
   import Button from '../ui/Button.svelte';
+  import MetadataDownloadDialog from './MetadataDownloadDialog.svelte';
+  import SteamMatchDialog from './SteamMatchDialog.svelte';
 
   type Props = {
     gameId: string;
     canonicalId: string;
+    title: string;
     dirty: boolean;
     saving: boolean;
     onsave: () => void;
@@ -13,31 +17,26 @@
     ondownloaded: () => void;
   };
 
-  let { gameId, canonicalId, dirty, saving, onsave, oncancel, ondownloaded }: Props = $props();
+  let { gameId, canonicalId, title, dirty, saving, onsave, oncancel, ondownloaded }: Props = $props();
 
-  let isSteam = $derived(canonicalId.startsWith('steam:'));
+  let metadata = $state<{ show: () => void }>();
+  let steamMatch = $state<{ show: () => void }>();
+
+  let isSteam = $derived(isLinkedToSteam(canonicalId));
   let progress = $derived(libraryEdit.refreshOf(gameId));
-
-  async function download(): Promise<void> {
-    await libraryEdit.startRefresh(gameId, false);
-    if (libraryEdit.refreshOf(gameId).status === 'done') ondownloaded();
-  }
 </script>
 
 <footer>
   <div class="left">
     <Button
       icon={Download}
-      disabled={!isSteam || progress.status === 'running'}
-      title={isSteam ? undefined : 'Available after update'}
-      onclick={() => void download()}
+      disabled={progress.status === 'running'}
+      onclick={() => (isSteam ? metadata?.show() : steamMatch?.show())}
     >
       Download Metadata…
     </Button>
     <span class="note muted" role="status">
-      {#if !isSteam}
-        Metadata download for this game comes with the next update (search Steam and link it).
-      {:else if progress.status === 'running'}
+      {#if progress.status === 'running'}
         Downloading metadata…
       {:else if progress.status === 'done'}
         Metadata updated from {progress.provider}.
@@ -53,6 +52,11 @@
     <Button onclick={oncancel}>Cancel</Button>
   </div>
 </footer>
+{#if isSteam}
+  <MetadataDownloadDialog bind:this={metadata} {gameId} ondone={ondownloaded} />
+{:else}
+  <SteamMatchDialog bind:this={steamMatch} {gameId} {title} ondone={ondownloaded} />
+{/if}
 
 <style>
   footer {

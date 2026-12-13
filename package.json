@@ -10,7 +10,7 @@
     "check": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
     "tauri": "tauri",
     "test:dumps": "node --test scripts/dumps/normalize.test.ts",
-    "test": "node --test scripts/dumps/normalize.test.ts scripts/release/fix-latest-json.test.ts scripts/tests/ui-logic.test.ts scripts/tests/search-logic.test.ts scripts/tests/edit-logic.test.ts scripts/tests/setup-logic.test.ts",
+    "test": "node --test scripts/dumps/normalize.test.ts scripts/release/fix-latest-json.test.ts scripts/tests/ui-logic.test.ts scripts/tests/search-logic.test.ts scripts/tests/edit-logic.test.ts scripts/tests/setup-logic.test.ts scripts/tests/script-logic.test.ts",
     "dumps:export": "node scripts/dumps/export.ts"
   },
   "dependencies": {
