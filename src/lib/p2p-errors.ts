@@ -1,0 +1,26 @@
+import type { EngineError } from './types';
+
+const FRIENDLY: Record<string, string> = {
+  'p2p.daemon-unavailable': 'The peer-to-peer service is not running. Check Settings > P2P.',
+  'p2p.not-installed': 'The peer-to-peer extension is not installed.',
+  'p2p.wrong-code': 'That code or link did not work. Check it and try again.',
+  'p2p.not-friend': 'That device is not one of your friends.',
+  'p2p.not-shareable': 'This cannot be shared.',
+  'p2p.game-running': 'Close the game first.',
+  'p2p.overlay-present': 'An emulator is applied to this game. Remove it before sharing.',
+  'p2p.files-changed': 'The game files changed since they were checked, so they cannot be shared as they are.',
+  'p2p.bad-offer': 'This offer is invalid.',
+  'p2p.rpc-error': 'The peer-to-peer service reported an error.',
+  'p2p.timeout': 'The peer-to-peer service did not answer in time.',
+  'p2p.running': 'This cannot be changed while the peer-to-peer service is running.',
+  'extension.sourceConflict': 'An extension with this id was installed from somewhere else.',
+  'extension.notUsable': 'This extension must be approved before it can be enabled.',
+};
+
+/** Friendly text where there is some, else the message. The code stays visible. */
+export function describeP2pError(error: { code: string; message: string }): string {
+  return `${FRIENDLY[error.code] ?? error.message} (${error.code})`;
+}
+
+export const p2pErrorText = (error: EngineError | null): string =>
+  error ? describeP2pError(error) : '';

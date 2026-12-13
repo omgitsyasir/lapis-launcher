@@ -1,12 +1,14 @@
 <script lang="ts">
   import X from 'lucide-svelte/icons/x';
   import { identity } from '../../stores/identity.svelte';
+  import { p2p } from '../../stores/p2p.svelte';
   import { ui } from '../../stores/ui.svelte';
   import Button from '../ui/Button.svelte';
   import AppearancePanel from './AppearancePanel.svelte';
   import GeneralPanel from './GeneralPanel.svelte';
   import IdentityPanel from './IdentityPanel.svelte';
   import MiniPreview from './MiniPreview.svelte';
+  import P2pPanel from './P2pPanel.svelte';
   import PlayPanel from './PlayPanel.svelte';
   import ProvidersPanel from './ProvidersPanel.svelte';
 
@@ -15,6 +17,7 @@
     { id: 'general', label: 'General', keywords: 'startup start page drawer achievements trailers' },
     { id: 'identity', label: 'Identity', keywords: 'steam id account name language emulator fake' },
     { id: 'play', label: 'Play', keywords: 'hud overlay companion suspend resume hotkey' },
+    { id: 'p2p', label: 'P2P', keywords: 'peer friends pairing p2p device' },
     { id: 'library', label: 'Library', keywords: 'folders games scan' },
     { id: 'extensions', label: 'Extensions', keywords: 'providers metadata steam api key' },
     { id: 'downloads', label: 'Downloads', keywords: 'bandwidth transfers' },
@@ -38,6 +41,14 @@
     if (!identity.wanted) return;
     identity.wanted = false;
     current = 'identity';
+    query = '';
+  });
+
+  // Likewise for P2P.
+  $effect(() => {
+    if (!p2p.settingsWanted) return;
+    p2p.settingsWanted = false;
+    current = 'p2p';
     query = '';
   });
 
@@ -104,6 +115,8 @@
           <IdentityPanel />
         {:else if current === 'play'}
           <PlayPanel />
+        {:else if current === 'p2p'}
+          <P2pPanel />
         {:else}
           <p class="muted">{title} settings are not available yet.</p>
         {/if}

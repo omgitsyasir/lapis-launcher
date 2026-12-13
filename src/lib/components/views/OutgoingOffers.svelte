@@ -1,0 +1,112 @@
+<script lang="ts">
+  import { formatBytes, formatDate } from '../../format';
+  import { p2pErrorText } from '../../p2p-errors';
+  import { p2pOffers } from '../../stores/p2p-offers.svelte';
+  import Button from '../ui/Button.svelte';
+  import Card from '../ui/Card.svelte';
+  import Pill from '../ui/Pill.svelte';
+</script>
+
+<Card>
+  <h2>What you offered</h2>
+  {#if p2pOffers.outgoing.length === 0}
+    <p class="muted">You have not offered anything. Use Send to friend on a game or an extension.</p>
+  {:else}
+    <ul>
+      {#each p2pOffers.outgoing as offer (offer.share)}
+        <li>
+          <div class="head">
+            <h3>{offer.title}</h3>
+            <Pill>{offer.kind}</Pill>
+            {#if offer.version}<span class="mono muted">{offer.version}</span>{/if}
+            <Button
+              size="sm"
+              disabled={p2pOffers.isPending(`withdraw:${offer.share}:`)}
+              onclick={() => void p2pOffers.withdraw(offer.share)}
+            >
+              Withdraw
+            </Button>
+          </div>
+          {#if offer.withdrawn}
+            <p class="muted" role="status">
+              Paused while the game runs or an emulator is applied.
+              {#if offer.withdrawnReason}<span class="mono">{offer.withdrawnReason}</span>{/if}
+            </p>
+          {/if}
+          <ul class="friends">
+            {#each offer.friends as friend (friend.deviceId)}
+              <li>
+                <span>{friend.name ?? friend.deviceId}</span>
+                <span class="muted">offered {formatDate(friend.offeredAt)}, expires {formatDate(friend.expiresAt)}</span>
+                {#if friend.bytesTotal}
+                  <progress
+                    max={friend.bytesTotal}
+                    value={friend.bytesDone ?? 0}
+                    aria-label="Upload to {friend.name ?? friend.deviceId}"
+                  ></progress>
+                  <span class="mono muted">{formatBytes(friend.bytesDone ?? 0)} / {formatBytes(friend.bytesTotal)}</span>
+                {/if}
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  disabled={p2pOffers.isPending(`withdraw:${offer.share}:${friend.deviceId}`)}
+                  onclick={() => void p2pOffers.withdraw(offer.share, friend.deviceId)}
+                >
+                  Withdraw
+                </Button>
+              </li>
+            {/each}
+          </ul>
+          {#if p2pOffers.errors[`withdraw:${offer.share}:`]}
+            <p class="error" role="alert">{p2pErrorText(p2pOffers.errors[`withdraw:${offer.share}:`] ?? null)}</p>
+          {/if}
+        </li>
+      {/each}
+    </ul>
+  {/if}
+</Card>
+
+<style>
+  ul {
+    display: grid;
+    gap: 0.625rem;
+    margin-top: 0.5rem;
+  }
+
+  li {
+    padding-top: 0.625rem;
+    border-top: 1px solid var(--border-subtle);
+  }
+
+  .friends li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.75rem;
+    padding: 0.25rem 0 0;
+    border: 0;
+  }
+
+  .head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .head h3 {
+    flex: 1;
+  }
+
+  p {
+    margin: 0.25rem 0;
+  }
+
+  progress {
+    width: 8rem;
+  }
+
+  .error {
+    color: var(--status-error);
+  }
+</style>

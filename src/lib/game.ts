@@ -25,6 +25,7 @@ export interface GameView {
   overlays: string[];
   installOrigin: InstallOrigin;
   canUninstall: boolean;
+  canShareP2P: boolean;
 }
 
 // Only images the window can load as they are: inline, same origin, or the asset protocol.
@@ -73,5 +74,6 @@ export function toGameView(game: GameEntity): GameView {
     overlays: game.overlay.layers.map((layer) => layer.providerKey),
     installOrigin: game.installOrigin,
     canUninstall: game.capabilities.canUninstall,
+    canShareP2P: game.capabilities.canShareP2P === true,
   };
 }

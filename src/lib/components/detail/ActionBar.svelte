@@ -14,6 +14,7 @@
   import Button from '../ui/Button.svelte';
   import Pill from '../ui/Pill.svelte';
   import RunControls from './RunControls.svelte';
+  import SendToFriend from './SendToFriend.svelte';
   import SessionSummary from './SessionSummary.svelte';
 
   let { game, details }: { game: GameView; details: GameDetails | null } = $props();
@@ -95,6 +96,7 @@
     </select>
   {/if}
   <RunControls {game} />
+  <SendToFriend {game} />
   <Pill tone={status.tone}>{status.label}</Pill>
   {#if game.overlays.length}
     <Pill tone="accent">Emulator on</Pill>

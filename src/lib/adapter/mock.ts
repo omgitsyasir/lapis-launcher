@@ -1,8 +1,10 @@
 import { mockExtensions } from '../mock/extensions';
 import { dumpUrl, loadLibrary, type MockMode } from '../mock/library';
+import { withMockP2p } from '../mock/p2p';
 import { mockPlaytime } from '../mock/stats';
 import { createMockEdit } from './mock-edit';
 import { createMockInstalls } from './mock-installs';
+import { createMockP2p } from './mock-p2p';
 import { createMockPlay } from './mock-play';
 import type {
   EngineError, EngineEvent, ExtensionsOverview, GameEntity, GameState,
@@ -29,7 +31,7 @@ export function createMockApi(mode: MockMode): LapisApi {
   });
   const overview: ExtensionsOverview = empty
     ? { extensions: [], errors: [], publishers: [] }
-    : mockExtensions();
+    : withMockP2p(mockExtensions());
   const handlers = new Set<(event: EngineEvent) => void>();
 
   // Events arrive after the call that caused them, as they do from the engine.
@@ -91,9 +93,20 @@ export function createMockApi(mode: MockMode): LapisApi {
     emit({ type: 'gameExited', gameId, summary });
   }
 
+  // The mock P2P follows the extension's switch, so it hears about every extension change.
+  const installs = createMockInstalls(overview, (event) => {
+    emit(event);
+    if (event.type === 'extensionsChanged') p2p.sync();
+  });
+  const p2p = createMockP2p(
+    { games: () => games, game, jobs: () => jobs, overview, emit, installFile: installs.installExtensionFile },
+    empty,
+  );
+
   return afterLoad(ready, {
     ...createMockEdit({ games: () => games, game, emit }),
-    ...createMockInstalls(overview, emit),
+    ...installs,
+    ...p2p.api,
     ...play.api,
     status: async () => ({ connected: true, error: null, report: null }),
     listGames: async () => structuredClone(games),

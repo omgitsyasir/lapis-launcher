@@ -3,6 +3,7 @@
 import type { GameDetails } from './media-types';
 import type { LaunchAction, LibraryEditApi, SavePathRule } from './edit-types';
 import type { ExtensionInstallApi } from './extension-types';
+import type { P2pApi } from './p2p-types';
 import type { GameOverlay, InstallOrigin, PlayApi, Protection } from './play-types';
 
 export type GameState =
@@ -84,7 +85,7 @@ export interface GameEntity {
   actions?: LaunchAction[];
   savePaths?: SavePathRule[];
   playtime: { devices: Record<string, DevicePlaytime> };
-  capabilities: { canPlay: boolean; canUninstall: boolean; canConfigureOverlay: boolean };
+  capabilities: { canPlay: boolean; canUninstall: boolean; canConfigureOverlay: boolean; canShareP2P?: boolean };
 }
 
 export interface TransferJob {
@@ -264,7 +265,7 @@ export interface PlaytimeDay {
   minutes: number;
 }
 
-export interface LapisApi extends LibraryEditApi, ExtensionInstallApi, PlayApi {
+export interface LapisApi extends LibraryEditApi, ExtensionInstallApi, PlayApi, P2pApi {
   status(): Promise<EngineStatus>;
   listGames(): Promise<GameEntity[]>;
   getGame(id: string): Promise<GameEntity | null>;

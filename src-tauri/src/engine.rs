@@ -79,6 +79,9 @@ async fn open<R: Runtime>(app: AppHandle<R>) -> EngineState {
     };
     match opened {
         Ok((engine, report)) => {
+            if let Some(dir) = opened_dir.clone() {
+                crate::p2p::start(&app, engine.clone(), dir);
+            }
             // Subscribe before anything can happen, then pass events to the window.
             let events = engine.subscribe();
             tauri::async_runtime::spawn(forward(events, move |event| {

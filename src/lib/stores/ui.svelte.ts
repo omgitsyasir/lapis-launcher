@@ -7,7 +7,8 @@ export type View =
   | { kind: 'game'; id: string }
   | { kind: 'saves' }
   | { kind: 'stats' }
-  | { kind: 'extensions' };
+  | { kind: 'extensions' }
+  | { kind: 'friends' };
 
 export type DrawerTab = 'transfers' | 'saves' | 'logs';
 export type Filter = 'any' | 'installed' | 'not_installed' | 'attention';

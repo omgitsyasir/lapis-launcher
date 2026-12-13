@@ -1,6 +1,7 @@
 <script lang="ts">
   import ChartColumn from 'lucide-svelte/icons/chart-column';
   import Clock from 'lucide-svelte/icons/clock';
+  import Users from 'lucide-svelte/icons/users';
   import Download from 'lucide-svelte/icons/download';
   import HardDrive from 'lucide-svelte/icons/hard-drive';
   import LayoutGrid from 'lucide-svelte/icons/layout-grid';
@@ -95,6 +96,12 @@
     label="Extensions"
     active={ui.view.kind === 'extensions'}
     onclick={() => ui.go({ kind: 'extensions' })}
+  />
+  <SidebarItem
+    icon={Users}
+    label="Friends"
+    active={ui.view.kind === 'friends'}
+    onclick={() => ui.go({ kind: 'friends' })}
   />
 
   <footer>

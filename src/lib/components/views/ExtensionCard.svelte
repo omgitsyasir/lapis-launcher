@@ -2,11 +2,13 @@
   import ArrowUpCircle from 'lucide-svelte/icons/circle-arrow-up';
   import { extensionInstalls } from '../../stores/extension-installs.svelte';
   import { extensions } from '../../stores/extensions.svelte';
+  import { p2p } from '../../stores/p2p.svelte';
   import type { InstalledExtension } from '../../types';
   import Button from '../ui/Button.svelte';
   import Card from '../ui/Card.svelte';
   import Pill from '../ui/Pill.svelte';
   import Toggle from '../ui/Toggle.svelte';
+  import SendDialog from './SendDialog.svelte';
 
   let { extension }: { extension: InstalledExtension } = $props();
 
@@ -20,6 +22,10 @@
     extension.approval === 'refused' &&
       extension.publisherKey !== null &&
       !extensions.isTrusted(extension.publisherKey),
+  );
+  let sendDialog = $state<ReturnType<typeof SendDialog>>();
+  let sendable = $derived(
+    p2p.running && (extension.approval === 'approved' || extension.approval === 'notRequired'),
   );
   let approvable = $derived(extension.approval === 'needed' || extension.approval === 'changed');
 
@@ -103,6 +109,9 @@
           Revoke approval
         </Button>
       {/if}
+      {#if sendable}
+        <Button size="sm" onclick={() => sendDialog?.show()}>Send to friend</Button>
+      {/if}
       {#if update?.available}
         <Button
           size="sm"
@@ -115,6 +124,12 @@
         </Button>
       {/if}
     </div>
+  {/if}
+  {#if sendable}
+    <SendDialog
+      bind:this={sendDialog}
+      target={{ kind: 'extension', id: extension.id, title: extension.displayName }}
+    />
   {/if}
 </Card>
 

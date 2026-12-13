@@ -1935,6 +1935,9 @@ dependencies = [
  "lapis-engine",
  "lapis-extensions",
  "lapis-extpack",
+ "lapis-fs",
+ "lapis-p2p",
+ "libc",
  "rusqlite",
  "serde",
  "serde_json",
@@ -1943,6 +1946,18 @@ dependencies = [
  "tauri-plugin-dialog",
  "tokio",
  "uuid",
+ "win32job",
+ "zip",
+]
+
+[[package]]
+name = "lapis-p2p"
+version = "0.1.0"
+source = "git+https://github.com/omgitsyasir/lapis-extensions-official?rev=2f29e38#2f29e38c90ef6cbaec1a30eef86dceec8adbfdbe"
+dependencies = [
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -3824,10 +3839,10 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
 dependencies = [
  "fastrand",
- "getrandom 0.3.4",
+ "getrandom 0.4.4",
  "once_cell",
  "rustix",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -4471,6 +4486,16 @@ dependencies = [
  "thiserror 2.0.21",
  "windows 0.62.2",
  "windows-core 0.62.2",
+]
+
+[[package]]
+name = "win32job"
+version = "2.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "21b25acac91041257d64f5625690b626133e0ca9e4e17814552b5803b1a82f7c"
+dependencies = [
+ "thiserror 1.0.69",
+ "windows 0.62.2",
 ]
 
 [[package]]

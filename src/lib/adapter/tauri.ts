@@ -3,6 +3,7 @@ import { listen } from '@tauri-apps/api/event';
 import type { RefreshResult } from '../edit-types';
 import { mapAssets, type GameDetails } from '../media-types';
 import { open } from '@tauri-apps/plugin-dialog';
+import { tauriP2p } from './tauri-p2p';
 import type { ArtworkImage, EngineEvent, GameEntity, LapisApi } from '../types';
 
 const assetUrl = (path: string): string => convertFileSrc(path);
@@ -15,6 +16,7 @@ function withUrls(game: GameEntity): GameEntity {
 }
 
 export const tauriApi: LapisApi = {
+  ...tauriP2p,
   status: () => invoke('get_engine_status'),
   listGames: async () => (await invoke<GameEntity[]>('list_games')).map(withUrls),
   getGame: async (id) => {

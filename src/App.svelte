@@ -8,11 +8,13 @@
   import LeftRail from './lib/components/shell/LeftRail.svelte';
   import ToastHost from './lib/components/shell/ToastHost.svelte';
   import TopBar from './lib/components/shell/TopBar.svelte';
+  import FriendsView from './lib/components/views/FriendsView.svelte';
   import ExtensionsView from './lib/components/views/ExtensionsView.svelte';
   import SavesView from './lib/components/views/SavesView.svelte';
   import StatsView from './lib/components/views/StatsView.svelte';
   import { startEngine } from './lib/stores/engine-events';
   import { library } from './lib/stores/library.svelte';
+  import { p2p } from './lib/stores/p2p.svelte';
   import { ui } from './lib/stores/ui.svelte';
   import { theme } from './lib/theme/theme.svelte';
 
@@ -29,7 +31,10 @@
   });
   $effect(() => theme.apply());
 
-  onMount(() => void startEngine());
+  onMount(() => {
+    void startEngine();
+    void p2p.start();
+  });
 </script>
 
 <div class="app">
@@ -57,6 +62,8 @@
         <SavesView />
       {:else if ui.view.kind === 'stats'}
         <StatsView />
+      {:else if ui.view.kind === 'friends'}
+        <FriendsView />
       {:else}
         <ExtensionsView />
       {/if}

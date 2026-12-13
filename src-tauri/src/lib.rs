@@ -10,20 +10,22 @@ mod events;
 pub mod extension_install;
 pub mod identity;
 pub mod library_edit;
+pub mod p2p;
 mod pack_manifest;
 pub mod play_info;
 mod provider_config;
 pub mod uninstall_options;
 
 use commands::{
-    details, editing, emulator, extensions, installs, library, metadata, play, providers, saves,
-    transfers, uninstall,
+    details, editing, emulator, extensions, installs, library, metadata, p2p as p2p_commands,
+    p2p_offers, play, providers, saves, transfers, uninstall,
 };
 
 pub fn run() {
     let built = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
+            p2p::manage(app.handle());
             engine::start(app.handle());
             Ok(())
         })
@@ -74,11 +76,32 @@ pub fn run() {
             play::resume_game,
             uninstall::uninstall_plan,
             uninstall::uninstall_game,
+            p2p_commands::p2p_status,
+            p2p_commands::p2p_retry,
+            p2p_commands::p2p_set_enabled,
+            p2p_commands::p2p_set_device_name,
+            p2p_commands::p2p_forget_device,
+            p2p_commands::p2p_pair_start,
+            p2p_commands::p2p_pair_accept,
+            p2p_commands::p2p_pair_cancel,
+            p2p_commands::p2p_friends,
+            p2p_commands::p2p_rename_friend,
+            p2p_commands::p2p_remove_friend,
+            p2p_offers::p2p_offer_game,
+            p2p_offers::p2p_offer_extension,
+            p2p_offers::p2p_withdraw,
+            p2p_offers::p2p_outgoing,
+            p2p_offers::p2p_incoming,
+            p2p_offers::p2p_accept,
+            p2p_offers::p2p_decline,
+            p2p_offers::p2p_install_game,
+            p2p_offers::p2p_install_extension,
         ])
         .build(tauri::generate_context!());
     match built {
         Ok(app) => app.run(|handle, event| {
             if let tauri::RunEvent::Exit = event {
+                p2p::shutdown_blocking(handle);
                 engine::stop(handle);
             }
         }),
