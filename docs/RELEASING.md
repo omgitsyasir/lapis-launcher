@@ -37,7 +37,7 @@ Settings > Environments > New environment `release`:
 1. Set the same version in `package.json`, `src-tauri/tauri.conf.json` and
    `src-tauri/Cargo.toml`.
 2. Ship it with the normal flow (`just ship-push`).
-3. Tag and push: `git tag v0.1.0 && git push origin v0.1.0`.
+3. Tag and push: `git tag v0.2.0 && git push origin v0.2.0` (use the version from step 1).
 4. Approve the `release` environment run in the Actions tab.
 5. After the build, the `manifest` job rewrites every URL in `latest.json` to
    `releases/download/<tag>/<file>` and validates it (version equals the tag, `windows-x86_64`
@@ -50,8 +50,8 @@ Settings > Environments > New environment `release`:
    non-prerelease release.
 
 To run the script locally, download `latest.json` from the draft, save the release's assets as
-`assets.json` (`gh api repos/<owner>/<repo>/releases --jq '.[] | select(.tag_name=="v0.1.0") | [.assets[] | {id, name}]'`),
-then run `node scripts/release/fix-latest-json.ts latest.json assets.json <owner>/<repo> v0.1.0`.
+`assets.json` (`gh api repos/<owner>/<repo>/releases --jq '.[] | select(.tag_name=="v0.2.0") | [.assets[] | {id, name}]'`),
+then run `node scripts/release/fix-latest-json.ts latest.json assets.json <owner>/<repo> v0.2.0`.
 It overwrites `latest.json` on success and exits 1 with the problems listed otherwise.
 
 ## 5. Local test build
