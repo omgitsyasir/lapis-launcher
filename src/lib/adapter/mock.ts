@@ -2,6 +2,7 @@ import { mockExtensions } from '../mock/extensions';
 import { dumpUrl, loadLibrary, type MockMode } from '../mock/library';
 import { mockPlaytime } from '../mock/stats';
 import { createMockEdit } from './mock-edit';
+import { createMockInstalls } from './mock-installs';
 import type {
   EngineError, EngineEvent, ExtensionsOverview, GameEntity, GameState,
   LapisApi, SaveLineageEntry, TransferJob, TransferState,
@@ -38,11 +39,6 @@ export function createMockApi(mode: MockMode): LapisApi {
     games.find((item) => item.id === id) ?? fail('game.notFound', 'No such game.');
   const job = (id: string) =>
     jobs.find((item) => item.id === id) ?? fail('transfer.notFound', 'No such transfer.');
-  const extension = (id: string) =>
-    overview.extensions.find((item) => item.id === id) ??
-    fail('extension.notFound', 'No such extension.');
-  const problem = (id: string) => overview.errors.some((error) => error.extensionId === id);
-  const changedExtensions = () => emit({ type: 'extensionsChanged' });
 
   function move(id: string, state: GameState): void {
     const target = game(id);
@@ -89,6 +85,7 @@ export function createMockApi(mode: MockMode): LapisApi {
 
   return afterLoad(ready, {
     ...createMockEdit({ games: () => games, game, emit }),
+    ...createMockInstalls(overview, emit),
     status: async () => ({ connected: true, error: null, report: null }),
     listGames: async () => structuredClone(games),
     getGame: async (id) => structuredClone(games.find((item) => item.id === id) ?? null),
@@ -137,36 +134,6 @@ export function createMockApi(mode: MockMode): LapisApi {
           return seen <= limit;
         }),
       );
-    },
-    listExtensions: async () => structuredClone(overview),
-    reloadExtensions: async () => void changedExtensions(),
-    setExtensionEnabled: async (id, enabled) => {
-      if (enabled && problem(id)) fail('extension.notUsable', 'Approve this extension first.');
-      extension(id).enabled = enabled;
-      changedExtensions();
-    },
-    approveExtension: async (id) => {
-      extension(id);
-      overview.errors = overview.errors.filter((error) => error.extensionId !== id);
-      changedExtensions();
-    },
-    revokeExtensionApproval: async (id) => {
-      // Like the engine, this leaves `enabled` alone.
-      const { folder } = extension(id);
-      if (!problem(id)) {
-        overview.errors.push({ folder, extensionId: id, message: 'this version has not been approved' });
-      }
-      changedExtensions();
-    },
-    trustPublisher: async (key, name) => {
-      if (!/^[A-Za-z0-9+/]+=*$/.test(key)) fail('extension.invalidPublisherKey', 'That is not a base64 key.');
-      const others = overview.publishers.filter((item) => item.key !== key);
-      overview.publishers = [...others, { key, name, addedAt: now() }];
-      changedExtensions();
-    },
-    untrustPublisher: async (key) => {
-      overview.publishers = overview.publishers.filter((item) => item.key !== key);
-      changedExtensions();
     },
     playtimeDays: async () => (empty ? [] : mockPlaytime().days),
     subscribe: async (handler) => {

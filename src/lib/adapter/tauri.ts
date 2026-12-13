@@ -44,6 +44,19 @@ export const tauriApi: LapisApi = {
   revokeExtensionApproval: (id, version) => invoke('revoke_extension_approval', { id, version }),
   trustPublisher: (key, name) => invoke('trust_publisher', { key, name }),
   untrustPublisher: (key) => invoke('untrust_publisher', { key }),
+  installExtension: (source) => invoke('install_extension', { source }),
+  installExtensionFile: (path) => invoke('install_extension_file', { path }),
+  checkExtensionUpdates: () => invoke('check_extension_updates'),
+  updateExtension: (id) => invoke('update_extension', { id }),
+  publisherFingerprint: (key) => invoke('publisher_fingerprint', { key }),
+  pickExtensionZip: async () => {
+    const picked = await open({
+      multiple: false,
+      directory: false,
+      filters: [{ name: 'Lapis extension', extensions: ['zip'] }],
+    });
+    return typeof picked === 'string' ? picked : null;
+  },
   pickFolder: async () => {
     const picked = await open({ directory: true, multiple: false });
     return typeof picked === 'string' ? picked : null;

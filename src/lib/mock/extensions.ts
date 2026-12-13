@@ -1,33 +1,44 @@
 import type { ExtensionsOverview, InstalledExtension } from '../types';
 
+export const PREVIEW_KEY = 'cHJldmlldy1wdWJsaXNoZXIta2V5';
+
+type Approval = InstalledExtension['approval'];
+
 function extension(
   id: string,
   displayName: string,
   kind: InstalledExtension['kind'],
   enabled: boolean,
   isExecutable: boolean,
+  approval: Approval,
+  sourceKey = 'folder',
 ): InstalledExtension {
   return {
-    id, displayName, kind, enabled, isExecutable,
+    id, displayName, kind, enabled, isExecutable, approval, sourceKey,
     version: '1.0.0',
     folder: `extensions/${id}/1.0.0`,
-    publisherKey: isExecutable ? 'cHJldmlldy1wdWJsaXNoZXIta2V5' : null,
+    publisherKey: isExecutable ? PREVIEW_KEY : null,
     permissions: isExecutable ? ['network', 'gameFiles'] : [],
+    provides: [`${kind.toLowerCase()}:${id}`],
+    problem:
+      approval === 'needed' ? 'this version has not been approved'
+      : approval === 'changed' ? 'this is not the build that was approved'
+      : null,
+    installedAt: '2026-11-01T00:00:00Z',
   };
 }
 
 export function mockExtensions(): ExtensionsOverview {
   return {
     extensions: [
-      extension('lapis-emu-steam', 'Steam emulator', 'Overlay', true, true),
-      extension('lapis-emu-epic', 'Epic emulator', 'Overlay', false, true),
-      extension('lapis-presets', 'Community presets', 'Preset', true, false),
+      extension('lapis-emu-steam', 'Steam emulator', 'Overlay', true, true, 'approved', 'github:omgitsyasir/lapis-emu'),
+      extension('lapis-emu-epic', 'Epic emulator', 'Overlay', false, true, 'needed'),
+      extension('lapis-hud', 'In-game HUD', 'Overlay', false, true, 'changed', 'github:omgitsyasir/lapis-hud'),
+      extension('lapis-presets', 'Community presets', 'Preset', true, false, 'notRequired'),
     ],
-    errors: [
-      { folder: 'extensions/lapis-emu-epic/1.0.0', extensionId: 'lapis-emu-epic', message: 'this version has not been approved' },
-    ],
+    errors: [],
     publishers: [
-      { key: 'cHJldmlldy1wdWJsaXNoZXIta2V5', name: 'Preview Publisher', addedAt: '2026-11-01T00:00:00Z' },
+      { key: PREVIEW_KEY, name: 'Preview Publisher', addedAt: '2026-11-01T00:00:00Z' },
     ],
   };
 }

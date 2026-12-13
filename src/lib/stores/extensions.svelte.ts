@@ -2,9 +2,6 @@ import { api, toEngineError } from '../api';
 import type { EngineError, ExtensionsOverview, InstalledExtension } from '../types';
 import { activity } from './activity.svelte';
 
-// The engine's reason for a signed, trusted package that holds no approval.
-const NEVER_APPROVED = 'this version has not been approved';
-
 class ExtensionsStore {
   overview = $state<ExtensionsOverview>({ extensions: [], errors: [], publishers: [] });
   busy = $state(false);
@@ -25,23 +22,14 @@ class ExtensionsStore {
     }
   }
 
-  problemsOf(extension: InstalledExtension): string[] {
-    const id = extension.id.toLowerCase();
-    return this.overview.errors
-      .filter((error) => error.extensionId?.toLowerCase() === id)
-      .map((error) => error.message);
+  /** Only an approved build (or one that carries just data) may be enabled. */
+  canEnable(extension: InstalledExtension): boolean {
+    return extension.approval === 'approved' || extension.approval === 'notRequired';
   }
 
-  /** Whether the installed package itself fails to load, not another folder with its id. */
-  isBlocked(extension: InstalledExtension): boolean {
-    return this.overview.errors.some((error) => error.folder === extension.folder);
-  }
-
-  /** Other load errors, such as a removed publisher, can hide an approval that still exists. */
-  mayBeApproved(extension: InstalledExtension): boolean {
-    return !this.overview.errors.some(
-      (error) => error.folder === extension.folder && error.message === NEVER_APPROVED,
-    );
+  /** Whether the package's publisher is on the trusted list. */
+  isTrusted(key: string | null): boolean {
+    return key !== null && this.overview.publishers.some((item) => item.key === key);
   }
 
   #report(caught: unknown): void {

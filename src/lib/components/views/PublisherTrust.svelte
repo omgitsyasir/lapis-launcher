@@ -3,8 +3,22 @@
   import Button from '../ui/Button.svelte';
   import Card from '../ui/Card.svelte';
 
+  import { api } from '../../api';
+
+  let fingerprints = $state<Record<string, string | null>>({});
   let name = $state('');
   let key = $state('');
+
+  $effect(() => {
+    for (const { key } of extensions.overview.publishers) {
+      if (key in fingerprints) continue;
+      fingerprints[key] = null;
+      api.publisherFingerprint(key).then(
+        (print) => (fingerprints[key] = print),
+        () => undefined,
+      );
+    }
+  });
 
   async function add(event: SubmitEvent): Promise<void> {
     event.preventDefault();
@@ -23,6 +37,9 @@
       <li>
         <div class="text">
           <p>{publisher.name}</p>
+          {#if fingerprints[publisher.key]}
+            <p class="mono">{fingerprints[publisher.key]}</p>
+          {/if}
           <p class="mono muted">{publisher.key}</p>
         </div>
         <Button size="sm" disabled={extensions.busy} onclick={() => void extensions.untrust(publisher.key)}>

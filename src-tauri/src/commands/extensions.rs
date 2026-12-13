@@ -4,6 +4,7 @@ use lapis_engine::{EngineError, ExtensionsOverview};
 use tauri::State;
 
 use crate::engine::EngineState;
+use crate::extension_install::ensure_enableable;
 
 #[tauri::command]
 pub async fn list_extensions(
@@ -23,7 +24,11 @@ pub async fn set_extension_enabled(
     id: String,
     enabled: bool,
 ) -> Result<(), EngineError> {
-    state.engine()?.set_enabled(&id, enabled).await
+    let engine = state.engine()?;
+    if enabled {
+        ensure_enableable(&engine.extensions().await?, &id, true)?;
+    }
+    engine.set_enabled(&id, enabled).await
 }
 
 #[tauri::command]

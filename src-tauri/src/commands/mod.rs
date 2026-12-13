@@ -3,6 +3,7 @@
 pub mod details;
 pub mod editing;
 pub mod extensions;
+pub mod installs;
 pub mod library;
 pub mod metadata;
 pub mod providers;

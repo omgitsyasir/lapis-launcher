@@ -4,10 +4,13 @@ mod details_dto;
 mod details_map;
 mod engine;
 mod events;
+pub mod extension_install;
 mod library_edit;
 mod provider_config;
 
-use commands::{details, editing, extensions, library, metadata, providers, saves, transfers};
+use commands::{
+    details, editing, extensions, installs, library, metadata, providers, saves, transfers,
+};
 
 pub fn run() {
     let built = tauri::Builder::default()
@@ -40,6 +43,11 @@ pub fn run() {
             extensions::revoke_extension_approval,
             extensions::trust_publisher,
             extensions::untrust_publisher,
+            installs::install_extension,
+            installs::install_extension_file,
+            installs::check_extension_updates,
+            installs::update_extension,
+            installs::publisher_fingerprint,
             editing::add_local_game,
             editing::set_game_actions,
             editing::set_game_save_paths,

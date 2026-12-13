@@ -1,7 +1,8 @@
-// The engine's wire types (lapis-engine v0.1.0-beta.2), field for field.
+// The engine's wire types (lapis-engine v0.1.0-beta.3), field for field.
 
 import type { GameDetails } from './media-types';
 import type { LaunchAction, LibraryEditApi, SavePathRule } from './edit-types';
+import type { ExtensionInstallApi } from './extension-types';
 
 export type GameState =
   | 'Catalog' | 'Available' | 'Queued' | 'Transferring'
@@ -198,6 +199,15 @@ export interface InstalledExtension {
   folder: string;
   publisherKey: string | null;
   permissions: ('network' | 'server' | 'gameFiles')[];
+  /** Whether this exact build may run; only `approved` and `notRequired` can be enabled. */
+  approval: 'notRequired' | 'approved' | 'needed' | 'changed' | 'refused';
+  /** Why it can't be used, for people. */
+  problem: string | null;
+  /** Capabilities such as `acquisition:steam`. */
+  provides: string[];
+  /** `folder`, or where a release came from. */
+  sourceKey: string;
+  installedAt: string;
 }
 
 export interface ExtensionLoadError {
@@ -237,7 +247,7 @@ export interface PlaytimeDay {
   minutes: number;
 }
 
-export interface LapisApi extends LibraryEditApi {
+export interface LapisApi extends LibraryEditApi, ExtensionInstallApi {
   status(): Promise<EngineStatus>;
   listGames(): Promise<GameEntity[]>;
   getGame(id: string): Promise<GameEntity | null>;
