@@ -1,6 +1,6 @@
 <script lang="ts">
   import Save from 'lucide-svelte/icons/save';
-  import { formatDate, shortId } from '../../format';
+  import { formatBytes, formatDate, shortId } from '../../format';
   import type { GameView } from '../../game';
   import { library } from '../../stores/library.svelte';
   import { entryKey, saves } from '../../stores/saves.svelte';
@@ -12,6 +12,7 @@
   let { game }: { game: GameView } = $props();
 
   let entries = $derived(saves.of(game.id));
+  let latest = $derived(entries[0]);
   let blocked = $derived(
     game.state === 'Running' || game.state === 'Suspended' || library.pending.has(game.id),
   );
@@ -27,10 +28,15 @@
 <Card>
   <div class="head">
     <h2>Saves</h2>
-    <Button size="sm" icon={Save} disabled={blocked} onclick={() => void saves.backUp(game.id)}>
-      Back up now
+    <Button size="sm" icon={Save} disabled={blocked} onclick={() => void saves.snapshot(game.id)}>
+      Snapshot now
     </Button>
   </div>
+  {#if latest}
+    <p class="muted">
+      Last snapshot {formatDate(latest.savedAt)}{latest.sizeBytes === null ? '' : `, ${formatBytes(latest.sizeBytes)}`}{latest.label ? `, “${latest.label}”` : ''}
+    </p>
+  {/if}
   <ReadError what="saves" error={entries.length ? null : saves.error} />
   <ul>
     {#each entries as entry, index (entryKey(entry, index))}
@@ -52,7 +58,7 @@
         </div>
         {#if confirming === key}
           <div class="row" role="group" aria-label="Confirm restore">
-            <p class="text">Restore this snapshot? Your current saves are kept.</p>
+            <p class="text">Restore this snapshot? Your current saves are not lost: they are kept as a new snapshot first.</p>
             <Button size="sm" variant="primary" disabled={blocked} onclick={() => restore(entry.saveId)}>
               Confirm restore
             </Button>

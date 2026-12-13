@@ -6,20 +6,26 @@
   import { formatBytes, formatDate, formatPlaytime, reviewLabel } from '../../format';
   import type { GameView } from '../../game';
   import type { GameDetails } from '../../media-types';
+  import { friendly } from '../../play-errors';
   import { GAME_STATUS } from '../../status';
   import { library, type Pending } from '../../stores/library.svelte';
   import { saves } from '../../stores/saves.svelte';
   import { transfers } from '../../stores/transfers.svelte';
   import Button from '../ui/Button.svelte';
   import Pill from '../ui/Pill.svelte';
+  import RunControls from './RunControls.svelte';
+  import SessionSummary from './SessionSummary.svelte';
 
   let { game, details }: { game: GameView; details: GameDetails | null } = $props();
 
   const BUSY: Record<Pending, string> = {
     launching: 'Starting…',
     stopping: 'Stopping…',
-    backingUp: 'Backing up…',
+    suspending: 'Suspending…',
+    resuming: 'Resuming…',
+    backingUp: 'Taking snapshot…',
     restoring: 'Restoring…',
+    uninstalling: 'Uninstalling…',
   };
 
   let pending = $derived(library.pending.get(game.id));
@@ -88,7 +94,11 @@
       {/each}
     </select>
   {/if}
+  <RunControls {game} />
   <Pill tone={status.tone}>{status.label}</Pill>
+  {#if game.overlays.length}
+    <Pill tone="accent">Emulator on</Pill>
+  {/if}
   {#if saves.conflictGames.has(game.id)}
     <Pill tone="warn">Save conflict</Pill>
   {/if}
@@ -115,6 +125,7 @@
     </div>
   </dl>
 </div>
+<SessionSummary {game} />
 {#if game.stateDetail}
   <p>{game.stateDetail}</p>
 {/if}
@@ -122,7 +133,7 @@
   <p class="muted">{action.hint}</p>
 {/if}
 {#if feedback?.error}
-  <p role="alert">{feedback.error.message} <span class="mono muted">{feedback.error.code}</span></p>
+  <p role="alert">{friendly(feedback.error)} <span class="mono muted">{feedback.error.code}</span></p>
 {/if}
 {#each feedback?.notices ?? [] as notice}
   <p class="muted" role="status">{notice}</p>

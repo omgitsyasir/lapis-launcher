@@ -1,15 +1,20 @@
 <script lang="ts">
   import X from 'lucide-svelte/icons/x';
+  import { identity } from '../../stores/identity.svelte';
   import { ui } from '../../stores/ui.svelte';
   import Button from '../ui/Button.svelte';
   import AppearancePanel from './AppearancePanel.svelte';
   import GeneralPanel from './GeneralPanel.svelte';
+  import IdentityPanel from './IdentityPanel.svelte';
   import MiniPreview from './MiniPreview.svelte';
+  import PlayPanel from './PlayPanel.svelte';
   import ProvidersPanel from './ProvidersPanel.svelte';
 
   const sections = [
     { id: 'appearance', label: 'Appearance', keywords: 'theme preset accent color artwork radius scale font' },
     { id: 'general', label: 'General', keywords: 'startup start page drawer achievements trailers' },
+    { id: 'identity', label: 'Identity', keywords: 'steam id account name language emulator fake' },
+    { id: 'play', label: 'Play', keywords: 'hud overlay companion suspend resume hotkey' },
     { id: 'library', label: 'Library', keywords: 'folders games scan' },
     { id: 'extensions', label: 'Extensions', keywords: 'providers metadata steam api key' },
     { id: 'downloads', label: 'Downloads', keywords: 'bandwidth transfers' },
@@ -27,6 +32,14 @@
     sections.filter((s) => `${s.label} ${s.keywords}`.toLowerCase().includes(query.trim().toLowerCase())),
   );
   let title = $derived(sections.find((s) => s.id === current)?.label ?? '');
+
+  // Something elsewhere asked for the Identity section.
+  $effect(() => {
+    if (!identity.wanted) return;
+    identity.wanted = false;
+    current = 'identity';
+    query = '';
+  });
 
   $effect(() => {
     if (!dialog) return;
@@ -87,6 +100,10 @@
           <ProvidersPanel />
         {:else if current === 'general'}
           <GeneralPanel />
+        {:else if current === 'identity'}
+          <IdentityPanel />
+        {:else if current === 'play'}
+          <PlayPanel />
         {:else}
           <p class="muted">{title} settings are not available yet.</p>
         {/if}

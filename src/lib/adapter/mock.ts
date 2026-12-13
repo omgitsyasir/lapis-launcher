@@ -3,6 +3,7 @@ import { dumpUrl, loadLibrary, type MockMode } from '../mock/library';
 import { mockPlaytime } from '../mock/stats';
 import { createMockEdit } from './mock-edit';
 import { createMockInstalls } from './mock-installs';
+import { createMockPlay } from './mock-play';
 import type {
   EngineError, EngineEvent, ExtensionsOverview, GameEntity, GameState,
   LapisApi, SaveLineageEntry, TransferJob, TransferState,
@@ -62,7 +63,7 @@ export function createMockApi(mode: MockMode): LapisApi {
     const saveId = newSaveId();
     const at = now();
     saves.unshift({
-      gameId, saveId, note,
+      gameId, saveId, note, label: null, sizeBytes: 14_200_000, conflict: false,
       provider: 'local', parentSaveId: null, deviceId: 'preview', savedAt: at, recordedAt: at,
     });
     return saveId;
@@ -72,11 +73,18 @@ export function createMockApi(mode: MockMode): LapisApi {
     if (game(id).state === 'Running') fail('game.running', 'Close the game first.');
   };
 
+  // `move` and `record` are what the play half needs; it is built once the games are known.
+  const play = createMockPlay({
+    games: () => games, game, emit, overview, details: () => details, saves: () => saves, record, move,
+  });
+
   function stop(gameId: string): void {
-    if (game(gameId).state !== 'Running') fail('game.notRunning', 'The game is not running.');
+    const live = game(gameId).state === 'Running' || game(gameId).state === 'Suspended';
+    if (!live) fail('game.notRunning', 'The game is not running.');
     const devices = game(gameId).playtime.devices;
     const entry = (devices.preview ??= { seconds: 0, sessions: 0, firstPlayed: now(), lastPlayed: null });
     Object.assign(entry, { seconds: entry.seconds + 60, sessions: entry.sessions + 1, lastPlayed: now() });
+    play.onExit(gameId);
     move(gameId, 'Installed');
     const saveId = record(gameId, null);
     const summary = { exitCode: 0, playedSeconds: 60, saveId, notices: [], errors: [], detached: false };
@@ -86,6 +94,7 @@ export function createMockApi(mode: MockMode): LapisApi {
   return afterLoad(ready, {
     ...createMockEdit({ games: () => games, game, emit }),
     ...createMockInstalls(overview, emit),
+    ...play.api,
     status: async () => ({ connected: true, error: null, report: null }),
     listGames: async () => structuredClone(games),
     getGame: async (id) => structuredClone(games.find((item) => item.id === id) ?? null),
@@ -93,6 +102,7 @@ export function createMockApi(mode: MockMode): LapisApi {
     assetUrl: dumpUrl,
     launchGame: async ({ gameId }) => {
       if (!game(gameId).capabilities.canPlay) fail('game.notInstalled', 'The game is not installed.');
+      play.onLaunch(gameId);
       move(gameId, 'Running');
       emit({ type: 'gameStarted', gameId, sessionId: null, pid: null });
       return { sessionId: null, pid: null, notices: [] };
@@ -110,8 +120,9 @@ export function createMockApi(mode: MockMode): LapisApi {
     },
     snapshotSaves: async ({ gameId }) => {
       notRunning(gameId);
+      const first = !saves.some((entry) => entry.gameId === gameId);
       const fingerprint = record(gameId, 'Backed up by hand');
-      return { fingerprint, change: 'unchanged', skippedLinks: [], conflictCopy: null };
+      return { fingerprint, change: first ? 'firstSeen' : 'unchanged', skippedLinks: [], conflictCopy: null };
     },
     restoreSaves: async ({ gameId }, saveId) => {
       notRunning(gameId);

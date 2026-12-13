@@ -2,14 +2,22 @@ mod artwork_paths;
 mod commands;
 mod details_dto;
 mod details_map;
+pub mod emulator_binding;
+pub mod emulator_files;
+pub mod emulator_scan;
 mod engine;
 mod events;
 pub mod extension_install;
-mod library_edit;
+pub mod identity;
+pub mod library_edit;
+mod pack_manifest;
+pub mod play_info;
 mod provider_config;
+pub mod uninstall_options;
 
 use commands::{
-    details, editing, extensions, installs, library, metadata, providers, saves, transfers,
+    details, editing, emulator, extensions, installs, library, metadata, play, providers, saves,
+    transfers, uninstall,
 };
 
 pub fn run() {
@@ -55,6 +63,17 @@ pub fn run() {
             metadata::cancel_metadata_refresh,
             providers::steam_key_status,
             providers::set_steam_key,
+            commands::identity::get_identity,
+            commands::identity::set_identity,
+            commands::identity::regenerate_steam_id,
+            emulator::emulator_status,
+            emulator::bind_emulator,
+            emulator::clear_emulator,
+            play::play_info,
+            play::suspend_game,
+            play::resume_game,
+            uninstall::uninstall_plan,
+            uninstall::uninstall_game,
         ])
         .build(tauri::generate_context!());
     match built {

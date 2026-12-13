@@ -2,13 +2,17 @@
 
 pub mod details;
 pub mod editing;
+pub mod emulator;
 pub mod extensions;
+pub mod identity;
 pub mod installs;
 pub mod library;
 pub mod metadata;
+pub mod play;
 pub mod providers;
 pub mod saves;
 pub mod transfers;
+pub mod uninstall;
 
 use lapis_engine::{EngineError, StartupReport};
 use serde::Serialize;

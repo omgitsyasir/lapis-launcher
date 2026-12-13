@@ -1,3 +1,4 @@
+import type { InstallOrigin } from './play-types';
 import type { GameEntity, GameState } from './types';
 
 /** What the screens show of a game. */
@@ -20,6 +21,10 @@ export interface GameView {
   canPlay: boolean;
   /** Launch action names, the one the engine runs when none is named first. */
   actions: string[];
+  /** Provider keys of the overlay layers on the game now. */
+  overlays: string[];
+  installOrigin: InstallOrigin;
+  canUninstall: boolean;
 }
 
 // Only images the window can load as they are: inline, same origin, or the asset protocol.
@@ -65,5 +70,8 @@ export function toGameView(game: GameEntity): GameView {
     sizeBytes: game.installSizeBytes,
     canPlay: game.capabilities.canPlay,
     actions: actionNames(game.actions ?? []),
+    overlays: game.overlay.layers.map((layer) => layer.providerKey),
+    installOrigin: game.installOrigin,
+    canUninstall: game.capabilities.canUninstall,
   };
 }

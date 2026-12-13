@@ -6,6 +6,7 @@
   import SettingsModal from './lib/components/settings/SettingsModal.svelte';
   import ContextDrawer from './lib/components/shell/ContextDrawer.svelte';
   import LeftRail from './lib/components/shell/LeftRail.svelte';
+  import ToastHost from './lib/components/shell/ToastHost.svelte';
   import TopBar from './lib/components/shell/TopBar.svelte';
   import ExtensionsView from './lib/components/views/ExtensionsView.svelte';
   import SavesView from './lib/components/views/SavesView.svelte';
@@ -66,6 +67,7 @@
   {/if}
 </div>
 <SettingsModal />
+<ToastHost />
 
 <style>
   .app {

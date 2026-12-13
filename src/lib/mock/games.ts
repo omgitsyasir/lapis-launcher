@@ -41,11 +41,47 @@ export function mockGames(): GameEntity[] {
       title,
       state,
       stateDetail: state === 'Broken' ? 'Its files do not match their hash.' : null,
+      installDir: state === 'Available' || state === 'Transferring' ? null : `C:\\Games\\${title}`,
+      installOrigin: 'Transfer',
       installSizeBytes: Math.round(gigabytes * 1e9),
       metadata: { description, shortDescription: null, developers: [developer], genres: [genre] },
       artwork: { images: [{ kind: 'Poster', localPath: null, remoteUrl: cover, sortOrder: 0 }] },
+      overlay: { layers: [] },
       playtime: { devices: devicesFor(minutes, lastPlayed) },
-      capabilities: { canPlay: state === 'Installed' },
+      capabilities: {
+        canPlay: state === 'Installed',
+        canUninstall: ['Installed', 'Running', 'Suspended', 'Broken', 'Staged'].includes(state),
+        canConfigureOverlay: state === 'Installed',
+      },
     }),
   );
+}
+
+/** What the preview's games are, by their place in the library (dumps keep the same order). */
+export type FixtureRole = 'denuvo' | 'adopted' | 'multiplayer' | 'noDll' | 'plain';
+
+export function fixtureRole(index: number): FixtureRole {
+  return (
+    ({ 0: 'denuvo', 1: 'adopted', 4: 'noDll', 7: 'multiplayer' } as Record<number, FixtureRole>)[index] ??
+    'plain'
+  );
+}
+
+/** Gives the games the traits the launch pipeline's flows need. Safe to run once per load. */
+export function applyFixtures(games: GameEntity[]): void {
+  games.forEach((game, index) => {
+    const role = fixtureRole(index);
+    if (role === 'denuvo') {
+      game.metadata.protection = { drm: ['Denuvo'], antiCheat: [], notice: null, requiresThirdPartyAccount: false };
+    }
+    if (role === 'multiplayer') {
+      game.metadata.multiplayerModes = [{ mode: 'Online' }];
+    }
+    if (role === 'adopted') {
+      game.installOrigin = 'Adopted';
+      if (!game.canonicalId.startsWith('steam:')) game.canonicalId = 'local:saffron-skies';
+    } else if (index < 10 && game.canonicalId.startsWith('local:')) {
+      game.canonicalId = `steam:${1000000 + index * 17}`;
+    }
+  });
 }

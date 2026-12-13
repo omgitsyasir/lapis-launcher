@@ -44,5 +44,8 @@ export function mockSaves(): SaveLineageEntry[] {
     parentSaveId: null,
     deviceId: 'preview',
     recordedAt: savedAt,
+    label: null,
+    sizeBytes: null,
+    conflict: false,
   }));
 }

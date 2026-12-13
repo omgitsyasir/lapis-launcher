@@ -78,16 +78,6 @@ fn platform() -> Platform {
 
 /// A signed `lapis-extension-<platform>.zip` for [`EXT_ID`] at `version`.
 pub fn pack_zip(version: &str) -> Result<Vec<u8>, Box<dyn Error>> {
-    test_key()?;
-    let work = Scratch::new()?;
-    let root = work.0.join("staging");
-    std::fs::create_dir_all(root.join("bin"))?;
-    std::fs::write(
-        root.join("bin/sidecar"),
-        format!("#!/bin/sh\necho {version}\n"),
-    )?;
-    let platform = platform();
-    let manifest = work.0.join("template.json");
     let template = serde_json::json!({
         "schemaVersion": 1,
         "id": EXT_ID,
@@ -95,18 +85,71 @@ pub fn pack_zip(version: &str) -> Result<Vec<u8>, Box<dyn Error>> {
         "kind": "Acquisition",
         "displayName": "Test extension",
         "entryPoints": ["bin/sidecar"],
-        "platforms": [platform.name()],
+        "platforms": [platform().name()],
         "provides": [PROVIDES],
     });
+    let script = format!("#!/bin/sh\necho {version}\n");
+    pack_files(version, &template, &[("bin/sidecar", script.as_bytes())])
+}
+
+pub const EMU_ID: &str = "test.emu";
+
+/// A signed Overlay pack that replaces `steam_api64.dll` and provides `overlay:steam-emulator`.
+pub fn pack_emulator_zip() -> Result<Vec<u8>, Box<dyn Error>> {
+    let template = serde_json::json!({
+        "schemaVersion": 1,
+        "id": EMU_ID,
+        "version": "0.0.1",
+        "kind": "Overlay",
+        "displayName": "Test emulator",
+        "platforms": [platform().name()],
+        "provides": ["overlay:steam-emulator"],
+        "permissions": ["gameFiles"],
+        "overlay": {"replace": [{"target": "steam_api64.dll", "source": "bin/steam_api64.dll"}]},
+    });
+    pack_files("1.0.0", &template, &[("bin/steam_api64.dll", b"emulator")])
+}
+
+fn pack_files(
+    version: &str,
+    template: &serde_json::Value,
+    files: &[(&str, &[u8])],
+) -> Result<Vec<u8>, Box<dyn Error>> {
+    test_key()?;
+    let work = Scratch::new()?;
+    let root = work.0.join("staging");
+    for (path, bytes) in files {
+        let file = root.join(path);
+        if let Some(parent) = file.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        std::fs::write(file, bytes)?;
+    }
+    let manifest = work.0.join("template.json");
     std::fs::write(&manifest, template.to_string())?;
     let packed = pack::pack(&PackRequest {
         manifest,
-        platform,
+        platform: platform(),
         root,
         out: work.0.join("out"),
         version: Some(version.to_owned()),
     })?;
     Ok(std::fs::read(packed.zip)?)
+}
+
+/// Installs the emulator pack, trusts its signer and approves it; `enabled` also turns it on.
+pub async fn install_emulator(
+    engine: &LapisEngine,
+    scratch: &Scratch,
+    enabled: bool,
+) -> Result<(), Box<dyn Error>> {
+    let zip = write_zip(&scratch.0, "emulator.zip", &pack_emulator_zip()?)?;
+    let installed = engine.install_extension_file(&zip).await?;
+    let key = installed.publisher_key.ok_or("no publisher key")?;
+    engine.trust_publisher(&key, "Test publisher").await?;
+    engine.approve(EMU_ID, &installed.version).await?;
+    engine.set_enabled(EMU_ID, enabled).await?;
+    Ok(())
 }
 
 #[derive(Debug)]

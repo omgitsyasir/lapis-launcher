@@ -63,22 +63,25 @@ class SavesStore {
     this.entries = this.entries.filter((entry) => entry.gameId !== gameId);
   }
 
-  backUp(gameId: string): Promise<void> {
+  snapshot(gameId: string): Promise<void> {
     return library.act(gameId, 'backingUp', async () => {
       const result = await api.snapshotSaves({ gameId });
       await this.refresh(gameId);
-      if (!result.fingerprint) return ['This game has no saves to back up yet.'];
-      activity.add('info', 'saves', `${library.title(gameId)}: backed up ${shortId(result.fingerprint)}`);
-      return result.skippedLinks.length ? ['Links among the saves are not backed up.'] : [];
+      if (!result.fingerprint) return ['This game has no saves to snapshot yet.'];
+      activity.add('info', 'saves', `${library.title(gameId)}: snapshot ${shortId(result.fingerprint)}`);
+      const notes = result.skippedLinks.length ? ['Links among the saves are not backed up.'] : [];
+      if (result.change === 'unchanged') notes.push('The saves have not changed since the last snapshot.');
+      if (result.change === 'firstSeen') notes.push('This is the first snapshot of these saves.');
+      return notes;
     });
   }
 
   restore(gameId: string, saveId: string): Promise<void> {
     return library.act(gameId, 'restoring', async () => {
-      await api.restoreSaves({ gameId }, saveId);
+      const result = await api.restoreSaves({ gameId }, saveId);
       await this.refresh(gameId);
       activity.add('info', 'saves', `${library.title(gameId)}: restored ${shortId(saveId)}`);
-      return [];
+      return result.preserved ? [`Your previous saves were kept as ${shortId(result.preserved)}.`] : [];
     });
   }
 }

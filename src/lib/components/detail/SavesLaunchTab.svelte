@@ -4,12 +4,14 @@
   import Card from '../ui/Card.svelte';
   import Pill from '../ui/Pill.svelte';
   import ActionsEditor from './ActionsEditor.svelte';
+  import EmulatorSection from './EmulatorSection.svelte';
   import SavePanel from './SavePanel.svelte';
   import SaveRulesEditor from './SaveRulesEditor.svelte';
 
   let { game, details }: { game: GameView; details: GameDetails | null } = $props();
 </script>
 
+<EmulatorSection {game} />
 <SavePanel {game} />
 <ActionsEditor {game} />
 <SaveRulesEditor {game} />

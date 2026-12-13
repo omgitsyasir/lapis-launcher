@@ -1,11 +1,12 @@
 import { api, toEngineError } from '../api';
-import { noticeText } from '../status';
-import type { EngineEvent, ExitSummary, StartupReport } from '../types';
+import type { EngineEvent, StartupReport } from '../types';
+import { achievementUnlocked } from './achievement-toast';
 import { activity } from './activity.svelte';
 import { details } from './details.svelte';
 import { extensions } from './extensions.svelte';
 import { library } from './library.svelte';
 import { saves } from './saves.svelte';
+import { sessions } from './sessions.svelte';
 import { transfers } from './transfers.svelte';
 
 const readFailed = (error: unknown) =>
@@ -19,16 +20,6 @@ const readAll = () =>
     saves.readAll().catch(readFailed),
     extensions.reread(),
   ]);
-
-function exited(gameId: string, summary: ExitSummary): void {
-  const title = library.title(gameId);
-  const code = summary.exitCode === null ? '' : ` with code ${summary.exitCode}`;
-  activity.add('info', 'launch', `${title} exited${code}`);
-  for (const notice of summary.notices) {
-    activity.add('warn', 'launch', `${title}: ${noticeText(notice)}`);
-  }
-  for (const error of summary.errors) activity.add('error', 'launch', `${title}: ${error}`);
-}
 
 /** Store data of a game is read again, if anyone has opened it. */
 function reloadDetails(gameId: string): void {
@@ -46,10 +37,10 @@ function apply(event: EngineEvent): void {
       break;
     case 'gameStarted':
       activity.add('info', 'launch', `Started ${library.title(event.gameId)}`);
-      void library.refresh(event.gameId);
+      void library.refresh(event.gameId).then(() => sessions.started(event.gameId));
       break;
     case 'gameExited':
-      exited(event.gameId, event.summary);
+      sessions.exited(event.gameId, event.summary);
       void library.refresh(event.gameId);
       void saves.refresh(event.gameId);
       break;
@@ -72,12 +63,13 @@ function apply(event: EngineEvent): void {
       break;
     }
     case 'achievementUnlocked':
-      activity.add('info', 'library', `${library.title(event.gameId)}: achievement unlocked`);
-      reloadDetails(event.gameId);
+      void achievementUnlocked(event.gameId, event.apiName);
       break;
     case 'diagnostic': {
-      const { level, message } = event.diagnostic;
-      if (level === 'error' || level === 'warning') {
+      const { level, message, code } = event.diagnostic;
+      if (code === 'companion.failed') {
+        activity.add('warn', 'launch', `The in-game HUD did not start: ${message}`);
+      } else if (level === 'error' || level === 'warning') {
         activity.add(level === 'error' ? 'error' : 'warn', 'engine', message);
       }
       break;
@@ -113,6 +105,12 @@ function logStartup({ deviceId, transfers: jobs, launches, extensionErrors }: St
     activity.add('info', 'launch', `${launches.stillRunning.length} game(s) still running`);
   }
   for (const failed of launches.failed) activity.add('error', 'launch', failed.reason);
+  if (launches.resumed?.length) {
+    activity.add('info', 'launch', `${launches.resumed.length} suspended game(s) were resumed`);
+  }
+  if (launches.strippedOverlays?.length) {
+    activity.add('info', 'launch', `The emulator was removed from ${launches.strippedOverlays.length} game(s)`);
+  }
   for (const error of extensionErrors) {
     activity.add('warn', 'extensions', `${error.extensionId ?? error.folder}: ${error.message}`);
   }

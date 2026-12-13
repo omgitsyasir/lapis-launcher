@@ -36,13 +36,16 @@ export function createMockEdit({ games, game, emit }: Host): LibraryEditApi {
     title,
     state: 'Staged',
     stateDetail: null,
+    installDir: null,
+    installOrigin: 'Adopted',
     installSizeBytes: null,
     metadata: { description: null, shortDescription: null, developers: [], genres: [] },
     artwork: { images: [] },
+    overlay: { layers: [] },
     actions: [],
     savePaths: [],
     playtime: { devices: {} },
-    capabilities: { canPlay: false },
+    capabilities: { canPlay: false, canUninstall: true, canConfigureOverlay: false },
   });
 
   function checkActions(actions: LaunchAction[]): void {
@@ -82,6 +85,7 @@ export function createMockEdit({ games, game, emit }: Host): LibraryEditApi {
       }
       if (games().some((item) => item.canonicalId === id)) fail('game.exists', 'That game is already in the library.');
       const added = blank(title, id);
+      added.installDir = dir;
       games().push(added);
       folders.set(added.id, dir);
       emit({ type: 'gameStateChanged', gameId: added.id, state: 'Staged' });

@@ -3,6 +3,7 @@
 import type { GameDetails } from './media-types';
 import type { LaunchAction, LibraryEditApi, SavePathRule } from './edit-types';
 import type { ExtensionInstallApi } from './extension-types';
+import type { GameOverlay, InstallOrigin, PlayApi, Protection } from './play-types';
 
 export type GameState =
   | 'Catalog' | 'Available' | 'Queued' | 'Transferring'
@@ -14,7 +15,8 @@ export type TransferState =
 export type TransferKind = 'ServerDownload' | 'ToolRun' | 'Depot' | 'Swarm' | 'Packaging';
 
 export type ExtensionKind =
-  | 'Overlay' | 'Discover' | 'ManifestSource' | 'Acquisition' | 'SaveSync' | 'Preset';
+  | 'Overlay' | 'Discover' | 'ManifestSource' | 'Acquisition' | 'SaveSync' | 'Preset'
+  | 'MetadataProvider' | 'Companion';
 
 export interface ArtworkImage {
   kind: 'Poster' | 'Hero' | 'Logo' | 'Header' | 'Icon' | 'Screenshot' | 'Video' | 'Other';
@@ -60,13 +62,18 @@ export interface GameEntity {
   title: string;
   state: GameState;
   stateDetail: string | null;
+  installDir: string | null;
+  installOrigin: InstallOrigin;
   installSizeBytes: number | null;
   metadata: {
     description: string | null;
     shortDescription: string | null;
     developers: string[];
     genres: string[];
+    protection?: Protection;
+    multiplayerModes?: { mode: string }[];
   };
+  overlay: GameOverlay;
   artwork: {
     images: ArtworkImage[];
     logoPosition?: { pin: string; widthPct: number; heightPct: number } | null;
@@ -77,7 +84,7 @@ export interface GameEntity {
   actions?: LaunchAction[];
   savePaths?: SavePathRule[];
   playtime: { devices: Record<string, DevicePlaytime> };
-  capabilities: { canPlay: boolean };
+  capabilities: { canPlay: boolean; canUninstall: boolean; canConfigureOverlay: boolean };
 }
 
 export interface TransferJob {
@@ -107,6 +114,11 @@ export interface SaveLineageEntry {
   savedAt: string;
   recordedAt: string;
   note: string | null;
+  /** What the player calls it. */
+  label: string | null;
+  sizeBytes: number | null;
+  /** Set aside because a restore was about to replace it. */
+  conflict: boolean;
 }
 
 export type LaunchNotice =
@@ -232,7 +244,12 @@ export interface StartupReport {
   deviceId: string;
   runId?: string;
   transfers: { interrupted: string[]; committed: string[]; failed: { id: string; reason: string }[] };
-  launches: { stillRunning: string[]; failed: { gameId: string | null; reason: string }[] };
+  launches: {
+    stillRunning: string[];
+    failed: { gameId: string | null; reason: string }[];
+    strippedOverlays?: string[];
+    resumed?: string[];
+  };
   extensionErrors: ExtensionLoadError[];
 }
 
@@ -247,7 +264,7 @@ export interface PlaytimeDay {
   minutes: number;
 }
 
-export interface LapisApi extends LibraryEditApi, ExtensionInstallApi {
+export interface LapisApi extends LibraryEditApi, ExtensionInstallApi, PlayApi {
   status(): Promise<EngineStatus>;
   listGames(): Promise<GameEntity[]>;
   getGame(id: string): Promise<GameEntity | null>;

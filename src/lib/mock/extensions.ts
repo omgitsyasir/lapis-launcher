@@ -12,6 +12,7 @@ function extension(
   isExecutable: boolean,
   approval: Approval,
   sourceKey = 'folder',
+  provides = `${kind.toLowerCase()}:${id}`,
 ): InstalledExtension {
   return {
     id, displayName, kind, enabled, isExecutable, approval, sourceKey,
@@ -19,7 +20,7 @@ function extension(
     folder: `extensions/${id}/1.0.0`,
     publisherKey: isExecutable ? PREVIEW_KEY : null,
     permissions: isExecutable ? ['network', 'gameFiles'] : [],
-    provides: [`${kind.toLowerCase()}:${id}`],
+    provides: [provides],
     problem:
       approval === 'needed' ? 'this version has not been approved'
       : approval === 'changed' ? 'this is not the build that was approved'
@@ -31,9 +32,9 @@ function extension(
 export function mockExtensions(): ExtensionsOverview {
   return {
     extensions: [
-      extension('lapis-emu-steam', 'Steam emulator', 'Overlay', true, true, 'approved', 'github:omgitsyasir/lapis-emu'),
-      extension('lapis-emu-epic', 'Epic emulator', 'Overlay', false, true, 'needed'),
-      extension('lapis-hud', 'In-game HUD', 'Overlay', false, true, 'changed', 'github:omgitsyasir/lapis-hud'),
+      extension('lapis-emu-steam', 'Steam emulator', 'Overlay', true, true, 'approved', 'github:omgitsyasir/lapis-emu', 'overlay:steam-emulator'),
+      extension('lapis-emu-epic', 'Epic emulator', 'Overlay', false, true, 'needed', 'folder', 'overlay:epic-emulator'),
+      extension('lapis-hud', 'In-game HUD', 'Companion', true, true, 'approved', 'github:omgitsyasir/lapis-hud', 'companion:hud'),
       extension('lapis-presets', 'Community presets', 'Preset', true, false, 'notRequired'),
     ],
     errors: [],

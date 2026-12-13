@@ -5,7 +5,8 @@ import { noticeText } from '../status';
 import type { EngineError, GameEntity, PlaytimeDay } from '../types';
 import { activity } from './activity.svelte';
 
-export type Pending = 'launching' | 'stopping' | 'backingUp' | 'restoring';
+export type Pending =
+  | 'launching' | 'stopping' | 'suspending' | 'resuming' | 'backingUp' | 'restoring' | 'uninstalling';
 
 /** What the last action on a game had to say. */
 export interface Feedback {
@@ -99,7 +100,7 @@ class LibraryStore {
     this.feedback.delete(id);
     let error: EngineError | null = null;
     let notices: string[] = [];
-    const source = kind === 'launching' || kind === 'stopping' ? 'launch' : 'saves';
+    const source = ['backingUp', 'restoring'].includes(kind) ? 'saves' : 'launch';
     try {
       notices = await work();
     } catch (caught) {
@@ -119,6 +120,20 @@ class LibraryStore {
     return this.act(id, 'launching', async () => {
       const result = await api.launchGame({ gameId: id, action });
       return result.notices.map(noticeText);
+    });
+  }
+
+  suspend(id: string): Promise<void> {
+    return this.act(id, 'suspending', async () => {
+      await api.suspendGame(id);
+      return [];
+    });
+  }
+
+  resume(id: string): Promise<void> {
+    return this.act(id, 'resuming', async () => {
+      await api.resumeGame(id);
+      return [];
     });
   }
 

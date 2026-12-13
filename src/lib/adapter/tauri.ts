@@ -73,6 +73,18 @@ export const tauriApi: LapisApi = {
   cancelMetadataRefresh: (gameId) => invoke('cancel_metadata_refresh', { gameId }),
   steamKeyStatus: () => invoke('steam_key_status'),
   setSteamKey: (key) => invoke('set_steam_key', { key }),
+  getIdentity: () => invoke('get_identity'),
+  setIdentity: (identity) => invoke('set_identity', { identity }),
+  regenerateSteamId: () => invoke('regenerate_steam_id'),
+  emulatorStatus: (gameId) => invoke('emulator_status', { gameId }),
+  bindEmulator: (gameId, extensionId, appId, confirmed) =>
+    invoke('bind_emulator', { gameId, extensionId, appId, confirmed }),
+  clearEmulator: (gameId) => invoke('clear_emulator', { gameId }),
+  playInfo: (gameId) => invoke('play_info', { gameId }),
+  suspendGame: (gameId) => invoke('suspend_game', { gameId }),
+  resumeGame: (gameId) => invoke('resume_game', { gameId }),
+  uninstallPlan: (gameId, choice) => invoke('uninstall_plan', { gameId, choice }),
+  uninstallGame: (gameId, choice) => invoke('uninstall_game', { gameId, choice }),
   playtimeDays: async () => null,
   subscribe: (handler) => listen<EngineEvent>('engine-event', (event) => handler(event.payload)),
 };

@@ -4,7 +4,7 @@
 import { mapAssets, type GameDetails } from '../media-types';
 import type { GameEntity, SaveLineageEntry, TransferJob } from '../types';
 import { mockSaves, mockTransfers } from './activity';
-import { mockGames } from './games';
+import { applyFixtures, mockGames } from './games';
 
 /** `?mock=empty` and `?mock=sample` force those sets; `auto` prefers the dumps. */
 export type MockMode = 'auto' | 'sample' | 'empty';
@@ -89,6 +89,7 @@ export async function loadLibrary(mode: MockMode): Promise<MockLibrary> {
   const dumps = mode === 'auto' ? await loadDumps() : [];
   const invented = mockGames();
   if (!dumps.length) {
+    applyFixtures(invented);
     return { games: invented, details: new Map(), jobs: mockTransfers(), saves: mockSaves() };
   }
 
@@ -96,6 +97,7 @@ export async function loadLibrary(mode: MockMode): Promise<MockLibrary> {
   // are installed, so that only one game runs.
   const templates = dumps.map((_, at) => invented[at] ?? invented[at % 2]!);
   const games = dumps.map((dump, at) => entity(templates[at]!, dump));
+  applyFixtures(games);
   const details = new Map(
     dumps.map((dump, at) => {
       const played = Object.keys(templates[at]!.playtime.devices).length > 0;
