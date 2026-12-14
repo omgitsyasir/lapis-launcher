@@ -32,8 +32,8 @@ test('processor: settings start empty and a tool is needed to enable', async () 
   const api = createMockProcessor(h);
   assert.deepEqual(await api.processorSettings(), { tools: [] });
   const on = { enabled: true, toolId: 'tool', exe: null };
-  assert.equal(await code(api.setGameProcessor('a', on)), 'library.invalidProcessorTool');
-  assert.equal(await code(api.setProcessorSettings({ tools: [{ ...tool, id: 'Bad Id' }] })), 'library.invalidProcessorTool');
+  assert.equal(await code(api.setGameProcessor('a', on)), 'processor.invalidConfig');
+  assert.equal(await code(api.setProcessorSettings({ tools: [{ ...tool, id: 'Bad Id' }] })), 'processor.invalidTool');
   await api.setProcessorSettings({ tools: [tool] });
   const game = await api.setGameProcessor('a', on);
   assert.equal(game.processor?.status, 'pending');
@@ -70,20 +70,48 @@ test('processor fixtures are fixed', () => {
   assert.deepEqual(processorFixture('ember-vault'), processorFixture('ember-vault'));
   assert.equal(processorFixture('tidewake')?.status, 'off');
   assert.equal(processorFixture('nobody'), undefined);
+  assert.equal(processorFixture('neon-courier')?.record?.message?.startsWith('The tool exited'), true);
 });
 
-test('versions: only the fixture game can be checked, and it has an update', async () => {
-  const games = [base('ember-vault'), base('tidewake')];
+test('processor: a failed re-run fixture carries a message; a bad exe is refused', async () => {
+  const h = host([base('neon-courier'), base('a')]);
+  const api = createMockProcessor(h);
+  await api.setProcessorSettings({ tools: [tool] });
+  await api.setGameProcessor('neon-courier', { enabled: true, toolId: 'tool', exe: null });
+  const done = await api.rerunProcessor('neon-courier');
+  assert.equal(done.status, 'failed');
+  assert.ok(done.message);
+  assert.equal(await code(api.setGameProcessor('a', { enabled: true, toolId: 'tool', exe: '../x.exe' })), 'processor.invalidConfig');
+});
+
+test('versions: ember-vault has an update, tidewake is current, neon-courier is unsupported', async () => {
+  const games = [base('ember-vault'), base('tidewake'), base('neon-courier'), base('plain')];
   seedVersions(games);
   const api = createMockVersions(host(games));
   const check = await api.checkLatestVersion('ember-vault');
   assert.equal(check.latestBuildId, '4602');
   assert.equal(check.updateAvailable, true);
   assert.deepEqual(await api.checkLatestVersion('ember-vault'), check);
-  assert.equal(await code(api.checkLatestVersion('tidewake')), 'metadata.noProvider');
+  assert.equal((await api.checkLatestVersion('tidewake')).updateAvailable, false);
+  assert.equal(await code(api.checkLatestVersion('neon-courier')), 'version.unsupported');
+  assert.equal(await code(api.checkLatestVersion('plain')), 'metadata.noProvider');
   const same = await api.setInstalledVersion('ember-vault', { buildId: '4602', depots: [] });
   assert.equal(same.versionCheck?.updateAvailable, false);
   assert.equal(same.version?.source, 'manual');
+});
+
+test('versions: only ember-vault has an update provider, and updating moves the build', async () => {
+  const games = [base('ember-vault'), base('tidewake')];
+  seedVersions(games);
+  const api = createMockVersions(host(games));
+  assert.equal(await api.updateProvider('ember-vault'), true);
+  assert.equal(await api.updateProvider('tidewake'), false);
+  assert.equal(await code(api.updateGame('tidewake')), 'version.noUpdater');
+  const updated = await api.updateGame('ember-vault');
+  assert.equal(updated.versionCheck?.updateAvailable, false);
+  assert.equal(updated.version?.buildId, '4602');
+  assert.equal(updated.version?.source, 'provider');
+  assert.equal(await code(api.updateGame('ember-vault')), 'version.upToDate');
 });
 
 test('versions: build ids and reasons are checked as the engine does', async () => {
@@ -117,6 +145,10 @@ test('versions: DLC active follows the override, else installed', async () => {
   assert.deepEqual([game.dlc![0]!.activeOverride, game.dlc![0]!.active], [false, false]);
   game = await api.setDlcActive('saffron-skies', installed!.canonicalId!, null);
   assert.deepEqual([game.dlc![0]!.activeOverride, game.dlc![0]!.active], [null, true]);
+  const [, , lantern] = game.dlc!;
+  assert.deepEqual([lantern!.activeOverride, lantern!.active], [false, false]);
+  game = await api.setDlcActive('saffron-skies', lantern!.canonicalId!, null);
+  assert.deepEqual([game.dlc![2]!.activeOverride, game.dlc![2]!.active], [null, true]);
   assert.equal(await code(api.setDlcActive('saffron-skies', 'steam:1', true)), 'library.invalidDlc');
 });
 

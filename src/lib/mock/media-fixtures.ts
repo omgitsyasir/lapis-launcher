@@ -1,6 +1,6 @@
 // Store data for four sample games, built from local files only: nothing here is remote.
 
-import type { GameDetails, Screenshot, Trailer } from '../media-types';
+import type { Dlc, GameDetails, Screenshot, Trailer } from '../media-types';
 import type { GameEntity } from '../types';
 
 const files = import.meta.glob('../assets/media/**/*', {
@@ -22,6 +22,7 @@ interface Sample {
   /** A trailer file that is not a video, to show the fallback; null for no trailer. */
   trailer: string | null;
   website?: string;
+  dlc?: Dlc[];
 }
 
 const SAMPLES: Record<string, Sample> = {
@@ -32,6 +33,13 @@ const SAMPLES: Record<string, Sample> = {
     developers: ['Kiln & Co'], publishers: ['Kiln & Co'], releaseDate: '2025-03-14',
     genres: ['Action', 'RPG'], features: ['Single-player', 'Controller support', 'Achievements'],
     trailer: 'broken.webm', website: 'https://example.com/ember-vault',
+    // Headers are small local title-free images: the preview loads no remote media.
+    dlc: [
+      { appId: 2100001, name: 'Cinder Crown', description: 'A crown that burns cold, and the quest to earn it.', releaseDate: '2025-06-10', header: url('ember-vault', 'dlc-1.svg') },
+      { appId: 2100002, name: 'Ashen Armoury', description: 'Twelve weapons forged from the furnace slag.', releaseDate: '2025-08-21', header: url('ember-vault', 'dlc-2.svg') },
+      { appId: 2100003, name: 'Furnace Chronicles', description: 'A bound lore book for the curious.', releaseDate: '2025-09-30', header: url('ember-vault', 'dlc-3.svg') },
+      { appId: 2100004, name: 'Soundtrack Edition', description: 'The score, and the demos behind it.', releaseDate: '2025-03-14', header: url('ember-vault', 'dlc-4.svg') },
+    ],
   },
   tidewake: {
     shortDescription: 'Chart drowned districts from a boat that remembers its old crew.',
@@ -79,7 +87,7 @@ function build(canonicalId: string, slug: string, sample: Sample): GameDetails {
     metacritic: null,
     screenshots,
     trailers,
-    dlc: [],
+    dlc: sample.dlc ?? [],
     achievements: [],
     progress: 'unknown',
     launchProfiles: [],

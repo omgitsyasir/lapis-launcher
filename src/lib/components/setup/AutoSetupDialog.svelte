@@ -25,6 +25,8 @@
   let dialog = $state<HTMLDialogElement>();
   let opener: HTMLElement | null = null;
   let finished = false;
+  // An Apply failed after something was written: the flow still counts as applied.
+  let wrote = false;
   let phase = $state<Phase>('loading');
   let game = $state<GameEntity | null>(null);
   let probe = $state<CompatProbe | null>(null);
@@ -131,7 +133,7 @@
   function close(applied: boolean): void {
     if (finished) return;
     finished = true;
-    setupFlow.finish(applied);
+    setupFlow.finish(applied || wrote);
   }
 
   function skip(): void {
@@ -153,6 +155,7 @@
       if (step.savePaths) done.push('save locations');
       if (step.processor) await api.setGameProcessor(id, step.processor);
     } catch (caught) {
+      wrote ||= done.length > 0;
       error = `${message(caught)}${done.length ? ` Already applied: ${done.join(', ')}.` : ''}`;
       game = (await api.getGame(id).catch(() => null)) ?? game;
       await library.refresh(id);

@@ -1,9 +1,10 @@
 <script lang="ts" module>
-  export type TabId = 'overview' | 'achievements' | 'media' | 'dlc' | 'saves';
+  export type TabId = 'overview' | 'achievements' | 'media' | 'dlc' | 'versions' | 'saves';
 </script>
 
 <script lang="ts">
   import FileText from 'lucide-svelte/icons/file-text';
+  import GitBranch from 'lucide-svelte/icons/git-branch';
   import Images from 'lucide-svelte/icons/images';
   import PackagePlus from 'lucide-svelte/icons/package-plus';
   import Save from 'lucide-svelte/icons/save';
@@ -22,6 +23,7 @@
     achievements: Trophy,
     media: Images,
     dlc: PackagePlus,
+    versions: GitBranch,
     saves: Save,
   };
 

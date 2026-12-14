@@ -65,4 +65,11 @@ export interface VersionApi {
   snapshotBeforeUpdate(gameId: string, reason: string): Promise<PreUpdateSnapshot>;
   /** `null` goes back to following `installed`. */
   setDlcActive(gameId: string, dlcId: string, active: boolean | null): Promise<GameEntity>;
+  /**
+   * Whether any installed provider can update this game. v0.3.0 ships no updater, so the
+   * Tauri adapter always answers `false`; only the preview says `true`.
+   */
+  updateProvider(gameId: string): Promise<boolean>;
+  /** Updates the game through a provider. Never invoked while `updateProvider` is false. */
+  updateGame(gameId: string): Promise<GameEntity>;
 }

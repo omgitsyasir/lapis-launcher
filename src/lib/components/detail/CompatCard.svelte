@@ -3,11 +3,14 @@
   import ShieldAlert from 'lucide-svelte/icons/shield-alert';
   import TriangleAlert from 'lucide-svelte/icons/triangle-alert';
   import X from 'lucide-svelte/icons/x';
-  import { compatVerdict, featureRows, processorLabel, verdictLabel, type Verdict } from '../../compat-logic';
+  import { compatVerdict, emuLabel, featureRows, verdictLabel, type Verdict } from '../../compat-logic';
   import type { GameView } from '../../game';
   import type { GameDetails } from '../../media-types';
+  import { processorView } from '../../processor-logic';
   import type { PillTone } from '../../status';
   import { compat } from '../../stores/compat.svelte';
+  import { emulator } from '../../stores/emulator.svelte';
+  import { processor } from '../../stores/processor.svelte';
   import Card from '../ui/Card.svelte';
   import Pill from '../ui/Pill.svelte';
   import QuickFacts from './QuickFacts.svelte';
@@ -20,14 +23,17 @@
 
   $effect(() => {
     void compat.load(game.id);
+    void emulator.loadInfo(game.id);
   });
 
   let info = $derived(compat.cache.get(game.id));
   let probe = $derived(info?.probe ?? null);
-  let verdict = $derived(compatVerdict(probe));
+  let protectedBy = $derived(emulator.info.get(game.id)?.overlayBlocked ?? []);
+  let verdict = $derived(compatVerdict(probe, protectedBy));
   let rows = $derived(featureRows(probe));
   let sdk = $derived(!probe ? 'Unknown' : probe.steamworks ? (probe.steamworks.sdkVersion ?? 'Unknown version') : 'Not found');
-  let emu = $derived(!probe ? 'Unknown' : probe.willUseEmu ? 'Yes' : 'No');
+  let run = $derived(processorView(game.processor, processor.running.has(game.id)));
+  let emu = $derived(emuLabel(probe, protectedBy));
 </script>
 
 <Card class="compat" aria-label="Game info and compatibility">
@@ -52,8 +58,20 @@
       </dd>
     {/each}
     <dt class="muted">Executable Processor</dt>
-    <dd>{processorLabel(info?.processor ?? null)}</dd>
+    <dd>
+      <Pill tone={run.tone}>{run.label}</Pill>
+      {#if run.message}<span class="note muted">{run.message}</span>{/if}
+    </dd>
   </dl>
+  {#if protectedBy.length}
+    <div class="warning error" role="note">
+      <ShieldAlert size="1rem" strokeWidth={1.5} aria-hidden="true" />
+      <p>
+        <strong>Protected: {protectedBy.join('; ')}.</strong>
+        An emulator is never used for this game.
+      </p>
+    </div>
+  {/if}
   {#if probe?.antiCheat.length}
     <div class="warning error" role="note">
       <ShieldAlert size="1rem" strokeWidth={1.5} aria-hidden="true" />
@@ -86,6 +104,13 @@
     grid-template-columns: auto 1fr;
     align-items: center;
     gap: 0.375rem 1rem;
+  }
+
+  .note {
+    display: block;
+    margin-top: 0.125rem;
+    font-size: 0.75rem;
+    overflow-wrap: anywhere;
   }
 
   .ok,

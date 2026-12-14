@@ -118,7 +118,7 @@ export function createMockApi(mode: MockMode): LapisApi {
     ...createMockEdit({ games: () => games, game, emit }),
     ...createMockDetails({ game, emit }),
     ...createMockCompat({ game, emit }),
-    ...createMockProcessor({ game, emit, show: withEffective, tools: empty ? [] : SAMPLE_TOOLS }),
+    ...createMockProcessor({ game, emit, show: withEffective, tools: empty ? [] : SAMPLE_TOOLS, runMs: 1200 }),
     ...createMockVersions({ game, emit, show: withEffective }),
     ...createMockSetup({ games: () => games, game, emit }),
     ...createMockScripts({ game, emit }),

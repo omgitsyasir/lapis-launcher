@@ -90,6 +90,7 @@ export function createMockSetup({ games, game, emit }: Host): GameSetupApi {
     openEmulatorSaveDir: async (gameId) => {
       game(gameId);
     },
-    pickExecutable: async (installDir) => (installDir ? `${installDir}\\Game.exe` : null),
+    pickExecutable: async (installDir) =>
+      installDir ? `${installDir}\\Game.exe` : 'C:\\Tools\\processor.exe',
   };
 }

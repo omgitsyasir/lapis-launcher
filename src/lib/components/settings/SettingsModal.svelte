@@ -7,12 +7,14 @@
   import Network from 'lucide-svelte/icons/network';
   import LibraryBig from 'lucide-svelte/icons/library-big';
   import Puzzle from 'lucide-svelte/icons/puzzle';
+  import Cpu from 'lucide-svelte/icons/cpu';
   import Download from 'lucide-svelte/icons/download';
   import Save from 'lucide-svelte/icons/save';
   import Info from 'lucide-svelte/icons/info';
   import X from 'lucide-svelte/icons/x';
   import { identity } from '../../stores/identity.svelte';
   import { p2p } from '../../stores/p2p.svelte';
+  import { processor } from '../../stores/processor.svelte';
   import { scripts } from '../../stores/scripts.svelte';
   import { ui } from '../../stores/ui.svelte';
   import Button from '../ui/Button.svelte';
@@ -23,6 +25,7 @@
   import MiniPreview from './MiniPreview.svelte';
   import P2pPanel from './P2pPanel.svelte';
   import PlayPanel from './PlayPanel.svelte';
+  import ProcessorPanel from './ProcessorPanel.svelte';
   import ProvidersPanel from './ProvidersPanel.svelte';
   import SavesPanel from './SavesPanel.svelte';
   import ScriptsPanel from './ScriptsPanel.svelte';
@@ -32,6 +35,7 @@
     { id: 'general', icon: SlidersHorizontal, label: 'General', keywords: 'startup start page drawer achievements trailers' },
     { id: 'identity', icon: UserRound, label: 'Identity', keywords: 'steam id account name language emulator fake' },
     { id: 'play', icon: Gamepad2, label: 'Play', keywords: 'hud overlay companion suspend resume hotkey' },
+    { id: 'processor', icon: Cpu, label: 'Executable Processor', keywords: 'executable processor tool exe args output pattern timeout patch' },
     { id: 'scripts', icon: ScrollText, label: 'Scripts', keywords: 'scripts hooks pre-launch post-exit powershell cmd shell' },
     { id: 'p2p', icon: Network, label: 'P2P', keywords: 'peer friends pairing p2p device' },
     { id: 'library', icon: LibraryBig, label: 'Library', keywords: 'folders games scan' },
@@ -57,6 +61,14 @@
     if (!identity.wanted) return;
     identity.wanted = false;
     current = 'identity';
+    query = '';
+  });
+
+  // Likewise for the Executable Processor.
+  $effect(() => {
+    if (!processor.wanted) return;
+    processor.wanted = false;
+    current = 'processor';
     query = '';
   });
 
@@ -140,6 +152,8 @@
           <IdentityPanel />
         {:else if current === 'play'}
           <PlayPanel />
+        {:else if current === 'processor'}
+          <ProcessorPanel />
         {:else if current === 'scripts'}
           <ScriptsPanel />
         {:else if current === 'p2p'}
@@ -195,6 +209,7 @@
     display: flex;
     flex-direction: column;
     gap: 0.125rem;
+    overflow-x: hidden;
     overflow-y: auto;
     padding: 0.75rem;
     border-right: 1px solid var(--border-subtle);
@@ -207,6 +222,10 @@
 
   nav :global(.button) {
     justify-content: flex-start;
+    min-width: 0;
+    padding-block: 0.25rem;
+    text-align: left;
+    white-space: normal;
   }
 
   nav :global(.button[aria-current='page']) {

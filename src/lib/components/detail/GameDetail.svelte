@@ -6,9 +6,11 @@
   import AchievementsTab from './AchievementsTab.svelte';
   import ActionBar from './ActionBar.svelte';
   import DetailTabs, { type TabId } from './DetailTabs.svelte';
+  import { showDlcTab } from '../../dlc-logic';
   import DlcTab from './DlcTab.svelte';
   import HeroBand from './HeroBand.svelte';
   import MediaTab from './MediaTab.svelte';
+  import VersionsTab from './VersionsTab.svelte';
   import OverviewTab from './OverviewTab.svelte';
   import SavesLaunchTab from './SavesLaunchTab.svelte';
 
@@ -33,7 +35,16 @@
         label: 'Media',
         show: !!(details?.screenshots.length || details?.trailers.length),
       },
-      { id: 'dlc', label: 'DLC', show: !!details?.dlc.length },
+      {
+        id: 'dlc',
+        label: 'DLC',
+        show: !!game && showDlcTab(details?.dlc.length ?? 0, game.dlc.length),
+      },
+      {
+        id: 'versions',
+        label: 'Versions',
+        show: !!(game?.installDir || game?.version || game?.versionCheck),
+      },
       { id: 'saves', label: 'Saves & Launch', show: true },
     ];
     return all.filter((tab) => tab.show);
@@ -54,8 +65,10 @@
         <AchievementsTab {details} />
       {:else if current === 'media' && details}
         <MediaTab {details} />
-      {:else if current === 'dlc' && details}
-        <DlcTab {details} />
+      {:else if current === 'dlc'}
+        <DlcTab {game} {details} />
+      {:else if current === 'versions'}
+        <VersionsTab {game} />
       {:else if current === 'saves'}
         <SavesLaunchTab {game} {details} />
       {:else}

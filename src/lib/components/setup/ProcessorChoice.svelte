@@ -2,7 +2,7 @@
   import type { ProcessorOptions } from '../../auto-detect';
   import { processorLabel } from '../../compat-logic';
   import type { ProcessorStatus } from '../../compat-types';
-  import { ui } from '../../stores/ui.svelte';
+  import { processor } from '../../stores/processor.svelte';
   import Button from '../ui/Button.svelte';
   import Toggle from '../ui/Toggle.svelte';
 
@@ -20,7 +20,7 @@
   {#if !options.configured}
     <p class="muted">No Executable Processor tool is set up</p>
     <div>
-      <Button variant="ghost" size="sm" onclick={() => (ui.settingsOpen = true)}>Open Settings</Button>
+      <Button variant="ghost" size="sm" onclick={() => processor.show()}>Open Settings</Button>
     </div>
   {:else}
     <div class="row">

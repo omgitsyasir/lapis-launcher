@@ -76,7 +76,7 @@ export type FixtureRole = 'denuvo' | 'adopted' | 'multiplayer' | 'noDll' | 'plai
 
 export function fixtureRole(index: number): FixtureRole {
   return (
-    ({ 0: 'denuvo', 1: 'adopted', 4: 'noDll', 7: 'multiplayer' } as Record<number, FixtureRole>)[index] ??
+    ({ 8: 'denuvo', 1: 'adopted', 4: 'noDll', 7: 'multiplayer' } as Record<number, FixtureRole>)[index] ??
     'plain'
   );
 }
@@ -87,6 +87,9 @@ export function applyFixtures(games: GameEntity[]): void {
     const role = fixtureRole(index);
     if (role === 'denuvo') {
       game.metadata.protection = { drm: ['Denuvo'], antiCheat: [], notice: null, requiresThirdPartyAccount: false };
+    }
+    if (game.id === 'ember-vault') {
+      game.actions = [{ name: 'Play', isPrimary: true, executable: 'EmberVault.exe' }];
     }
     if (role === 'multiplayer') {
       game.metadata.multiplayerModes = [{ mode: 'Online' }];

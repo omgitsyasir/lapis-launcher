@@ -6,6 +6,7 @@ import { compat } from './compat.svelte';
 import { details } from './details.svelte';
 import { extensions } from './extensions.svelte';
 import { library } from './library.svelte';
+import { processor } from './processor.svelte';
 import { saves } from './saves.svelte';
 import { sessions } from './sessions.svelte';
 import { transfers } from './transfers.svelte';
@@ -67,10 +68,12 @@ function apply(event: EngineEvent): void {
       void achievementUnlocked(event.gameId, event.apiName);
       break;
     case 'processorStarted':
+      processor.started(event.gameId);
       void compat.load(event.gameId);
       void library.refresh(event.gameId);
       break;
     case 'processorFinished':
+      processor.finished(event.gameId);
       if (event.record.status === 'failed') {
         const why = event.record.message ? `: ${event.record.message}` : '';
         activity.add('warn', 'launch', `The processor failed for ${library.title(event.gameId)}${why}`);

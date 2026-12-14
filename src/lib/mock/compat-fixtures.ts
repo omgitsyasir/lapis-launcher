@@ -91,16 +91,29 @@ export const suggestionsFor = (id: string): SaveSuggestions =>
 const SHA = 'a'.repeat(64);
 export const FIXED_RUN_AT = '2026-01-01T00:00:00Z';
 export const SAMPLE_TOOL = 'sample-tool';
+export const LAA_TOOL = 'laa-patch';
+export const FAILED_MESSAGE =
+  'The tool exited with code 3: the executable is not packed with a supported format.';
 
-/** The tool the preview has set up, so enabling the processor works out of the box. */
-export const SAMPLE_TOOLS: ProcessorTool[] = [{
-  id: SAMPLE_TOOL,
-  name: 'Sample processor',
-  path: 'C:\\Tools\\sample-processor.exe',
-  args: '"{input}" "{output}"',
-  outputPattern: '{exeName}',
-  timeoutSec: 60,
-}];
+/** The tools the preview has set up, so enabling the processor works out of the box. */
+export const SAMPLE_TOOLS: ProcessorTool[] = [
+  {
+    id: SAMPLE_TOOL,
+    name: 'Sample processor',
+    path: 'C:\\Tools\\sample-processor.exe',
+    args: '"{input}" "{output}"',
+    outputPattern: '{exeName}',
+    timeoutSec: 60,
+  },
+  {
+    id: LAA_TOOL,
+    name: '4GB patch',
+    path: 'C:\\Tools\\4gb_patch.exe',
+    args: '--quiet "{input}" --out "{output}" --workdir "{dir}"',
+    outputPattern: 'patched/{exeName}',
+    timeoutSec: 120,
+  },
+];
 
 export const record = (
   status: ProcessorRecord['status'], toolId: string, exeName = 'game.exe',
@@ -110,23 +123,29 @@ export const record = (
   toolId,
   outputPath: status === 'applied' ? `exe-cache/${SHA}/${toolId}/${exeName}` : null,
   ranAt: FIXED_RUN_AT,
-  message: status === 'notNeeded' ? 'The tool changed nothing.' : null,
+  message:
+    status === 'notNeeded' ? 'The tool changed nothing.' : status === 'failed' ? FAILED_MESSAGE : null,
 });
 
 const PROCESSOR: Record<string, ProcessorStatus> = {
   'ember-vault': 'applied',
+  'saffron-skies': 'pending',
   tidewake: 'off',
   'rosewire-arena': 'notNeeded',
-  'neon-courier': 'notNeeded',
+  'neon-courier': 'failed',
 };
+
+/** What a re-run ends in; any game not listed here applies. */
+export const RERUN_OUTCOME: Record<string, ProcessorRecord['status']> = { 'neon-courier': 'failed' };
 
 /** The processor member of a sample game, or `undefined` for a game without one. */
 export function processorFixture(id: string): GameProcessor | undefined {
   const status = PROCESSOR[id];
   if (!status) return undefined;
   const enabled = status !== 'off';
+  const stored = enabled && status !== 'pending';
   return {
     enabled, toolId: enabled ? SAMPLE_TOOL : null, exe: null, status,
-    record: enabled && status !== 'pending' ? record(status as ProcessorRecord['status'], SAMPLE_TOOL) : null,
+    record: stored ? record(status as ProcessorRecord['status'], SAMPLE_TOOL) : null,
   };
 }

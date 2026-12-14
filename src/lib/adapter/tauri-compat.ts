@@ -34,4 +34,8 @@ export const tauriCompat: CompatApi & ProcessorApi & VersionApi = {
   snapshotBeforeUpdate: (gameId, reason) => invoke('snapshot_before_update', { gameId, reason }),
   setDlcActive: async (gameId, dlcId, active) =>
     shown(await invoke<GameEntity>('set_dlc_active', { gameId, dlcId, active })),
+  // v0.3.0 ships no updater: there is no command to call, so nothing can be updated.
+  updateProvider: async () => false,
+  updateGame: () =>
+    Promise.reject({ code: 'version.noUpdater', message: 'No update provider is installed.' }),
 };

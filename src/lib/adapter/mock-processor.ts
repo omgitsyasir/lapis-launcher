@@ -1,7 +1,8 @@
 // The executable-processor half of the mock engine: settings and per-game choices kept in
 // memory. Runs are instant and fixed; nothing is executed.
 
-import { record } from '../mock/compat-fixtures.ts';
+import { RERUN_OUTCOME, record } from '../mock/compat-fixtures.ts';
+import { checkProcessorExe, checkToolList } from '../processor-logic.ts';
 import type { GameProcessor, ProcessorApi, ProcessorSettings, ProcessorTool } from '../processor-types';
 import type { EngineError, EngineEvent, GameEntity } from '../types';
 
@@ -16,12 +17,14 @@ interface Host {
   show: (game: GameEntity) => GameEntity;
   /** The tools set up at the start; none by default. */
   tools?: ProcessorTool[];
+  /** How long a re-run takes, in milliseconds; none by default. */
+  runMs?: number;
 }
 
 const TOOL_ID = /^[a-z0-9]([a-z0-9._-]{0,62}[a-z0-9])?$/;
 const off = (): GameProcessor => ({ enabled: false, toolId: null, exe: null, status: 'off', record: null });
 
-export function createMockProcessor({ game, emit, show, tools = [] }: Host): ProcessorApi {
+export function createMockProcessor({ game, emit, show, tools = [], runMs = 0 }: Host): ProcessorApi {
   let settings: ProcessorSettings = { tools: structuredClone(tools) };
   const changed = (target: GameEntity): GameEntity => {
     emit({ type: 'gameChanged', gameId: target.id });
@@ -37,21 +40,17 @@ export function createMockProcessor({ game, emit, show, tools = [] }: Host): Pro
   return {
     processorSettings: async () => structuredClone(settings),
     setProcessorSettings: async (next) => {
-      const seen = new Set<string>();
-      for (const tool of next.tools) {
-        const id = tool.id.toLowerCase();
-        if (!TOOL_ID.test(tool.id) || seen.has(id) || !tool.name.trim() || !tool.path.trim()) {
-          fail('library.invalidProcessorTool', `The tool '${tool.id}' can't be used.`);
-        }
-        seen.add(id);
-      }
+      const problem = checkToolList(next.tools);
+      if (problem) fail('processor.invalidTool', problem);
       settings = structuredClone(next);
     },
     setGameProcessor: async (gameId, config) => {
       const target = idle(game(gameId));
       if (config.enabled && !settings.tools.some((tool) => tool.id === config.toolId)) {
-        fail('library.invalidProcessorTool', 'Choose one of the tools you set up.');
+        fail('processor.invalidConfig', 'Choose one of the tools you set up.');
       }
+      const badExe = checkProcessorExe(config.exe);
+      if (badExe) fail('processor.invalidConfig', badExe);
       const old = target.processor ?? off();
       const same = config.enabled && old.toolId === config.toolId && old.exe === config.exe;
       const kept = same ? old.record : null;
@@ -71,8 +70,10 @@ export function createMockProcessor({ game, emit, show, tools = [] }: Host): Pro
         fail('processor.notConfigured', 'The processor is not set up for this game.');
       }
       if (!target.installDir) fail('game.notInstalled', 'The game is not installed here.');
-      emit({ type: 'processorStarted', gameId: target.id, toolId,  trigger: 'rerun' });
-      const done = record('applied', toolId, target.processor.exe ?? undefined);
+      emit({ type: 'processorStarted', gameId: target.id, toolId, trigger: 'rerun' });
+      if (runMs > 0) await new Promise((resolve) => setTimeout(resolve, runMs));
+      const outcome = RERUN_OUTCOME[target.id] ?? 'applied';
+      const done = record(outcome, toolId, target.processor.exe ?? undefined);
       target.processor = { ...target.processor, status: done.status, record: done };
       emit({ type: 'processorFinished', gameId: target.id, record: structuredClone(done) });
       emit({ type: 'gameChanged', gameId: target.id });

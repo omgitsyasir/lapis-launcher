@@ -1,7 +1,7 @@
 <script lang="ts">
-  type Props = { checked: boolean; label: string; onchange: (checked: boolean) => void };
+  type Props = { checked: boolean; label: string; onchange: (checked: boolean) => void; disabled?: boolean };
 
-  let { checked, label, onchange }: Props = $props();
+  let { checked, label, onchange, disabled = false }: Props = $props();
 </script>
 
 <button
@@ -9,6 +9,7 @@
   role="switch"
   aria-checked={checked}
   aria-label={label}
+  {disabled}
   class="toggle"
   onclick={() => onchange(!checked)}
 >
@@ -33,6 +34,10 @@
     border-radius: 999px;
     background: var(--text-primary);
     transition: transform 150ms ease;
+  }
+
+  .toggle:disabled {
+    opacity: 0.5;
   }
 
   .toggle[aria-checked='true'] {

@@ -1,7 +1,7 @@
 // The version half of the mock engine: installed versions, update checks, pre-update
 // snapshots and DLC switches, kept in memory. Fixed data, no clock, no randomness.
 
-import { DLC, FIXED_AT, INSTALLED, LATEST } from '../mock/version-fixtures.ts';
+import { DLC, FIXED_AT, INSTALLED, LATEST, UNSUPPORTED, UPDATERS } from '../mock/version-fixtures.ts';
 import type { EngineError, EngineEvent, GameEntity } from '../types';
 import type { VersionApi, VersionCheck } from '../version-types';
 
@@ -27,7 +27,24 @@ export function seedVersions(games: GameEntity[]): void {
     if (version && game.version === undefined) game.version = structuredClone(version);
     const dlc = DLC[game.id];
     if (dlc && game.dlc === undefined) game.dlc = structuredClone(dlc);
+    if (game.versionCheck === undefined && LATEST[game.id]) recordLatest(game);
   }
+}
+
+/** Stores the provider's answer on the game, with `updateAvailable` worked out. */
+function recordLatest(target: GameEntity): VersionCheck {
+  const latest = LATEST[target.id];
+  if (!latest) return fail('metadata.noProvider', 'No metadata provider can report versions for this game.');
+  target.versionCheck = {
+    latestBuildId: latest.buildId, branch: latest.branch, depots: [], checkedAt: FIXED_AT,
+    updateAvailable: false,
+  };
+  target.versionCheck = checked(target) ?? target.versionCheck;
+  target.availableVersion = {
+    buildId: latest.buildId, branch: latest.branch, label: null, updatedAt: FIXED_AT,
+    depots: [], source: 'provider',
+  };
+  return target.versionCheck;
 }
 
 function invalid(what: string): never {
@@ -71,18 +88,10 @@ export function createMockVersions({ game, emit, show }: Host): VersionApi {
     },
     checkLatestVersion: async (gameId) => {
       const target = game(gameId);
-      const latest = LATEST[target.id];
-      if (!latest) fail('metadata.noProvider', 'No metadata provider can report versions for this game.');
-      target.versionCheck = {
-        latestBuildId: latest.buildId, branch: latest.branch, depots: [], checkedAt: FIXED_AT,
-        updateAvailable: false,
-      };
-      const check = checked(target) ?? target.versionCheck;
-      target.versionCheck = check;
-      target.availableVersion = {
-        buildId: latest.buildId, branch: latest.branch, label: null, updatedAt: FIXED_AT,
-        depots: [], source: 'provider',
-      };
+      if (UNSUPPORTED.has(target.id)) {
+        fail('version.unsupported', 'The metadata provider does not report versions.');
+      }
+      const check = recordLatest(target);
       emit({ type: 'gameChanged', gameId: target.id });
       return structuredClone(check);
     },
@@ -91,6 +100,18 @@ export function createMockVersions({ game, emit, show }: Host): VersionApi {
       if (!REASON.test(reason)) fail('saves.invalidReason', 'A reason is a lowercase letter, then up to 31 letters and digits.');
       if (!target.installDir) return { saveId: null, change: 'noSaves', reason };
       return { saveId: 'a1b2c3d4e5f60718', change: 'firstSeen', reason };
+    },
+    updateProvider: async (gameId) => UPDATERS.has(game(gameId).id),
+    updateGame: async (gameId) => {
+      const target = game(gameId);
+      if (!UPDATERS.has(target.id)) fail('version.noUpdater', 'No update provider is installed.');
+      const latest = target.availableVersion;
+      if (!target.versionCheck?.updateAvailable || !latest) {
+        fail('version.upToDate', 'The game is already up to date.');
+      }
+      target.version = { ...structuredClone(latest), label: null, updatedAt: FIXED_AT, source: 'provider' };
+      target.versionCheck = checked(target);
+      return changed(target);
     },
     setDlcActive: async (gameId, dlcId, active) => {
       const target = game(gameId);

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { compatVerdict, featureRows, processorLabel } from '../../src/lib/compat-logic.ts';
+import { compatVerdict, emuLabel, featureRows, processorLabel } from '../../src/lib/compat-logic.ts';
 import type { CompatProbe } from '../../src/lib/compat-types.ts';
 import { menuItems } from '../../src/lib/game-menu.ts';
 
@@ -64,4 +64,15 @@ test('uninstall is omitted when impossible and disabled while running', () => {
   assert.equal(menuItems({ canUninstall: false, running: false }).some((i) => i.id === 'uninstall'), false);
   const running = menuItems({ canUninstall: true, running: true }).find((i) => i.id === 'uninstall');
   assert.equal(running?.disabled, true);
+});
+
+test('protection overrides the emulator launch and the verdict', () => {
+  const reasons = ['invasive DRM: Denuvo'];
+  assert.equal(compatVerdict(probe(), reasons), 'blocked');
+  assert.equal(compatVerdict(probe(), []), 'good');
+  assert.equal(compatVerdict(null, reasons), 'unknown');
+  assert.equal(emuLabel(probe(), reasons), 'No (protected)');
+  assert.equal(emuLabel(probe()), 'Yes');
+  assert.equal(emuLabel(probe({ willUseEmu: false })), 'No');
+  assert.equal(emuLabel(null), 'Unknown');
 });

@@ -2,7 +2,9 @@ import type { SetupStatus } from './install-types';
 import type { InstallOrigin } from './play-types';
 import { effectiveOf } from './effective';
 import { loadable, userLoadable } from './image-url';
+import type { GameProcessor } from './processor-types';
 import type { GameEntity, GameState } from './types';
+import type { DlcEntry, GameVersion, VersionCheck } from './version-types';
 
 /** What the screens show of a game. */
 export interface GameView {
@@ -42,6 +44,13 @@ export interface GameView {
   canRescan: boolean;
   canVerify: boolean;
   canShareP2P: boolean;
+  processor: GameProcessor | null;
+  dlc: DlcEntry[];
+  version: GameVersion | null;
+  availableVersion: GameVersion | null;
+  versionCheck: VersionCheck | null;
+  /** The executable of the primary action, else of the first action that has one. */
+  primaryExe: string | null;
 }
 
 export { loadable, userLoadable };
@@ -57,6 +66,11 @@ function imageOf(game: GameEntity, kind: 'Poster' | 'Header' | 'Logo'): string |
 function actionNames(actions: NonNullable<GameEntity['actions']>): string[] {
   const ordered = [...actions].sort((a, b) => Number(b.isPrimary) - Number(a.isPrimary));
   return [...new Set(ordered.map((action) => action.name))];
+}
+
+function primaryExeOf(actions: NonNullable<GameEntity['actions']>): string | null {
+  const primary = actions.find((action) => action.isPrimary && action.executable);
+  return (primary ?? actions.find((action) => action.executable))?.executable ?? null;
 }
 
 export function toGameView(game: GameEntity): GameView {
@@ -96,5 +110,11 @@ export function toGameView(game: GameEntity): GameView {
     canRescan: typeof game.installDir === 'string' && game.installDir !== '',
     canVerify: game.capabilities.canVerify === true,
     canShareP2P: game.capabilities.canShareP2P === true,
+    processor: game.processor ?? null,
+    dlc: game.dlc ?? [],
+    version: game.version ?? null,
+    availableVersion: game.availableVersion ?? null,
+    versionCheck: game.versionCheck ?? null,
+    primaryExe: primaryExeOf(game.actions ?? []),
   };
 }
