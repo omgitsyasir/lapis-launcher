@@ -1,49 +1,133 @@
-// What the preview's compatibility probe finds, by game id. Other games are not known.
+// What the preview's compatibility probe finds, by game id, in the engine's GameProbe shape.
+// Everything is fixed: no clock, no randomness. Other games get GENERIC_PROBE on a re-scan.
 
-import type { CompatProbe, ProcessorStatus } from '../compat-types';
+import type {
+  CompatProbe, ExeCandidate, SaveSuggestions, SteamworksProbe,
+} from '../compat-types';
+import type { GameProcessor, ProcessorRecord, ProcessorStatus } from '../processor-types';
 
-const NONE = { exeCandidates: [], antiCheat: [], launchers: [] };
+export const PROBED_AT = '2026-01-01T00:00:00Z';
+const NONE = { exeCandidates: [], antiCheat: [], launchers: [], probedAt: PROBED_AT };
+
+const exe = (path: string, score: number, reasons: string[], sizeBytes: number): ExeCandidate => ({
+  path, score, reasons, productName: null, fileVersion: null, sizeBytes,
+});
+
+const steamworks = (
+  sdkVersion: string,
+  features: [achievements: boolean, cloud: boolean, richPresence: boolean, multiplayer: boolean],
+): SteamworksProbe => ({
+  dll: 'steam_api64.dll',
+  dllVersion: '7.51.12.9',
+  sdkVersion,
+  interfaces: ['SteamUser021', 'SteamUserStats013'],
+  features: {
+    achievements: features[0], cloud: features[1], richPresence: features[2], multiplayer: features[3],
+  },
+  featureSource: 'dll',
+});
 
 export const PROBES: Record<string, CompatProbe> = {
   'ember-vault': {
     ...NONE,
-    exeCandidates: [{ path: 'bin/EmberVault.exe', score: 0.97 }, { path: 'tools/crashreport.exe', score: 0.12 }],
-    steamworks: {
-      dll: 'steam_api64.dll',
-      sdkVersion: '1.57',
-      features: { achievements: true, cloud: true, richPresence: true, multiplayer: false },
-    },
+    exeCandidates: [
+      exe('bin/EmberVault.exe', 97, ['next to steam_api64.dll', 'largest executable'], 41_943_040),
+      exe('tools/crashreport.exe', 12, ['name suggests a helper'], 1_048_576),
+    ],
+    steamworks: steamworks('1.57', [true, true, true, false]),
     willUseEmu: true,
   },
   'rosewire-arena': {
     ...NONE,
-    exeCandidates: [{ path: 'Rosewire.exe', score: 0.94 }],
-    steamworks: {
-      dll: 'steam_api64.dll',
-      sdkVersion: '1.55',
-      features: { achievements: true, cloud: false, richPresence: false, multiplayer: true },
-    },
+    exeCandidates: [exe('Rosewire.exe', 94, ['next to steam_api64.dll'], 28_311_552)],
+    steamworks: steamworks('1.55', [true, false, false, true]),
     antiCheat: ['Easy Anti-Cheat'],
     willUseEmu: true,
   },
   // No steam_api: the fixture role 'noDll'.
-  tidewake: { ...NONE, exeCandidates: [{ path: 'Tidewake.exe', score: 0.9 }], steamworks: null, willUseEmu: false },
+  tidewake: {
+    ...NONE,
+    exeCandidates: [exe('Tidewake.exe', 90, ['only executable'], 19_922_944)],
+    steamworks: null,
+    willUseEmu: false,
+  },
   'neon-courier': {
     ...NONE,
-    exeCandidates: [{ path: 'NeonCourier.exe', score: 0.95 }],
-    steamworks: {
-      dll: 'steam_api64.dll',
-      sdkVersion: '1.58',
-      features: { achievements: true, cloud: true, richPresence: false, multiplayer: true },
-    },
+    exeCandidates: [exe('NeonCourier.exe', 95, ['next to steam_api64.dll'], 33_554_432)],
+    steamworks: steamworks('1.58', [true, true, false, true]),
     launchers: ['Ubisoft Connect'],
     willUseEmu: true,
   },
 };
 
-export const PROCESSOR: Record<string, ProcessorStatus> = {
+/** What a re-scan finds for a game without a fixture of its own. */
+export const GENERIC_PROBE: CompatProbe = {
+  ...NONE,
+  exeCandidates: [exe('Game.exe', 80, ['only executable'], 16_777_216)],
+  steamworks: null,
+  willUseEmu: false,
+};
+
+/** What probing a folder by path finds. */
+export const FOLDER_PROBE: CompatProbe = {
+  ...NONE,
+  exeCandidates: [exe('Folder.exe', 85, ['only executable'], 12_582_912)],
+  steamworks: steamworks('1.57', [true, false, false, false]),
+  willUseEmu: true,
+};
+
+const NO_SUGGESTIONS: SaveSuggestions = { source: null, rules: [] };
+
+/** Save-path suggestions: one sample game has some, the rest none. */
+export const SUGGESTIONS: Record<string, SaveSuggestions> = {
+  'ember-vault': {
+    source: { page: 'Ember Vault', matchedBy: 'title' },
+    rules: [
+      {
+        kind: 'save', os: 'windows', template: '{{p|localappdata}}/EmberVault/Saves',
+        rule: { path: '%LOCALAPPDATA%/EmberVault/Saves', kind: 'File', os: ['windows'], include: ['*.sav'], recursive: true },
+        resolvedPath: 'C:/Users/preview/AppData/Local/EmberVault/Saves', exists: true, skipped: null,
+      },
+      {
+        kind: 'config', os: 'windows', template: '{{p|game}}/config.ini',
+        rule: null, resolvedPath: null, exists: false, skipped: 'It names a file, not a folder.',
+      },
+    ],
+  },
+};
+
+export const suggestionsFor = (id: string): SaveSuggestions =>
+  structuredClone(SUGGESTIONS[id] ?? NO_SUGGESTIONS);
+
+const SHA = 'a'.repeat(64);
+export const FIXED_RUN_AT = '2026-01-01T00:00:00Z';
+export const SAMPLE_TOOL = 'sample-tool';
+
+export const record = (
+  status: ProcessorRecord['status'], toolId: string, exeName = 'game.exe',
+): ProcessorRecord => ({
+  status,
+  sourceSha256: SHA,
+  toolId,
+  outputPath: status === 'applied' ? `exe-cache/${SHA}/${toolId}/${exeName}` : null,
+  ranAt: FIXED_RUN_AT,
+  message: status === 'notNeeded' ? 'The tool changed nothing.' : null,
+});
+
+const PROCESSOR: Record<string, ProcessorStatus> = {
   'ember-vault': 'applied',
   tidewake: 'off',
   'rosewire-arena': 'notNeeded',
   'neon-courier': 'notNeeded',
 };
+
+/** The processor member of a sample game, or `undefined` for a game without one. */
+export function processorFixture(id: string): GameProcessor | undefined {
+  const status = PROCESSOR[id];
+  if (!status) return undefined;
+  const enabled = status !== 'off';
+  return {
+    enabled, toolId: enabled ? SAMPLE_TOOL : null, exe: null, status,
+    record: enabled && status !== 'pending' ? record(status as ProcessorRecord['status'], SAMPLE_TOOL) : null,
+  };
+}

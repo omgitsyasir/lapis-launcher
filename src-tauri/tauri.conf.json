@@ -14,7 +14,7 @@
       { "title": "Lapis Launcher", "width": 1280, "height": 800, "minWidth": 960, "minHeight": 600 }
     ],
     "security": {
-      "csp": "default-src 'self'; img-src 'self' data: blob: asset: http://asset.localhost https:; media-src 'self' asset: http://asset.localhost https://video.akamai.steamstatic.com; font-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' ipc: http://ipc.localhost",
+      "csp": "default-src 'self'; img-src 'self' data: blob: asset: http://asset.localhost https:; media-src 'self' asset: http://asset.localhost https://video.akamai.steamstatic.com https://video.fastly.steamstatic.com https://video.cloudflare.steamstatic.com https://cdn.akamai.steamstatic.com https://cdn.cloudflare.steamstatic.com https://shared.akamai.steamstatic.com https://shared.fastly.steamstatic.com https://shared.cloudflare.steamstatic.com; font-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' ipc: http://ipc.localhost",
       "dangerousDisableAssetCspModification": ["style-src"],
       "assetProtocol": { "enable": true, "scope": [] }
     }

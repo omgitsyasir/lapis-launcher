@@ -27,9 +27,31 @@ fn image(image: &mut ArtworkImage, root: &Path) {
     fix(&mut image.thumb_path, root);
 }
 
+fn optional(art: &mut Option<ArtworkImage>, root: &Path) {
+    if let Some(art) = art {
+        image(art, root);
+    }
+}
+
+/// Screenshots and trailer posters of artwork or effective details (their list types are
+/// not exported by the engine, hence a macro).
+macro_rules! media {
+    ($details:expr, $root:expr) => {
+        for shot in &mut $details.screenshots {
+            image(&mut shot.full, $root);
+            optional(&mut shot.thumb, $root);
+        }
+        for trailer in &mut $details.trailers {
+            optional(&mut trailer.poster, $root);
+        }
+    };
+}
+
 /// Makes every local path of the game's artwork and DLC headers absolute.
 pub fn absolutize(game: &mut GameEntity, root: &Path) {
     game.artwork.images.iter_mut().for_each(|i| image(i, root));
+    optional(&mut game.artwork.logo, root);
+    media!(game.artwork, root);
     for dlc in &mut game.dlc {
         if let Some(header) = &mut dlc.header {
             image(header, root);
@@ -46,6 +68,8 @@ pub fn absolutize(game: &mut GameEntity, root: &Path) {
     {
         image(art, root);
     }
+    optional(&mut effective.logo, root);
+    media!(effective, root);
 }
 
 /// Makes every local icon path of the achievements absolute.
@@ -121,5 +145,49 @@ mod tests {
             .as_ref()
             .map(|b| b.local_path.clone());
         assert_eq!(bad, Some(None));
+    }
+
+    fn parse<T: serde::de::DeserializeOwned + Default>(value: serde_json::Value) -> T {
+        serde_json::from_value(value).unwrap_or_default()
+    }
+
+    #[test]
+    fn media_overrides_are_rewritten_in_artwork_and_effective() {
+        let local = |path: &str| {
+            let mut art = ArtworkImage::new(ArtworkKind::Screenshot);
+            art.local_path = Some(path.to_owned());
+            art
+        };
+        let media = || {
+            (
+                serde_json::json!([{"full": local("g/s.png"), "thumb": local("../t.png")}]),
+                serde_json::json!([{"poster": local("g/p.png")}]),
+            )
+        };
+        let mut game = GameEntity::new(CanonicalId::steam(1), "G");
+        game.artwork.logo = Some(local("g/l.png"));
+        game.artwork.screenshots = parse(media().0);
+        game.artwork.trailers = parse(media().1);
+        game.effective.logo = Some(local("g/l.png"));
+        game.effective.screenshots = parse(media().0);
+        game.effective.trailers = parse(media().1);
+        absolutize(&mut game, Path::new("media"));
+        let rooted = |art: Option<&ArtworkImage>| {
+            art.and_then(|a| a.local_path.as_deref())
+                .is_some_and(|p| p.starts_with("media"))
+        };
+        assert!(rooted(game.artwork.logo.as_ref()));
+        assert!(rooted(game.effective.logo.as_ref()));
+        assert_eq!(game.artwork.screenshots.len(), 1);
+        assert_eq!(game.effective.trailers.len(), 1);
+        for (shot, trailer) in [
+            (&game.artwork.screenshots[0], &game.artwork.trailers[0]),
+            (&game.effective.screenshots[0], &game.effective.trailers[0]),
+        ] {
+            assert!(rooted(Some(&shot.full)));
+            let thumb = shot.thumb.as_ref().map(|t| t.local_path.clone());
+            assert_eq!(thumb, Some(None));
+            assert!(rooted(trailer.poster.as_ref()));
+        }
     }
 }

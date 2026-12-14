@@ -1,5 +1,6 @@
 //! Thin async wrappers over the engine, returning its own DTOs and errors.
 
+pub mod compat;
 pub mod details;
 pub mod editing;
 pub mod emulator;
@@ -13,6 +14,7 @@ pub mod metadata;
 pub mod p2p;
 pub mod p2p_offers;
 pub mod play;
+pub mod processor;
 pub mod providers;
 pub mod saves;
 pub mod scripts;
@@ -21,6 +23,7 @@ pub mod transfers;
 pub mod uninstall;
 pub mod updates;
 pub mod user_details;
+pub mod versions;
 
 #[cfg(test)]
 #[path = "wire_tests.rs"]

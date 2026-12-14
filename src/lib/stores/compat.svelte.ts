@@ -1,6 +1,7 @@
 import { SvelteMap } from 'svelte/reactivity';
-import { api } from '../api';
+import { api, toEngineError } from '../api';
 import type { CompatProbe, ProcessorStatus } from '../compat-types';
+import { toasts } from './toasts.svelte';
 
 export interface CompatInfo {
   probe: CompatProbe | null;
@@ -21,6 +22,18 @@ class CompatStore {
       api.processorStatus(gameId).catch(() => null),
     ]);
     if (this.#turns.get(gameId) === turn) this.cache.set(gameId, { probe, processor });
+  }
+
+  /** Probes the game's folder again and keeps the answer; an engine error shows as a toast. */
+  async rescan(gameId: string): Promise<void> {
+    try {
+      const probe = await api.rescanGame(gameId);
+      // An older read still in flight must not overwrite this answer.
+      this.#turns.set(gameId, (this.#turns.get(gameId) ?? 0) + 1);
+      this.cache.set(gameId, { probe, processor: this.cache.get(gameId)?.processor ?? null });
+    } catch (error) {
+      toasts.push(toEngineError(error).message, 'error');
+    }
   }
 }
 

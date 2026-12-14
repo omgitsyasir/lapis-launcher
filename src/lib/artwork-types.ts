@@ -9,3 +9,17 @@ export interface ArtworkImage {
   streamUrl?: string | null;
   streamKind?: 'Hls' | 'Dash' | null;
 }
+
+export interface ArtworkScreenshot {
+  full: ArtworkImage;
+  thumb: ArtworkImage | null;
+}
+
+/** Streams are addresses, never downloaded. */
+export interface ArtworkTrailer {
+  name: string | null;
+  poster: ArtworkImage | null;
+  webm: string | null;
+  mp4: string | null;
+  hls: string | null;
+}

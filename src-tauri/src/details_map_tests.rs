@@ -205,20 +205,21 @@ fn screenshots_and_trailers_keep_only_usable_entries() {
         [
             (under_root("g/s1t.png"), under_root("g/s1.png")),
             (under_root("g/s2.png"), under_root("g/s2.png")),
+            (
+                Some("https://example.invalid/s3.png".to_owned()),
+                Some("https://example.invalid/s3.png".to_owned())
+            ),
         ]
     );
     assert_eq!(details.trailers.len(), 2);
     let first = &details.trailers[0];
     assert_eq!(first.name, "Launch");
-    assert_eq!(first.thumbnail, under_root("g/v.png"));
-    assert_eq!(first.video, under_root("g/v.mp4"));
+    assert_eq!(first.poster, under_root("g/v.png"));
+    assert_eq!(first.mp4, under_root("g/v.mp4"));
+    assert_eq!(first.hls.as_deref(), Some("https://example.invalid/v.m3u8"));
     assert_eq!(
-        first.hls_url.as_deref(),
-        Some("https://example.invalid/v.m3u8")
-    );
-    assert_eq!(
-        details.trailers[1].hls_url, None,
-        "plain http is not streamed"
+        details.trailers[1].hls.as_deref(),
+        Some("http://example.invalid/v.m3u8")
     );
 }
 

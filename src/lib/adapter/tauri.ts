@@ -1,30 +1,21 @@
 import { convertFileSrc, invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import type { RefreshResult } from '../edit-types';
-import { mapAssets, trailerFromWire, type GameDetails, type WireTrailer } from '../media-types';
+import { mapAssets, type GameDetails } from '../media-types';
 import { open } from '@tauri-apps/plugin-dialog';
+import { tauriCompat } from './tauri-compat';
 import { tauriP2p } from './tauri-p2p';
-import type { ArtworkImage, EngineEvent, GameEntity, LapisApi } from '../types';
-import type { EffectiveDetails } from '../user-types';
+import type { EngineEvent, GameEntity, LapisApi } from '../types';
+import { gameWithUrls } from '../wire-map';
 
 const assetUrl = (path: string): string => convertFileSrc(path);
 
 /** The engine hands over absolute files (Rust resolves them); the window needs URLs. */
-function withUrls(game: GameEntity): GameEntity {
-  const image = (item: ArtworkImage): ArtworkImage =>
-    item.localPath ? { ...item, remoteUrl: assetUrl(item.localPath) } : item;
-  const effective = game.effective && {
-    ...game.effective,
-    icon: game.effective.icon && image(game.effective.icon),
-    cover: game.effective.cover && image(game.effective.cover),
-    background: game.effective.background && image(game.effective.background),
-  } satisfies EffectiveDetails;
-  const urls = { ...game, artwork: { ...game.artwork, images: game.artwork.images.map(image) } };
-  return effective ? { ...urls, effective } : urls;
-}
+const withUrls = (game: GameEntity): GameEntity => gameWithUrls(game, assetUrl);
 
 export const tauriApi: LapisApi = {
   ...tauriP2p,
+  ...tauriCompat,
   status: () => invoke('get_engine_status'),
   listGames: async () => (await invoke<GameEntity[]>('list_games')).map(withUrls),
   getGame: async (id) => {
@@ -32,11 +23,8 @@ export const tauriApi: LapisApi = {
     return game && withUrls(game);
   },
   gameDetails: async (canonicalId) => {
-    const found = await invoke<(Omit<GameDetails, 'trailers'> & { trailers: WireTrailer[] }) | null>(
-      'game_details',
-      { canonicalId },
-    );
-    return found && mapAssets({ ...found, trailers: found.trailers.map(trailerFromWire) }, assetUrl);
+    const found = await invoke<GameDetails | null>('game_details', { canonicalId });
+    return found && mapAssets(found, assetUrl);
   },
   assetUrl,
   launchGame: (request) => invoke('launch_game', { request }),
@@ -144,8 +132,6 @@ export const tauriApi: LapisApi = {
     });
     return typeof picked === 'string' ? picked : null;
   },
-  probeGame: async () => null,
-  processorStatus: async () => null,
   playtimeDays: async () => null,
   subscribe: (handler) => listen<EngineEvent>('engine-event', (event) => handler(event.payload)),
 };

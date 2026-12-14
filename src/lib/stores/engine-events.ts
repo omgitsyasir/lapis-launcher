@@ -2,6 +2,7 @@ import { api, toEngineError } from '../api';
 import type { EngineEvent, StartupReport } from '../types';
 import { achievementUnlocked } from './achievement-toast';
 import { activity } from './activity.svelte';
+import { compat } from './compat.svelte';
 import { details } from './details.svelte';
 import { extensions } from './extensions.svelte';
 import { library } from './library.svelte';
@@ -64,6 +65,18 @@ function apply(event: EngineEvent): void {
     }
     case 'achievementUnlocked':
       void achievementUnlocked(event.gameId, event.apiName);
+      break;
+    case 'processorStarted':
+      void compat.load(event.gameId);
+      void library.refresh(event.gameId);
+      break;
+    case 'processorFinished':
+      if (event.record.status === 'failed') {
+        const why = event.record.message ? `: ${event.record.message}` : '';
+        activity.add('warn', 'launch', `The processor failed for ${library.title(event.gameId)}${why}`);
+      }
+      void compat.load(event.gameId);
+      void library.refresh(event.gameId);
       break;
     case 'diagnostic': {
       const { level, message, code } = event.diagnostic;

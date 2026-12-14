@@ -84,7 +84,11 @@ test('draft round trip and dirtyParts', () => {
   const g = game({ user });
   const original = draftFrom(g);
   const built = buildUserDetailsInput(original);
-  assert.deepEqual(built, { ...user, icon: { kind: 'keep' }, cover: { kind: 'keep' }, background: { kind: 'keep' } });
+  const { logo: _l, screenshots: _s, trailers: _t, ...plain } = user;
+  assert.deepEqual(built, {
+    ...plain, icon: { kind: 'keep' }, cover: { kind: 'keep' }, background: { kind: 'keep' },
+    logo: { kind: 'keep' }, screenshots: null, trailers: null,
+  });
   assert.deepEqual(dirtyParts(structuredClone(original), original), []);
   const change = (fn: (d: typeof original) => void) => {
     const d = structuredClone(original);
@@ -105,6 +109,37 @@ test('draft round trip and dirtyParts', () => {
   const out = buildUserDetailsInput(media);
   assert.deepEqual([out.icon, out.cover, out.background],
     [{ kind: 'file', source: 's' }, { kind: 'url', url: 'https://u' }, null]);
+});
+
+test('saving the dialog keeps the logo, screenshot and trailer overrides', () => {
+  const user = {
+    ...defaultUserDetails(),
+    logo: { kind: 'local' as const, path: 'g/user/logo.png' },
+    screenshots: [
+      { full: { kind: 'local' as const, path: 'g/user/s1.png' }, thumb: null },
+      {
+        full: { kind: 'remote' as const, url: 'https://x/s2.png' },
+        thumb: { kind: 'local' as const, path: 'g/user/t2.png' },
+      },
+    ],
+    trailers: [{
+      name: 'T', poster: { kind: 'remote' as const, url: 'https://x/p.png' },
+      webm: 'https://x/t.webm', mp4: null, hls: null,
+    }],
+  };
+  const out = buildUserDetailsInput(draftFrom(game({ user })));
+  assert.deepEqual(out.logo, { kind: 'keep' });
+  assert.deepEqual(out.screenshots, [
+    { full: { kind: 'stored', path: 'g/user/s1.png' }, thumb: null },
+    { full: { kind: 'url', url: 'https://x/s2.png' }, thumb: { kind: 'stored', path: 'g/user/t2.png' } },
+  ]);
+  assert.deepEqual(out.trailers, [{
+    name: 'T', poster: { kind: 'url', url: 'https://x/p.png' },
+    webm: 'https://x/t.webm', mp4: null, hls: null,
+  }]);
+  assert.equal(checkUserDetails(out), null);
+  assert.equal(tabForError('screenshots[1].full can\'t be used: x'), 'media');
+  assert.equal(tabForError('logo can\'t be used: x'), 'media');
 });
 
 test('resetField', () => {

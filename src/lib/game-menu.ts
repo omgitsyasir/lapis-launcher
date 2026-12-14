@@ -17,6 +17,7 @@ interface MenuGame {
 }
 
 const NEEDS_PROVIDER = 'Available when a provider supports it';
+const NEEDS_FOLDER = 'Needs an installed game folder';
 
 export function menuItems(game: MenuGame): MenuItem[] {
   const items: MenuItem[] = [
@@ -24,7 +25,7 @@ export function menuItems(game: MenuGame): MenuItem[] {
     { id: 'refresh', label: 'Refresh metadata', disabled: false, reason: null },
     {
       id: 'rescan', label: 'Re-scan game files',
-      disabled: game.canRescan !== true, reason: game.canRescan === true ? null : NEEDS_PROVIDER,
+      disabled: game.canRescan !== true, reason: game.canRescan === true ? null : NEEDS_FOLDER,
     },
     {
       id: 'verify', label: 'Verify files',

@@ -2,16 +2,18 @@ import { mockExtensions } from '../mock/extensions';
 import { dumpUrl, loadLibrary, type MockMode } from '../mock/library';
 import { withMockP2p } from '../mock/p2p';
 import { mockPlaytime } from '../mock/stats';
-import { createMockCompat } from './mock-compat';
+import { createMockCompat, seedCompat } from './mock-compat';
 import { createMockDetails, withEffective } from './mock-details';
 import { createMockEdit } from './mock-edit';
 import { createMockInstalls } from './mock-installs';
 import { createMockP2p } from './mock-p2p';
+import { createMockProcessor } from './mock-processor';
 import { createMockPlay } from './mock-play';
 import { createMockScripts } from './mock-scripts';
 import { createMockSearch } from './mock-search';
 import { createMockSetup } from './mock-setup';
 import { mockUpdates } from './mock-updates';
+import { createMockVersions, seedVersions } from './mock-versions';
 import type {
   EngineError, EngineEvent, ExtensionsOverview, GameEntity, GameState,
   LapisApi, SaveLineageEntry, TransferJob, TransferState,
@@ -34,6 +36,8 @@ export function createMockApi(mode: MockMode): LapisApi {
   let details = new Map<string, GameDetails>();
   const ready = loadLibrary(mode).then((library) => {
     ({ games, jobs, saves, details } = library);
+    seedCompat(games);
+    seedVersions(games);
   });
   const overview: ExtensionsOverview = empty
     ? { extensions: [], errors: [], publishers: [] }
@@ -112,7 +116,9 @@ export function createMockApi(mode: MockMode): LapisApi {
   return afterLoad(ready, {
     ...createMockEdit({ games: () => games, game, emit }),
     ...createMockDetails({ game, emit }),
-    ...createMockCompat({ game }),
+    ...createMockCompat({ game, emit }),
+    ...createMockProcessor({ game, emit, show: withEffective }),
+    ...createMockVersions({ game, emit, show: withEffective }),
     ...createMockSetup({ games: () => games, game, emit }),
     ...createMockScripts({ game, emit }),
     ...installs,

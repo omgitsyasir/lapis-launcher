@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { mediaItems, nextPlayable, step, trailerSources } from '../../src/lib/carousel-logic.ts';
-import { trailerFromWire, type Trailer } from '../../src/lib/media-types.ts';
+import type { Trailer } from '../../src/lib/media-types.ts';
 
 const trailer = (name: string, extra: Partial<Trailer> = {}): Trailer => ({
   name, poster: null, webm: null, mp4: null, hls: null, ...extra,
@@ -43,13 +43,12 @@ test('trailerSources orders webm, mp4, hls and drops hls offline or unsupported'
   assert.deepEqual(trailerSources(trailer('b'), { online: true, canHls: true }), []);
 });
 
-test('trailerFromWire tells mp4 from webm', () => {
-  const wire = { name: 'n', thumbnail: 'p.jpg', hlsUrl: 'https://x/h.m3u8' };
-  assert.deepEqual(trailerFromWire({ ...wire, video: 'v.MP4' }), {
-    name: 'n', poster: 'p.jpg', webm: null, mp4: 'v.MP4', hls: 'https://x/h.m3u8',
-  });
-  const webm = trailerFromWire({ ...wire, video: 'v.webm' });
-  assert.equal(webm.webm, 'v.webm');
-  assert.equal(webm.mp4, null);
-  assert.equal(trailerFromWire({ ...wire, video: null }).webm, null);
+test('remote webm and mp4 follow the online switch, local ones never do', () => {
+  const remote = trailer('a', { webm: 'https://x/a.webm', mp4: 'HTTP://x/a.mp4', hls: 'https://x/a.m3u8' });
+  const srcs = (t: Trailer, online: boolean) =>
+    trailerSources(t, { online, canHls: true }).map((s) => s.src);
+  assert.deepEqual(srcs(remote, false), []);
+  assert.deepEqual(srcs(remote, true), ['https://x/a.webm', 'HTTP://x/a.mp4', 'https://x/a.m3u8']);
+  const mixed = trailer('b', { webm: 'asset://localhost/a.webm', mp4: 'https://x/a.mp4' });
+  assert.deepEqual(srcs(mixed, false), ['asset://localhost/a.webm']);
 });

@@ -4,12 +4,13 @@ use std::path::Path;
 
 use lapis_engine::{
     Achievement, AchievementRarity, ArtworkImage, ArtworkKind, CompatibilityLevel,
-    ControllerSupport, DlcEntry, GameEntity, LaunchAction, LogoPin, Os, SavePathRule, StreamKind,
+    ControllerSupport, DlcEntry, GameEntity, LaunchAction, LogoPin, Os, SavePathRule,
 };
 use serde::Serialize;
 
 use crate::artwork_paths::{absolutize, absolutize_achievements};
 use crate::details_dto::{self as dto, GameDetails};
+use crate::details_media;
 
 /// `f32` values read back the way they were written: 14.8, not 14.800000190734863.
 fn number(value: f32) -> f64 {
@@ -51,7 +52,7 @@ fn art(game: &GameEntity) -> dto::Art {
         cover: local(game, ArtworkKind::Poster),
         header: local(game, ArtworkKind::Header),
         hero: local(game, ArtworkKind::Hero),
-        logo: local(game, ArtworkKind::Logo),
+        logo: details_media::logo(game),
         icon: local(game, ArtworkKind::Icon),
         logo_position: game
             .artwork
@@ -62,42 +63,6 @@ fn art(game: &GameEntity) -> dto::Art {
                 height_pct: number(position.height_pct),
             }),
     }
-}
-
-fn sorted(game: &GameEntity, kind: ArtworkKind) -> Vec<&ArtworkImage> {
-    let mut images: Vec<_> = game
-        .artwork
-        .images
-        .iter()
-        .filter(|i| i.kind == kind)
-        .collect();
-    images.sort_by_key(|image| image.sort_order);
-    images
-}
-
-fn screenshots(game: &GameEntity) -> Vec<dto::Screenshot> {
-    sorted(game, ArtworkKind::Screenshot)
-        .into_iter()
-        .filter_map(|image| {
-            let full = image.local_path.clone()?;
-            let thumb = image.thumb_path.clone().unwrap_or_else(|| full.clone());
-            Some(dto::Screenshot { thumb, full })
-        })
-        .collect()
-}
-
-fn trailers(game: &GameEntity) -> Vec<dto::Trailer> {
-    sorted(game, ArtworkKind::Video)
-        .into_iter()
-        .map(|image| dto::Trailer {
-            name: image.title.clone().unwrap_or_else(|| "Trailer".to_owned()),
-            thumbnail: image.thumb_path.clone(),
-            video: image.local_path.clone(),
-            hls_url: image.stream_url.clone().filter(|url| {
-                image.stream_kind == Some(StreamKind::Hls) && url.starts_with("https://")
-            }),
-        })
-        .collect()
 }
 
 fn dlc(entry: &DlcEntry) -> dto::Dlc {
@@ -233,8 +198,8 @@ pub fn to_details(game: &GameEntity, achievements: &[Achievement], root: &Path) 
             })
         }),
         metacritic: rating(&game, "metacritic").and_then(|r| r.score.map(f64::from)),
-        screenshots: screenshots(&game),
-        trailers: trailers(&game),
+        screenshots: details_media::screenshots(&game),
+        trailers: details_media::trailers(&game),
         dlc: game.dlc.iter().map(dlc).collect(),
         progress: if achievements.iter().any(has_progress) {
             "known"

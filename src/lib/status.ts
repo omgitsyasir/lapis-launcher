@@ -46,7 +46,10 @@ export function transferActions({ state, error, pendingCommit }: TransferJob) {
   };
 }
 
-type Plain = Exclude<LaunchNotice['type'], 'conflictCopy' | 'scriptFailed' | 'skippedConfigSession'>;
+type Plain = Exclude<
+  LaunchNotice['type'],
+  'conflictCopy' | 'scriptFailed' | 'skippedConfigSession' | 'processorSkipped'
+>;
 
 const NOTICES: Record<Plain, string> = {
   changedOutside: 'The saves changed while Lapis was not watching.',
@@ -64,6 +67,8 @@ export function noticeText(notice: LaunchNotice): string {
       return `Changes from an interrupted restore were kept as ${notice.saveId.slice(0, 8)}.`;
     case 'scriptFailed':
       return `A ${notice.hook} script failed: ${notice.reason}`;
+    case 'processorSkipped':
+      return `The game ran with its original executable: ${notice.reason}`;
     case 'skippedConfigSession':
       return `Another game's config session is unreadable: ${notice.reason}`;
     default:

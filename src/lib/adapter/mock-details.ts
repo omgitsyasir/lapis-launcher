@@ -8,7 +8,10 @@ import type { DetailsProblem } from '../user-details-check';
 import type { ArtworkImage } from '../artwork-types';
 import type { EngineError, EngineEvent, GameEntity } from '../types';
 import { defaultUserDetails } from '../user-types';
-import type { MediaOverride, MediaOverrideInput, UserDetailsApi } from '../user-types';
+import type {
+  MediaOverride, MediaOverrideInput, ScreenshotOverride, TrailerOverride, UserDetails,
+  UserDetailsApi, UserDetailsInput,
+} from '../user-types';
 
 const fail = (code: string, message: string): never => {
   throw { code, message } satisfies EngineError;
@@ -32,25 +35,69 @@ export function withEffective(game: GameEntity): GameEntity {
   copy.capabilities.setup = deriveSetup(copy);
   const effective = effectiveOf(copy);
   // A picked file is a path the window loads through the dump server (or as it is).
-  for (const slot of ['icon', 'cover', 'background'] as const) {
-    const image: ArtworkImage | null = effective[slot];
+  const load = (image: ArtworkImage | null): void => {
     if (image?.localPath) image.remoteUrl = dumpUrl(image.localPath);
+  };
+  for (const slot of ['icon', 'cover', 'background', 'logo'] as const) load(effective[slot]);
+  for (const shot of effective.screenshots) {
+    load(shot.full);
+    load(shot.thumb);
   }
+  for (const trailer of effective.trailers) load(trailer.poster);
   copy.effective = effective;
   return copy;
 }
 
+/** Every stored copy the record names now: what a `stored` input may point at. */
+function storedPaths(old: UserDetails): Set<string> {
+  const media = [
+    old.icon, old.cover, old.background, old.logo,
+    ...(old.screenshots ?? []).flatMap((shot) => [shot.full, shot.thumb]),
+    ...(old.trailers ?? []).map((trailer) => trailer.poster),
+  ];
+  return new Set(media.flatMap((item) => (item?.kind === 'local' ? [item.path] : [])));
+}
+
 function resolveMedia(
   field: string,
-  input: MediaOverrideInput | null,
+  input: MediaOverrideInput | null | undefined,
   old: MediaOverride | null,
+  stored: Set<string>,
 ): MediaOverride | null {
-  if (input === null) return null;
+  if (input === null || input === undefined) return null;
   if (input.kind === 'keep') return old;
   if (input.kind === 'url') return { kind: 'remote', url: input.url };
+  if (input.kind === 'stored') {
+    if (!stored.has(input.path)) fail('game.invalidDetails', `${field} can't be used: it names no stored copy`);
+    return { kind: 'local', path: input.path };
+  }
   // The mock keeps the picked path as it is.
   if (!input.source) fail('game.invalidDetails', `${field} can't be used: it is empty`);
   return { kind: 'local', path: input.source };
+}
+
+/** The player's lists from their inputs; an omitted list is cleared, as the engine does. */
+function resolveLists(input: UserDetailsInput, stored: Set<string>) {
+  const media = (field: string, item: MediaOverrideInput | null | undefined) =>
+    resolveMedia(field, item, null, stored);
+  const screenshots = input.screenshots?.map(
+    (shot, i): ScreenshotOverride => ({
+      full:
+        media(`screenshots[${i}].full`, shot.full) ??
+        fail('game.invalidDetails', `screenshots[${i}].full can't be used: it is empty`),
+      thumb: media(`screenshots[${i}].thumb`, shot.thumb),
+    }),
+  );
+  const trailers = input.trailers?.map(
+    (trailer, i): TrailerOverride => ({
+      name: trailer.name?.trim() || null,
+      poster: media(`trailers[${i}].poster`, trailer.poster),
+      webm: trailer.webm || null,
+      mp4: trailer.mp4 || null,
+      hls: trailer.hls || null,
+    }),
+  );
+  return { screenshots: screenshots ?? null, trailers: trailers ?? null };
 }
 
 export function createMockDetails({ game, emit }: Host): UserDetailsApi {
@@ -70,16 +117,19 @@ export function createMockDetails({ game, emit }: Host): UserDetailsApi {
     },
     setUserDetails: async (gameId, input) => {
       const target = game(gameId);
-      const { icon, cover, background, ...rest } = input;
+      const { icon, cover, background, logo, screenshots, trailers, ...rest } = input;
       const details = normalizeDetails(rest);
-      const problem = checkUserDetails({ ...details, icon, cover, background });
+      const problem = checkUserDetails({ ...details, icon, cover, background, logo, screenshots, trailers });
       if (problem) refuse(problem);
       const old = target.user ?? defaultUserDetails();
+      const stored = storedPaths(old);
       target.user = {
         ...details,
-        icon: resolveMedia('icon', icon, old.icon),
-        cover: resolveMedia('cover', cover, old.cover),
-        background: resolveMedia('background', background, old.background),
+        icon: resolveMedia('icon', icon, old.icon, stored),
+        cover: resolveMedia('cover', cover, old.cover, stored),
+        background: resolveMedia('background', background, old.background, stored),
+        logo: resolveMedia('logo', logo, old.logo, stored),
+        ...resolveLists(input, stored),
       };
       return changed(target);
     },

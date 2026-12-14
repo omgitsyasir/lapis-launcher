@@ -3,6 +3,7 @@
   import Settings from 'lucide-svelte/icons/settings';
   import type { GameView } from '../../game';
   import { menuItems, type MenuItemId } from '../../game-menu';
+  import { compat } from '../../stores/compat.svelte';
   import { gameEdit } from '../../stores/game-edit.svelte';
   import { libraryEdit } from '../../stores/library-edit.svelte';
   import { library } from '../../stores/library.svelte';
@@ -48,6 +49,7 @@
     close();
     if (id === 'edit') gameEdit.open(game.id);
     else if (id === 'refresh') void libraryEdit.startRefresh(game.id, false);
+    else if (id === 'rescan') void compat.rescan(game.id);
     else if (id === 'uninstall') dialog?.show();
   }
 

@@ -1,6 +1,6 @@
 // The player's own details (lapis-core beta.4: UserDetails, UserDetailsInput, EffectiveDetails).
 
-import type { ArtworkImage } from './artwork-types';
+import type { ArtworkImage, ArtworkScreenshot, ArtworkTrailer } from './artwork-types';
 import type { GameEntity } from './types';
 
 export type CompletionStatus =
@@ -30,9 +30,38 @@ export type MediaOverride = { kind: 'local'; path: string } | { kind: 'remote'; 
 export type MediaOverrideInput =
   | { kind: 'file'; source: string }
   | { kind: 'url'; url: string }
-  | { kind: 'keep' };
+  | { kind: 'keep' }
+  /** Keep a copy the record names now, by its stored (media-root relative) path. */
+  | { kind: 'stored'; path: string };
 
+/** The player's list entries: a screenshot and its optional smaller preview. */
+export interface ScreenshotOverride {
+  full: MediaOverride;
+  thumb: MediaOverride | null;
+}
+export interface TrailerOverride {
+  name: string | null;
+  poster: MediaOverride | null;
+  webm: string | null;
+  mp4: string | null;
+  hls: string | null;
+}
+export interface ScreenshotInput {
+  full: MediaOverrideInput;
+  thumb?: MediaOverrideInput | null;
+}
+export interface TrailerInput {
+  name?: string | null;
+  poster?: MediaOverrideInput | null;
+  webm?: string | null;
+  mp4?: string | null;
+  hls?: string | null;
+}
+
+/** The images the Edit dialog can change. */
 export type MediaSlot = 'icon' | 'cover' | 'background';
+/** Every media field of the details; these are sent as inputs, not as stored overrides. */
+export type MediaKey = MediaSlot | 'logo' | 'screenshots' | 'trailers';
 
 export interface UserDetails {
   sortTitle: string | null;
@@ -54,12 +83,20 @@ export interface UserDetails {
   icon: MediaOverride | null;
   cover: MediaOverride | null;
   background: MediaOverride | null;
+  logo: MediaOverride | null;
+  /** `null` shows the provider's list; an array replaces it. */
+  screenshots: ScreenshotOverride[] | null;
+  trailers: TrailerOverride[] | null;
 }
 
-export type UserDetailsInput = Omit<UserDetails, MediaSlot> & {
+/** An omitted logo, screenshots or trailers field CLEARS that override. */
+export type UserDetailsInput = Omit<UserDetails, MediaKey> & {
   icon: MediaOverrideInput | null;
   cover: MediaOverrideInput | null;
   background: MediaOverrideInput | null;
+  logo: MediaOverrideInput | null;
+  screenshots: ScreenshotInput[] | null;
+  trailers: TrailerInput[] | null;
 };
 
 export interface EffectiveDetails {
@@ -80,6 +117,9 @@ export interface EffectiveDetails {
   icon: ArtworkImage | null;
   cover: ArtworkImage | null;
   background: ArtworkImage | null;
+  logo: ArtworkImage | null;
+  screenshots: ArtworkScreenshot[];
+  trailers: ArtworkTrailer[];
 }
 
 // Limits from lapis-domain user_details_check.rs.
@@ -92,6 +132,8 @@ export const MAX_LABEL_CHARS = 120;
 export const MAX_URL_CHARS = 2048;
 export const MAX_PLAYTIME_SECONDS = 3_153_600_000;
 export const MAX_PLAY_COUNT = 1_000_000;
+export const MAX_SCREENSHOTS = 64;
+export const MAX_TRAILERS = 16;
 
 export const defaultUserDetails = (): UserDetails => ({
   sortTitle: null,
@@ -111,6 +153,9 @@ export const defaultUserDetails = (): UserDetails => ({
   icon: null,
   cover: null,
   background: null,
+  logo: null,
+  screenshots: null,
+  trailers: null,
 });
 
 export interface UserDetailsApi {

@@ -1,0 +1,24 @@
+//! Game folder probing and save-path suggestions.
+
+use lapis_engine::{EngineError, GameProbe, ProbeTarget, SaveSuggestions};
+use tauri::State;
+use uuid::Uuid;
+
+use crate::engine::EngineState;
+
+/// Probes a game by id (the engine stores and announces it) or an arbitrary folder.
+#[tauri::command]
+pub async fn probe_game_folder(
+    state: State<'_, EngineState>,
+    target: ProbeTarget,
+) -> Result<GameProbe, EngineError> {
+    state.engine()?.probe_game_folder(target).await
+}
+
+#[tauri::command]
+pub async fn suggest_save_paths(
+    state: State<'_, EngineState>,
+    game_id: Uuid,
+) -> Result<SaveSuggestions, EngineError> {
+    state.engine()?.suggest_save_paths(game_id).await
+}

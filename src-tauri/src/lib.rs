@@ -2,6 +2,7 @@ mod artwork_paths;
 mod commands;
 mod details_dto;
 mod details_map;
+mod details_media;
 pub mod emulator_binding;
 pub mod emulator_files;
 pub mod emulator_scan;
@@ -19,9 +20,9 @@ pub mod uninstall_options;
 pub mod update_config;
 
 use commands::{
-    details, editing, emulator, emulator_saves, extensions, game_record, installs, library,
-    metadata, p2p as p2p_commands, p2p_offers, play, providers, saves, scripts, search, transfers,
-    uninstall, updates, user_details,
+    compat, details, editing, emulator, emulator_saves, extensions, game_record, installs, library,
+    metadata, p2p as p2p_commands, p2p_offers, play, processor, providers, saves, scripts, search,
+    transfers, uninstall, updates, user_details, versions,
 };
 
 pub fn run() {
@@ -113,6 +114,17 @@ pub fn run() {
             user_details::set_user_details,
             user_details::set_title,
             user_details::open_media_folder,
+            compat::probe_game_folder,
+            compat::suggest_save_paths,
+            processor::processor_settings,
+            processor::set_processor_settings,
+            processor::set_game_processor,
+            processor::rerun_processor,
+            processor::clear_processor_cache,
+            versions::set_installed_version,
+            versions::check_latest_version,
+            versions::snapshot_before_update,
+            versions::set_dlc_active,
             scripts::scripts_settings,
             scripts::set_scripts_settings,
             scripts::set_game_scripts,

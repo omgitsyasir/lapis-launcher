@@ -1,13 +1,15 @@
-// The engine's wire types (lapis-engine v0.1.0-beta.4), field for field.
+// The engine's wire types (lapis-engine v0.1.0-beta.5), field for field.
 
-import type { ArtworkImage } from './artwork-types';
-import type { CompatApi } from './compat-types';
+import type { ArtworkImage, ArtworkScreenshot, ArtworkTrailer } from './artwork-types';
+import type { CompatApi, CompatProbe } from './compat-types';
 import type { GameDetails } from './media-types';
+import type { GameProcessor, ProcessorApi, ProcessorRecord, ProcessorTrigger } from './processor-types';
 import type { LaunchAction, LibraryEditApi, SavePathRule } from './edit-types';
 import type { ExtensionInstallApi } from './extension-types';
 import type { GameSetupApi, SetupStatus } from './install-types'; import type { P2pApi } from './p2p-types';
 import type { ScriptsApi, GameScripts } from './script-types'; import type { SearchApi } from './search-types';
 import type { UpdateApi } from './update-types';
+import type { DlcEntry, GameVersion, VersionApi, VersionCheck } from './version-types';
 import type { EffectiveDetails, UserDetails, UserDetailsApi } from './user-types';
 import type { GameOverlay, InstallOrigin, PlayApi, Protection } from './play-types';
 
@@ -25,24 +27,9 @@ export type ExtensionKind =
   | 'MetadataProvider' | 'Companion';
 
 export type { ArtworkImage } from './artwork-types';
-
-export interface GameVersion {
-  buildId: string | null;
-  branch: string | null;
-  label: string | null;
-  updatedAt: string | null;
-}
-
-export interface DlcEntry {
-  canonicalId: string | null;
-  name: string;
-  description: string | null;
-  owned: boolean;
-  installed: boolean;
-  sizeBytes: number | null;
-  releasedOn: string | null;
-  header: ArtworkImage | null;
-}
+export type {
+  DepotRef, DlcEntry, GameVersion, InstalledVersionInput, PreUpdateSnapshot, VersionCheck,
+} from './version-types';
 
 export interface DevicePlaytime {
   seconds: number;
@@ -77,8 +64,17 @@ export interface GameEntity {
   artwork: {
     images: ArtworkImage[];
     logoPosition?: { pin: string; widthPct: number; heightPct: number } | null;
+    logo?: ArtworkImage | null;
+    screenshots?: ArtworkScreenshot[];
+    trailers?: ArtworkTrailer[];
   };
   version?: GameVersion | null;
+  /** The provider's newest build, when one was found. */
+  availableVersion?: GameVersion | null;
+  versionCheck?: VersionCheck | null;
+  /** The last folder probe, if one ran. */
+  probe?: CompatProbe | null;
+  processor?: GameProcessor;
   dlc?: DlcEntry[];
   /** The only names a `LaunchRequest` may carry. The preview's games have none. */
   actions?: LaunchAction[];
@@ -133,7 +129,8 @@ export type LaunchNotice =
   | { type: 'changedOutside' | 'skippedLinks' | 'skippedSaveRules' | 'overlayRemoved' }
   | { type: 'prefixNotInitialised' | 'sessionNotRecorded' | 'scriptsSkipped' }
   | { type: 'skippedConfigSession'; gameId: string; reason: string }
-  | { type: 'scriptFailed'; hook: 'preLaunch' | 'postLaunch' | 'postExit'; reason: string };
+  | { type: 'scriptFailed'; hook: 'preLaunch' | 'postLaunch' | 'postExit'; reason: string }
+  | { type: 'processorSkipped'; code: string; reason: string };
 
 export interface EngineError {
   code: string;
@@ -201,6 +198,8 @@ export type EngineEvent =
       status: string | null;
       fields: Record<string, string>;
     }
+  | { type: 'processorStarted'; gameId: string; toolId: string; trigger: ProcessorTrigger }
+  | { type: 'processorFinished'; gameId: string; record: ProcessorRecord }
   | { type: 'diagnostic'; diagnostic: Diagnostic }
   | { type: 'saveConflict'; gameId: string; reason: ConflictReason; saveId: string | null }
   | { type: 'extensionsChanged' | 'connectivityChanged' | 'resync' | 'shutDown' };
@@ -263,7 +262,7 @@ export interface PlaytimeDay { date: string; minutes: number }
 
 export interface LapisApi
   extends LibraryEditApi, ExtensionInstallApi, PlayApi, P2pApi, UpdateApi, SearchApi, UserDetailsApi,
-    GameSetupApi, ScriptsApi, CompatApi {
+    GameSetupApi, ScriptsApi, CompatApi, VersionApi, ProcessorApi {
   status(): Promise<EngineStatus>;
   listGames(): Promise<GameEntity[]>;
   getGame(id: string): Promise<GameEntity | null>;

@@ -3,9 +3,10 @@
 
 import {
   MAX_DESCRIPTION_CHARS, MAX_ITEM_CHARS, MAX_LABEL_CHARS, MAX_LINKS, MAX_LIST_ITEMS,
-  MAX_PLAYTIME_SECONDS, MAX_PLAY_COUNT, MAX_TITLE_CHARS, MAX_URL_CHARS,
+  MAX_PLAYTIME_SECONDS, MAX_PLAY_COUNT, MAX_SCREENSHOTS, MAX_TITLE_CHARS, MAX_TRAILERS,
+  MAX_URL_CHARS,
 } from './user-types.ts';
-import type { MediaOverrideInput, UserDetails, UserDetailsInput } from './user-types';
+import type { MediaKey, MediaOverrideInput, UserDetails, UserDetailsInput } from './user-types';
 
 export interface DetailsProblem {
   field: string;
@@ -66,7 +67,7 @@ function trimList(list: string[] | null): string[] | null {
 
 const trimText = (text: string | null): string | null => text?.trim() || null;
 
-export function normalizeDetails<T extends Omit<UserDetails, 'icon' | 'cover' | 'background'>>(
+export function normalizeDetails<T extends Omit<UserDetails, MediaKey>>(
   details: T,
 ): T {
   return {
@@ -83,6 +84,34 @@ export function normalizeDetails<T extends Omit<UserDetails, 'icon' | 'cover' | 
 
 function checkMediaInput(field: string, input: MediaOverrideInput | null): DetailsProblem | null {
   if (input?.kind === 'url') return checkMediaUrl(field, input.url);
+  if (input?.kind === 'stored' && !input.path) return refuse(field, 'it is empty');
+  return null;
+}
+
+/** The first problem in the player's screenshot and trailer lists. */
+function checkMediaLists(details: UserDetailsInput): DetailsProblem | null {
+  const shots = details.screenshots ?? [];
+  if (shots.length > MAX_SCREENSHOTS) return refuse('screenshots', 'it has too many items');
+  for (const [i, shot] of shots.entries()) {
+    const problem =
+      checkMediaInput(`screenshots[${i}].full`, shot.full) ??
+      checkMediaInput(`screenshots[${i}].thumb`, shot.thumb ?? null);
+    if (problem) return problem;
+    if (shot.full.kind === 'keep') return refuse(`screenshots[${i}].full`, 'it cannot be kept');
+  }
+  const trailers = details.trailers ?? [];
+  if (trailers.length > MAX_TRAILERS) return refuse('trailers', 'it has too many items');
+  for (const [i, trailer] of trailers.entries()) {
+    const problem = checkMediaInput(`trailers[${i}].poster`, trailer.poster ?? null);
+    if (problem) return problem;
+    for (const stream of ['webm', 'mp4', 'hls'] as const) {
+      const url = trailer[stream];
+      if (url) {
+        const bad = checkMediaUrl(`trailers[${i}].${stream}`, url);
+        if (bad) return bad;
+      }
+    }
+  }
   return null;
 }
 
@@ -135,6 +164,8 @@ export function checkUserDetails(
   return (
     checkMediaInput('icon', details.icon) ??
     checkMediaInput('cover', details.cover) ??
-    checkMediaInput('background', details.background)
+    checkMediaInput('background', details.background) ??
+    checkMediaInput('logo', details.logo) ??
+    checkMediaLists(details)
   );
 }

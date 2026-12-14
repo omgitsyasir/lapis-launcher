@@ -19,14 +19,20 @@ export interface TrailerSource {
   type: string;
 }
 
-/** Local files first; the remote stream only when online trailers are on and the browser plays it. */
+const isWeb = (src: string) => /^https?:\/\//i.test(src);
+
+/**
+ * Local files first. Anything remote (an http(s) webm or mp4, or the HLS stream) is only
+ * offered when online trailers are on; HLS also needs a browser that plays it.
+ */
 export function trailerSources(
   trailer: Trailer,
   { online, canHls }: { online: boolean; canHls: boolean },
 ): TrailerSource[] {
   const sources: TrailerSource[] = [];
-  if (trailer.webm) sources.push({ src: trailer.webm, type: 'video/webm' });
-  if (trailer.mp4) sources.push({ src: trailer.mp4, type: 'video/mp4' });
+  const allowed = (src: string | null): src is string => !!src && (online || !isWeb(src));
+  if (allowed(trailer.webm)) sources.push({ src: trailer.webm, type: 'video/webm' });
+  if (allowed(trailer.mp4)) sources.push({ src: trailer.mp4, type: 'video/mp4' });
   if (trailer.hls && online && canHls) {
     sources.push({ src: trailer.hls, type: 'application/vnd.apple.mpegurl' });
   }

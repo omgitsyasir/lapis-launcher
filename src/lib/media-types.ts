@@ -2,6 +2,8 @@
 // live mode (built in Rust from the engine's artwork, metadata, DLC and achievements).
 // Asset fields hold file paths and loadable URLs once an adapter returns them.
 
+import { mediaUrl } from './wire-map.ts';
+
 export type LogoPin = 'BottomLeft' | 'BottomCenter' | 'CenterCenter' | 'UpperCenter' | 'UpperLeft';
 
 export interface LogoPosition {
@@ -31,25 +33,6 @@ export interface Trailer {
   mp4: string | null;
   /** Remote HLS stream; only used when online trailers are on. */
   hls: string | null;
-}
-
-/** A trailer as the Rust side (and the dump files) still send it. */
-export interface WireTrailer {
-  name: string;
-  thumbnail: string | null;
-  video: string | null;
-  hlsUrl: string | null;
-}
-
-export function trailerFromWire(t: WireTrailer): Trailer {
-  const mp4 = t.video !== null && /\.mp4$/i.test(t.video);
-  return {
-    name: t.name,
-    poster: t.thumbnail,
-    webm: mp4 ? null : t.video,
-    mp4: mp4 ? t.video : null,
-    hls: t.hlsUrl,
-  };
 }
 
 export interface Dlc {
@@ -115,8 +98,9 @@ export interface GameDetails {
   saveRules: SaveRule[];
 }
 
-/** The same details with every asset path passed through `map`. */
-export function mapAssets(details: GameDetails, map: (path: string) => string): GameDetails {
+/** The same details with every asset path passed through `toUrl`; http(s) URLs stay as they are. */
+export function mapAssets(details: GameDetails, toUrl: (path: string) => string): GameDetails {
+  const map = (path: string) => mediaUrl(path, toUrl);
   const at = (path: string | null) => (path ? map(path) : null);
   const { art } = details;
   return {
@@ -135,6 +119,7 @@ export function mapAssets(details: GameDetails, map: (path: string) => string): 
       poster: at(t.poster),
       webm: at(t.webm),
       mp4: at(t.mp4),
+      hls: at(t.hls),
     })),
     dlc: details.dlc.map((item) => ({ ...item, header: at(item.header) })),
     achievements: details.achievements.map((item) => ({

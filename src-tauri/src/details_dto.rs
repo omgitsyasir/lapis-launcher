@@ -64,9 +64,10 @@ pub struct Screenshot {
 #[serde(rename_all = "camelCase")]
 pub struct Trailer {
     pub name: String,
-    pub thumbnail: Option<String>,
-    pub video: Option<String>,
-    pub hls_url: Option<String>,
+    pub poster: Option<String>,
+    pub webm: Option<String>,
+    pub mp4: Option<String>,
+    pub hls: Option<String>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]

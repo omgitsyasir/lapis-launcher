@@ -7,10 +7,11 @@ import { menuItems } from '../../src/lib/game-menu.ts';
 const probe = (extra: Partial<CompatProbe> = {}): CompatProbe => ({
   exeCandidates: [],
   steamworks: {
-    dll: 'steam_api64.dll', sdkVersion: '1.57',
+    dll: 'steam_api64.dll', dllVersion: null, sdkVersion: '1.57', interfaces: [],
     features: { achievements: true, cloud: false, richPresence: true, multiplayer: false },
+    featureSource: 'dll',
   },
-  antiCheat: [], launchers: [], willUseEmu: true, ...extra,
+  antiCheat: [], launchers: [], willUseEmu: true, probedAt: null, ...extra,
 });
 
 test('verdict', () => {
@@ -46,11 +47,17 @@ test('menu items and their disabled reasons', () => {
   ]);
   const byId = Object.fromEntries(items.map((i) => [i.id, i]));
   assert.equal(byId.rescan!.disabled, true);
-  assert.equal(byId.rescan!.reason, 'Available when a provider supports it');
+  assert.equal(byId.rescan!.reason, 'Needs an installed game folder');
   assert.equal(byId.verify!.reason, 'Available when a provider supports it');
   assert.equal(byId.edit!.disabled, false);
   const enabled = menuItems({ canUninstall: true, canRescan: true, canVerify: true, running: false });
   assert.equal(enabled.some((i) => i.disabled), false);
+  const rescanOnly = Object.fromEntries(
+    menuItems({ canUninstall: true, canRescan: true, running: false }).map((i) => [i.id, i]),
+  );
+  assert.equal(rescanOnly.rescan!.disabled, false);
+  assert.equal(rescanOnly.rescan!.reason, null);
+  assert.equal(rescanOnly.verify!.disabled, true);
 });
 
 test('uninstall is omitted when impossible and disabled while running', () => {

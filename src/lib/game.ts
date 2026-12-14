@@ -93,7 +93,7 @@ export function toGameView(game: GameEntity): GameView {
     installDir: game.installDir,
     installOrigin: game.installOrigin,
     canUninstall: game.capabilities.canUninstall,
-    canRescan: game.capabilities.canRescan === true,
+    canRescan: typeof game.installDir === 'string' && game.installDir !== '',
     canVerify: game.capabilities.canVerify === true,
     canShareP2P: game.capabilities.canShareP2P === true,
   };

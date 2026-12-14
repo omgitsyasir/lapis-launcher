@@ -1,6 +1,8 @@
 use std::time::Duration;
 
-use lapis_engine::{EngineEvent, GameSourceKind, TransferJob, TransferKind, TransferState};
+use lapis_engine::{
+    EngineEvent, GameSourceKind, ProcessorTrigger, TransferJob, TransferKind, TransferState,
+};
 use serde_json::json;
 use tokio::sync::{broadcast, mpsc};
 use tokio::time::{timeout, Instant};
@@ -178,5 +180,33 @@ fn suspend_and_unlock_events_pass_at_once_with_camel_case_fields() {
             "type": "achievementUnlocked", "gameId": id,
             "apiName": "ACH_ONE", "unlockedAt": "2026-01-02T03:04:05Z"
         }))
+    );
+}
+
+#[test]
+fn processor_events_pass_unchanged() {
+    let game_id = Uuid::new_v4();
+    let mut throttle = Throttle::default();
+    throttle.push(changed(&job(), 1));
+    let started = EngineEvent::ProcessorStarted {
+        game_id,
+        tool_id: "tool".to_owned(),
+        trigger: ProcessorTrigger::Rerun,
+    };
+    assert_eq!(
+        throttle.push(started.clone()),
+        std::slice::from_ref(&started)
+    );
+    let record = serde_json::from_value(json!({
+        "status": "applied", "sourceSha256": "ab", "toolId": "tool",
+        "ranAt": "2026-01-02T03:04:05Z"
+    }));
+    let finished = EngineEvent::ProcessorFinished {
+        game_id,
+        record: record.unwrap_or_else(|error| panic!("bad fixture: {error}")),
+    };
+    assert_eq!(
+        throttle.push(finished.clone()),
+        std::slice::from_ref(&finished)
     );
 }

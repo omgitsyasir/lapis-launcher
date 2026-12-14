@@ -3,8 +3,9 @@
 use std::error::Error;
 
 use lapis_engine::{
-    CandidateArtwork, CanonicalId, EmulatorSaveDir, EmulatorSaves, GameCapabilities, Hook,
-    LibraryCandidate, ScriptReport, ScriptShell, SearchCandidate,
+    CandidateArtwork, CanonicalId, DlcEntry, EmulatorSaveDir, EmulatorSaves, EngineEvent,
+    GameCapabilities, GameProcessorConfig, Hook, InstalledVersionInput, LibraryCandidate,
+    ProbeTarget, ProcessorTrigger, ScriptReport, ScriptShell, SearchCandidate,
 };
 use serde_json::{json, Value};
 use uuid::Uuid;
@@ -91,5 +92,67 @@ fn shells_hooks_and_setup_have_the_names_the_window_uses() -> Test {
             ok
         );
     }
+    Ok(())
+}
+
+#[test]
+fn processor_events_use_the_names_and_fields_the_window_reads() -> Test {
+    let id = Uuid::nil();
+    let started = EngineEvent::ProcessorStarted {
+        game_id: id,
+        tool_id: "t".to_owned(),
+        trigger: ProcessorTrigger::Auto,
+    };
+    assert_eq!(
+        serde_json::to_value(started)?,
+        json!({
+            "type": "processorStarted", "gameId": id.to_string(),
+            "toolId": "t", "trigger": "auto"
+        })
+    );
+    let record = json!({
+        "status": "failed", "sourceSha256": "ab", "toolId": "t",
+        "ranAt": "2026-01-02T03:04:05Z", "message": "no"
+    });
+    let finished = EngineEvent::ProcessorFinished {
+        game_id: id,
+        record: serde_json::from_value(record.clone())?,
+    };
+    let value = serde_json::to_value(finished)?;
+    assert_eq!(value["type"], "processorFinished");
+    assert_eq!(value["gameId"], id.to_string());
+    assert_eq!(value["record"]["status"], "failed");
+    assert_eq!(value["record"]["toolId"], "t");
+    Ok(())
+}
+
+#[test]
+fn probe_targets_and_new_inputs_read_camel_case() -> Test {
+    let id = Uuid::new_v4();
+    let by_id: ProbeTarget = serde_json::from_value(json!({ "gameId": id.to_string() }))?;
+    assert!(matches!(by_id, ProbeTarget::Game(game) if game == id));
+    let by_path: ProbeTarget = serde_json::from_value(json!({ "path": "C:/Games/X" }))?;
+    assert!(matches!(by_path, ProbeTarget::Path(_)));
+    let config: GameProcessorConfig =
+        serde_json::from_value(json!({ "enabled": true, "toolId": "t", "exe": "bin/x.exe" }))?;
+    assert_eq!(config.tool_id.as_deref(), Some("t"));
+    assert_eq!(config.exe.as_deref(), Some("bin/x.exe"));
+    let version: InstalledVersionInput = serde_json::from_value(json!({
+        "buildId": "42", "branch": "beta",
+        "depots": [{ "depotId": "7", "manifestId": null }]
+    }))?;
+    assert_eq!((version.build_id.as_str(), version.depots.len()), ("42", 1));
+    Ok(())
+}
+
+#[test]
+fn a_dlc_entry_reports_its_override_and_derived_active() -> Test {
+    let mut entry: DlcEntry = serde_json::from_value(json!({ "name": "Pack" }))?;
+    entry.installed = true;
+    entry.active_override = Some(false);
+    entry.active = entry.effective_active();
+    let value = serde_json::to_value(entry)?;
+    assert_eq!(value["activeOverride"], false);
+    assert_eq!(value["active"], false);
     Ok(())
 }

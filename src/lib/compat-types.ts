@@ -1,9 +1,18 @@
-// What a compatibility probe of a game's files finds. `null` from the API means "not known",
-// which is what every adapter without a probe answers.
+// What a probe of a game's files finds (lapis-core beta.5: the GameProbe schema), and the
+// save-path suggestions. `null` from `probeGame` means "not probed yet".
+
+import type { ProcessorStatus } from './processor-types';
+
+export type { ProcessorStatus } from './processor-types';
 
 export interface ExeCandidate {
+  /** Relative to the probed folder, `/`-separated. */
   path: string;
   score: number;
+  reasons: string[];
+  productName: string | null;
+  fileVersion: string | null;
+  sizeBytes: number;
 }
 
 export interface SteamworksFeatures {
@@ -15,8 +24,12 @@ export interface SteamworksFeatures {
 
 export interface SteamworksProbe {
   dll: string;
+  dllVersion: string | null;
+  /** `1.57`, `>=1.53` or `1.46-1.52`; `null` when unknown. */
   sdkVersion: string | null;
+  interfaces: string[];
   features: SteamworksFeatures;
+  featureSource: 'game' | 'dll';
 }
 
 export interface CompatProbe {
@@ -25,11 +38,45 @@ export interface CompatProbe {
   antiCheat: string[];
   launchers: string[];
   willUseEmu: boolean;
+  probedAt: string | null;
 }
 
-export type ProcessorStatus = 'applied' | 'notNeeded' | 'failed' | 'off' | 'pending';
+export interface WikiSource {
+  page: string;
+  matchedBy: 'steamAppId' | 'title';
+}
+
+export interface SuggestedRule {
+  kind: 'save' | 'config';
+  os: 'windows' | 'linux' | 'macos';
+  template: string;
+  rule: {
+    path?: string;
+    kind?: 'File' | 'Registry';
+    os?: ('windows' | 'linux' | 'macos')[];
+    workingDir?: string | null;
+    isRegex?: boolean;
+    include?: string[];
+    recursive?: boolean;
+    store?: string | null;
+  } | null;
+  resolvedPath: string | null;
+  exists: boolean;
+  skipped: string | null;
+}
+
+export interface SaveSuggestions {
+  source: WikiSource | null;
+  rules: SuggestedRule[];
+}
 
 export interface CompatApi {
+  /** The probe stored on the game; it runs none. */
   probeGame(gameId: string): Promise<CompatProbe | null>;
+  /** Probes the game's folder again (installed-here games only). */
+  rescanGame(gameId: string): Promise<CompatProbe>;
+  /** Probes any folder. */
+  probeFolder(path: string): Promise<CompatProbe>;
+  suggestSavePaths(gameId: string): Promise<SaveSuggestions>;
   processorStatus(gameId: string): Promise<ProcessorStatus | null>;
 }

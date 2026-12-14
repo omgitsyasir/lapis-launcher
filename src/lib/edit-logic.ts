@@ -5,6 +5,7 @@ import type { LaunchAction, SavePathRule } from './edit-types';
 import { scriptsDraftFrom, type ScriptsDraft } from './script-draft.ts';
 import type { GameEntity } from './types';
 import { defaultUserDetails } from './user-types.ts';
+import { userMediaInputs } from './wire-map.ts';
 import type { MediaOverrideInput, MediaSlot, UserDetails, UserDetailsInput } from './user-types';
 
 export type MediaDraft =
@@ -51,12 +52,21 @@ function mediaInput(media: MediaDraft): MediaOverrideInput | null {
   }
 }
 
+/**
+ * What `setUserDetails` gets. An omitted logo, screenshots or trailers field clears that
+ * override, so the ones the dialog cannot change are sent back as the record has them.
+ */
 export function buildUserDetailsInput(draft: EditDraft): UserDetailsInput {
+  const { logo: _logo, screenshots: _shots, trailers: _trailers, ...rest } = structuredClone(
+    draft.details,
+  );
   return {
-    ...structuredClone(draft.details),
+    ...rest,
     icon: mediaInput(draft.media.icon),
     cover: mediaInput(draft.media.cover),
     background: mediaInput(draft.media.background),
+    logo: { kind: 'keep' },
+    ...userMediaInputs(draft.details),
   };
 }
 
@@ -85,7 +95,9 @@ export function resetField(draft: EditDraft, key: Resettable): EditDraft {
 export function tabForError(message: string): EditTab {
   const field = /^[A-Za-z]+/.exec(message.trim())?.[0] ?? '';
   if (field === 'links') return 'links';
-  if (field === 'icon' || field === 'cover' || field === 'background') return 'media';
+  if (['icon', 'cover', 'background', 'logo', 'screenshots', 'trailers'].includes(field)) {
+    return 'media';
+  }
   if (/^(playtime|playCount|lastPlayed)/.test(field) || field === 'hidden' || field === 'favorite') {
     return 'advanced';
   }
