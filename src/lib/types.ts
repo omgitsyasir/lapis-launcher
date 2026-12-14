@@ -1,6 +1,7 @@
 // The engine's wire types (lapis-engine v0.1.0-beta.4), field for field.
 
 import type { ArtworkImage } from './artwork-types';
+import type { CompatApi } from './compat-types';
 import type { GameDetails } from './media-types';
 import type { LaunchAction, LibraryEditApi, SavePathRule } from './edit-types';
 import type { ExtensionInstallApi } from './extension-types';
@@ -89,6 +90,7 @@ export interface GameEntity {
   scripts?: GameScripts;
   capabilities: {
     canPlay: boolean; canUninstall: boolean; canConfigureOverlay: boolean; canShareP2P?: boolean; setup: SetupStatus;
+    canRescan?: boolean; canVerify?: boolean;
   };
 }
 
@@ -261,7 +263,7 @@ export interface PlaytimeDay { date: string; minutes: number }
 
 export interface LapisApi
   extends LibraryEditApi, ExtensionInstallApi, PlayApi, P2pApi, UpdateApi, SearchApi, UserDetailsApi,
-    GameSetupApi, ScriptsApi {
+    GameSetupApi, ScriptsApi, CompatApi {
   status(): Promise<EngineStatus>;
   listGames(): Promise<GameEntity[]>;
   getGame(id: string): Promise<GameEntity | null>;

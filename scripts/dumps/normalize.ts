@@ -108,12 +108,17 @@ const https = (value: unknown): string | null => {
 };
 
 function trailers(value: unknown, has: Has): Trailer[] {
-  return list(value).map((item) => ({
-    name: plainText(item.name) ?? 'Trailer',
-    thumbnail: has(item.localThumbnail),
-    video: has(item.localVideo),
-    hlsUrl: https(item.hls_h264),
-  }));
+  return list(value).map((item) => {
+    const video = has(item.localVideo);
+    const mp4 = video !== null && /\.mp4$/i.test(video);
+    return {
+      name: plainText(item.name) ?? 'Trailer',
+      poster: has(item.localThumbnail),
+      webm: mp4 ? null : video,
+      mp4: mp4 ? video : null,
+      hls: https(item.hls_h264),
+    };
+  });
 }
 
 const strings = (value: unknown): string[] =>

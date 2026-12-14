@@ -15,14 +15,15 @@
   // The local file if there is one, else the stream where allowed and playable.
   // Turning online trailers off also drops a stream that is already open.
   let shown = $derived.by((): { src: string | null; reason: string } => {
-    if (playing?.video) return { src: playing.video, reason: '' };
+    const local = playing?.webm ?? playing?.mp4 ?? null;
+    if (local) return { src: local, reason: '' };
     const reason = 'This trailer cannot play here.';
-    if (!playing?.hlsUrl) return { src: null, reason };
+    if (!playing?.hls) return { src: null, reason };
     if (!prefs.values.onlineTrailers) {
       return { src: null, reason: 'Online trailers are turned off in settings.' };
     }
     const playable = document.createElement('video').canPlayType(HLS) !== '';
-    return { src: playable ? playing.hlsUrl : null, reason };
+    return { src: playable ? playing.hls : null, reason };
   });
 </script>
 
@@ -41,8 +42,8 @@
       {#each details.trailers as trailer}
         <li>
           <button type="button" onclick={() => (playing = trailer)}>
-            {#if trailer.thumbnail}
-              <img src={trailer.thumbnail} alt="" loading="lazy" />
+            {#if trailer.poster}
+              <img src={trailer.poster} alt="" loading="lazy" />
             {/if}
             <span>{trailer.name}</span>
           </button>

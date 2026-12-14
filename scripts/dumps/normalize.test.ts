@@ -126,3 +126,15 @@ test('paths cannot leave their root', () => {
     assert.equal(inside(root, bad), null, bad);
   }
 });
+
+test('trailers use the poster / webm / mp4 / hls shape', () => {
+  const files = new Set(['assets/v/a.webm', 'assets/v/b.mp4', 'assets/v/p.jpg']);
+  const videos = [
+    { name: 'A', localVideo: 'assets/v/a.webm', localThumbnail: 'assets/v/p.jpg', hls_h264: 'https://cdn/a.m3u8' },
+    { name: 'B', localVideo: 'assets/v/b.mp4', hls_h264: 'http://insecure/b.m3u8' },
+  ];
+  assert.deepEqual(normalize(dump({ files, videos })).trailers, [
+    { name: 'A', poster: 'assets/v/p.jpg', webm: 'assets/v/a.webm', mp4: null, hls: 'https://cdn/a.m3u8' },
+    { name: 'B', poster: null, webm: null, mp4: 'assets/v/b.mp4', hls: null },
+  ]);
+});

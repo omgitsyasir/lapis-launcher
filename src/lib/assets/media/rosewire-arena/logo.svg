@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="200" viewBox="0 0 720 200">
+<path d="M30 30V80M80 30V80" stroke="hsl(340 80% 80%)" stroke-width="4"/>
+<circle cx="55" cy="105" r="26" fill="hsl(340 80% 58%)" stroke="hsl(340 90% 92%)" stroke-width="5"/>
+<path d="M20 30H90" stroke="hsl(340 90% 92%)" stroke-width="6" stroke-linecap="round"/>
+<text x="120" y="102" font-family="Impact, 'Arial Black', sans-serif" font-size="82" font-weight="900" letter-spacing="4" fill="hsl(340 90% 92%)">ROSEWIRE</text>
+<text x="124" y="160" font-family="Arial, Helvetica, sans-serif" font-size="40" font-weight="700" letter-spacing="30" fill="hsl(340 80% 70%)">ARENA</text>
+</svg>

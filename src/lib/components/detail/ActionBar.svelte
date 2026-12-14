@@ -1,6 +1,5 @@
 <script lang="ts">
   import Download from 'lucide-svelte/icons/download';
-  import Pencil from 'lucide-svelte/icons/pencil';
   import Play from 'lucide-svelte/icons/play';
   import Square from 'lucide-svelte/icons/square';
   import Wrench from 'lucide-svelte/icons/wrench';
@@ -11,7 +10,6 @@
   import { friendly } from '../../play-errors';
   import { primaryAction } from '../../setup-logic';
   import { statusOf } from '../../status';
-  import { gameEdit } from '../../stores/game-edit.svelte';
   import { library, type Pending } from '../../stores/library.svelte';
   import { saves } from '../../stores/saves.svelte';
   import { transfers } from '../../stores/transfers.svelte';
@@ -20,7 +18,8 @@
   import RunControls from './RunControls.svelte';
   import SetupDialog from './SetupDialog.svelte';
   import SendToFriend from './SendToFriend.svelte';
-  import SessionSummary from './SessionSummary.svelte';
+  import GameSettingsMenu from './GameSettingsMenu.svelte';
+  import RefreshStatus from './RefreshStatus.svelte';
 
   let { game, details }: { game: GameView; details: GameDetails | null } = $props();
 
@@ -112,7 +111,7 @@
       {/each}
     </select>
   {/if}
-  <Button icon={Pencil} onclick={() => gameEdit.open(game.id)}>Edit</Button>
+  <GameSettingsMenu {game} />
   <RunControls {game} />
   <SendToFriend {game} />
   <Pill tone={status.tone}>{status.label}</Pill>
@@ -146,7 +145,7 @@
   </dl>
 </div>
 <SetupDialog bind:this={setupDialog} {game} />
-<SessionSummary {game} />
+<RefreshStatus {game} />
 {#if game.stateDetail}
   <p>{game.stateDetail}</p>
 {/if}

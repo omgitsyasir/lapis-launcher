@@ -1,0 +1,41 @@
+// What the game settings menu offers, and which entries are switched off.
+
+export type MenuItemId = 'edit' | 'refresh' | 'rescan' | 'verify' | 'uninstall';
+
+export interface MenuItem {
+  id: MenuItemId;
+  label: string;
+  disabled: boolean;
+  reason: string | null;
+}
+
+interface MenuGame {
+  canUninstall: boolean;
+  canRescan?: boolean;
+  canVerify?: boolean;
+  running: boolean;
+}
+
+const NEEDS_PROVIDER = 'Available when a provider supports it';
+
+export function menuItems(game: MenuGame): MenuItem[] {
+  const items: MenuItem[] = [
+    { id: 'edit', label: 'Edit', disabled: false, reason: null },
+    { id: 'refresh', label: 'Refresh metadata', disabled: false, reason: null },
+    {
+      id: 'rescan', label: 'Re-scan game files',
+      disabled: game.canRescan !== true, reason: game.canRescan === true ? null : NEEDS_PROVIDER,
+    },
+    {
+      id: 'verify', label: 'Verify files',
+      disabled: game.canVerify !== true, reason: game.canVerify === true ? null : NEEDS_PROVIDER,
+    },
+  ];
+  if (game.canUninstall) {
+    items.push({
+      id: 'uninstall', label: 'Uninstall…',
+      disabled: game.running, reason: game.running ? 'Close the game first' : null,
+    });
+  }
+  return items;
+}

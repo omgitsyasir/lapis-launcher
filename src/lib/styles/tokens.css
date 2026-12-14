@@ -35,6 +35,7 @@
   /* Behind a hero logo, which is mostly light: dark in every preset. */
   --hero-shade: oklch(0.12 0.02 var(--seed-h) / 0.75);
   --hero-text: oklch(0.96 0.01 var(--seed-h));
+  --logo-shadow: drop-shadow(0 2px 8px oklch(0 0 0 / 0.55));
 
   transition:
     --seed-h 300ms ease,

@@ -5,6 +5,7 @@ import { mapAssets, type GameDetails } from '../media-types';
 import type { GameEntity, SaveLineageEntry, TransferJob } from '../types';
 import { mockSaves, mockTransfers } from './activity';
 import { applyFixtures, mockGames } from './games';
+import { sampleDetails } from './media-fixtures';
 
 /** `?mock=empty` and `?mock=sample` force those sets; `auto` prefers the dumps. */
 export type MockMode = 'auto' | 'sample' | 'empty';
@@ -90,7 +91,7 @@ export async function loadLibrary(mode: MockMode): Promise<MockLibrary> {
   const invented = mockGames();
   if (!dumps.length) {
     applyFixtures(invented);
-    return { games: invented, details: new Map(), jobs: mockTransfers(), saves: mockSaves() };
+    return { games: invented, details: sampleDetails(invented), jobs: mockTransfers(), saves: mockSaves() };
   }
 
   // Each dump borrows an invented game's state and playtime. Past the tenth they

@@ -26,10 +26,30 @@ export interface Screenshot {
 
 export interface Trailer {
   name: string;
+  poster: string | null;
+  webm: string | null;
+  mp4: string | null;
+  /** Remote HLS stream; only used when online trailers are on. */
+  hls: string | null;
+}
+
+/** A trailer as the Rust side (and the dump files) still send it. */
+export interface WireTrailer {
+  name: string;
   thumbnail: string | null;
   video: string | null;
-  /** Remote HLS stream; only requested after a click. */
   hlsUrl: string | null;
+}
+
+export function trailerFromWire(t: WireTrailer): Trailer {
+  const mp4 = t.video !== null && /\.mp4$/i.test(t.video);
+  return {
+    name: t.name,
+    poster: t.thumbnail,
+    webm: mp4 ? null : t.video,
+    mp4: mp4 ? t.video : null,
+    hls: t.hlsUrl,
+  };
 }
 
 export interface Dlc {
@@ -77,6 +97,7 @@ export interface GameDetails {
   developers: string[];
   publishers: string[];
   releaseDate: string | null;
+  website?: string | null;
   genres: string[];
   features: string[];
   controllerSupport: 'full' | 'partial' | null;
@@ -109,7 +130,12 @@ export function mapAssets(details: GameDetails, map: (path: string) => string): 
       icon: at(art.icon),
     },
     screenshots: details.screenshots.map((s) => ({ thumb: map(s.thumb), full: map(s.full) })),
-    trailers: details.trailers.map((t) => ({ ...t, thumbnail: at(t.thumbnail), video: at(t.video) })),
+    trailers: details.trailers.map((t) => ({
+      ...t,
+      poster: at(t.poster),
+      webm: at(t.webm),
+      mp4: at(t.mp4),
+    })),
     dlc: details.dlc.map((item) => ({ ...item, header: at(item.header) })),
     achievements: details.achievements.map((item) => ({
       ...item,

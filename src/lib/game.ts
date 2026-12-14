@@ -20,6 +20,7 @@ export interface GameView {
   summary: string;
   cover: string | null;
   header: string | null;
+  logo: string | null;
   /** A background the player chose, if one the window can load. */
   background: string | null;
   state: GameState;
@@ -38,12 +39,14 @@ export interface GameView {
   installDir: string | null;
   installOrigin: InstallOrigin;
   canUninstall: boolean;
+  canRescan: boolean;
+  canVerify: boolean;
   canShareP2P: boolean;
 }
 
 export { loadable, userLoadable };
 
-function imageOf(game: GameEntity, kind: 'Poster' | 'Header'): string | null {
+function imageOf(game: GameEntity, kind: 'Poster' | 'Header' | 'Logo'): string | null {
   const images = game.artwork.images
     .filter((image) => image.kind === kind)
     .sort((a, b) => a.sortOrder - b.sortOrder);
@@ -76,6 +79,7 @@ export function toGameView(game: GameEntity): GameView {
     summary: game.metadata.shortDescription ?? '',
     cover: coverOk ? coverUrl : imageOf(game, 'Poster'),
     header: imageOf(game, 'Header'),
+    logo: imageOf(game, 'Logo'),
     background: backgroundOk ? background : null,
     state: game.state,
     stateDetail: game.stateDetail,
@@ -89,6 +93,8 @@ export function toGameView(game: GameEntity): GameView {
     installDir: game.installDir,
     installOrigin: game.installOrigin,
     canUninstall: game.capabilities.canUninstall,
+    canRescan: game.capabilities.canRescan === true,
+    canVerify: game.capabilities.canVerify === true,
     canShareP2P: game.capabilities.canShareP2P === true,
   };
 }

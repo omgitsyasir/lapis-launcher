@@ -1,7 +1,7 @@
 import { convertFileSrc, invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import type { RefreshResult } from '../edit-types';
-import { mapAssets, type GameDetails } from '../media-types';
+import { mapAssets, trailerFromWire, type GameDetails, type WireTrailer } from '../media-types';
 import { open } from '@tauri-apps/plugin-dialog';
 import { tauriP2p } from './tauri-p2p';
 import type { ArtworkImage, EngineEvent, GameEntity, LapisApi } from '../types';
@@ -32,8 +32,11 @@ export const tauriApi: LapisApi = {
     return game && withUrls(game);
   },
   gameDetails: async (canonicalId) => {
-    const found = await invoke<GameDetails | null>('game_details', { canonicalId });
-    return found && mapAssets(found, assetUrl);
+    const found = await invoke<(Omit<GameDetails, 'trailers'> & { trailers: WireTrailer[] }) | null>(
+      'game_details',
+      { canonicalId },
+    );
+    return found && mapAssets({ ...found, trailers: found.trailers.map(trailerFromWire) }, assetUrl);
   },
   assetUrl,
   launchGame: (request) => invoke('launch_game', { request }),
@@ -141,6 +144,8 @@ export const tauriApi: LapisApi = {
     });
     return typeof picked === 'string' ? picked : null;
   },
+  probeGame: async () => null,
+  processorStatus: async () => null,
   playtimeDays: async () => null,
   subscribe: (handler) => listen<EngineEvent>('engine-event', (event) => handler(event.payload)),
 };

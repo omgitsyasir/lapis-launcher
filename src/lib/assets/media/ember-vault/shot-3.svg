@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720">
+<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="hsl(83 70% 27%)"/><stop offset="1" stop-color="hsl(123 80% 8%)"/></linearGradient></defs>
+<rect width="1280" height="720" fill="url(#g)"/>
+<circle cx="808" cy="267" r="114" fill="hsl(28 90% 62%)" opacity="0.85"/>
+<path d="M0 720 L0 358 L86 284 L160 368 L313 326 L407 336 L516 359 L592 275 L681 290 L789 329 L919 322 L1046 338 L1121 373 L1193 261 L1280 720Z" fill="hsl(8 50% 30%)" opacity="0.9"/>
+<path d="M0 720 L0 431 L143 388 L236 410 L346 419 L474 379 L620 372 L731 424 L830 463 L952 400 L1087 410 L1180 408 L1266 479 L1280 720Z" fill="hsl(8 50% 22%)" opacity="0.95"/>
+<path d="M0 720 L0 524 L94 523 L243 576 L397 565 L527 505 L668 526 L756 553 L860 548 L942 540 L1021 560 L1104 502 L1226 506 L1280 720Z" fill="hsl(8 50% 14%)" opacity="1"/>
+</svg>

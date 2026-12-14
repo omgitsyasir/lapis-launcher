@@ -25,7 +25,7 @@
   }
 
   let hero = $derived(usable(game.background) ?? usable(details?.art.hero));
-  let logo = $derived(usable(details?.art.logo));
+  let logo = $derived(usable(details?.art.logo) ?? usable(game.logo));
   let position = $derived(details?.art.logoPosition ?? null);
   let pin = $derived(PINS[position?.pinned ?? 'BottomLeft']);
   let tint = $derived(usable(game.cover) ?? usable(game.header));
@@ -114,6 +114,7 @@
   .logo {
     max-width: 100%;
     object-fit: contain;
+    filter: var(--logo-shadow);
   }
 
   .art h1 {

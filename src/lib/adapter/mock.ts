@@ -2,6 +2,7 @@ import { mockExtensions } from '../mock/extensions';
 import { dumpUrl, loadLibrary, type MockMode } from '../mock/library';
 import { withMockP2p } from '../mock/p2p';
 import { mockPlaytime } from '../mock/stats';
+import { createMockCompat } from './mock-compat';
 import { createMockDetails, withEffective } from './mock-details';
 import { createMockEdit } from './mock-edit';
 import { createMockInstalls } from './mock-installs';
@@ -111,6 +112,7 @@ export function createMockApi(mode: MockMode): LapisApi {
   return afterLoad(ready, {
     ...createMockEdit({ games: () => games, game, emit }),
     ...createMockDetails({ game, emit }),
+    ...createMockCompat({ game }),
     ...createMockSetup({ games: () => games, game, emit }),
     ...createMockScripts({ game, emit }),
     ...installs,
