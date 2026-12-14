@@ -102,7 +102,7 @@ export const SAMPLE_TOOLS: ProcessorTool[] = [
     name: 'Sample processor',
     path: 'C:\\Tools\\sample-processor.exe',
     args: '"{input}" "{output}"',
-    outputPattern: '{exeName}',
+    outputPattern: 'out/{exeName}',
     timeoutSec: 60,
   },
   {
@@ -110,7 +110,7 @@ export const SAMPLE_TOOLS: ProcessorTool[] = [
     name: '4GB patch',
     path: 'C:\\Tools\\4gb_patch.exe',
     args: '--quiet "{input}" --out "{output}" --workdir "{dir}"',
-    outputPattern: 'patched/{exeName}',
+    outputPattern: 'out/{exeName}',
     timeoutSec: 120,
   },
 ];
@@ -124,7 +124,7 @@ export const record = (
   outputPath: status === 'applied' ? `exe-cache/${SHA}/${toolId}/${exeName}` : null,
   ranAt: FIXED_RUN_AT,
   message:
-    status === 'notNeeded' ? 'The tool changed nothing.' : status === 'failed' ? FAILED_MESSAGE : null,
+    status === 'notNeeded' ? 'the tool left the executable as it was' : status === 'failed' ? FAILED_MESSAGE : null,
 });
 
 const PROCESSOR: Record<string, ProcessorStatus> = {

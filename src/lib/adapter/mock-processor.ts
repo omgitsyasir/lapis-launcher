@@ -3,6 +3,7 @@
 
 import { RERUN_OUTCOME, record } from '../mock/compat-fixtures.ts';
 import { checkProcessorExe, checkToolList } from '../processor-logic.ts';
+import { simulatedOutcome } from '../processor-sim.ts';
 import type { GameProcessor, ProcessorApi, ProcessorSettings, ProcessorTool } from '../processor-types';
 import type { EngineError, EngineEvent, GameEntity } from '../types';
 
@@ -72,8 +73,13 @@ export function createMockProcessor({ game, emit, show, tools = [], runMs = 0 }:
       if (!target.installDir) fail('game.notInstalled', 'The game is not installed here.');
       emit({ type: 'processorStarted', gameId: target.id, toolId, trigger: 'rerun' });
       if (runMs > 0) await new Promise((resolve) => setTimeout(resolve, runMs));
-      const outcome = RERUN_OUTCOME[target.id] ?? 'applied';
-      const done = record(outcome, toolId, target.processor.exe ?? undefined);
+      const tool = settings.tools.find((entry) => entry.id === toolId);
+      const actions = target.actions ?? [];
+      const primary = (actions.find((action) => action.isPrimary && action.executable) ?? actions.find((action) => action.executable))
+        ?.executable;
+      const exeName = (target.processor.exe ?? primary ?? 'game.exe').split(/[/\\]/).pop() || 'game.exe';
+      const outcome = RERUN_OUTCOME[target.id] ?? (tool ? simulatedOutcome(tool, exeName) : 'applied');
+      const done = record(outcome, toolId, exeName);
       target.processor = { ...target.processor, status: done.status, record: done };
       emit({ type: 'processorFinished', gameId: target.id, record: structuredClone(done) });
       emit({ type: 'gameChanged', gameId: target.id });

@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { GameView } from '../../game';
+  import { uniqueLabels } from '../../labels';
   import type { GameDetails } from '../../media-types';
   import Pill from '../ui/Pill.svelte';
 
@@ -19,7 +20,8 @@
       ['Build', details?.buildId],
     ].filter((fact): fact is [string, string] => !!fact[1]),
   );
-  let genres = $derived(game.genre ? game.genre.split(', ') : (details?.genres ?? []));
+  let genres = $derived(uniqueLabels(game.genre ? game.genre.split(', ') : (details?.genres ?? [])));
+  let features = $derived(uniqueLabels(details?.features ?? []));
   let steamId = $derived(/^steam:(\d+)$/.exec(game.canonicalId)?.[1] ?? null);
   let website = $derived(details?.website ?? null);
 </script>
@@ -34,14 +36,14 @@
 {/if}
 {#if genres.length}
   <ul aria-label="Genres">
-    {#each genres as genre}
+    {#each genres as genre (genre.toLocaleLowerCase())}
       <li><Pill>{genre}</Pill></li>
     {/each}
   </ul>
 {/if}
-{#if details?.features.length}
+{#if features.length}
   <ul aria-label="Features">
-    {#each details.features as feature}
+    {#each features as feature (feature.toLocaleLowerCase())}
       <li><Pill>{feature}</Pill></li>
     {/each}
   </ul>

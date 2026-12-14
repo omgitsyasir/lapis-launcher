@@ -161,3 +161,17 @@ test('the new mock modules use no clock and no randomness', async () => {
     assert.doesNotMatch(readFileSync(file, 'utf8'), /Date\.now|Math\.random|new Date\(/, file);
   }
 });
+
+test('processor: a rerun follows the output pattern', async () => {
+  const h = host([base('a')]);
+  const api = createMockProcessor(h);
+  const good = { ...tool, args: '"{input}" "{output}"', outputPattern: 'out/{exeName}' };
+  const flat = { ...good, id: 'flat', outputPattern: '{exeName}' };
+  await api.setProcessorSettings({ tools: [good, flat] });
+  await api.setGameProcessor('a', { enabled: true, toolId: 'tool', exe: null });
+  assert.equal((await api.rerunProcessor('a')).status, 'applied');
+  await api.setGameProcessor('a', { enabled: true, toolId: 'flat', exe: null });
+  const done = await api.rerunProcessor('a');
+  assert.equal(done.status, 'notNeeded');
+  assert.equal(done.message, 'the tool left the executable as it was');
+});

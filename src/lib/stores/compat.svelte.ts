@@ -1,6 +1,8 @@
 import { SvelteMap } from 'svelte/reactivity';
 import { api, toEngineError } from '../api';
 import type { CompatProbe, ProcessorStatus } from '../compat-types';
+import { friendly } from '../play-errors';
+import { library } from './library.svelte';
 import { toasts } from './toasts.svelte';
 
 export interface CompatInfo {
@@ -31,8 +33,9 @@ class CompatStore {
       // An older read still in flight must not overwrite this answer.
       this.#turns.set(gameId, (this.#turns.get(gameId) ?? 0) + 1);
       this.cache.set(gameId, { probe, processor: this.cache.get(gameId)?.processor ?? null });
+      toasts.push(`Re-scan finished for ${library.title(gameId)}.`, 'info');
     } catch (error) {
-      toasts.push(toEngineError(error).message, 'error');
+      toasts.push(friendly(toEngineError(error)), 'error');
     }
   }
 }

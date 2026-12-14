@@ -1,9 +1,11 @@
 <script lang="ts">
+  import { tick } from 'svelte';
   import { api, toEngineError } from '../../api';
   import { candidateLabel, pickBlock } from '../../metadata-match';
   import { PROVIDER_MISSING, type Candidate } from '../../search-types';
   import { libraryEdit } from '../../stores/library-edit.svelte';
   import { library } from '../../stores/library.svelte';
+  import { friendly, hasFriendly } from '../../play-errors';
   import type { EngineError } from '../../types';
   import Button from '../ui/Button.svelte';
 
@@ -14,6 +16,8 @@
   let dialog = $state<HTMLDialogElement>();
   let opener: HTMLElement | null = null;
   let query = $state('');
+  let input = $state<HTMLInputElement>();
+  let searched = $state('');
   let results = $state<Candidate[] | null>(null);
   let busy = $state<'searching' | 'linking' | null>(null);
   let error = $state<EngineError | null>(null);
@@ -28,14 +32,20 @@
     error = null;
     busy = null;
     dialog?.showModal();
+    void tick().then(() => {
+      input?.focus();
+      input?.select();
+    });
   }
 
   async function search(): Promise<void> {
     if (!query.trim() || busy) return;
     busy = 'searching';
     error = null;
+    results = null;
+    searched = query.trim();
     try {
-      results = (await api.searchGames(query.trim(), 10)).candidates;
+      results = (await api.searchGames(searched, 10)).candidates;
     } catch (caught) {
       results = null;
       error = toEngineError(caught);
@@ -66,7 +76,7 @@
   <h2>Find this game on Steam</h2>
   <p class="muted">Link {title} to a Steam game, then its details are downloaded.</p>
   <form onsubmit={(event) => { event.preventDefault(); void search(); }}>
-    <input type="text" aria-label="Search Steam" bind:value={query} />
+    <input type="text" aria-label="Search Steam" bind:value={query} bind:this={input} />
     <Button type="submit" disabled={busy !== null || !query.trim()}>Search</Button>
   </form>
   {#if live}
@@ -77,7 +87,8 @@
   {/if}
   {#if error}
     <p class="error" role="alert">
-      {error.message} <span class="mono">{error.code}</span>
+      {friendly(error)}
+      {#if !hasFriendly(error.code)}<span class="mono">{error.code}</span>{/if}
       {#if PROVIDER_MISSING.has(error.code)}
         <br />Enable a Steam metadata extension in Extensions.
       {/if}
@@ -85,7 +96,7 @@
   {/if}
   {#if results}
     {#if results.length === 0}
-      <p class="muted">No Steam games match.</p>
+      <p class="muted" role="status">No Steam games match "{searched}".</p>
     {:else}
       <ul>
         {#each results as candidate (candidate.canonicalId)}

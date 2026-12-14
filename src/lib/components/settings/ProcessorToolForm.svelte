@@ -5,6 +5,7 @@
     checkArgs, checkName, checkOutputPattern, checkPath, checkTimeout, checkToolId, splitToolArgs,
     suggestToolId,
   } from '../../processor-logic';
+  import { outputPatternHint } from '../../processor-sim';
   import type { ProcessorTool } from '../../processor-types';
   import { focusScope } from '../../focus-scope';
   import Button from '../ui/Button.svelte';
@@ -44,6 +45,7 @@
   });
   let invalid = $derived(Object.values(problems).some((text) => text !== null));
   let split = $derived(splitToolArgs(draft.args));
+  let patternHint = $derived(outputPatternHint(draft));
   const shown = (field: keyof typeof problems) => (touched[field] ? problems[field] : null);
   const touch = (field: string) => (touched[field] = true);
 
@@ -159,8 +161,9 @@
       aria-describedby="tool-pattern-hint tool-pattern-problem"
     />
     <span class="hint muted" id="tool-pattern-hint">
-      Relative to the work folder; only {'{exeName}'} can be used.
+      Relative to the work folder, and only {'{exeName}'} can be used. {'{output}'} is written to out/{'{exeName}'}.
     </span>
+    {#if patternHint}<span class="hint muted" role="note">{patternHint}</span>{/if}
     <span class="problem" id="tool-pattern-problem">{shown('pattern') ?? ''}</span>
   </label>
   <label>

@@ -72,8 +72,12 @@ export function suggestToolId(name: string): string {
   return trim(trim(name.toLowerCase().replace(/[^a-z0-9._-]+/g, '-')).slice(0, 64));
 }
 
+/** The folder, inside the work folder, that the engine pre-creates for `{output}`. */
+export const PROCESSOR_OUTPUT_DIR = 'out';
+
 export const newToolDraft = (): ProcessorTool => ({
-  id: '', name: '', path: '', args: '"{input}" "{output}"', outputPattern: '{exeName}', timeoutSec: 60,
+  id: '', name: '', path: '', args: '"{input}" "{output}"', outputPattern: `${PROCESSOR_OUTPUT_DIR}/{exeName}`,
+  timeoutSec: 60,
 });
 
 export interface ProcessorView {
@@ -120,8 +124,8 @@ export function exeOptions(primaryExe: string | null, candidates: { path: string
 }
 
 export const PLACEHOLDER_HELP: { token: string; meaning: string }[] = [
-  { token: '{input}', meaning: "the original executable (read-only)" },
-  { token: '{output}', meaning: 'the work folder the tool writes into' },
-  { token: '{dir}', meaning: 'the game folder' },
+  { token: '{input}', meaning: 'a writable copy of the executable in the work folder (the original is never touched)' },
+  { token: '{output}', meaning: 'the file to write the processed executable to: out/<exe name> in the work folder' },
+  { token: '{dir}', meaning: 'the work folder, which is also where the tool runs' },
   { token: '{exeName}', meaning: "the executable's file name" },
 ];

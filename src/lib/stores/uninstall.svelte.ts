@@ -1,10 +1,13 @@
 import { api, toEngineError } from '../api';
 import { formatBytes } from '../format';
+import { friendly } from '../play-errors';
+import { uninstallDoneText } from '../uninstall-plan';
 import type { UninstallChoice, UninstallPlan } from '../play-types';
 import type { EngineError } from '../types';
 import { activity } from './activity.svelte';
 import { library } from './library.svelte';
 import { saves } from './saves.svelte';
+import { toasts } from './toasts.svelte';
 import { ui } from './ui.svelte';
 
 /** The uninstall dialog's plan and run. Only the newest plan answer is kept. */
@@ -62,10 +65,12 @@ class UninstallStore {
         await library.refresh(gameId);
         await saves.refresh(gameId);
       }
+      toasts.push(uninstallDoneText(title, report), 'info');
       return true;
     } catch (caught) {
       this.error = toEngineError(caught);
       activity.add('error', 'library', `${title}: ${this.error.message} (${this.error.code})`);
+      toasts.push(friendly(this.error), 'error');
       await library.refresh(gameId);
       return false;
     } finally {

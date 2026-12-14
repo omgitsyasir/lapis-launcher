@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { friendly } from '../../play-errors';
+  import { friendly, hasFriendly } from '../../play-errors';
   import type { GameView } from '../../game';
   import type { UninstallChoice } from '../../play-types';
   import { hasWork } from '../../uninstall-plan';
@@ -23,12 +23,13 @@
 
   let dialog = $state<HTMLDialogElement>();
   let choice = $state<UninstallChoice>(fresh());
+  let adopted = $derived(game.installOrigin === 'Adopted');
   let confirming = $state(false);
   let opener: HTMLElement | null = null;
 
   function fresh(): UninstallChoice {
     return {
-      files: true, saves: false, snapshots: false, media: false, removeRecord: false,
+      files: game.installOrigin !== 'Adopted', saves: false, snapshots: false, media: false, removeRecord: false,
       allowAdopted: false,
     };
   }
@@ -68,6 +69,11 @@
           <span>
             {field.label}
             {#if field.hint}<small class="muted">{field.hint}</small>{/if}
+            {#if field.key === 'files' && adopted}
+              <small class="muted">
+                You added this folder yourself, so files are kept unless you tick this and the allow box below.
+              </small>
+            {/if}
           </span>
         </label>
       {/each}
@@ -83,7 +89,8 @@
     </fieldset>
     {#if uninstall.error}
       <p class="error" role="alert">
-        {friendly(uninstall.error)} <span class="mono">{uninstall.error.code}</span>
+        {friendly(uninstall.error)}
+        {#if !hasFriendly(uninstall.error.code)}<span class="mono">{uninstall.error.code}</span>{/if}
       </p>
     {/if}
     {#if uninstall.plan}

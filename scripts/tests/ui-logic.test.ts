@@ -6,7 +6,8 @@ import { noticeText } from '../../src/lib/status.ts';
 import { p2pStatusPill } from '../../src/lib/p2p-status.ts';
 import type { P2pState, P2pStatus } from '../../src/lib/p2p-types.ts';
 import type { UninstallPlan } from '../../src/lib/play-types.ts';
-import { hasWork } from '../../src/lib/uninstall-plan.ts';
+import { uniqueLabels } from '../../src/lib/labels.ts';
+import { hasWork, uninstallDoneText } from '../../src/lib/uninstall-plan.ts';
 
 const plan = (items: number, removeRecord: boolean): UninstallPlan => ({
   gameId: 'g', items: Array.from({ length: items }, () => ({}) as UninstallPlan['items'][number]),
@@ -68,4 +69,18 @@ test('allHidden', () => {
   assert.equal(allHidden([{ hidden: true }, { hidden: true }], false), true);
   assert.equal(allHidden([{ hidden: true }, { hidden: false }], false), false);
   assert.equal(allHidden([{ hidden: true }], true), false);
+});
+
+test('uniqueLabels keeps the first spelling and order', () => {
+  assert.deepEqual(
+    uniqueLabels(['DualShock Controller Support', 'Steam Achievements', 'dualshock controller support ', ' ']),
+    ['DualShock Controller Support', 'Steam Achievements'],
+  );
+});
+
+test('uninstallDoneText', () => {
+  const item = {} as UninstallPlan['items'][number];
+  assert.equal(uninstallDoneText('G', { removed: [], recordRemoved: true }), 'G removed from the library.');
+  assert.equal(uninstallDoneText('G', { removed: [item as never], recordRemoved: true }), 'G uninstalled and removed from the library.');
+  assert.equal(uninstallDoneText('G', { removed: [item as never], recordRemoved: false }), 'G uninstalled.');
 });

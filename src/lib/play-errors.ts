@@ -43,5 +43,7 @@ const TEXT: Record<string, string> = {
   'launch.runnerRequired': 'This game needs a runner (Wine or Proton) set up first.',
 };
 
+export const hasFriendly = (code: string): boolean => Object.hasOwn(TEXT, code);
+
 /** What to tell the player; the engine's message when there is no text of ours. */
 export const friendly = (error: EngineError): string => TEXT[error.code] ?? error.message;

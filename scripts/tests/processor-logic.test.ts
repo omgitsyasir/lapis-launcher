@@ -2,8 +2,11 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   checkName, checkOutputPattern, checkPath, checkProcessorExe, checkTimeout, checkToolId,
-  checkToolList, checkArgs, exeOptions, newToolDraft, processorView, splitToolArgs, suggestToolId,
+  checkToolList, checkArgs, checkTool, exeOptions, newToolDraft, PLACEHOLDER_HELP, processorView, splitToolArgs, suggestToolId,
 } from '../../src/lib/processor-logic.ts';
+import {
+  globMatches, outputPatternHint, patternMatches, simulatedOutcome,
+} from '../../src/lib/processor-sim.ts';
 import type { GameProcessor } from '../../src/lib/processor-types.ts';
 
 const tool = (id: string) => ({ ...newToolDraft(), id, name: id, path: 'C:\\t.exe' });
@@ -124,4 +127,38 @@ test('exe options', () => {
     { value: null, label: 'Primary executable (bin\\Game.exe)' },
     { value: 'tools/a.exe', label: 'tools/a.exe' },
   ]);
+});
+
+test('the default tool writes to out/{exeName} and passes the checks', () => {
+  const draft = newToolDraft();
+  assert.equal(draft.outputPattern, 'out/{exeName}');
+  assert.equal(draft.args, '"{input}" "{output}"');
+  assert.equal(checkOutputPattern(draft.outputPattern), null);
+  assert.equal(checkTool({ ...draft, id: 'a', name: 'A', path: 'C:\\t.exe' }), null);
+});
+
+test('placeholder help matches the engine', () => {
+  const meaning = (token: string) => PLACEHOLDER_HELP.find((item) => item.token === token)?.meaning ?? '';
+  assert.match(meaning('{output}'), /out\//);
+  assert.match(meaning('{dir}'), /work folder/);
+  assert.match(meaning('{input}'), /copy/);
+});
+
+test('globMatches and patternMatches', () => {
+  assert.equal(globMatches('*.exe', 'Game.EXE'), true);
+  assert.equal(globMatches('?ame.exe', 'game.exe'), true);
+  assert.equal(globMatches('?ame.exe', 'ame.exe'), false);
+  assert.equal(patternMatches('out/{exeName}', 'game.exe', 'out/game.exe'), true);
+  assert.equal(patternMatches('{exeName}', 'game.exe', 'out/game.exe'), false);
+  assert.equal(patternMatches('out/*', 'game.exe', 'game.exe'), false);
+});
+
+test('simulatedOutcome and outputPatternHint', () => {
+  const base = tool('t');
+  assert.equal(simulatedOutcome(base, 'game.exe'), 'applied');
+  assert.equal(outputPatternHint(base), null);
+  const flat = { ...base, outputPattern: '{exeName}' };
+  assert.equal(simulatedOutcome(flat, 'game.exe'), 'notNeeded');
+  assert.notEqual(outputPatternHint(flat), null);
+  assert.equal(simulatedOutcome({ ...flat, args: '' }, 'game.exe'), 'applied');
 });
