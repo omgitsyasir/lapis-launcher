@@ -60,7 +60,7 @@ export interface Achievement {
 export interface LaunchProfile {
   name: string;
   executable: string;
-  arguments: string | null;
+  arguments: string[];
   requiresDlc: boolean;
 }
 

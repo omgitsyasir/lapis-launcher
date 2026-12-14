@@ -1,6 +1,7 @@
 // Launch options and save rules, from the PICS config and UFS sections.
 
 import type { LaunchProfile, SaveRule } from '../../src/lib/media-types.ts';
+import { parseArgs } from '../../src/lib/launch-args.ts';
 import { indexed, record, text, type Json } from './values.ts';
 
 /** Windows options the player can use: no beta branches, no other OS, no repeats. */
@@ -24,7 +25,7 @@ export function launchProfiles(config: unknown, title: string): LaunchProfile[] 
     let name = base;
     for (let n = 2; names.has(name); n += 1) name = `${base} (${n})`;
     names.add(name);
-    profiles.push({ name, executable, arguments: args, requiresDlc });
+    profiles.push({ name, executable, arguments: parseArgs(args ?? ""), requiresDlc });
   }
   return profiles;
 }

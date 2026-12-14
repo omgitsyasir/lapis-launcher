@@ -99,7 +99,7 @@ pub struct Achievement {
 pub struct LaunchProfile {
     pub name: String,
     pub executable: String,
-    pub arguments: Option<String>,
+    pub arguments: Vec<String>,
     pub requires_dlc: bool,
 }
 

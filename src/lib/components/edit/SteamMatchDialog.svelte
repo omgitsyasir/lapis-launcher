@@ -38,6 +38,11 @@
     });
   }
 
+  // A cleared or edited query drops the last search's results and its no-results line.
+  $effect(() => {
+    if (query.trim() !== searched && busy === null) results = null;
+  });
+
   async function search(): Promise<void> {
     if (!query.trim() || busy) return;
     busy = 'searching';

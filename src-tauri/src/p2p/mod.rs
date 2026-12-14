@@ -103,12 +103,24 @@ pub fn start<R: Runtime>(app: &AppHandle<R>, engine: LapisEngine, data_dir: std:
     }
 }
 
+/// Blocks on `fut` for at most `limit`. The timeout is built inside the runtime: creating it
+/// outside needs a reactor and panics on a plain thread.
+fn block_on_with_timeout<F>(
+    limit: Duration,
+    fut: F,
+) -> Result<F::Output, tokio::time::error::Elapsed>
+where
+    F: std::future::Future,
+{
+    tauri::async_runtime::block_on(async move { tokio::time::timeout(limit, fut).await })
+}
+
 /// Call once on exit, before the engine stops, so p2p jobs are paused while it is alive.
 pub fn shutdown_blocking<R: Runtime>(app: &AppHandle<R>) {
     let Some(host) = app.try_state::<P2pState>().and_then(|s| s.take()) else {
         return;
     };
-    let stopped = tauri::async_runtime::block_on(tokio::time::timeout(EXIT_LIMIT, host.shutdown()));
+    let stopped = block_on_with_timeout(EXIT_LIMIT, host.shutdown());
     if stopped.is_err() {
         eprintln!("the lapis-p2p daemon did not stop in time; the job object will end it");
     }
@@ -130,5 +142,23 @@ impl Scratch {
 impl Drop for Scratch {
     fn drop(&mut self) {
         let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+#[cfg(test)]
+mod block_tests {
+    use super::*;
+
+    #[test]
+    fn blocking_timeout_works_from_a_plain_thread() {
+        let done =
+            std::thread::spawn(|| block_on_with_timeout(Duration::from_secs(5), async { 7 }))
+                .join();
+        assert!(matches!(done, Ok(Ok(7))));
+        let late = std::thread::spawn(|| {
+            block_on_with_timeout(Duration::from_millis(20), std::future::pending::<()>())
+        })
+        .join();
+        assert!(matches!(late, Ok(Err(_))));
     }
 }

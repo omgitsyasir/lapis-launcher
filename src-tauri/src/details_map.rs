@@ -115,7 +115,7 @@ fn launch_profile(action: &LaunchAction) -> dto::LaunchProfile {
     dto::LaunchProfile {
         name: action.name.clone(),
         executable: action.executable.clone(),
-        arguments: (!action.arguments.is_empty()).then(|| action.arguments.join(" ")),
+        arguments: action.arguments.clone(),
         requires_dlc: action.requires_dlc.is_some(),
     }
 }

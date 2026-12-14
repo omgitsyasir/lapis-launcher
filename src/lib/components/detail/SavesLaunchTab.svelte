@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { formatArgs } from '../../launch-args';
   import type { GameView } from '../../game';
   import type { GameDetails } from '../../media-types';
   import Card from '../ui/Card.svelte';
@@ -48,7 +49,7 @@
               {#if index === 0}<Pill>Primary</Pill>{/if}
               {#if profile.requiresDlc}<Pill tone="warn">Requires DLC</Pill>{/if}
             </p>
-            <p class="mono muted">{profile.executable} {profile.arguments ?? ''}</p>
+            <p class="mono muted">{[profile.executable, formatArgs(profile.arguments)].filter(Boolean).join(' ')}</p>
           </li>
         {/each}
       </ul>

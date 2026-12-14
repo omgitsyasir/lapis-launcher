@@ -269,11 +269,11 @@ fn launch_profiles_and_save_rules_are_mapped() {
     let [play, bonus] = &details.launch_profiles[..] else {
         panic!("expected two profiles");
     };
-    assert_eq!(play.arguments.as_deref(), Some("-windowed -novid"));
+    assert_eq!(play.arguments, ["-windowed", "-novid"]);
     assert!(!play.requires_dlc && bonus.requires_dlc);
     assert_eq!(
-        (bonus.name.as_str(), bonus.arguments.as_deref()),
-        ("Bonus", None)
+        (bonus.name.as_str(), bonus.arguments.is_empty()),
+        ("Bonus", true)
     );
     let [rule, plain] = &details.save_rules[..] else {
         panic!("expected two rules");
