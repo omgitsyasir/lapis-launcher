@@ -12,11 +12,11 @@
   import { statusOf } from '../../status';
   import { library, type Pending } from '../../stores/library.svelte';
   import { saves } from '../../stores/saves.svelte';
+  import { setupFlow } from '../../stores/setup-flow.svelte';
   import { transfers } from '../../stores/transfers.svelte';
   import Button from '../ui/Button.svelte';
   import Pill from '../ui/Pill.svelte';
   import RunControls from './RunControls.svelte';
-  import SetupDialog from './SetupDialog.svelte';
   import SendToFriend from './SendToFriend.svelte';
   import GameSettingsMenu from './GameSettingsMenu.svelte';
   import RefreshStatus from './RefreshStatus.svelte';
@@ -37,7 +37,6 @@
   let feedback = $derived(library.feedback.get(game.id));
   let resumable = $derived(transfers.resumableFor(game.id));
   let status = $derived(statusOf(game));
-  let setupDialog = $state<SetupDialog>();
   // Live, the engine launches only its own actions; sidecar names would be refused.
   let profiles = $derived(
     isPreviewData
@@ -65,7 +64,7 @@
         return { label: 'Play', icon: Play, run: play, hint: '' };
       case 'setup':
         return {
-          label: 'Set up…', icon: Wrench, run: () => setupDialog?.show(),
+          label: 'Set up…', icon: Wrench, run: () => setupFlow.open(game.id, 'setup'),
           hint: game.state === 'Installed'
             ? 'This game has nothing to launch yet. Choose its program to set it up.'
             : '',
@@ -144,7 +143,6 @@
     </div>
   </dl>
 </div>
-<SetupDialog bind:this={setupDialog} {game} />
 <RefreshStatus {game} />
 {#if game.stateDetail}
   <p>{game.stateDetail}</p>

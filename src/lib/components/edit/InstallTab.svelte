@@ -4,15 +4,16 @@
   import { toGameView } from '../../game';
   import type { EditDraft } from '../../edit-logic';
   import { library } from '../../stores/library.svelte';
+  import { setupFlow } from '../../stores/setup-flow.svelte';
   import type { EngineError, GameEntity } from '../../types';
   import ActionsEditor from '../detail/ActionsEditor.svelte';
   import SaveRulesEditor from '../detail/SaveRulesEditor.svelte';
   import Button from '../ui/Button.svelte';
   import FieldRow from './FieldRow.svelte';
 
-  type Props = { draft: EditDraft; game: GameEntity };
+  type Props = { draft: EditDraft; game: GameEntity; onapplied?: () => void };
 
-  let { draft = $bindable(), game }: Props = $props();
+  let { draft = $bindable(), game, onapplied }: Props = $props();
 
   let view = $derived(toGameView(game));
   // The dialog holds the game as it was opened; these two change while it is open.
@@ -23,6 +24,7 @@
 
   let busy = $state<'browse' | 'size' | null>(null);
   let error = $state<EngineError | null>(null);
+  let autoDetect = $state(true);
 
   async function run(kind: 'browse' | 'size', work: () => Promise<unknown>): Promise<void> {
     busy = kind;
@@ -37,11 +39,17 @@
     }
   }
 
-  const browse = () =>
-    run('browse', async () => {
+  async function browse(): Promise<void> {
+    let changed = false;
+    await run('browse', async () => {
       const picked = await api.pickFolder();
-      if (picked) await api.setInstallDir(game.id, picked);
+      if (picked) {
+        await api.setInstallDir(game.id, picked);
+        changed = true;
+      }
     });
+    if (changed && autoDetect && !error && (await setupFlow.open(game.id, 'folderChanged'))) onapplied?.();
+  }
   const calculate = () => run('size', () => api.recalculateInstallSize(game.id));
 </script>
 
@@ -50,6 +58,10 @@
     <input id="edit-install-dir" class="mono" type="text" readonly value={installDir ?? 'Not set'} />
     <Button disabled={busy !== null || live} onclick={() => void browse()}>Browse…</Button>
   </FieldRow>
+  <label class="check">
+    <input type="checkbox" bind:checked={autoDetect} />
+    Auto-detect after changing the folder
+  </label>
   <FieldRow label="Install size" id="edit-install-size">
     <input
       id="edit-install-size"
@@ -73,6 +85,17 @@
   .stack {
     display: grid;
     gap: 0.75rem;
+  }
+
+  .check {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.8125rem;
+  }
+
+  .check input {
+    accent-color: var(--accent);
   }
 
   .error {

@@ -1,3 +1,4 @@
+import { SAMPLE_TOOLS } from '../mock/compat-fixtures';
 import { mockExtensions } from '../mock/extensions';
 import { dumpUrl, loadLibrary, type MockMode } from '../mock/library';
 import { withMockP2p } from '../mock/p2p';
@@ -117,7 +118,7 @@ export function createMockApi(mode: MockMode): LapisApi {
     ...createMockEdit({ games: () => games, game, emit }),
     ...createMockDetails({ game, emit }),
     ...createMockCompat({ game, emit }),
-    ...createMockProcessor({ game, emit, show: withEffective }),
+    ...createMockProcessor({ game, emit, show: withEffective, tools: empty ? [] : SAMPLE_TOOLS }),
     ...createMockVersions({ game, emit, show: withEffective }),
     ...createMockSetup({ games: () => games, game, emit }),
     ...createMockScripts({ game, emit }),

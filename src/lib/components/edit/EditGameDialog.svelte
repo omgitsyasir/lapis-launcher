@@ -2,8 +2,9 @@
   import { onDestroy, onMount } from 'svelte';
   import { api, toEngineError } from '../../api';
   import {
-    dirtyParts, draftFrom, tabForError, type EditDraft, type EditTab, type Part,
+    dirtyParts, draftFrom, keepMedia, tabForError, type EditDraft, type EditTab, type Part,
   } from '../../edit-logic';
+  import { listProblems } from '../../media-edit';
   import { gameEdit, PART_LABELS, type PartResult } from '../../stores/game-edit.svelte';
   import type { EngineError, GameEntity } from '../../types';
   import Button from '../ui/Button.svelte';
@@ -32,6 +33,13 @@
   let opener: HTMLElement | null = null;
 
   let dirty = $derived(draft && original ? dirtyParts($state.snapshot(draft), $state.snapshot(original)).length > 0 : false);
+
+  let listIssue = $derived.by(() => {
+    const found = draft ? listProblems(draft.lists) : null;
+    if (!found) return null;
+    const what = found.list === 'screenshots' ? 'Screenshot' : 'Trailer';
+    return `${what} ${found.index + 1}: ${found.message}`;
+  });
 
   onMount(() => {
     opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -73,7 +81,9 @@
       if (part === 'details') {
         original.details = structuredClone(fresh.details);
         draft.details = structuredClone(fresh.details);
-        draft.media = { icon: { kind: 'keep' }, cover: { kind: 'keep' }, background: { kind: 'keep' } };
+        draft.media = keepMedia();
+        original.lists = structuredClone(fresh.lists);
+        draft.lists = structuredClone(fresh.lists);
       }
       if (part === 'actions') {
         original.actions = structuredClone(fresh.actions);
@@ -139,7 +149,7 @@
         {:else if tab === 'scripts'}
           <ScriptsTab bind:draft {game} />
         {:else if tab === 'install'}
-          <InstallTab bind:draft {game} />
+          <InstallTab bind:draft {game} onapplied={() => void reread(['actions', 'saveRules'])} />
         {/if}
       {:else if loadError}
         <p class="error" role="alert">{loadError.message} ({loadError.code})</p>
@@ -166,6 +176,7 @@
         title={game.title}
         {dirty}
         {saving}
+        problem={listIssue}
         onsave={() => void save()}
         oncancel={requestClose}
         ondownloaded={() => void reread()}

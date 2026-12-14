@@ -6,6 +6,7 @@ import {
 import {
   buildUserDetailsInput, dirtyParts, draftFrom, resetField, tabForError,
 } from '../../src/lib/edit-logic.ts';
+import { blankTrailer } from '../../src/lib/media-edit.ts';
 import { formatDate } from '../../src/lib/format.ts';
 import { effectiveOf } from '../../src/lib/effective.ts';
 import {
@@ -98,6 +99,9 @@ test('draft round trip and dirtyParts', () => {
   assert.deepEqual(change((d) => (d.title = 'New')), ['title']);
   assert.deepEqual(change((d) => (d.details.favorite = true)), ['details']);
   assert.deepEqual(change((d) => (d.media.cover = { kind: 'clear' })), ['details']);
+  assert.deepEqual(change((d) => (d.media.logo = { kind: 'clear' })), ['details']);
+  assert.deepEqual(change((d) => (d.lists.trailers = [blankTrailer()])), ['details']);
+  assert.deepEqual(change((d) => (d.lists.screenshots = [])), ['details']);
   assert.deepEqual(change((d) => d.actions.push({ name: 'x', isPrimary: false })), ['actions']);
   assert.deepEqual(change((d) => d.savePaths.push({ path: 'p' } as never)), ['saveRules']);
   assert.deepEqual(change((d) => (d.scripts.preLaunch.mode = 'inline')), ['scripts']);
@@ -106,9 +110,14 @@ test('draft round trip and dirtyParts', () => {
   media.media.icon = { kind: 'file', source: 's', preview: 'p' };
   media.media.cover = { kind: 'url', url: 'https://u' };
   media.media.background = { kind: 'clear' };
+  media.media.logo = { kind: 'file', source: 'l', preview: 'lp' };
   const out = buildUserDetailsInput(media);
-  assert.deepEqual([out.icon, out.cover, out.background],
-    [{ kind: 'file', source: 's' }, { kind: 'url', url: 'https://u' }, null]);
+  assert.deepEqual([out.icon, out.cover, out.background, out.logo],
+    [{ kind: 'file', source: 's' }, { kind: 'url', url: 'https://u' }, null, { kind: 'file', source: 'l' }]);
+  media.media.logo = { kind: 'url', url: 'https://l' };
+  assert.deepEqual(buildUserDetailsInput(media).logo, { kind: 'url', url: 'https://l' });
+  media.media.logo = { kind: 'clear' };
+  assert.equal(buildUserDetailsInput(media).logo, null);
 });
 
 test('saving the dialog keeps the logo, screenshot and trailer overrides', () => {
@@ -140,6 +149,19 @@ test('saving the dialog keeps the logo, screenshot and trailer overrides', () =>
   assert.equal(checkUserDetails(out), null);
   assert.equal(tabForError('screenshots[1].full can\'t be used: x'), 'media');
   assert.equal(tabForError('logo can\'t be used: x'), 'media');
+});
+
+test('edited lists are sent as override inputs and reset to null', () => {
+  const draft = draftFrom(game({ user: defaultUserDetails() }));
+  assert.deepEqual(draft.lists, { screenshots: null, trailers: null });
+  draft.lists.screenshots = [{ full: { kind: 'file', source: 'C:/a.png' }, thumb: null, preview: 'p' }];
+  draft.lists.trailers = [{ ...blankTrailer(), name: 'T', mp4: 'https://x/t.mp4' }];
+  const out = buildUserDetailsInput(draft);
+  assert.deepEqual(out.screenshots, [{ full: { kind: 'file', source: 'C:/a.png' }, thumb: null }]);
+  assert.deepEqual(out.trailers, [{ name: 'T', poster: null, webm: null, mp4: 'https://x/t.mp4', hls: null }]);
+  assert.equal(checkUserDetails(out), null);
+  draft.lists.screenshots = null;
+  assert.equal(buildUserDetailsInput(draft).screenshots, null);
 });
 
 test('resetField', () => {

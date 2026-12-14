@@ -8,6 +8,8 @@
   import type { MediaSlot } from '../../user-types';
   import Button from '../ui/Button.svelte';
   import MediaSlotCard from './MediaSlotCard.svelte';
+  import ScreenshotList from './ScreenshotList.svelte';
+  import TrailerList from './TrailerList.svelte';
 
   type Props = { draft: EditDraft; game: GameEntity };
 
@@ -15,6 +17,7 @@
 
   const SLOTS: { slot: MediaSlot; title: string }[] = [
     { slot: 'icon', title: 'Icon' },
+    { slot: 'logo', title: 'Logo' },
     { slot: 'cover', title: 'Cover Image' },
     { slot: 'background', title: 'Background Image' },
   ];
@@ -52,6 +55,8 @@
     </div>
   {/each}
 </div>
+<ScreenshotList bind:shots={draft.lists.screenshots} effective={current} />
+<TrailerList bind:trailers={draft.lists.trailers} effective={current} />
 <div class="folder">
   <Button onclick={() => void openFolder()}>Open metadata folder</Button>
   {#if error}
@@ -63,12 +68,13 @@
   .grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-areas: 'icon background' 'cover background';
+    grid-template-areas: 'icon logo' 'cover background';
     align-items: start;
     gap: 0.75rem;
   }
 
   .icon { grid-area: icon; }
+  .logo { grid-area: logo; }
   .cover { grid-area: cover; }
   .background { grid-area: background; }
 
@@ -87,7 +93,7 @@
   @media (max-width: 52rem) {
     .grid {
       grid-template-columns: minmax(0, 1fr);
-      grid-template-areas: 'icon' 'cover' 'background';
+      grid-template-areas: 'icon' 'logo' 'cover' 'background';
     }
   }
 </style>

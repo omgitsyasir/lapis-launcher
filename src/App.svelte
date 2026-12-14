@@ -6,6 +6,7 @@
   import SettingsModal from './lib/components/settings/SettingsModal.svelte';
   import ContextDrawer from './lib/components/shell/ContextDrawer.svelte';
   import LeftRail from './lib/components/shell/LeftRail.svelte';
+  import SetupHost from './lib/components/setup/SetupHost.svelte';
   import ToastHost from './lib/components/shell/ToastHost.svelte';
   import TopBar from './lib/components/shell/TopBar.svelte';
   import FriendsView from './lib/components/views/FriendsView.svelte';
@@ -87,6 +88,7 @@
 </div>
 <SettingsModal />
 <ToastHost />
+<SetupHost />
 
 <style>
   .app {

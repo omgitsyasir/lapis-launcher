@@ -2,7 +2,7 @@
 // memory. Runs are instant and fixed; nothing is executed.
 
 import { record } from '../mock/compat-fixtures.ts';
-import type { GameProcessor, ProcessorApi, ProcessorSettings } from '../processor-types';
+import type { GameProcessor, ProcessorApi, ProcessorSettings, ProcessorTool } from '../processor-types';
 import type { EngineError, EngineEvent, GameEntity } from '../types';
 
 function fail(code: string, message: string): never {
@@ -14,13 +14,15 @@ interface Host {
   emit: (event: EngineEvent) => void;
   /** A copy of the game as the window sees it. */
   show: (game: GameEntity) => GameEntity;
+  /** The tools set up at the start; none by default. */
+  tools?: ProcessorTool[];
 }
 
 const TOOL_ID = /^[a-z0-9]([a-z0-9._-]{0,62}[a-z0-9])?$/;
 const off = (): GameProcessor => ({ enabled: false, toolId: null, exe: null, status: 'off', record: null });
 
-export function createMockProcessor({ game, emit, show }: Host): ProcessorApi {
-  let settings: ProcessorSettings = { tools: [] };
+export function createMockProcessor({ game, emit, show, tools = [] }: Host): ProcessorApi {
+  let settings: ProcessorSettings = { tools: structuredClone(tools) };
   const changed = (target: GameEntity): GameEntity => {
     emit({ type: 'gameChanged', gameId: target.id });
     return show(target);

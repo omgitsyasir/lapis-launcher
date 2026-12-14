@@ -5,6 +5,7 @@ import type { CompatApi } from '../compat-types';
 import {
   FOLDER_PROBE, GENERIC_PROBE, PROBES, processorFixture, suggestionsFor,
 } from '../mock/compat-fixtures';
+import { SETUP_PROBES } from '../mock/setup-fixtures';
 import type { EngineError, EngineEvent, GameEntity } from '../types';
 
 function fail(code: string, message: string): never {
@@ -41,7 +42,7 @@ export function createMockCompat({ game, emit }: Host): CompatApi {
     rescanGame: async (gameId) => {
       const target = game(gameId);
       if (!target.installDir) fail('game.notInstalled', 'The game is not installed here.');
-      target.probe = structuredClone(PROBES[target.id] ?? GENERIC_PROBE);
+      target.probe = structuredClone(PROBES[target.id] ?? SETUP_PROBES[target.id] ?? GENERIC_PROBE);
       emit({ type: 'gameChanged', gameId: target.id });
       return structuredClone(target.probe);
     },

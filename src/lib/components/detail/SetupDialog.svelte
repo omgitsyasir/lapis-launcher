@@ -2,11 +2,13 @@
   import { api, toEngineError } from '../../api';
   import type { GameView } from '../../game';
   import { relativeToInstall } from '../../setup-logic';
+  import { parseArgs } from '../../launch-args';
   import { library } from '../../stores/library.svelte';
   import type { EngineError } from '../../types';
+  import ArgPreview from '../setup/ArgPreview.svelte';
   import Button from '../ui/Button.svelte';
 
-  let { game }: { game: GameView } = $props();
+  let { game, onclose }: { game: GameView; onclose?: (saved: boolean) => void } = $props();
 
   let dialog = $state<HTMLDialogElement>();
   let opener: HTMLElement | null = null;
@@ -14,6 +16,7 @@
   let name = $state('Play');
   let args = $state('');
   let busy = $state(false);
+  let saved = false;
   let error = $state<EngineError | null>(null);
 
   export function show(): void {
@@ -22,6 +25,7 @@
     name = 'Play';
     args = '';
     error = null;
+    saved = false;
     dialog?.showModal();
   }
 
@@ -43,7 +47,7 @@
       const action = {
         name: name.trim() || 'Play',
         executable,
-        arguments: args.split(/\s+/).filter(Boolean),
+        arguments: parseArgs(args),
         workingDir: null,
         isPrimary: true,
         os: [],
@@ -52,6 +56,7 @@
       };
       await api.setGameActions(game.id, [...current.map((item) => ({ ...item, isPrimary: false })), action]);
       await library.refresh(game.id);
+      saved = true;
       dialog?.close();
     } catch (caught) {
       error = toEngineError(caught);
@@ -61,7 +66,10 @@
   }
 </script>
 
-<dialog bind:this={dialog} aria-label="Set up {game.title}" onclose={() => opener?.focus()}>
+<dialog bind:this={dialog} aria-label="Set up {game.title}" onclose={() => {
+  opener?.focus();
+  onclose?.(saved);
+}}>
   <h2>Set up {game.title}</h2>
   <p class="muted">Choose the program that starts this game. It is saved as the game's Play action.</p>
   <p class="label muted">Install folder</p>
@@ -78,6 +86,7 @@
     Arguments (optional)
     <input type="text" class="mono" bind:value={args} />
   </label>
+  <ArgPreview text={args} />
   {#if error}
     <p class="error" role="alert">{error.message} <span class="mono">{error.code}</span></p>
   {/if}

@@ -3,6 +3,7 @@
   import { api, toEngineError } from '../../api';
   import type { EngineError } from '../../types';
   import { isGame, libraryEdit } from '../../stores/library-edit.svelte';
+  import { setupFlow } from '../../stores/setup-flow.svelte';
   import { ui } from '../../stores/ui.svelte';
   import Button from '../ui/Button.svelte';
 
@@ -12,11 +13,13 @@
   let canonicalId = $state('');
   let error = $state<EngineError | null>(null);
   let busy = $state(false);
+  let autoDetect = $state(true);
   let opener: HTMLElement | null = null;
 
   export function show(): void {
     opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     installDir = title = canonicalId = '';
+    autoDetect = true;
     error = null;
     dialog?.showModal();
   }
@@ -41,6 +44,7 @@
     if (isGame(result)) {
       dialog?.close();
       ui.go({ kind: 'game', id: result.id });
+      if (autoDetect) void setupFlow.open(result.id, 'added');
     } else {
       error = result;
     }
@@ -66,6 +70,10 @@
       Store id (optional)
       <input bind:value={canonicalId} type="text" placeholder="steam:1740300" />
       <small class="muted">Lets a metadata provider find the game. Leave empty for a local game.</small>
+    </label>
+    <label class="check">
+      <input type="checkbox" bind:checked={autoDetect} />
+      Auto-detect after adding
     </label>
     {#if error}
       <p class="error" role="alert">{error.message} ({error.code})</p>
@@ -101,6 +109,16 @@
 
   form {
     gap: 0.875rem;
+  }
+
+  .check {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .check input {
+    accent-color: var(--accent);
   }
 
   .pick {

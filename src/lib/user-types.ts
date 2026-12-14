@@ -59,9 +59,9 @@ export interface TrailerInput {
 }
 
 /** The images the Edit dialog can change. */
-export type MediaSlot = 'icon' | 'cover' | 'background';
+export type MediaSlot = 'icon' | 'cover' | 'background' | 'logo';
 /** Every media field of the details; these are sent as inputs, not as stored overrides. */
-export type MediaKey = MediaSlot | 'logo' | 'screenshots' | 'trailers';
+export type MediaKey = MediaSlot | 'screenshots' | 'trailers';
 
 export interface UserDetails {
   sortTitle: string | null;

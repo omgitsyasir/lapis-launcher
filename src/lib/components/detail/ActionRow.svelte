@@ -1,5 +1,6 @@
 <script lang="ts">
   import X from 'lucide-svelte/icons/x';
+  import { formatArgs, parseArgs } from '../../launch-args';
   import type { ActionKind, Arch, LaunchAction, Os } from '../../edit-types';
   import Button from '../ui/Button.svelte';
 
@@ -11,6 +12,9 @@
   };
 
   let { action = $bindable(), index, onremove, onprimary }: Props = $props();
+
+  // Kept apart from action.arguments so typing a trailing space or an open quote is not reset.
+  let text = $state(formatArgs(action.arguments ?? []));
 
   const OSES: Os[] = ['windows', 'linux', 'macos'];
   const ARCHES: Arch[] = ['x86', 'x64', 'arm64'];
@@ -32,8 +36,11 @@
       aria-label="Action {index + 1} executable"
     />
     <input
-      value={(action.arguments ?? []).join(' ')}
-      oninput={(event) => (action.arguments = event.currentTarget.value.split(/\s+/).filter(Boolean))}
+      value={text}
+      oninput={(event) => {
+        text = event.currentTarget.value;
+        action.arguments = parseArgs(text);
+      }}
       type="text"
       placeholder="Arguments"
       aria-label="Action {index + 1} arguments"

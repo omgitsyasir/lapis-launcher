@@ -4,7 +4,8 @@
 import type {
   CompatProbe, ExeCandidate, SaveSuggestions, SteamworksProbe,
 } from '../compat-types';
-import type { GameProcessor, ProcessorRecord, ProcessorStatus } from '../processor-types';
+import { GENERIC_SETUP_PROBE, SETUP_SUGGESTIONS, genericSuggestions } from './setup-fixtures.ts';
+import type { GameProcessor, ProcessorRecord, ProcessorStatus, ProcessorTool } from '../processor-types';
 
 export const PROBED_AT = '2026-01-01T00:00:00Z';
 const NONE = { exeCandidates: [], antiCheat: [], launchers: [], probedAt: PROBED_AT };
@@ -61,24 +62,12 @@ export const PROBES: Record<string, CompatProbe> = {
 };
 
 /** What a re-scan finds for a game without a fixture of its own. */
-export const GENERIC_PROBE: CompatProbe = {
-  ...NONE,
-  exeCandidates: [exe('Game.exe', 80, ['only executable'], 16_777_216)],
-  steamworks: null,
-  willUseEmu: false,
-};
+export const GENERIC_PROBE: CompatProbe = GENERIC_SETUP_PROBE;
 
 /** What probing a folder by path finds. */
-export const FOLDER_PROBE: CompatProbe = {
-  ...NONE,
-  exeCandidates: [exe('Folder.exe', 85, ['only executable'], 12_582_912)],
-  steamworks: steamworks('1.57', [true, false, false, false]),
-  willUseEmu: true,
-};
+export const FOLDER_PROBE: CompatProbe = GENERIC_SETUP_PROBE;
 
-const NO_SUGGESTIONS: SaveSuggestions = { source: null, rules: [] };
-
-/** Save-path suggestions: one sample game has some, the rest none. */
+/** Save-path suggestions: sample games have some; any other game gets a generic pair. */
 export const SUGGESTIONS: Record<string, SaveSuggestions> = {
   'ember-vault': {
     source: { page: 'Ember Vault', matchedBy: 'title' },
@@ -97,11 +86,21 @@ export const SUGGESTIONS: Record<string, SaveSuggestions> = {
 };
 
 export const suggestionsFor = (id: string): SaveSuggestions =>
-  structuredClone(SUGGESTIONS[id] ?? NO_SUGGESTIONS);
+  structuredClone(SUGGESTIONS[id] ?? SETUP_SUGGESTIONS[id] ?? genericSuggestions(id));
 
 const SHA = 'a'.repeat(64);
 export const FIXED_RUN_AT = '2026-01-01T00:00:00Z';
 export const SAMPLE_TOOL = 'sample-tool';
+
+/** The tool the preview has set up, so enabling the processor works out of the box. */
+export const SAMPLE_TOOLS: ProcessorTool[] = [{
+  id: SAMPLE_TOOL,
+  name: 'Sample processor',
+  path: 'C:\\Tools\\sample-processor.exe',
+  args: '"{input}" "{output}"',
+  outputPattern: '{exeName}',
+  timeoutSec: 60,
+}];
 
 export const record = (
   status: ProcessorRecord['status'], toolId: string, exeName = 'game.exe',

@@ -12,12 +12,14 @@
     title: string;
     dirty: boolean;
     saving: boolean;
+    /** Why Save is blocked, shown beside it. */
+    problem?: string | null;
     onsave: () => void;
     oncancel: () => void;
     ondownloaded: () => void;
   };
 
-  let { gameId, canonicalId, title, dirty, saving, onsave, oncancel, ondownloaded }: Props = $props();
+  let { gameId, canonicalId, title, dirty, saving, problem = null, onsave, oncancel, ondownloaded }: Props = $props();
 
   let metadata = $state<{ show: () => void }>();
   let steamMatch = $state<{ show: () => void }>();
@@ -46,7 +48,8 @@
     </span>
   </div>
   <div class="right">
-    <Button variant="primary" disabled={!dirty || saving} onclick={onsave}>
+    {#if problem}<span class="note problem" role="alert">{problem}</span>{/if}
+    <Button variant="primary" disabled={!dirty || saving || problem !== null} onclick={onsave}>
       {saving ? 'Saving…' : 'Save'}
     </Button>
     <Button onclick={oncancel}>Cancel</Button>
@@ -77,5 +80,9 @@
 
   .note {
     font-size: 0.8125rem;
+  }
+
+  .problem {
+    color: var(--status-error);
   }
 </style>
