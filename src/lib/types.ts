@@ -23,8 +23,10 @@ export type TransferState =
 export type TransferKind = 'ServerDownload' | 'ToolRun' | 'Depot' | 'Swarm' | 'Packaging';
 
 export type ExtensionKind =
-  | 'Overlay' | 'Discover' | 'ManifestSource' | 'Acquisition' | 'SaveSync' | 'Preset'
-  | 'MetadataProvider' | 'Companion';
+  | 'Overlay' | 'Acquisition' | 'MetadataProvider' | 'Companion' | 'Remote' | 'Service';
+
+/** Where an extension came from; `bundled` ones ship with the launcher. */
+export type ExtensionSource = 'bundled' | 'github' | 'file' | 'folder';
 
 export type { ArtworkImage } from './artwork-types';
 export type {
@@ -220,6 +222,7 @@ export interface InstalledExtension {
   provides: string[];
   /** `folder`, or where a release came from. */
   sourceKey: string;
+  source: ExtensionSource;
   installedAt: string;
 }
 
@@ -234,6 +237,13 @@ export interface ExtensionsOverview {
   errors: ExtensionLoadError[];
 }
 
+/** What installing the bundled extension zips did on open. */
+export interface BundledReport {
+  installed: string[];
+  updated: string[];
+  failed: { file: string; reason: string }[];
+}
+
 export interface StartupReport {
   deviceId: string;
   runId?: string;
@@ -245,6 +255,7 @@ export interface StartupReport {
     resumed?: string[];
   };
   extensionErrors: ExtensionLoadError[];
+  bundled?: BundledReport;
 }
 
 export interface EngineStatus {

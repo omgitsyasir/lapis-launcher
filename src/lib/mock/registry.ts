@@ -9,14 +9,10 @@ type Bucket = Exclude<keyof RegistryDto, 'conflicts'>;
 const BUCKETS: Record<string, Bucket> = {
   acquisition: 'acquisition',
   overlay: 'overlay',
-  'manifest-source': 'manifestSource',
-  manifestsource: 'manifestSource',
-  discover: 'discover',
-  'save-sync': 'saveSync',
-  savesync: 'saveSync',
-  preset: 'preset',
   metadata: 'metadata',
   companion: 'companion',
+  remote: 'remote',
+  service: 'service',
 };
 
 const usable = (item: InstalledExtension) =>
@@ -33,8 +29,8 @@ const capability = (item: InstalledExtension, key: string): CapabilityDto => ({
 
 export function mockRegistry(overview: ExtensionsOverview): RegistryDto {
   const reg: RegistryDto = {
-    acquisition: [], overlay: [], manifestSource: [], discover: [], saveSync: [],
-    preset: [], metadata: [], companion: [], conflicts: [],
+    acquisition: [], overlay: [], metadata: [], companion: [], remote: [], service: [],
+    conflicts: [],
   };
   for (const item of overview.extensions.filter(usable)) {
     for (const key of item.provides) {

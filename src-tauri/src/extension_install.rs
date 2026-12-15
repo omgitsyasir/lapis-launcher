@@ -59,6 +59,18 @@ pub fn check_zip_path(path: &str) -> Result<PathBuf, EngineError> {
     }
 }
 
+/// A path that names a folder to install from (the folder itself is checked by the engine).
+pub fn check_folder_path(path: &str) -> Result<PathBuf, EngineError> {
+    let trimmed = path.trim();
+    if trimmed.is_empty() {
+        return Err(error(
+            "extension.invalidManifest",
+            "Choose a folder to install.",
+        ));
+    }
+    Ok(PathBuf::from(trimmed))
+}
+
 /// Enabling needs an extension with no problem. Disabling is always fine.
 pub fn ensure_enableable(
     overview: &ExtensionsOverview,

@@ -1,4 +1,5 @@
 mod artwork_paths;
+mod bundled_dir;
 mod commands;
 mod details_dto;
 mod details_map;
@@ -59,6 +60,8 @@ pub fn run() {
             extensions::set_extension_enabled,
             installs::install_extension,
             installs::install_extension_file,
+            installs::install_extension_folder,
+            installs::uninstall_extension,
             installs::check_extension_updates,
             installs::update_extension,
             editing::add_local_game,

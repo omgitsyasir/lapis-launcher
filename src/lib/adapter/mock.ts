@@ -2,6 +2,7 @@ import { SAMPLE_TOOLS } from '../mock/compat-fixtures';
 import { mockExtensions } from '../mock/extensions';
 import { dumpUrl, loadLibrary, type MockMode } from '../mock/library';
 import { withMockP2p } from '../mock/p2p';
+import { mockStartupReport } from '../mock/startup';
 import { mockPlaytime } from '../mock/stats';
 import { createMockCompat, seedCompat } from './mock-compat';
 import { createMockDetails, withEffective } from './mock-details';
@@ -106,10 +107,14 @@ export function createMockApi(mode: MockMode): LapisApi {
   }
 
   // The mock P2P follows the extension's switch, so it hears about every extension change.
-  const installs = createMockInstalls(overview, (event) => {
-    emit(event);
-    if (event.type === 'extensionsChanged') p2p.sync();
-  });
+  const installs = createMockInstalls(
+    overview,
+    (event) => {
+      emit(event);
+      if (event.type === 'extensionsChanged') p2p.sync();
+    },
+    () => games.some((item) => item.state === 'Running'),
+  );
   const p2p = createMockP2p(
     { games: () => games, game, jobs: () => jobs, overview, emit, installFile: installs.installExtensionFile },
     empty,
@@ -129,7 +134,7 @@ export function createMockApi(mode: MockMode): LapisApi {
     ...play.api,
     ...createMockSearch({ games: () => games, emit, overview }),
     ...mockUpdates,
-    status: async () => ({ connected: true, error: null, report: null }),
+    status: async () => ({ connected: true, error: null, report: empty ? null : mockStartupReport() }),
     listGames: async () => games.map(withEffective),
     getGame: async (id) => {
       const found = games.find((item) => item.id === id);

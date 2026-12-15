@@ -11,8 +11,8 @@ Members declared directly on `LapisApi` in `src/lib/types.ts`; the other members
 - **Errors**: Live: rejects with an `EngineError` (`{code, message}`). Mock: never rejects.
 - **Events**: None.
 - **Live**: [`get_engine_status`](../commands/mod.md#get_engine_status) with no args
-- **Mock**: Always `{connected: true, error: null, report: null}`.
-- **Notes**: The only place a startup report (interrupted or committed transfers, launches, extension errors) is delivered.
+- **Mock**: `{connected: true, error: null, report}`; `report` is a sample (`mockStartupReport`) with `bundled: {installed: [], updated: ['lapis-hud'], failed: [{file: 'lapis-remote-store.zip', ...}]}`, and `null` in `empty` mode.
+- **Notes**: The only place a startup report (interrupted or committed transfers, launches, extension errors, and `bundled`: the official extensions installed, updated or failed on open) is delivered. The failures show in the Extensions view and the activity drawer.
 
 ### `listGames`
 
@@ -223,11 +223,11 @@ Members declared directly on `LapisApi` in `src/lib/types.ts`; the other members
 - **Since**: `0.3.0`
 - **Signature**: `listExtensions(): Promise<ExtensionsOverview>`
 - **Params**: none
-- **Result**: Installed extensions, and load errors.
+- **Result**: Installed extensions, and load errors. Each extension has a `source` (`bundled`, `github`, `file` or `folder`) and `permissions`.
 - **Errors**: Live: rejects with an `EngineError` (`{code, message}`).
 - **Events**: None.
 - **Live**: [`list_extensions`](../commands/extensions.md#list_extensions) with no args
-- **Mock**: A clone of the overview: blank in `empty` mode, else `mockExtensions()` plus the mock P2P extension.
+- **Mock**: A clone of the overview: blank in `empty` mode, else `mockExtensions()` (three bundled, four added) plus the bundled mock P2P extension.
 - **Notes**: None.
 
 ### `reloadExtensions`

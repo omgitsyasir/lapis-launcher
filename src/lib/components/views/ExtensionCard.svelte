@@ -1,5 +1,6 @@
 <script lang="ts">
   import ArrowUpCircle from 'lucide-svelte/icons/circle-arrow-up';
+  import { canUninstall, permissionLines, sourceLabel } from '../../extension-sections';
   import { extensionInstalls } from '../../stores/extension-installs.svelte';
   import { extensions } from '../../stores/extensions.svelte';
   import { p2p } from '../../stores/p2p.svelte';
@@ -17,6 +18,12 @@
   let usable = $derived(extensions.canEnable(extension));
   let sendDialog = $state<ReturnType<typeof SendDialog>>();
   let sendable = $derived(p2p.running && extension.problem === null);
+  let confirming = $state(false);
+
+  async function remove(): Promise<void> {
+    await extensions.uninstall(extension.id);
+    confirming = false;
+  }
 </script>
 
 <Card as="li">
@@ -35,15 +42,33 @@
     <Pill tone={extension.enabled ? 'installed' : 'neutral'}>
       {extension.enabled ? 'Enabled' : 'Disabled'}
     </Pill>
+    <Pill>{sourceLabel(extension.source)}</Pill>
     <Pill>{extension.kind}</Pill>
     {#if update?.available}
       <Pill tone="accent">Update {update.latestTag}</Pill>
     {/if}
   </p>
+  <ul class="muted">
+    {#each permissionLines(extension) as line (line)}
+      <li>{line}</li>
+    {/each}
+  </ul>
   {#if extension.problem}
     <p class="muted">{extension.problem}</p>
   {/if}
   <div class="buttons">
+    {#if canUninstall(extension)}
+      {#if confirming}
+        <Button size="sm" variant="primary" disabled={extensions.busy} onclick={() => void remove()}>
+          Confirm uninstall
+        </Button>
+        <Button size="sm" variant="ghost" onclick={() => (confirming = false)}>Cancel</Button>
+      {:else}
+        <Button size="sm" disabled={extensions.busy} onclick={() => (confirming = true)}>
+          Uninstall
+        </Button>
+      {/if}
+    {/if}
     {#if sendable}
       <Button size="sm" onclick={() => sendDialog?.show()}>Send to friend</Button>
     {/if}
@@ -83,6 +108,12 @@
   p {
     margin: 0.375rem 0;
     overflow-wrap: anywhere;
+  }
+
+  ul {
+    margin: 0.375rem 0;
+    padding-left: 1.125rem;
+    font-size: 0.8125rem;
   }
 
   .buttons {

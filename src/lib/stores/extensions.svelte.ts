@@ -1,11 +1,14 @@
 import { api, toEngineError } from '../api';
-import type { EngineError, ExtensionsOverview, InstalledExtension } from '../types';
+import { describeInstallError } from '../install-errors';
+import type { BundledReport, EngineError, ExtensionsOverview, InstalledExtension } from '../types';
 import { activity } from './activity.svelte';
 
 class ExtensionsStore {
   overview = $state<ExtensionsOverview>({ extensions: [], errors: [] });
   busy = $state(false);
   error = $state<EngineError | null>(null);
+  /** What installing the bundled zips did on open; `null` before the engine reports. */
+  bundled = $state<BundledReport | null>(null);
   #turn = 0;
 
   async read(): Promise<void> {
@@ -29,7 +32,7 @@ class ExtensionsStore {
 
   #report(caught: unknown): void {
     this.error = toEngineError(caught);
-    activity.add('error', 'extensions', `${this.error.message} (${this.error.code})`);
+    activity.add('error', 'extensions', describeInstallError(this.error));
   }
 
   async #act(work: () => Promise<void>): Promise<boolean> {
@@ -52,6 +55,7 @@ class ExtensionsStore {
   rescan = () => this.#act(() => api.reloadExtensions());
   setEnabled = (id: string, enabled: boolean) =>
     this.#act(() => api.setExtensionEnabled(id, enabled));
+  uninstall = (id: string) => this.#act(() => api.uninstallExtension(id));
 }
 
 export const extensions = new ExtensionsStore();

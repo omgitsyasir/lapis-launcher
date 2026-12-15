@@ -41,6 +41,8 @@ export const tauriApi: LapisApi = {
   setExtensionEnabled: (id, enabled) => invoke('set_extension_enabled', { id, enabled }),
   installExtension: (source) => invoke('install_extension', { source }),
   installExtensionFile: (path) => invoke('install_extension_file', { path }),
+  installExtensionFolder: (path) => invoke('install_extension_folder', { path }),
+  uninstallExtension: (id) => invoke('uninstall_extension', { id }),
   checkExtensionUpdates: () => invoke('check_extension_updates'),
   updateExtension: (id) => invoke('update_extension', { id }),
   pickExtensionZip: async () => {
@@ -49,6 +51,10 @@ export const tauriApi: LapisApi = {
       directory: false,
       filters: [{ name: 'Lapis extension', extensions: ['zip'] }],
     });
+    return typeof picked === 'string' ? picked : null;
+  },
+  pickExtensionFolder: async () => {
+    const picked = await open({ directory: true, multiple: false });
     return typeof picked === 'string' ? picked : null;
   },
   pickFolder: async () => {

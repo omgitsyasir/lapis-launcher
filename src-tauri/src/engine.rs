@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use lapis_engine::{EngineConfig, EngineError, LapisEngine, StartupReport};
 use tauri::{AppHandle, Emitter, Manager, Runtime};
 
+use crate::bundled_dir::pick_bundled_dir;
 use crate::events::{forward, EVENT_NAME};
 
 /// What the commands work on. A failed open is kept so the window can show it.
@@ -61,12 +62,26 @@ fn allow_media<R: Runtime>(app: &AppHandle<R>, media: &Path) {
     }
 }
 
+/// The folder of extension zips the installer ships; the source tree's copy in debug builds.
+fn bundled_dir<R: Runtime>(app: &AppHandle<R>) -> Option<PathBuf> {
+    #[cfg(debug_assertions)]
+    let dev_dir = Some(Path::new(env!("CARGO_MANIFEST_DIR")).join("resources/extensions"));
+    #[cfg(not(debug_assertions))]
+    let dev_dir: Option<PathBuf> = None;
+    let resource_dir = app.path().resource_dir().ok();
+    pick_bundled_dir(resource_dir.as_deref(), dev_dir.as_deref(), |path| {
+        path.is_dir()
+    })
+}
+
 async fn open<R: Runtime>(app: AppHandle<R>) -> EngineState {
     let mut media_root = None;
     let mut opened_dir = None;
     let opened = match data_dir(&app) {
         Ok(dir) => {
-            let opened = LapisEngine::open(EngineConfig::new(dir.clone())).await;
+            let mut config = EngineConfig::new(dir.clone());
+            config.bundled_extensions_dir = bundled_dir(&app);
+            let opened = LapisEngine::open(config).await;
             if let Ok((engine, _)) = &opened {
                 let root = engine.media_root();
                 allow_media(&app, &root);

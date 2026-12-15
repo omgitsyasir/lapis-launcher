@@ -61,5 +61,22 @@ bad hash or missing asset fails the release.
 
 ## Engine install
 
-From part 03b on, the engine installs these on start through `EngineConfig.bundled_extensions_dir`
-(source: bundled; they can be disabled, not uninstalled). Until then they are shipped but not installed.
+On start the engine installs or updates these zips through `EngineConfig.bundled_extensions_dir`. The
+launcher sets it with `pick_bundled_dir` (`src-tauri/src/bundled_dir.rs`): the app's resource folder
+`extensions/` when it exists, else in debug builds `src-tauri/resources/extensions`, else none. A missing
+folder installs nothing and is not an error.
+
+- Installed ones have `source: "bundled"`. A new one starts enabled; an update keeps the enabled choice.
+- They can be turned off but not uninstalled (`uninstall_extension` refuses with `extension.bundled`).
+- Zips that fail (wrong platform, damaged, ...) are reported in `StartupReport.bundled.failed` as
+  `{ file, reason }`. The Extensions view lists them in a notice, and each is a warning in the activity drawer.
+- The view shows bundled extensions under "Official (bundled)" and everything else under "Added".
+
+## Current pins
+
+| Id | Repo | Tag |
+| :-- | :-- | :-- |
+| `lapis-meta-steam` | `omgitsyasir/lapis-extensions-official` | `lapis-meta-steam-v0.5.0-beta.1` |
+| `lapis-p2p` | `omgitsyasir/lapis-extensions-official` | `lapis-p2p-v0.2.0-beta.1` |
+| `lapis-emu-steam` | `omgitsyasir/lapis-emu` | `v0.2.0-beta.1` |
+| `lapis-hud` | `omgitsyasir/lapis-hud` | `v0.2.0-beta.1` |

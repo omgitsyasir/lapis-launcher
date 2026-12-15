@@ -63,3 +63,19 @@ fn only_extensions_without_a_problem_can_be_enabled() {
     assert!(ensure_enableable(&broken, "a.b", false).is_ok());
     assert!(ensure_enableable(&broken, "other", true).is_ok());
 }
+
+#[test]
+fn a_folder_path_is_trimmed_and_must_not_be_blank() {
+    assert_eq!(
+        check_folder_path("  C:/ext/mine  ").ok(),
+        Some(PathBuf::from("C:/ext/mine"))
+    );
+    for bad in ["", "   "] {
+        let refused = check_folder_path(bad).err();
+        assert_eq!(
+            refused.map(|e| e.code),
+            Some("extension.invalidManifest"),
+            "{bad}"
+        );
+    }
+}

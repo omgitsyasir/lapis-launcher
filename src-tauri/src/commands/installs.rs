@@ -4,7 +4,7 @@ use lapis_engine::{EngineError, ExtensionUpdate, InstalledExtension, UpdateOptio
 use tauri::State;
 
 use crate::engine::EngineState;
-use crate::extension_install::{check_zip_path, InstallSourceDto};
+use crate::extension_install::{check_folder_path, check_zip_path, InstallSourceDto};
 
 #[tauri::command]
 pub async fn install_extension(
@@ -24,6 +24,24 @@ pub async fn install_extension_file(
 ) -> Result<InstalledExtension, EngineError> {
     let path = check_zip_path(&path)?;
     state.engine()?.install_extension_file(&path).await
+}
+
+#[tauri::command]
+pub async fn install_extension_folder(
+    state: State<'_, EngineState>,
+    path: String,
+) -> Result<InstalledExtension, EngineError> {
+    let path = check_folder_path(&path)?;
+    state.engine()?.install_extension_folder(&path).await
+}
+
+/// Bundled extensions refuse (`extension.bundled`), as do overlays and companions in use.
+#[tauri::command]
+pub async fn uninstall_extension(
+    state: State<'_, EngineState>,
+    id: String,
+) -> Result<(), EngineError> {
+    state.engine()?.uninstall_extension(&id).await
 }
 
 #[tauri::command]

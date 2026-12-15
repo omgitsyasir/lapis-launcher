@@ -22,6 +22,26 @@ Installing and updating extensions. Nothing here enables (types: `src/lib/extens
 - **Example**: ``invoke('install_extension_file', { path })``
 - **Notes**: The path is trimmed and must end in `.zip` (case-insensitive). The adapter's `pickExtensionZip` supplies it from a file dialog.
 
+### `install_extension_folder`
+
+- **Since**: `0.4.0`
+- **Params**: `path`: `String`, `path`
+- **Result**: `InstalledExtension` (`src/lib/types.ts`), with `source: "folder"`
+- **Errors**: `extension.invalidManifest` ("Choose a folder to install." for a blank path); plus `EngineError` (`{code, message, notices?}`, structured, not a plain String), such as `extension.invalidManifest` or `extension.integrity` from the package itself; `EngineState::engine()` fails with the engine's startup error if the engine did not open
+- **Events**: `extensionsChanged` expected
+- **Example**: ``invoke('install_extension_folder', { path })``
+- **Notes**: The path is trimmed; the engine checks the folder. Installing never enables. The adapter's `pickExtensionFolder` supplies the path from a folder dialog.
+
+### `uninstall_extension`
+
+- **Since**: `0.4.0`
+- **Params**: `id`: `String`, `id`
+- **Result**: `()`
+- **Errors**: `extension.bundled` (official extensions can be turned off, not removed), `extension.inUse` (an overlay or companion while a game uses it), `extension.notFound`; plus `EngineError` (`{code, message, notices?}`, structured, not a plain String); `EngineState::engine()` fails with the engine's startup error if the engine did not open
+- **Events**: `extensionsChanged` expected
+- **Example**: ``invoke('uninstall_extension', { id })``
+- **Notes**: Removes an extension that was added (GitHub, file or folder).
+
 ### `check_extension_updates`
 
 - **Since**: `0.3.0`

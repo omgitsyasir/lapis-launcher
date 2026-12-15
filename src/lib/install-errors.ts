@@ -17,6 +17,8 @@ const FRIENDLY: Record<string, string> = {
   'extension.sourceConflict': 'An extension with this id was installed from somewhere else.',
   'extension.idMismatch': 'The package is not the extension it was meant to be.',
   'extension.inUse': 'The extension is in use. Stop what is using it and try again.',
+  'extension.bundled': 'Official extensions can be turned off, not removed.',
+  'extension.notFound': 'That extension is not installed.',
   'extension.notFromRelease': 'This extension was not installed from a release, so it cannot be updated.',
   'engine.shuttingDown': 'Lapis is closing, so the work was stopped.',
 };
