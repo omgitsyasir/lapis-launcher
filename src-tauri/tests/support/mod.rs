@@ -71,7 +71,8 @@ pub fn pack_zip(version: &str) -> Result<Vec<u8>, Box<dyn Error>> {
 
 pub const EMU_ID: &str = "test.emu";
 
-/// A packed Overlay pack that replaces `steam_api64.dll` and provides `overlay:steam-emulator`.
+/// A packed Overlay pack with the role `emulator` (for `steam`) that replaces `steam_api64.dll`.
+/// Its key says nothing about being an emulator: the role does.
 pub fn pack_emulator_zip() -> Result<Vec<u8>, Box<dyn Error>> {
     let template = serde_json::json!({
         "schemaVersion": 1,
@@ -80,9 +81,13 @@ pub fn pack_emulator_zip() -> Result<Vec<u8>, Box<dyn Error>> {
         "kind": "Overlay",
         "displayName": "Test emulator",
         "platforms": [platform().name()],
-        "provides": ["overlay:steam-emulator"],
+        "provides": ["overlay:steam-runtime"],
         "permissions": ["gameFiles"],
-        "overlay": {"replace": [{"target": "steam_api64.dll", "source": "bin/steam_api64.dll"}]},
+        "overlay": {
+            "role": "emulator",
+            "emulates": "steam",
+            "replace": [{"target": "steam_api64.dll", "source": "bin/steam_api64.dll"}],
+        },
     });
     pack_files("1.0.0", &template, &[("bin/steam_api64.dll", b"emulator")])
 }

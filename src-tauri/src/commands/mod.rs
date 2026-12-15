@@ -5,6 +5,7 @@ pub mod details;
 pub mod editing;
 pub mod emulator;
 pub mod emulator_saves;
+pub mod extension_config;
 pub mod extensions;
 pub mod game_record;
 pub mod identity;
@@ -16,7 +17,6 @@ pub mod p2p_offers;
 pub mod play;
 pub mod playtime;
 pub mod processor;
-pub mod providers;
 pub mod saves;
 pub mod scripts;
 pub mod search;
@@ -41,6 +41,8 @@ pub struct EngineStatus {
     connected: bool,
     error: Option<EngineError>,
     report: Option<StartupReport>,
+    /// Things worth telling the player once at startup (a setting that could not be moved).
+    notices: Vec<String>,
 }
 
 #[tauri::command]
@@ -49,6 +51,7 @@ pub async fn get_engine_status(state: State<'_, EngineState>) -> Result<EngineSt
         connected: state.engine().is_ok(),
         error: state.error(),
         report: state.report(),
+        notices: state.notices(),
     })
 }
 

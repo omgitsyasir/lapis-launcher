@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { createMockExtensionConfig } from '../../src/lib/adapter/mock-extension-config.ts';
 import { createMockProcessor } from '../../src/lib/adapter/mock-processor.ts';
 import { createMockVersions, seedVersions } from '../../src/lib/adapter/mock-versions.ts';
 import { mockFeatures, processorFixture, suggestionsFor } from '../../src/lib/mock/compat-fixtures.ts';
+import { mockExtensions } from '../../src/lib/mock/extensions.ts';
+import { mockRegistry, overlayDeclaration } from '../../src/lib/mock/registry.ts';
 import type { EngineEvent, GameEntity } from '../../src/lib/types.ts';
 
 const base = (id: string, installDir: string | null = `C:\\Games\\${id}`): GameEntity =>
@@ -189,4 +192,61 @@ test('save suggestions: a freshly added game gets the generic rows', async () =>
   const suggested = suggestionsFor('brand-new');
   assert.ok(suggested.rules.length >= 2);
   assert.ok(suggested.rules.some((rule) => rule.exists && rule.rule !== null));
+});
+
+function configApi() {
+  const events: EngineEvent[] = [];
+  const api = createMockExtensionConfig({
+    overview: mockExtensions(), emit: (event) => void events.push(event),
+  });
+  return { api, events };
+}
+
+test('extension config: unknown ids and extensions without a schema are refused', async () => {
+  const { api } = configApi();
+  assert.equal(await code(api.extensionConfig('nope')), 'extension.notFound');
+  assert.equal(await code(api.setExtensionConfig('nope', {})), 'extension.notFound');
+  assert.equal(await code(api.setExtensionConfig('lapis-hud', {})), 'extension.noConfig');
+  assert.deepEqual(await api.extensionConfig('lapis-hud'), { schema: null, value: {} });
+});
+
+test('extension config: defaults are filled in on read, ids match in any case', async () => {
+  const { api } = configApi();
+  const read = await api.extensionConfig('LAPIS-META-STEAM');
+  assert.deepEqual(read.value, { language: 'en', includeAdult: false, maxResults: 20 });
+  assert.deepEqual(Object.keys(read.schema?.properties ?? {}), ['webApiKey', 'language', 'includeAdult', 'maxResults']);
+});
+
+test('extension config: the engine words and pointers, nothing stored on failure, no event', async () => {
+  const { api, events } = configApi();
+  const bad = await api.setExtensionConfig('lapis-meta-steam', { maxResults: 99, webApiKey: 'nope', language: 'xx' })
+    .then(() => null, (error: { code: string; message: string }) => error);
+  assert.equal(bad?.code, 'extension.invalidConfig');
+  assert.equal(
+    bad?.message,
+    "invalid config for extension 'lapis-meta-steam': /webApiKey: must match the pattern; /language: must be one of the listed values; /maxResults: must be at most 50",
+  );
+  assert.equal(await code(api.setExtensionConfig('lapis-meta-steam', { maxResults: 1.5 })), 'extension.invalidConfig');
+  assert.equal((await api.extensionConfig('lapis-meta-steam')).value.maxResults, 20);
+  assert.deepEqual(events, []);
+});
+
+test('extension config: a valid save strips the secret, keeps the rest and emits the event', async () => {
+  const { api, events } = configApi();
+  const key = 'a'.repeat(32);
+  const saved = await api.setExtensionConfig('lapis-meta-steam', { webApiKey: key, maxResults: 7, language: 'de' });
+  assert.deepEqual(saved.value, { language: 'de', includeAdult: false, maxResults: 7 });
+  assert.equal('webApiKey' in (await api.extensionConfig('lapis-meta-steam')).value, false);
+  assert.deepEqual(events, [{ type: 'extensionConfigChanged', id: 'lapis-meta-steam' }]);
+});
+
+test('mock overlay roles: the registry lists enabled packs with their role, disabled ones fall back', () => {
+  const overview = mockExtensions();
+  const registry = mockRegistry(overview);
+  const find = (id: string) => overview.extensions.find((item) => item.id === id)!;
+  const steam = registry.overlay.find((entry) => entry.extensionId === 'lapis-emu-steam');
+  assert.deepEqual([steam?.role, steam?.emulates], ['emulator', 'steam']);
+  assert.equal(registry.overlay.some((entry) => entry.extensionId === 'lapis-emu-epic'), false);
+  assert.deepEqual(overlayDeclaration(find('lapis-emu-epic'), registry), { role: 'emulator', emulates: 'epic' });
+  assert.deepEqual(overlayDeclaration(find('lapis-emu-steam'), registry), { role: 'emulator', emulates: 'steam' });
 });

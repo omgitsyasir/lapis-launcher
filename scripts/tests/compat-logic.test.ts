@@ -9,7 +9,7 @@ const probe = (extra: Partial<CompatProbe> = {}): CompatProbe => ({
   steamworks: {
     dll: 'steam_api64.dll', dllVersion: null, sdkVersion: '1.57', interfaces: [],
     features: { achievements: true, cloud: false, richPresence: true, multiplayer: false },
-    featureSource: 'dll',
+    featureSource: 'dll', libraries: [],
   },
   antiCheat: [], launchers: [], willUseEmu: true, probedAt: null, ...extra,
 });

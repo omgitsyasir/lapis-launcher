@@ -2,8 +2,6 @@ use std::error::Error;
 
 use super::*;
 
-type Test = Result<(), Box<dyn Error>>;
-
 fn sample() -> Identity {
     Identity {
         account_name: "Ada".to_owned(),
@@ -66,13 +64,37 @@ fn the_store_identity_carries_both_ids() {
 }
 
 #[test]
-fn the_default_is_made_once_and_stays() -> Test {
-    let dir = std::env::temp_dir().join(format!("lapis-identity-{}", Uuid::new_v4()));
-    let first = load_or_create(&dir)?;
-    let second = load_or_create(&dir)?;
-    let _ = std::fs::remove_dir_all(&dir);
-    assert!(first.1 && !second.1);
-    assert_eq!(first.0.steam_id64, second.0.steam_id64);
-    assert!(account_of(first.0.steam_id64.parse()?).is_some());
+fn a_chosen_name_is_stored_and_a_default_stays_nameless() {
+    let chosen = to_store_identity(&sample());
+    assert_eq!(chosen.display_name.as_deref(), Some("Ada"));
+    let back = from_store_identity(&chosen, "german");
+    assert_eq!(back, Some(sample()));
+
+    let made = fresh();
+    assert!(made.generated && made.account_name == "Player");
+    let stored = to_store_identity(&made);
+    assert_eq!(stored.display_name, None);
+    let read = from_store_identity(&stored, "english");
+    assert_eq!(read.as_ref().map(|i| i.generated), Some(true));
+    assert_eq!(read.map(|i| i.steam_id64), Some(made.steam_id64));
+}
+
+#[test]
+fn a_store_identity_that_is_not_a_personal_steam_id_is_not_read() {
+    for bad in ["", "abc", "12", "76561197960265728"] {
+        let store = StoreIdentity {
+            platform: "steam".to_owned(),
+            user_id: bad.to_owned(),
+            ..Default::default()
+        };
+        assert_eq!(from_store_identity(&store, "english"), None, "{bad:?}");
+    }
+}
+
+#[test]
+fn the_default_has_a_valid_account() -> Result<(), Box<dyn Error>> {
+    let made = fresh();
+    assert!(account_of(made.steam_id64.parse()?).is_some());
+    assert!(validate(&made).is_ok());
     Ok(())
 }

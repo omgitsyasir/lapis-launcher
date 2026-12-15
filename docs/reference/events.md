@@ -139,8 +139,16 @@ The launcher has two Tauri event channels, both Rust to window. No other `emit(`
 - **Since**: `0.3.0`
 - **Payload**: none (`type` only)
 - **Emitted by**: engine crate when extensions are installed, removed or enabled.
-- **Consumed by**: `engine-events.ts` -> `extensions.reread()`. The P2P host also calls `reconcile()` (`watch.rs`) to start/stop the daemon.
+- **Consumed by**: `engine-events.ts` -> `extensionConfig.clear()`, `extensions.reread()`. The P2P host also calls `reconcile()` (`watch.rs`) to start/stop the daemon.
 - **Notes**: Mock: `mock-installs.ts` `changed`, `mock-p2p.ts` (`host.emit`); `mock.ts` also calls `p2p.sync()` on it.
+
+### `engine-event.extensionConfigChanged`
+
+- **Since**: `0.4.0`
+- **Payload**: `id: string` (the extension's recorded id)
+- **Emitted by**: engine crate after `set_extension_config` stored a config. Forwarded unchanged by `events.rs`.
+- **Consumed by**: `engine-events.ts` -> `extensionConfig.reloadIfKnown(id)`, which reads that extension's settings again so every open form shows what is stored. `extensionsChanged` clears every cached config instead.
+- **Notes**: Mock: `mock-extension-config.ts` emits it after a valid `setExtensionConfig`.
 
 ### `engine-event.connectivityChanged`
 

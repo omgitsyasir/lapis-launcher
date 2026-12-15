@@ -22,6 +22,46 @@ export interface ExtensionUpdate {
   error: EngineError | null;
 }
 
+/** One property of a `configSchema`: the JSON Schema subset the settings form understands. */
+export interface ConfigProperty {
+  type?: string;
+  title?: string;
+  description?: string;
+  default?: unknown;
+  enum?: unknown[];
+  /** `secret` marks a value the engine never stores. */
+  format?: string;
+  minimum?: number;
+  maximum?: number;
+  minLength?: number;
+  maxLength?: number;
+  pattern?: string;
+  [other: string]: unknown;
+}
+
+/** An extension's `configSchema` as its manifest declares it. */
+export interface ConfigSchema {
+  type?: string;
+  properties?: Record<string, ConfigProperty>;
+  required?: string[];
+  [other: string]: unknown;
+}
+
+/** The schema (`null` when the extension has no settings) and its effective config: defaults
+ *  filled in, secrets left out. */
+export interface ExtensionConfigDto {
+  schema: ConfigSchema | null;
+  value: Record<string, unknown>;
+}
+
+/** Engine errors: extension.notFound, extension.noConfig, extension.invalidConfig (the message
+ *  lists each failing JSON pointer). */
+export interface ExtensionConfigApi {
+  extensionConfig(id: string): Promise<ExtensionConfigDto>;
+  /** Replaces the config; returns what is stored now. Emits `extensionConfigChanged`. */
+  setExtensionConfig(id: string, value: Record<string, unknown>): Promise<ExtensionConfigDto>;
+}
+
 export interface ExtensionInstallApi {
   installExtension(source: InstallSource): Promise<InstalledExtension>;
   installExtensionFile(path: string): Promise<InstalledExtension>;

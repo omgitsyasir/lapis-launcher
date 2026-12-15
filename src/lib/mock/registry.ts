@@ -3,6 +3,7 @@
 
 import type { CapabilityDto, RegistryDto } from '../registry-types';
 import type { ExtensionsOverview, InstalledExtension } from '../types';
+import { MOCK_OVERLAY_ROLES, type OverlayRole } from './extension-configs.ts';
 
 type Bucket = Exclude<keyof RegistryDto, 'conflicts'>;
 
@@ -18,14 +19,32 @@ const BUCKETS: Record<string, Bucket> = {
 const usable = (item: InstalledExtension) =>
   item.enabled && item.problem === null;
 
-const capability = (item: InstalledExtension, key: string): CapabilityDto => ({
-  extensionId: item.id,
-  version: item.version,
-  folder: item.folder,
-  key,
-  permissions: [...item.permissions],
-  entryPoints: [],
-});
+/** An overlay entry carries its pack's role (`patch` without one) and what it emulates. */
+function capability(item: InstalledExtension, key: string, bucket: Bucket): CapabilityDto {
+  const base: CapabilityDto = {
+    extensionId: item.id,
+    version: item.version,
+    folder: item.folder,
+    key,
+    permissions: [...item.permissions],
+    entryPoints: [],
+  };
+  if (bucket !== 'overlay') return base;
+  const declared = MOCK_OVERLAY_ROLES[item.id];
+  return { ...base, role: declared?.role ?? 'patch', ...(declared?.emulates ? { emulates: declared.emulates } : {}) };
+}
+
+/** What an overlay pack is: the registry's entry while it lists one, else (a disabled pack the
+ *  registry omits) the manifest stand-in, as the Rust side reads the manifest. */
+export function overlayDeclaration(
+  item: InstalledExtension,
+  registry: RegistryDto,
+): { role: OverlayRole; emulates: string | null } {
+  const listed = registry.overlay.find((entry) => entry.extensionId === item.id);
+  if (listed) return { role: listed.role ?? 'patch', emulates: listed.emulates ?? null };
+  const declared = MOCK_OVERLAY_ROLES[item.id];
+  return { role: declared?.role ?? 'patch', emulates: declared?.emulates ?? null };
+}
 
 export function mockRegistry(overview: ExtensionsOverview): RegistryDto {
   const reg: RegistryDto = {
@@ -35,7 +54,7 @@ export function mockRegistry(overview: ExtensionsOverview): RegistryDto {
   for (const item of overview.extensions.filter(usable)) {
     for (const key of item.provides) {
       const bucket = BUCKETS[key.slice(0, key.indexOf(':'))];
-      if (bucket) reg[bucket].push(capability(item, key));
+      if (bucket) reg[bucket].push(capability(item, key, bucket));
     }
   }
   return reg;

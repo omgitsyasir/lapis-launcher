@@ -1,16 +1,18 @@
 # identity commands
 
-The fake Steam identity, kept in `<data dir>/launcher/identity.json` by the launcher and told to the engine (types: `Identity` in `src/lib/play-types.ts`).
+The fake Steam identity (types: `Identity` in `src/lib/play-types.ts`). Since `0.4.0` the engine keeps it: its `StoreIdentity` for the platform `steam` is the only copy of the name and SteamID64 (`user_id` is `steamId64`, `display_name` is `accountName`). `StoreIdentity` has no language field, so the `language` lives in the launcher's own `<data dir>/launcher/emulator-prefs.json` (`{"language": "english"}`, written atomically, `english` when missing or unknown). `generated` is derived: a default the launcher made is stored with `display_name` empty and reads back as `accountName: "Player"`, `generated: true`; saving an identity stores the name, so it reads back `generated: false`.
+
+**Migration (once):** a `<data dir>/launcher/identity.json` from an older launcher is read by the first `get_identity` (or emulator bind). Its name and id move into the engine only when the engine has no `steam` identity (the engine wins), its language moves into `emulator-prefs.json` unless that file exists, and the file is deleted. A file that cannot be parsed or validated is renamed to `identity.json.bad` and never read again. Nothing writes `identity.json` any more.
 
 ### `get_identity`
 
 - **Since**: `0.3.0`
 - **Params**: none
 - **Result**: `Identity` (`{ accountName, steamId64, language, generated }`)
-- **Errors**: `internal` (engine data folder unknown), `identity.unreadable` (file IO or serialisation failure); plus `EngineError` (`{code, message, notices?}`, structured, not a plain String); `EngineState::engine()` fails with the engine's startup error if the engine did not open
+- **Errors**: `internal` (engine data folder unknown), `identity.unreadable` (prefs or legacy file IO); plus `EngineError` (`{code, message, notices?}`, structured, not a plain String); `EngineState::engine()` fails with the engine's startup error if the engine did not open
 - **Events**: none
 - **Example**: ``invoke('get_identity')``
-- **Notes**: Loads the identity file, or creates a random one (`Player`, `english`, `generated: true`) if missing or invalid; an invalid file is renamed to `identity.json.bad`. A newly created identity is sent to the engine with `set_store_identity` so `{StoreUserId}` save paths resolve. Writes are atomic (temp file then rename).
+- **Notes**: Reads `store_identity("steam")`; when there is none (or its user id is not a personal-account SteamID64) a random one is made (`Player`, `english`, `generated: true`) and stored with `set_store_identity` so `{StoreUserId}` save paths resolve before anyone opens Settings. Runs the one-time `identity.json` migration first.
 
 ### `set_identity`
 
@@ -20,7 +22,7 @@ The fake Steam identity, kept in `<data dir>/launcher/identity.json` by the laun
 - **Errors**: `identity.invalid` with messages: name is 1 to 32 characters; name cannot contain `=`/control characters or start with `[`, `#`, `;`; not a Steam ID64 of a personal account; language not in the Steam language list; plus `internal`, `identity.unreadable`; plus `EngineError` (`{code, message, notices?}`, structured, not a plain String); `EngineState::engine()` fails with the engine's startup error if the engine did not open
 - **Events**: none
 - **Example**: ``invoke('set_identity', { identity })``
-- **Notes**: Validates first, tells the engine, and saves to disk only after the engine accepted it.
+- **Notes**: Validates first, then `set_store_identity`; the language is written to `emulator-prefs.json` only after the engine accepted the rest.
 
 ### `regenerate_steam_id`
 
@@ -30,4 +32,4 @@ The fake Steam identity, kept in `<data dir>/launcher/identity.json` by the laun
 - **Errors**: `internal`, `identity.unreadable`; plus `EngineError` (`{code, message, notices?}`, structured, not a plain String); `EngineState::engine()` fails with the engine's startup error if the engine did not open
 - **Events**: none
 - **Example**: ``invoke('regenerate_steam_id')``
-- **Notes**: Explicit player action. Engine first, then disk, like `set_identity`. Emulator bindings are rebuilt from the new identity at the next `launch_game`.
+- **Notes**: Explicit player action. Same path as `set_identity`. Emulator bindings are rebuilt from the new identity at the next `launch_game`.

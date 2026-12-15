@@ -12,6 +12,8 @@ fn cap(key: &str) -> CapabilityDto {
         key: key.to_owned(),
         permissions: Vec::new(),
         entry_points: Vec::new(),
+        role: None,
+        emulates: None,
     }
 }
 

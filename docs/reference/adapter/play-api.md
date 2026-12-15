@@ -11,7 +11,7 @@ Identity, emulator binding, suspend and resume, uninstall. Source: `src/lib/play
 - **Errors**: Live: rejects with an `EngineError` (`{code, message}`).
 - **Events**: None.
 - **Live**: [`get_identity`](../commands/identity.md#get_identity) with no args
-- **Mock**: In memory: `Player`, a random Steam ID, `english`, `generated: true`.
+- **Mock**: In memory: `Player`, a random Steam ID, `english`, `generated: true`. Live, the engine keeps the name and id (`store_identity`) and `language` is in `launcher/emulator-prefs.json`; see [identity](../commands/identity.md).
 - **Notes**: None.
 
 ### `setIdentity`
@@ -47,7 +47,7 @@ Identity, emulator binding, suspend and resume, uninstall. Source: `src/lib/play
 - **Errors**: Live: rejects with an `EngineError` (`{code, message}`). Mock: `game.notFound`.
 - **Events**: None.
 - **Live**: [`emulator_status`](../commands/emulator.md#emulator_status) with `{ gameId }`
-- **Mock**: Candidates are enabled Overlay extensions providing `overlay:steam-emulator`; fixture roles (`denuvo`, `noDll`, `multiplayer`) decide blocking and scan errors.
+- **Mock**: Candidates are Overlay extensions whose pack has the role `emulator` (the registry entry while it lists the pack, else the manifest stand-in in `mock/extension-configs.ts`, so the disabled `lapis-emu-epic` is still listed); each carries `emulates`, which decides the suggested app id; fixture roles (`denuvo`, `noDll`, `multiplayer`) decide blocking and scan errors.
 - **Notes**: None.
 
 ### `bindEmulator`

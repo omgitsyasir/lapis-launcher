@@ -33,6 +33,7 @@ const steamworks = (
     achievements: features[0], cloud: features[1], richPresence: features[2], multiplayer: features[3],
   },
   featureSource: 'dll',
+  libraries: ['steam_api64.dll'],
 });
 
 export const PROBES: Record<string, CompatProbe> = {

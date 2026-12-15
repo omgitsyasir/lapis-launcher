@@ -41,6 +41,8 @@ fn capability(id: &str) -> CapabilityDto {
         key: CAPABILITY.to_owned(),
         permissions: Vec::new(),
         entry_points: Vec::new(),
+        role: None,
+        emulates: None,
     }
 }
 

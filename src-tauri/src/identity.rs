@@ -1,8 +1,7 @@
 //! The player's fake Steam identity: what the emulator's `configs.user.ini` says and what
-//! `{StoreUserId}` save paths resolve to. The engine has no getter for its `StoreIdentity`,
-//! so the launcher keeps its own copy beside the engine's data.
-
-use std::path::{Path, PathBuf};
+//! `{StoreUserId}` save paths resolve to. Pure: the engine keeps it (see `identity_store`).
+//! Only the language, which `StoreIdentity` has no field for, lives in the launcher's own
+//! `emulator-prefs.json`.
 
 use lapis_engine::{EngineError, StoreIdentity};
 use serde::{Deserialize, Serialize};
@@ -46,6 +45,8 @@ pub const STEAM_LANGUAGES: &[&str] = &[
     "indonesian",
 ];
 
+pub const DEFAULT_NAME: &str = "Player";
+pub const DEFAULT_LANGUAGE: &str = "english";
 const MAX_NAME_CHARS: usize = 32;
 const MAX_ACCOUNT: u32 = 0x7fff_ffff;
 
@@ -77,20 +78,21 @@ pub fn new_account(seed: [u8; 16]) -> u32 {
     number % MAX_ACCOUNT + 1
 }
 
-fn fresh(generated: bool) -> Identity {
+/// The default made on first use: a random id and the name `Player`.
+pub fn fresh() -> Identity {
     let account = new_account(*Uuid::new_v4().as_bytes());
     Identity {
-        account_name: "Player".to_owned(),
+        account_name: DEFAULT_NAME.to_owned(),
         steam_id64: steam_id_from_account(account).to_string(),
-        language: "english".to_owned(),
-        generated,
+        language: DEFAULT_LANGUAGE.to_owned(),
+        generated: true,
     }
 }
 
 /// A new fake id with the name and language kept; an explicit player action.
 pub fn regenerated(current: &Identity) -> Identity {
     Identity {
-        steam_id64: fresh(false).steam_id64,
+        steam_id64: fresh().steam_id64,
         generated: false,
         ..current.clone()
     }
@@ -140,54 +142,26 @@ pub fn to_store_identity(identity: &Identity) -> StoreIdentity {
         platform: "steam".to_owned(),
         user_id: identity.steam_id64.clone(),
         account_id: account,
-        display_name: Some(identity.account_name.clone()),
+        // A default nobody chose stays nameless, so it reads back as `generated`.
+        display_name: (!identity.generated).then(|| identity.account_name.clone()),
     }
 }
 
-fn file(dir: &Path) -> PathBuf {
-    dir.join("launcher").join("identity.json")
-}
-
-fn io(error_: std::io::Error) -> EngineError {
-    error(
-        "identity.unreadable",
-        &format!("The identity file: {error_}"),
-    )
-}
-
-/// Writes through a temp file so a crash never leaves half an identity.
-pub fn save(dir: &Path, identity: &Identity) -> Result<(), EngineError> {
-    let path = file(dir);
-    if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent).map_err(io)?;
+/// The identity the engine keeps, with the launcher's `language`. `None` when its user id
+/// is not a Steam ID64 of a personal account.
+pub fn from_store_identity(store: &StoreIdentity, language: &str) -> Option<Identity> {
+    let id = store.user_id.trim();
+    let digits = !id.is_empty() && id.bytes().all(|b| b.is_ascii_digit());
+    if !digits || id.parse::<u64>().ok().and_then(account_of).is_none() {
+        return None;
     }
-    let text = serde_json::to_vec_pretty(identity)
-        .map_err(|e| error("identity.unreadable", &e.to_string()))?;
-    let temp = path.with_extension("json.tmp");
-    std::fs::write(&temp, text).map_err(io)?;
-    std::fs::rename(&temp, &path).map_err(io)
-}
-
-/// What is stored, or a default made and stored once, so the id is stable per install.
-/// The second value is true when the default was just made.
-pub fn load_or_create(dir: &Path) -> Result<(Identity, bool), EngineError> {
-    let path = file(dir);
-    match std::fs::read(&path) {
-        Ok(bytes) => {
-            if let Ok(found) = serde_json::from_slice::<Identity>(&bytes) {
-                if validate(&found).is_ok() {
-                    return Ok((found, false));
-                }
-            }
-            // Keep what was there for the player, and start over.
-            let _ = std::fs::rename(&path, path.with_extension("json.bad"));
-        }
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
-        Err(e) => return Err(io(e)),
-    }
-    let made = fresh(true);
-    save(dir, &made)?;
-    Ok((made, true))
+    let name = store.display_name.clone().filter(|n| !n.trim().is_empty());
+    Some(Identity {
+        generated: name.is_none(),
+        account_name: name.unwrap_or_else(|| DEFAULT_NAME.to_owned()),
+        steam_id64: id.to_owned(),
+        language: language.to_owned(),
+    })
 }
 
 #[cfg(test)]

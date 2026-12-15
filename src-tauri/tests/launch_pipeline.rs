@@ -9,8 +9,9 @@ use std::sync::Arc;
 use lapis_engine::{EngineError, GameEntity, GameMetadata, GameState, LapisEngine, LaunchAction};
 use lapis_launcher_lib::emulator_binding::{bind, candidates, clear, refresh};
 use lapis_launcher_lib::emulator_files::app_id_of;
-use lapis_launcher_lib::emulator_scan::find_target_dirs;
-use lapis_launcher_lib::identity::{account_of, load_or_create, to_store_identity};
+use lapis_launcher_lib::emulator_targets::{probe_libraries, target_dirs};
+use lapis_launcher_lib::identity::account_of;
+use lapis_launcher_lib::identity_store::load_or_create;
 use lapis_launcher_lib::library_edit::{add_local, set_actions, AddGameInput};
 use lapis_launcher_lib::uninstall_options::{to_options, UninstallChoice};
 use support::{install_emulator, open, FakeReleases, Scratch, Test, EMU_ID};
@@ -112,7 +113,7 @@ async fn an_emulator_binds_writes_its_files_and_clears() -> Test {
                 "{paths:?}"
             );
         }
-        let (identity, _) = load_or_create(&data)?;
+        let identity = load_or_create(&bed.engine, &data).await?;
         let user = stored[0]
             .extra_files
             .iter()
@@ -123,14 +124,16 @@ async fn an_emulator_binds_writes_its_files_and_clears() -> Test {
             .contains(&identity.steam_id64));
 
         assert_eq!(app_id_of(&stored[0]).as_deref(), Some("480"));
-        let dirs = find_target_dirs(
-            &bed.scratch.0.join("games/emu"),
-            &["steam_api64.dll".to_owned()],
-        )?;
+        let probed = bed.engine.game(game.id).await?.ok_or("no game")?;
+        let libraries = probe_libraries(&bed.engine, &probed).await?;
+        let dirs = target_dirs(&libraries, &["steam_api64.dll".to_owned()])?;
         assert_eq!(dirs, vec!["bin".to_owned()]);
-        assert!(candidates(&bed.engine.extensions().await?)
-            .iter()
-            .all(|c| c.usable));
+        let found = candidates(
+            &bed.engine.extensions().await?,
+            &bed.engine.registry().await?,
+        );
+        assert!(!found.is_empty() && found.iter().all(|c| c.usable));
+        assert_eq!(found[0].emulates.as_deref(), Some("steam"));
         refresh(&bed.engine, &data, game.id).await?;
         assert_eq!(bed.engine.game_overlays(game.id).await?, stored);
 
@@ -186,14 +189,13 @@ async fn a_title_with_invasive_drm_is_refused() -> Test {
 async fn the_identity_is_stable_and_the_engine_accepts_it() -> Test {
     let bed = Bed::new().await?;
     let outcome = async {
-        let (first, created) = load_or_create(&bed.data())?;
-        let (second, again) = load_or_create(&bed.data())?;
-        assert!(created && !again);
-        assert_eq!(first.steam_id64, second.steam_id64);
+        let first = load_or_create(&bed.engine, &bed.data()).await?;
+        let second = load_or_create(&bed.engine, &bed.data()).await?;
+        assert!(first.generated);
+        assert_eq!(first, second);
         assert!(account_of(first.steam_id64.parse()?).is_some());
-        bed.engine
-            .set_store_identity(to_store_identity(&first))
-            .await?;
+        let stored = bed.engine.store_identity("steam").await?;
+        assert_eq!(stored.map(|s| s.user_id), Some(first.steam_id64));
         Ok(())
     }
     .await;

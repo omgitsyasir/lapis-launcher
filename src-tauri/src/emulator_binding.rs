@@ -1,22 +1,24 @@
 //! Binding a storefront emulator pack to a game: which installed packs can be one, building the
 //! overlay binding with its generated settings, and keeping it current.
 //!
-//! An "emulator" is an installed extension of kind Overlay that provides an
-//! `overlay:<namespace>-emulator` capability (any namespace). The engine applies the pack at launch; this module only decides
-//! what extra files go with it and where.
+//! An "emulator" is an installed extension of kind Overlay whose pack has the role `emulator`.
+//! The role is the registry's (`overlay[]` entry of the extension); a pack the registry does
+//! not list (disabled, or with a problem) is judged by its manifest. The key's name means
+//! nothing. The engine applies the pack at launch; this module only decides what extra files
+//! go with it and where.
 
 use std::path::Path;
 
 use lapis_engine::{
     EngineError, ExtensionKind, ExtensionsOverview, GameEntity, InstalledExtension, LapisEngine,
-    OverlayBinding,
+    OverlayBinding, OverlayRole, RegistryDto,
 };
 use serde::Serialize;
 use uuid::Uuid;
 
 use crate::emulator_files::{app_id_from_canonical, app_id_of, generate, EmulatorInputs};
-use crate::emulator_scan::find_target_dirs;
-use crate::identity::load_or_create;
+use crate::emulator_targets::{probe_libraries, target_dirs};
+use crate::identity_store::load_or_create;
 use crate::library_edit::error;
 use crate::overlay_rules::read_overlay_rules;
 use crate::play_info::play_info;
@@ -36,25 +38,37 @@ pub struct EmulatorCandidate {
     pub replaces: Vec<String>,
     pub adds: Vec<String>,
     pub rules_readable: bool,
+    /// The canonical-id namespace the pack stands in for (`steam`); app ids come from it.
+    pub emulates: Option<String>,
 }
 
-/// `epic` of `overlay:epic-emulator`; other overlay keys (and a blank namespace) have none.
-pub fn emulator_namespace(key: &str) -> Option<&str> {
-    key.strip_prefix("overlay:")?
-        .strip_suffix("-emulator")
-        .filter(|ns| !ns.is_empty())
+/// The registry's overlay entry of the extension, if it lists one.
+fn listed<'a>(
+    extension: &InstalledExtension,
+    registry: &'a RegistryDto,
+) -> Option<&'a lapis_engine::CapabilityDto> {
+    registry
+        .overlay
+        .iter()
+        .find(|c| same(&c.extension_id, &extension.id))
 }
 
-pub fn is_emulator(extension: &InstalledExtension) -> bool {
-    extension.kind == ExtensionKind::Overlay
-        && extension
-            .provides
-            .iter()
-            .any(|p| emulator_namespace(p).is_some())
+pub fn is_emulator(extension: &InstalledExtension, registry: &RegistryDto) -> bool {
+    if extension.kind != ExtensionKind::Overlay {
+        return false;
+    }
+    match listed(extension, registry) {
+        Some(entry) => entry.role == Some(OverlayRole::Emulator),
+        None => read_overlay_rules(&extension.folder).role == OverlayRole::Emulator,
+    }
 }
 
-fn candidate(extension: &InstalledExtension) -> EmulatorCandidate {
+fn candidate(extension: &InstalledExtension, registry: &RegistryDto) -> EmulatorCandidate {
     let rules = read_overlay_rules(&extension.folder);
+    let emulates = match listed(extension, registry) {
+        Some(entry) => entry.emulates.clone(),
+        None => rules.emulates.clone(),
+    };
     let usable = extension.enabled && extension.problem.is_none();
     EmulatorCandidate {
         id: extension.id.clone(),
@@ -66,15 +80,16 @@ fn candidate(extension: &InstalledExtension) -> EmulatorCandidate {
         replaces: rules.replace_targets,
         adds: rules.adds,
         rules_readable: rules.readable,
+        emulates,
     }
 }
 
-pub fn candidates(overview: &ExtensionsOverview) -> Vec<EmulatorCandidate> {
+pub fn candidates(overview: &ExtensionsOverview, registry: &RegistryDto) -> Vec<EmulatorCandidate> {
     overview
         .extensions
         .iter()
-        .filter(|e| is_emulator(e))
-        .map(candidate)
+        .filter(|e| is_emulator(e, registry))
+        .map(|e| candidate(e, registry))
         .collect()
 }
 
@@ -96,13 +111,25 @@ pub fn merge(
     kept
 }
 
-pub(crate) fn emulator_ids(overview: &ExtensionsOverview) -> Vec<String> {
+pub(crate) fn emulator_ids(overview: &ExtensionsOverview, registry: &RegistryDto) -> Vec<String> {
     overview
         .extensions
         .iter()
-        .filter(|e| is_emulator(e))
+        .filter(|e| is_emulator(e, registry))
         .map(|e| e.id.clone())
         .collect()
+}
+
+pub(crate) async fn overview_and_registry(
+    engine: &LapisEngine,
+) -> Result<(ExtensionsOverview, RegistryDto), EngineError> {
+    Ok((engine.extensions().await?, engine.registry().await?))
+}
+
+/// The ids of every emulator pack.
+pub(crate) async fn current_emulator_ids(engine: &LapisEngine) -> Result<Vec<String>, EngineError> {
+    let (overview, registry) = overview_and_registry(engine).await?;
+    Ok(emulator_ids(&overview, &registry))
 }
 
 pub(crate) fn targets_of(candidate: Option<&EmulatorCandidate>) -> Vec<String> {
@@ -136,12 +163,12 @@ pub async fn build(
     app_id: &str,
 ) -> Result<OverlayBinding, EngineError> {
     let game = known_game(engine, game_id).await?;
-    let install_dir = game.install_dir.clone().ok_or_else(|| {
-        error(
+    if game.install_dir.is_none() {
+        return Err(error(
             "emulator.notInstalled",
             "Install the game before binding an emulator.",
-        )
-    })?;
+        ));
+    }
     let blocked = play_info(&game).overlay_blocked;
     if !blocked.is_empty() {
         let message = format!(
@@ -150,33 +177,41 @@ pub async fn build(
         );
         return Err(error("emulator.protected", &message));
     }
-    let overview = engine.extensions().await?;
+    let (overview, registry) = overview_and_registry(engine).await?;
     let extension = overview
         .extensions
         .iter()
         .find(|e| same(&e.id, extension_id))
         .ok_or_else(|| error("extension.notFound", "That extension is not installed."))?;
-    if !is_emulator(extension) {
+    if !is_emulator(extension, &registry) {
         return Err(error(
             "extension.notOverlay",
             "That extension is not an emulator.",
         ));
     }
-    let chosen = candidate(extension);
+    let chosen = candidate(extension, &registry);
     if !chosen.usable {
         return Err(not_usable(extension));
     }
-    let dirs = find_target_dirs(&install_dir, &targets_of(Some(&chosen)))?;
-    let (identity, _) = load_or_create(data_dir)?;
-    let owned_dlc = game
-        .dlc
-        .iter()
-        .filter(|d| d.owned)
-        .filter_map(|d| {
-            let id = app_id_from_canonical(&d.canonical_id.as_ref()?.to_string())?;
-            Some((id, d.name.clone()))
-        })
-        .collect();
+    let libraries = probe_libraries(engine, &game).await?;
+    let dirs = target_dirs(&libraries, &targets_of(Some(&chosen)))?;
+    let identity = load_or_create(engine, data_dir).await?;
+    // Without a namespace there is no way to read app ids out of canonical ids.
+    let owned_dlc = match chosen.emulates.as_deref() {
+        Some(namespace) => game
+            .dlc
+            .iter()
+            .filter(|d| d.owned)
+            .filter_map(|d| {
+                let canonical = d.canonical_id.as_ref()?.to_string();
+                Some((
+                    app_id_from_canonical(&canonical, namespace)?,
+                    d.name.clone(),
+                ))
+            })
+            .collect(),
+        None => Vec::new(),
+    };
     let achievements = engine
         .achievements(game_id)
         .await?
@@ -215,7 +250,7 @@ pub async fn refresh(
     if existing.is_empty() {
         return Ok(());
     }
-    let ids = emulator_ids(&engine.extensions().await?);
+    let ids = current_emulator_ids(engine).await?;
     let bound = existing
         .iter()
         .find(|b| ids.iter().any(|id| same(id, &b.extension_id)));
@@ -245,7 +280,7 @@ pub async fn bind(
         ));
     }
     let built = build(engine, data_dir, game_id, extension_id, app_id).await?;
-    let ids = emulator_ids(&engine.extensions().await?);
+    let ids = current_emulator_ids(engine).await?;
     let existing = engine.game_overlays(game_id).await?;
     engine
         .set_game_overlays(game_id, merge(existing, &ids, Some(built)))
@@ -253,7 +288,7 @@ pub async fn bind(
 }
 
 pub async fn clear(engine: &LapisEngine, game_id: Uuid) -> Result<(), EngineError> {
-    let ids = emulator_ids(&engine.extensions().await?);
+    let ids = current_emulator_ids(engine).await?;
     let existing = engine.game_overlays(game_id).await?;
     engine
         .set_game_overlays(game_id, merge(existing, &ids, None))

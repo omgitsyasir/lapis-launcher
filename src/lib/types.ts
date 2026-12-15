@@ -5,7 +5,7 @@ import type { CompatApi, CompatProbe } from './compat-types';
 import type { GameDetails } from './media-types';
 import type { GameProcessor, ProcessorApi, ProcessorRecord, ProcessorTrigger } from './processor-types';
 import type { LaunchAction, LibraryEditApi, SavePathRule } from './edit-types';
-import type { ExtensionInstallApi } from './extension-types';
+import type { ExtensionConfigApi, ExtensionInstallApi } from './extension-types';
 import type { GameSetupApi, SetupStatus } from './install-types'; import type { P2pApi } from './p2p-types';
 import type { ScriptsApi, GameScripts } from './script-types'; import type { SearchApi } from './search-types';
 import type { RegistryApi } from './registry-types'; import type { UpdateApi } from './update-types';
@@ -185,6 +185,7 @@ export interface Diagnostic {
 export type ConflictReason = 'conflictCopy' | 'changedOutside' | 'diverged';
 
 export type EngineEvent =
+  | { type: 'extensionConfigChanged'; id: string }
   | { type: 'transferChanged'; job: TransferJob }
   | { type: 'transferRemoved'; id: string }
   | { type: 'gameStarted'; gameId: string; sessionId: string | null; pid: number | null }
@@ -262,12 +263,13 @@ export interface EngineStatus {
   connected: boolean;
   error: EngineError | null;
   report: StartupReport | null;
+  notices: string[];
 }
 
 export interface PlaytimeDay { date: string; minutes: number }
 
 export interface LapisApi
-  extends LibraryEditApi, ExtensionInstallApi, PlayApi, P2pApi, UpdateApi, SearchApi, UserDetailsApi,
+  extends LibraryEditApi, ExtensionInstallApi, ExtensionConfigApi, PlayApi, P2pApi, UpdateApi, SearchApi, UserDetailsApi,
     GameSetupApi, ScriptsApi, CompatApi, VersionApi, ProcessorApi, RegistryApi {
   status(): Promise<EngineStatus>;
   listGames(): Promise<GameEntity[]>;

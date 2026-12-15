@@ -73,8 +73,14 @@ fn achievements_are_left_out_when_there_are_none_or_too_many() -> Result<(), Eng
 
 #[test]
 fn app_ids_are_checked_and_read_back() -> Result<(), EngineError> {
-    assert_eq!(app_id_from_canonical("steam:123").as_deref(), Some("123"));
-    assert_eq!(app_id_from_canonical("local:abc"), None);
+    let steam = app_id_from_canonical("steam:123", "steam");
+    assert_eq!(steam.as_deref(), Some("123"));
+    assert_eq!(
+        app_id_from_canonical("epic:123", "epic").as_deref(),
+        Some("123")
+    );
+    assert_eq!(app_id_from_canonical("epic:123", "steam"), None);
+    assert_eq!(app_id_from_canonical("local:abc", "steam"), None);
     for bad in ["", "0", "000", "12345678901", "12a", "-1"] {
         assert!(!valid_app_id(bad), "{bad}");
     }

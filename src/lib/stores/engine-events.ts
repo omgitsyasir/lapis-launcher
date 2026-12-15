@@ -4,6 +4,7 @@ import { achievementUnlocked } from './achievement-toast';
 import { activity } from './activity.svelte';
 import { compat } from './compat.svelte';
 import { details } from './details.svelte';
+import { extensionConfig } from './extension-config.svelte';
 import { extensions } from './extensions.svelte';
 import { library } from './library.svelte';
 import { processor } from './processor.svelte';
@@ -99,7 +100,11 @@ function apply(event: EngineEvent): void {
       activity.add('warn', 'saves', `${library.title(event.gameId)} has a save conflict`);
       void saves.refresh(event.gameId);
       break;
+    case 'extensionConfigChanged':
+      extensionConfig.reloadIfKnown(event.id);
+      break;
     case 'extensionsChanged':
+      extensionConfig.clear();
       void extensions.reread();
       void providers.load();
       break;
@@ -161,6 +166,7 @@ export async function startEngine(): Promise<void> {
     const status = await api.status();
     if (status.connected) {
       if (status.report) logStartup(status.report);
+      for (const notice of status.notices) activity.add('warn', 'engine', notice);
       await readAll();
     } else {
       library.error = status.error ?? { code: 'internal', message: 'The engine is not connected.' };

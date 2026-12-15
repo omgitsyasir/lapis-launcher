@@ -1,6 +1,7 @@
 <script lang="ts">
   import ArrowUpCircle from 'lucide-svelte/icons/circle-arrow-up';
   import { canUninstall, permissionLines, sourceLabel } from '../../extension-sections';
+  import { extensionConfig } from '../../stores/extension-config.svelte';
   import { extensionInstalls } from '../../stores/extension-installs.svelte';
   import { extensions } from '../../stores/extensions.svelte';
   import { p2p } from '../../stores/p2p.svelte';
@@ -9,6 +10,7 @@
   import Card from '../ui/Card.svelte';
   import Pill from '../ui/Pill.svelte';
   import Toggle from '../ui/Toggle.svelte';
+  import ExtensionConfigForm from './ExtensionConfigForm.svelte';
   import SendDialog from './SendDialog.svelte';
 
   let { extension }: { extension: InstalledExtension } = $props();
@@ -19,6 +21,13 @@
   let sendDialog = $state<ReturnType<typeof SendDialog>>();
   let sendable = $derived(p2p.running && extension.problem === null);
   let confirming = $state(false);
+  let settingsOpen = $state(false);
+  let hasSettings = $derived(extensionConfig.hasSettings(extension.id));
+
+  // The schema decides whether the card offers settings, so every card reads it.
+  $effect(() => {
+    if (!extensionConfig.has(extension.id)) void extensionConfig.load(extension.id);
+  });
 
   async function remove(): Promise<void> {
     await extensions.uninstall(extension.id);
@@ -69,6 +78,11 @@
         </Button>
       {/if}
     {/if}
+    {#if hasSettings}
+      <Button size="sm" aria-expanded={settingsOpen} onclick={() => (settingsOpen = !settingsOpen)}>
+        Settings
+      </Button>
+    {/if}
     {#if sendable}
       <Button size="sm" onclick={() => sendDialog?.show()}>Send to friend</Button>
     {/if}
@@ -84,6 +98,11 @@
       </Button>
     {/if}
   </div>
+  {#if hasSettings && settingsOpen}
+    <div class="settings">
+      <ExtensionConfigForm id={extension.id} />
+    </div>
+  {/if}
   {#if sendable}
     <SendDialog
       bind:this={sendDialog}
@@ -120,5 +139,11 @@
     display: flex;
     flex-wrap: wrap;
     gap: 0.375rem;
+  }
+
+  .settings {
+    margin-top: 0.75rem;
+    padding-top: 0.25rem;
+    border-top: 1px solid var(--border-subtle);
   }
 </style>

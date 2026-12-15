@@ -8,6 +8,7 @@ import { createMockCompat, seedCompat } from './mock-compat';
 import { createMockDetails, withEffective } from './mock-details';
 import { createMockAcquire } from './mock-acquire';
 import { createMockEdit } from './mock-edit';
+import { createMockExtensionConfig } from './mock-extension-config';
 import { createMockInstalls } from './mock-installs';
 import { createMockP2p } from './mock-p2p';
 import { createMockProcessor } from './mock-processor';
@@ -129,12 +130,15 @@ export function createMockApi(mode: MockMode): LapisApi {
     ...createMockSetup({ games: () => games, game, emit }),
     ...createMockScripts({ game, emit }),
     ...installs,
+    ...createMockExtensionConfig({ overview, emit }),
     ...createMockAcquire({ overview, games: () => games, jobs: () => jobs, emit, move }),
     ...p2p.api,
     ...play.api,
     ...createMockSearch({ games: () => games, emit, overview }),
     ...mockUpdates,
-    status: async () => ({ connected: true, error: null, report: empty ? null : mockStartupReport() }),
+    status: async () => ({
+      connected: true, error: null, report: empty ? null : mockStartupReport(), notices: [],
+    }),
     listGames: async () => games.map(withEffective),
     getGame: async (id) => {
       const found = games.find((item) => item.id === id);

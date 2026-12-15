@@ -12,6 +12,10 @@ export interface CapabilityDto {
   permissions: string[];
   /** Relative to `folder`. */
   entryPoints: string[];
+  /** An overlay pack's role (`patch` when its manifest names none); absent for other kinds. */
+  role?: 'emulator' | 'patch' | 'mod';
+  /** The canonical-id namespace an overlay pack stands in for, if it declares one. */
+  emulates?: string;
 }
 
 /** Two extensions claimed one key. */

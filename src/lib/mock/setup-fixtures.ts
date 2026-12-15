@@ -23,6 +23,7 @@ export const SETUP_PROBES: Record<string, CompatProbe> = {
       interfaces: ['SteamUser021', 'SteamUserStats013'],
       features: { achievements: true, cloud: true, richPresence: false, multiplayer: false },
       featureSource: 'dll',
+      libraries: ['steam_api64.dll'],
     },
     antiCheat: [],
     launchers: [],

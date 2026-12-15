@@ -7,6 +7,7 @@ use tauri::{AppHandle, Emitter, Manager, Runtime};
 
 use crate::bundled_dir::pick_bundled_dir;
 use crate::events::{forward, EVENT_NAME};
+use crate::legacy_provider_key::{migrate, read_legacy};
 
 /// What the commands work on. A failed open is kept so the window can show it.
 pub struct EngineState {
@@ -14,9 +15,15 @@ pub struct EngineState {
     report: Option<StartupReport>,
     media_root: Option<PathBuf>,
     data_dir: Option<PathBuf>,
+    notices: Vec<String>,
 }
 
 impl EngineState {
+    /// Startup notices for the window's activity list.
+    pub fn notices(&self) -> Vec<String> {
+        self.notices.clone()
+    }
+
     pub fn engine(&self) -> Result<&LapisEngine, EngineError> {
         self.engine.as_ref().map_err(Clone::clone)
     }
@@ -77,8 +84,11 @@ fn bundled_dir<R: Runtime>(app: &AppHandle<R>) -> Option<PathBuf> {
 async fn open<R: Runtime>(app: AppHandle<R>) -> EngineState {
     let mut media_root = None;
     let mut opened_dir = None;
+    let mut legacy_key = None;
     let opened = match data_dir(&app) {
         Ok(dir) => {
+            // Read before the engine opens: it owns this folder's config.json afterwards.
+            legacy_key = read_legacy(&dir);
             let mut config = EngineConfig::new(dir.clone());
             config.bundled_extensions_dir = bundled_dir(&app);
             let opened = LapisEngine::open(config).await;
@@ -94,6 +104,10 @@ async fn open<R: Runtime>(app: AppHandle<R>) -> EngineState {
     };
     match opened {
         Ok((engine, report)) => {
+            let mut notices = Vec::new();
+            if let (Some(dir), Some(key)) = (opened_dir.as_deref(), legacy_key) {
+                notices.extend(migrate(&engine, dir, key).await);
+            }
             if let Some(dir) = opened_dir.clone() {
                 crate::p2p::start(&app, engine.clone(), dir);
             }
@@ -109,6 +123,7 @@ async fn open<R: Runtime>(app: AppHandle<R>) -> EngineState {
                 report: Some(report),
                 media_root,
                 data_dir: opened_dir,
+                notices,
             }
         }
         Err(error) => {
@@ -118,6 +133,7 @@ async fn open<R: Runtime>(app: AppHandle<R>) -> EngineState {
                 report: None,
                 media_root: None,
                 data_dir: None,
+                notices: Vec::new(),
             }
         }
     }
