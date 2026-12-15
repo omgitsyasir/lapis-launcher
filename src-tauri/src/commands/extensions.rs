@@ -1,4 +1,4 @@
-//! Extensions, approvals and trusted publishers.
+//! Extensions: listing, the registry and the enable toggle.
 
 use lapis_engine::{EngineError, ExtensionsOverview, RegistryDto};
 use tauri::State;
@@ -13,7 +13,7 @@ pub async fn list_extensions(
     state.engine()?.extensions().await
 }
 
-/// What the enabled, approved extensions provide, by capability kind.
+/// What the enabled extensions provide, by capability kind.
 #[tauri::command]
 pub async fn extension_registry(state: State<'_, EngineState>) -> Result<RegistryDto, EngineError> {
     state.engine()?.registry().await
@@ -35,39 +35,4 @@ pub async fn set_extension_enabled(
         ensure_enableable(&engine.extensions().await?, &id, true)?;
     }
     engine.set_enabled(&id, enabled).await
-}
-
-#[tauri::command]
-pub async fn approve_extension(
-    state: State<'_, EngineState>,
-    id: String,
-    version: String,
-) -> Result<(), EngineError> {
-    state.engine()?.approve(&id, &version).await
-}
-
-#[tauri::command]
-pub async fn revoke_extension_approval(
-    state: State<'_, EngineState>,
-    id: String,
-    version: String,
-) -> Result<bool, EngineError> {
-    state.engine()?.revoke_approval(&id, &version).await
-}
-
-#[tauri::command]
-pub async fn trust_publisher(
-    state: State<'_, EngineState>,
-    key: String,
-    name: String,
-) -> Result<(), EngineError> {
-    state.engine()?.trust_publisher(&key, &name).await
-}
-
-#[tauri::command]
-pub async fn untrust_publisher(
-    state: State<'_, EngineState>,
-    key: String,
-) -> Result<bool, EngineError> {
-    state.engine()?.untrust_publisher(&key).await
 }

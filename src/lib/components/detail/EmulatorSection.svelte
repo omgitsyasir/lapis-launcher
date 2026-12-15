@@ -92,7 +92,7 @@
       <EmulatorSavesRow {game} />
     {:else if usable.length === 0}
       <p class="muted">
-        No emulator is ready. Install, approve and enable one in Extensions.
+        No emulator is ready. Install and enable one in Extensions.
         <Button size="sm" variant="ghost" onclick={openExtensions}>Open Extensions</Button>
       </p>
     {:else}
@@ -115,7 +115,7 @@
     {#each unusable as item (item.id)}
       <p class="muted">
         <span class="mono">{item.displayName}</span> is not usable:
-        {item.problem ?? (item.enabled ? 'it is not approved' : 'it is turned off')}.
+        {item.problem ?? (item.enabled ? 'it has a problem' : 'it is turned off')}.
         <Button size="sm" variant="ghost" onclick={openExtensions}>Open Extensions</Button>
       </p>
     {/each}

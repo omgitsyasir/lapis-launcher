@@ -4,7 +4,7 @@
 use std::fs::File;
 use std::path::{Path, PathBuf};
 
-use lapis_engine::{ApprovalState, EngineError, InstalledExtension, Os};
+use lapis_engine::{EngineError, InstalledExtension, Os};
 use lapis_p2p::share::extension_share;
 use serde_json::{json, Value};
 use zip::write::SimpleFileOptions;
@@ -30,18 +30,12 @@ fn not_shareable(message: &str) -> EngineError {
     error("p2p.not-shareable", message)
 }
 
-/// Only builds that are approved (or carry only data) and have no problem may be passed on.
+/// Only an extension with no problem may be passed on.
 pub fn check_record(record: &InstalledExtension) -> Result<(), EngineError> {
-    let sound = matches!(
-        record.approval,
-        ApprovalState::Approved | ApprovalState::NotRequired
-    );
-    if sound && record.problem.is_none() {
+    if record.problem.is_none() {
         Ok(())
     } else {
-        Err(not_shareable(
-            "Only an approved, working extension can be sent.",
-        ))
+        Err(not_shareable("Only a working extension can be sent."))
     }
 }
 
@@ -155,7 +149,7 @@ pub fn extension_card(
     let card = json!({
         "lapisOffer": 1, "kind": "extension", "share": package.share, "id": record.id,
         "version": record.version, "displayName": record.display_name, "platform": platform(),
-        "publisherKey": record.publisher_key, "sizeBytes": package.size, "blake3": package.blake3,
+        "sizeBytes": package.size, "blake3": package.blake3,
         "offeredAt": rfc3339(offered_at),
     });
     finish(&package.share, &card)

@@ -8,7 +8,7 @@ use crate::p2p::Scratch;
 
 type Test = Result<(), Box<dyn Error>>;
 
-fn record(enabled: bool, approval: ApprovalState, problem: Option<&str>) -> InstalledExtension {
+fn record(enabled: bool, problem: Option<&str>) -> InstalledExtension {
     InstalledExtension {
         id: EXTENSION_ID.to_owned(),
         version: "0.1.0".to_owned(),
@@ -18,11 +18,10 @@ fn record(enabled: bool, approval: ApprovalState, problem: Option<&str>) -> Inst
         is_executable: true,
         folder: "f".to_owned(),
         source_key: "github".to_owned(),
-        publisher_key: None,
+        source: lapis_engine::ExtensionSource::Folder,
         installed_at: Default::default(),
         provides: vec![CAPABILITY.to_owned()],
         permissions: Vec::new(),
-        approval,
         problem: problem.map(str::to_owned),
     }
 }
@@ -31,7 +30,6 @@ fn overview(record: InstalledExtension) -> ExtensionsOverview {
     ExtensionsOverview {
         extensions: vec![record],
         errors: Vec::new(),
-        publishers: Vec::new(),
     }
 }
 
@@ -55,28 +53,16 @@ fn registry(id: &str) -> RegistryDto {
 
 #[test]
 fn the_daemon_runs_only_while_every_condition_holds() {
-    let ok = overview(record(true, ApprovalState::Approved, None));
+    let ok = overview(record(true, None));
     let target = eligible(&ok, &registry(EXTENSION_ID));
     assert_eq!(target.map(|t| t.version), Some("0.1.0".to_owned()));
 
-    let off = overview(record(false, ApprovalState::Approved, None));
+    let off = overview(record(false, None));
     assert!(eligible(&off, &registry(EXTENSION_ID)).is_none());
-    for approval in [
-        ApprovalState::Needed,
-        ApprovalState::Changed,
-        ApprovalState::Refused,
-        ApprovalState::NotRequired,
-    ] {
-        let o = overview(record(true, approval, None));
-        assert!(
-            eligible(&o, &registry(EXTENSION_ID)).is_none(),
-            "{approval:?}"
-        );
-    }
-    let problem = overview(record(true, ApprovalState::Approved, Some("broken")));
+    let problem = overview(record(true, Some("broken")));
     assert!(eligible(&problem, &registry(EXTENSION_ID)).is_none());
 
-    let mut no_cap = record(true, ApprovalState::Approved, None);
+    let mut no_cap = record(true, None);
     no_cap.provides.clear();
     assert!(eligible(&overview(no_cap), &registry(EXTENSION_ID)).is_none());
 

@@ -27,8 +27,7 @@
 <Card>
   <h2>Add an extension</h2>
   <p class="muted">
-    Installing only downloads it. You trust the publisher, approve the build and enable it
-    yourself, one step at a time.
+    Installing downloads it; it stays off until you enable it.
   </p>
   <form onsubmit={add}>
     <input bind:value={repo} placeholder="owner/repo" aria-label="GitHub repository" required />

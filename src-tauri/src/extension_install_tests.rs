@@ -1,8 +1,8 @@
-use lapis_engine::{ApprovalState, ExtensionKind, InstalledExtension};
+use lapis_engine::{ExtensionKind, InstalledExtension};
 
 use super::*;
 
-fn extension(approval: ApprovalState) -> InstalledExtension {
+fn extension(problem: Option<&str>) -> InstalledExtension {
     InstalledExtension {
         id: "a.b".to_owned(),
         version: "1.0.0".to_owned(),
@@ -12,20 +12,18 @@ fn extension(approval: ApprovalState) -> InstalledExtension {
         is_executable: true,
         folder: String::new(),
         source_key: "folder".to_owned(),
-        publisher_key: None,
+        source: lapis_engine::ExtensionSource::Folder,
         installed_at: Default::default(),
         provides: Vec::new(),
         permissions: Vec::new(),
-        approval,
-        problem: None,
+        problem: problem.map(str::to_owned),
     }
 }
 
-fn overview(approval: ApprovalState) -> ExtensionsOverview {
+fn overview(problem: Option<&str>) -> ExtensionsOverview {
     ExtensionsOverview {
-        extensions: vec![extension(approval)],
+        extensions: vec![extension(problem)],
         errors: Vec::new(),
-        publishers: Vec::new(),
     }
 }
 
@@ -57,22 +55,11 @@ fn zip_paths_are_checked() {
 }
 
 #[test]
-fn only_approved_builds_can_be_enabled() {
-    for (state, ok) in [
-        (ApprovalState::Approved, true),
-        (ApprovalState::NotRequired, true),
-        (ApprovalState::Needed, false),
-        (ApprovalState::Changed, false),
-        (ApprovalState::Refused, false),
-    ] {
-        let result = ensure_enableable(&overview(state), "a.b", true);
-        assert_eq!(result.is_ok(), ok, "{state:?}");
-        assert!(ensure_enableable(&overview(state), "a.b", false).is_ok());
-    }
-    assert!(ensure_enableable(&overview(ApprovalState::Needed), "other", true).is_ok());
-}
-
-#[test]
-fn bad_keys_have_no_fingerprint() {
-    assert_eq!(fingerprint("nope"), None);
+fn only_extensions_without_a_problem_can_be_enabled() {
+    assert!(ensure_enableable(&overview(None), "a.b", true).is_ok());
+    let broken = overview(Some("Its files are damaged."));
+    let refused = ensure_enableable(&broken, "a.b", true).err();
+    assert_eq!(refused.map(|e| e.code), Some("extension.notUsable"));
+    assert!(ensure_enableable(&broken, "a.b", false).is_ok());
+    assert!(ensure_enableable(&broken, "other", true).is_ok());
 }

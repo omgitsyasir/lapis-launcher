@@ -1,6 +1,6 @@
 //! `library_edit` against a real engine in a temp folder. Refreshing is only checked for a
 //! game with no provider: the engine's fake-provider helpers are crate-private and a real
-//! provider needs a signed, approved extension.
+//! provider needs a working extension.
 
 use std::error::Error;
 use std::path::PathBuf;

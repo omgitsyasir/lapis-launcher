@@ -1,6 +1,6 @@
 # installs commands
 
-Installing and updating extensions. Nothing here trusts, approves or enables (types: `src/lib/extension-types.ts`).
+Installing and updating extensions. Nothing here enables (types: `src/lib/extension-types.ts`).
 
 ### `install_extension`
 
@@ -40,14 +40,4 @@ Installing and updating extensions. Nothing here trusts, approves or enables (ty
 - **Errors**: `EngineError` (`{code, message, notices?}`, structured, not a plain String); `EngineState::engine()` fails with the engine's startup error if the engine did not open
 - **Events**: `extensionsChanged` when updated
 - **Example**: ``invoke('update_extension', { id })``
-- **Notes**: Uses `UpdateOptions::default()`. The updated build still needs approval before it can be enabled.
-
-### `publisher_fingerprint`
-
-- **Since**: `0.3.0`
-- **Params**: `key`: `String`, `key`
-- **Result**: `Option<String>`; `null` for a key that cannot be fingerprinted
-- **Errors**: none (infallible, synchronous, not async)
-- **Events**: none
-- **Example**: ``invoke('publisher_fingerprint', { key })``
-- **Notes**: Pure helper over `lapis_extensions::publisher_fingerprint` on the trimmed key; no engine access.
+- **Notes**: Uses `UpdateOptions::default()`. The update keeps the extension's `enabled` flag.

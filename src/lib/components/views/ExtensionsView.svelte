@@ -7,8 +7,6 @@
   import AddExtensionSource from './AddExtensionSource.svelte';
   import ExtensionCard from './ExtensionCard.svelte';
   import ExtensionCatalog from './ExtensionCatalog.svelte';
-  import PublisherTrust from './PublisherTrust.svelte';
-  import TrustPrompt from './TrustPrompt.svelte';
 
   // Errors of packages that never became an extension have no row of their own.
   let loose = $derived.by(() => {
@@ -61,9 +59,7 @@
     <ExtensionCatalog />
   {/if}
   <AddExtensionSource />
-  <PublisherTrust />
 </div>
-<TrustPrompt />
 
 <style>
   .head {

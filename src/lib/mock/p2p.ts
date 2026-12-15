@@ -1,13 +1,12 @@
 import type { Friend, IncomingOffer } from '../p2p-types';
 import type { ExtensionsOverview, InstalledExtension } from '../types';
-import { PREVIEW_KEY } from './extensions';
 
 export const MOCK_DEVICE_ID = 'MOCK-DEVICE-AAAA';
 export const MOCK_DEVICE_NAME = 'This PC';
 export const MOCK_PAIR_CODE = 'K7Q2-9XPM';
 export const MOCK_INVITE = 'lapis://pair?v=1&id=mock';
 
-/** The lapis-p2p extension, installed and approved but off, as the preview starts. */
+/** The lapis-p2p extension, installed but off, as the preview starts. */
 function p2pExtension(): InstalledExtension {
   return {
     id: 'lapis-p2p',
@@ -16,11 +15,9 @@ function p2pExtension(): InstalledExtension {
     kind: 'Acquisition',
     enabled: false,
     isExecutable: true,
-    approval: 'approved',
     problem: null,
     sourceKey: 'github:omgitsyasir/lapis-extensions-official',
     folder: 'extensions/lapis-p2p/0.1.0',
-    publisherKey: PREVIEW_KEY,
     permissions: ['network', 'gameFiles'],
     provides: ['acquisition:p2p'],
     installedAt: '2026-11-01T00:00:00Z',
@@ -72,7 +69,6 @@ export function mockIncoming(): IncomingOffer[] {
         id: 'lapis-theme-pack',
         version: '1.2.0',
         displayName: 'Theme pack',
-        publisherKey: 'bW9jay1mcmllbmQtcHVibGlzaGVyLWtleQ==',
       },
       error: null,
     },

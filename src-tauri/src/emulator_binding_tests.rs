@@ -17,11 +17,10 @@ fn extension(
         is_executable: true,
         folder: "no/such/folder".to_owned(),
         source_key: "folder".to_owned(),
-        publisher_key: None,
+        source: lapis_engine::ExtensionSource::Folder,
         installed_at: DateTime::<Utc>::UNIX_EPOCH,
         provides: provides.iter().map(|p| (*p).to_owned()).collect(),
         permissions: Vec::new(),
-        approval: ApprovalState::Approved,
         problem: None,
     }
 }
@@ -69,7 +68,6 @@ fn only_emulator_overlays_are_candidates() {
             extension("hud", ExtensionKind::Companion, &["companion:hud"], true),
         ],
         errors: Vec::new(),
-        publishers: Vec::new(),
     };
     let found = candidates(&overview);
     let ids: Vec<&str> = found.iter().map(|c| c.id.as_str()).collect();

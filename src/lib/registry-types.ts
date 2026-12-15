@@ -65,7 +65,7 @@ export interface EnqueueResult {
 /** Engine errors: metadata.noProvider (see SearchApi), transfer.badDestination,
  *  transfer.unknownProvider. */
 export interface RegistryApi {
-  /** What the enabled, approved extensions provide, by capability kind. */
+  /** What the enabled extensions provide, by capability kind. */
   listRegistry(): Promise<RegistryDto>;
   enqueueTransfer(request: TransferRequestDto): Promise<EnqueueResult>;
 }

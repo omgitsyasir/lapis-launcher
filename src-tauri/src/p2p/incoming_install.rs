@@ -1,5 +1,5 @@
-//! Installing what a friend offered: games through the engine, extensions through the usual
-//! trust flow. Split from `incoming.rs`, which holds the inbox itself.
+//! Installing what a friend offered: games through the engine, extensions installed
+//! disabled, for the user to enable. Split from `incoming.rs`, which holds the inbox itself.
 
 use std::path::Path;
 
@@ -116,7 +116,7 @@ impl P2pHost {
     }
 
     /// Pulls the offered package, checks it against the card and hands it to the engine. It
-    /// arrives disabled and unapproved; the window then runs the normal trust flow.
+    /// arrives disabled; the person turns it on in Extensions.
     pub async fn install_extension(&self, id: &str) -> Result<InstalledExtension, EngineError> {
         let offer = self
             .waiting(id, &[OfferState::Ready, OfferState::Failed])

@@ -39,15 +39,10 @@ export const tauriApi: LapisApi = {
   listExtensions: () => invoke('list_extensions'),
   reloadExtensions: () => invoke('reload_extensions'),
   setExtensionEnabled: (id, enabled) => invoke('set_extension_enabled', { id, enabled }),
-  approveExtension: (id, version) => invoke('approve_extension', { id, version }),
-  revokeExtensionApproval: (id, version) => invoke('revoke_extension_approval', { id, version }),
-  trustPublisher: (key, name) => invoke('trust_publisher', { key, name }),
-  untrustPublisher: (key) => invoke('untrust_publisher', { key }),
   installExtension: (source) => invoke('install_extension', { source }),
   installExtensionFile: (path) => invoke('install_extension_file', { path }),
   checkExtensionUpdates: () => invoke('check_extension_updates'),
   updateExtension: (id) => invoke('update_extension', { id }),
-  publisherFingerprint: (key) => invoke('publisher_fingerprint', { key }),
   pickExtensionZip: async () => {
     const picked = await open({
       multiple: false,

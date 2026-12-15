@@ -3,7 +3,7 @@ import type { EngineError, ExtensionsOverview, InstalledExtension } from '../typ
 import { activity } from './activity.svelte';
 
 class ExtensionsStore {
-  overview = $state<ExtensionsOverview>({ extensions: [], errors: [], publishers: [] });
+  overview = $state<ExtensionsOverview>({ extensions: [], errors: [] });
   busy = $state(false);
   error = $state<EngineError | null>(null);
   #turn = 0;
@@ -22,14 +22,9 @@ class ExtensionsStore {
     }
   }
 
-  /** Only an approved build (or one that carries just data) may be enabled. */
+  /** Anything without a problem may be enabled. */
   canEnable(extension: InstalledExtension): boolean {
-    return extension.approval === 'approved' || extension.approval === 'notRequired';
-  }
-
-  /** Whether the package's publisher is on the trusted list. */
-  isTrusted(key: string | null): boolean {
-    return key !== null && this.overview.publishers.some((item) => item.key === key);
+    return extension.problem === null;
   }
 
   #report(caught: unknown): void {
@@ -57,15 +52,6 @@ class ExtensionsStore {
   rescan = () => this.#act(() => api.reloadExtensions());
   setEnabled = (id: string, enabled: boolean) =>
     this.#act(() => api.setExtensionEnabled(id, enabled));
-  approve = (id: string, version: string) => this.#act(() => api.approveExtension(id, version));
-  revoke = (id: string, version: string) =>
-    this.#act(async () => {
-      await api.revokeExtensionApproval(id, version);
-      // The engine leaves it enabled though it can no longer run.
-      await api.setExtensionEnabled(id, false);
-    });
-  trust = (key: string, name: string) => this.#act(() => api.trustPublisher(key, name));
-  untrust = (key: string) => this.#act(() => api.untrustPublisher(key));
 }
 
 export const extensions = new ExtensionsStore();

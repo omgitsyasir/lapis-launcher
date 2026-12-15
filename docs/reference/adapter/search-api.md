@@ -1,6 +1,6 @@
 # SearchApi
 
-Catalog search through a metadata provider. Source: `src/lib/search-types.ts`; live: `tauri.ts`; mock: `mock-search.ts` (fixtures, no network). Mock search needs an enabled, approved extension providing a `metadata:<namespace>` key; the optional `provider` (since `0.4.0`) names a namespace from `listRegistry`, left out the first listed is used, and an unlisted one fails with `metadata.noProvider`.
+Catalog search through a metadata provider. Source: `src/lib/search-types.ts`; live: `tauri.ts`; mock: `mock-search.ts` (fixtures, no network). Mock search needs an enabled extension providing a `metadata:<namespace>` key; the optional `provider` (since `0.4.0`) names a namespace from `listRegistry`, left out the first listed is used, and an unlisted one fails with `metadata.noProvider`.
 
 ### `searchGames`
 

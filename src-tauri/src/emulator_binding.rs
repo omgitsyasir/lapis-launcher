@@ -8,8 +8,8 @@
 use std::path::Path;
 
 use lapis_engine::{
-    ApprovalState, EngineError, ExtensionKind, ExtensionsOverview, GameEntity, InstalledExtension,
-    LapisEngine, OverlayBinding,
+    EngineError, ExtensionKind, ExtensionsOverview, GameEntity, InstalledExtension, LapisEngine,
+    OverlayBinding,
 };
 use serde::Serialize;
 use uuid::Uuid;
@@ -30,9 +30,8 @@ pub struct EmulatorCandidate {
     pub display_name: String,
     pub version: String,
     pub enabled: bool,
-    pub approval: ApprovalState,
     pub problem: Option<String>,
-    /// Enabled and approved: the engine will apply it.
+    /// Enabled with no problem: the engine will apply it.
     pub usable: bool,
     pub replaces: Vec<String>,
     pub adds: Vec<String>,
@@ -56,17 +55,12 @@ pub fn is_emulator(extension: &InstalledExtension) -> bool {
 
 fn candidate(extension: &InstalledExtension) -> EmulatorCandidate {
     let rules = read_overlay_rules(&extension.folder);
-    let usable = extension.enabled
-        && matches!(
-            extension.approval,
-            ApprovalState::Approved | ApprovalState::NotRequired
-        );
+    let usable = extension.enabled && extension.problem.is_none();
     EmulatorCandidate {
         id: extension.id.clone(),
         display_name: extension.display_name.clone(),
         version: extension.version.clone(),
         enabled: extension.enabled,
-        approval: extension.approval,
         problem: extension.problem.clone(),
         usable,
         replaces: rules.replace_targets,
@@ -129,7 +123,7 @@ fn not_usable(extension: &InstalledExtension) -> EngineError {
     let message = extension
         .problem
         .clone()
-        .unwrap_or_else(|| "Enable and approve this emulator in Extensions first.".to_owned());
+        .unwrap_or_else(|| "Enable this emulator in Extensions first.".to_owned());
     error("extension.notUsable", &message)
 }
 

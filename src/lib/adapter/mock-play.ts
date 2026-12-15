@@ -79,8 +79,8 @@ export function createMockPlay(host: Host): MockPlay {
       .filter((item) => item.kind === 'Overlay' && item.provides.some(isEmulatorKey))
       .map((item) => ({
         id: item.id, displayName: item.displayName, version: item.version, enabled: item.enabled,
-        approval: item.approval, problem: item.problem,
-        usable: item.enabled && (item.approval === 'approved' || item.approval === 'notRequired'),
+        problem: item.problem,
+        usable: item.enabled && item.problem === null,
         replaces: ['steam_api64.dll', 'steam_api.dll'],
         adds: ['bin/lapis-emu-steam.NOTICE.txt'],
         rulesReadable: true,
@@ -132,7 +132,7 @@ export function createMockPlay(host: Host): MockPlay {
       fail('extension.notFound', 'That extension is not installed.');
     if (!pack.provides.some(isEmulatorKey)) fail('extension.notOverlay', 'That extension is not an emulator.');
     if (!candidates().find((item) => item.id === extensionId)?.usable) {
-      fail('extension.notUsable', pack.problem ?? 'Enable and approve this emulator in Extensions first.');
+      fail('extension.notUsable', pack.problem ?? 'Enable this emulator in Extensions first.');
     }
     if (role(id) === 'noDll') fail('emulator.noTarget', 'This game has no Steam API library for the emulator to replace.');
     seeded.add(id);

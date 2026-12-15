@@ -5,14 +5,6 @@ import type { EngineError, InstalledExtension } from '../types';
 import { activity } from './activity.svelte';
 import { extensions } from './extensions.svelte';
 
-/** What the trust dialog shows. Opening it trusts nobody. */
-export interface TrustPromptState {
-  extension: InstalledExtension;
-  /** Prefilled for catalog installs; otherwise the person types it. */
-  suggestedName: string;
-  fingerprint: string | null;
-}
-
 const GITHUB_SHAPE = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\/[A-Za-z0-9._-]{1,100}$/;
 
 /** Whether `text` looks like `owner/repo`. */
@@ -22,7 +14,6 @@ class ExtensionInstallStore {
   /** Work in flight by key, so the rest of the view stays usable and a source starts once. */
   pending = $state<Record<string, true>>({});
   updates = $state<Record<string, ExtensionUpdate>>({});
-  trustPrompt = $state<TrustPromptState | null>(null);
   error = $state<EngineError | null>(null);
   checking = $state(false);
 
@@ -52,40 +43,21 @@ class ExtensionInstallStore {
     }
   }
 
-  async #landed(installed: InstalledExtension, suggestedName: string): Promise<void> {
+  async #landed(installed: InstalledExtension): Promise<void> {
     activity.add('info', 'extensions', `Installed ${installed.displayName} ${installed.version}; it is disabled.`);
     await extensions.reread();
-    if (installed.publisherKey !== null && !extensions.isTrusted(installed.publisherKey)) {
-      await this.openTrust(installed, suggestedName);
-    }
   }
-
-  /** Shows the publisher's key and fingerprint; trusting is a separate click inside it. */
-  async openTrust(extension: InstalledExtension, suggestedName = ''): Promise<void> {
-    if (extension.publisherKey === null) return;
-    let fingerprint: string | null = null;
-    try {
-      fingerprint = await api.publisherFingerprint(extension.publisherKey);
-    } catch {
-      fingerprint = null;
-    }
-    this.trustPrompt = { extension, suggestedName, fingerprint };
-  }
-
-  closeTrust = (): void => {
-    this.trustPrompt = null;
-  };
 
   async installCatalog(entry: CatalogEntry): Promise<void> {
     const installed = await this.#run(this.catalogKey(entry), () =>
       api.installExtension({ repo: entry.repo, tagPrefix: entry.tagPrefix }),
     );
-    if (installed) await this.#landed(installed, entry.publisherName);
+    if (installed) await this.#landed(installed);
   }
 
   async install(source: InstallSource): Promise<boolean> {
     const installed = await this.#run(this.repoKey(source), () => api.installExtension(source));
-    if (installed) await this.#landed(installed, '');
+    if (installed) await this.#landed(installed);
     return installed !== null;
   }
 
@@ -94,7 +66,7 @@ class ExtensionInstallStore {
       const path = await api.pickExtensionZip();
       return path ? api.installExtensionFile(path) : null;
     });
-    if (installed) await this.#landed(installed, '');
+    if (installed) await this.#landed(installed);
   }
 
   async checkUpdates(): Promise<void> {
@@ -118,7 +90,7 @@ class ExtensionInstallStore {
     const installed = await this.#run(this.updateKey(id), () => api.updateExtension(id));
     if (installed === null) return;
     delete this.updates[id];
-    await this.#landed(installed, '');
+    await this.#landed(installed);
   }
 }
 

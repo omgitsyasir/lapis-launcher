@@ -3,7 +3,7 @@ use std::path::Path;
 
 use lapis_engine::{CanonicalId, ExtensionKind, GameEntity, GameState, InstalledExtension};
 use lapis_extpack::args::PackRequest;
-use lapis_extpack::{key, pack, Platform};
+use lapis_extpack::{pack, Platform};
 use lapis_p2p::card::{parse_card, Card};
 use lapis_p2p::share::{extension_share, game_share};
 use serde_json::{json, Value};
@@ -155,15 +155,8 @@ fn the_driver_state_for_a_received_card_is_accepted_by_the_sidecars_parser() -> 
     Ok(())
 }
 
-/// A signed package for `platform()`, unpacked as an installed folder.
+/// A packed package for `platform()`, unpacked as an installed folder.
 fn installed_extension(root: &Path) -> Result<InstalledExtension, Box<dyn Error>> {
-    let seed_dir = root.join("seed");
-    std::fs::create_dir_all(&seed_dir)?;
-    let generated = key::generate(&seed_dir.join("seed"))?;
-    std::env::set_var(
-        key::SEED_VARIABLE,
-        std::fs::read_to_string(seed_dir.join("seed"))?.trim(),
-    );
     let staging = root.join("staging");
     std::fs::create_dir_all(staging.join("bin"))?;
     std::fs::write(staging.join("bin").join("tool"), b"#!/bin/sh\n")?;
@@ -193,11 +186,10 @@ fn installed_extension(root: &Path) -> Result<InstalledExtension, Box<dyn Error>
         is_executable: true,
         folder: folder.to_string_lossy().into_owned(),
         source_key: "folder".to_owned(),
-        publisher_key: Some(generated.public_key),
+        source: lapis_engine::ExtensionSource::Folder,
         installed_at: Default::default(),
         provides: vec!["acquisition:test".to_owned()],
         permissions: Vec::new(),
-        approval: lapis_engine::ApprovalState::Approved,
         problem: None,
     })
 }
@@ -234,7 +226,9 @@ fn a_rebuilt_extension_package_passes_the_engines_archive_check_and_its_card_par
         ("test.shared.ext", "1.2.3", blake3.as_str())
     );
     let raw: Value = serde_json::from_slice(&offer.bytes)?;
-    assert_eq!(raw["publisherKey"], json!(record.publisher_key));
+    assert!(raw.as_object().is_some_and(|card| card
+        .keys()
+        .all(|key| !key.to_lowercase().contains("publisher"))));
     // The same package builds to the same bytes, so a second offer changes nothing.
     let again = build_package(&record, &ext, &scratch.0.join("tmp"))?;
     assert_eq!((again.blake3, again.share), (package.blake3, package.share));
@@ -246,15 +240,6 @@ fn only_sound_extensions_may_be_sent() -> Test {
     let scratch = Scratch::new()?;
     let mut record = installed_extension(&scratch.0)?;
     assert!(check_record(&record).is_ok());
-    for approval in [
-        lapis_engine::ApprovalState::Needed,
-        lapis_engine::ApprovalState::Changed,
-        lapis_engine::ApprovalState::Refused,
-    ] {
-        record.approval = approval;
-        assert_eq!(code(check_record(&record)), "p2p.not-shareable");
-    }
-    record.approval = lapis_engine::ApprovalState::NotRequired;
     record.problem = Some("broken".to_owned());
     assert_eq!(code(check_record(&record)), "p2p.not-shareable");
     Ok(())

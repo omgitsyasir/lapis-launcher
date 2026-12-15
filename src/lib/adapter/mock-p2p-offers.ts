@@ -148,8 +148,7 @@ export function createMockOffers(context: P2pContext, seed: IncomingOffer[]): Mo
     p2pOfferExtension: async (extensionId, friendIds) => {
       requireRunning();
       const found = host.overview.extensions.find((item) => item.id === extensionId);
-      const usable = found?.approval === 'approved' || found?.approval === 'notRequired';
-      if (!found || !usable) failP2p('p2p.not-shareable', 'Only approved extensions can be shared.');
+      if (!found || found.problem !== null) failP2p('p2p.not-shareable', 'Only working extensions can be shared.');
       upsert(
         {
           share: `share-ext-${extensionId}`, kind: 'extension', title: found?.displayName ?? extensionId,

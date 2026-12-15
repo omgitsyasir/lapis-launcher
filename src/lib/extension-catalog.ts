@@ -2,7 +2,7 @@ import type { CatalogEntry } from './extension-types';
 
 const OFFICIAL = 'Lapis Official';
 
-/** The official extensions. Nothing here is trusted: the publisher key arrives with the download. */
+/** The official extensions. Each installs disabled; the user enables it. */
 export const OFFICIAL_CATALOG: CatalogEntry[] = [
   {
     id: 'lapis-meta-steam',

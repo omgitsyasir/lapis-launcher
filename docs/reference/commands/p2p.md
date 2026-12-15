@@ -27,7 +27,7 @@ Peer-to-peer (lapis-p2p extension): status, settings, pairing and friends. All t
 - **Since**: `0.3.0`
 - **Params**: `enabled: bool` (`enabled`)
 - **Result**: `void`
-- **Errors**: `p2p.not-installed` ("The lapis-p2p extension is not installed."); errors from `ensure_enableable` (extension trust/approval checks); engine errors from `extensions()` / `set_enabled`; `p2p.daemon-unavailable`.
+- **Errors**: `p2p.not-installed` ("The lapis-p2p extension is not installed."); errors from `ensure_enableable` (the extension has a problem); engine errors from `extensions()` / `set_enabled`; `p2p.daemon-unavailable`.
 - **Events**: `statusChanged` (via reconcile)
 - **Example**: `p2pSetEnabled: (enabled) => invoke('p2p_set_enabled', { enabled })`
 - **Notes**: Enables or disables the `lapis-p2p` extension in the engine, then reconciles the host (starts or stops the daemon).

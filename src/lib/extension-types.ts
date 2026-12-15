@@ -1,5 +1,5 @@
 // Installing and updating extensions (lapis-engine v0.1.0-beta.3 wire types).
-// None of these calls trusts a publisher, approves or enables anything.
+// None of these calls enables anything.
 
 import type { EngineError, InstalledExtension } from './types';
 
@@ -37,8 +37,6 @@ export interface ExtensionInstallApi {
   checkExtensionUpdates(): Promise<ExtensionUpdate[]>;
   /** `null` when there is no newer release. */
   updateExtension(id: string): Promise<InstalledExtension | null>;
-  /** `null` for a key that is not a base64 ed25519 public key. */
-  publisherFingerprint(key: string): Promise<string | null>;
   /** The .zip the person picked, or `null` if they cancelled. */
   pickExtensionZip(): Promise<string | null>;
 }

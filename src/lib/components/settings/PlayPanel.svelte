@@ -17,7 +17,7 @@
       ? 'The HUD is not installed.'
       : usable
         ? ''
-        : (hud.problem ?? 'The HUD is not approved yet.'),
+        : (hud.problem ?? 'The HUD is not enabled yet.'),
   );
 
   function openExtensions(): void {

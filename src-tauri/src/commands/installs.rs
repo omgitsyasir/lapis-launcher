@@ -1,10 +1,10 @@
-//! Installing and updating extensions. Nothing here trusts, approves or enables.
+//! Installing and updating extensions. Nothing here enables.
 
 use lapis_engine::{EngineError, ExtensionUpdate, InstalledExtension, UpdateOptions};
 use tauri::State;
 
 use crate::engine::EngineState;
-use crate::extension_install::{check_zip_path, fingerprint, InstallSourceDto};
+use crate::extension_install::{check_zip_path, InstallSourceDto};
 
 #[tauri::command]
 pub async fn install_extension(
@@ -45,9 +45,4 @@ pub async fn update_extension(
         .engine()?
         .update_extension(&id, UpdateOptions::default())
         .await
-}
-
-#[tauri::command]
-pub fn publisher_fingerprint(key: String) -> Option<String> {
-    fingerprint(&key)
 }

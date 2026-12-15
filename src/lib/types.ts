@@ -213,10 +213,7 @@ export interface InstalledExtension {
   enabled: boolean;
   isExecutable: boolean;
   folder: string;
-  publisherKey: string | null;
   permissions: ('network' | 'server' | 'gameFiles')[];
-  /** Whether this exact build may run; only `approved` and `notRequired` can be enabled. */
-  approval: 'notRequired' | 'approved' | 'needed' | 'changed' | 'refused';
   /** Why it can't be used, for people. */
   problem: string | null;
   /** Capabilities such as `acquisition:steam`. */
@@ -232,12 +229,9 @@ export interface ExtensionLoadError {
   message: string;
 }
 
-export interface TrustedPublisher { key: string; name: string; addedAt: string }
-
 export interface ExtensionsOverview {
   extensions: InstalledExtension[];
   errors: ExtensionLoadError[];
-  publishers: TrustedPublisher[];
 }
 
 export interface StartupReport {
@@ -285,10 +279,6 @@ export interface LapisApi
   listExtensions(): Promise<ExtensionsOverview>;
   reloadExtensions(): Promise<void>;
   setExtensionEnabled(id: string, enabled: boolean): Promise<void>;
-  approveExtension(id: string, version: string): Promise<void>;
-  revokeExtensionApproval(id: string, version: string): Promise<void>;
-  trustPublisher(key: string, name: string): Promise<void>;
-  untrustPublisher(key: string): Promise<void>;
   /** Daily playtime for the past year on this device (live: engine play history; mock: fixed
    *  data); `null` when it could not be read. */
   playtimeDays(): Promise<PlaytimeDay[] | null>;

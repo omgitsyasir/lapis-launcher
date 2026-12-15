@@ -42,7 +42,7 @@ export function createMockApi(mode: MockMode): LapisApi {
     seedVersions(games);
   });
   const overview: ExtensionsOverview = empty
-    ? { extensions: [], errors: [], publishers: [] }
+    ? { extensions: [], errors: [] }
     : withMockP2p(mockExtensions());
   const handlers = new Set<(event: EngineEvent) => void>();
 

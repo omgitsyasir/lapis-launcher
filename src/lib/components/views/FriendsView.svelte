@@ -10,7 +10,6 @@
   import IncomingOffers from './IncomingOffers.svelte';
   import OutgoingOffers from './OutgoingOffers.svelte';
   import PairingCard from './PairingCard.svelte';
-  import TrustPrompt from './TrustPrompt.svelte';
 
   onMount(() => void p2p.start().then(() => p2p.refreshStatus().catch(() => undefined)));
 
@@ -55,7 +54,6 @@
     <OutgoingOffers />
   </div>
 {/if}
-<TrustPrompt />
 
 <style>
   .head {

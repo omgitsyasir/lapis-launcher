@@ -16,7 +16,7 @@ use lapis_extpack::{pack, Platform};
 use lapis_launcher_lib::p2p::{Options, P2pEvent, P2pHost};
 use serde_json::{json, Value};
 
-use super::{test_key, FakeReleases, Scratch};
+use super::{FakeReleases, Scratch};
 
 pub type Test = Result<(), Box<dyn Error>>;
 
@@ -56,9 +56,8 @@ fn exe(name: &str) -> String {
     }
 }
 
-/// A signed lapis-p2p package for this platform around the two real binaries.
+/// A packed lapis-p2p package for this platform around the two real binaries.
 pub fn pack_p2p(work: &Path, daemon: &Path, acquire: &Path) -> Result<PathBuf, Box<dyn Error>> {
-    test_key()?;
     let staging = work.join("staging");
     std::fs::create_dir_all(staging.join("bin"))?;
     let (sidecar, daemon_name) = (exe("lapis-p2p-acquire"), exe("lapis-p2p"));
@@ -139,7 +138,7 @@ fn free_port() -> Result<u16, Box<dyn Error>> {
     Ok(TcpListener::bind("127.0.0.1:0")?.local_addr()?.port())
 }
 
-/// An engine with the p2p extension installed, trusted, approved and enabled, and a host that
+/// An engine with the p2p extension installed and enabled, and a host that
 /// starts its daemon on loopback ports.
 pub async fn node(zip: &Path, provider: Option<LocalCopy>) -> Result<Node, Box<dyn Error>> {
     let scratch = Scratch::new()?;
@@ -150,10 +149,7 @@ pub async fn node(zip: &Path, provider: Option<LocalCopy>) -> Result<Node, Box<d
         config.providers = vec![Arc::new(provider)];
     }
     let (engine, _) = LapisEngine::open(config).await?;
-    let installed = engine.install_extension_file(zip).await?;
-    let key = installed.publisher_key.clone().ok_or("no publisher key")?;
-    engine.trust_publisher(&key, "Test publisher").await?;
-    engine.approve(P2P_ID, &installed.version).await?;
+    engine.install_extension_file(zip).await?;
     engine.set_enabled(P2P_ID, true).await?;
     let listen = json!([
         format!("quic://127.0.0.1:{}", free_port()?),

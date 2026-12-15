@@ -1,5 +1,5 @@
 // The mock's extension registry, derived from the mock extensions the way the engine does:
-// only enabled extensions whose approval is approved or not required, by capability prefix.
+// only enabled extensions without a problem, by capability prefix.
 
 import type { CapabilityDto, RegistryDto } from '../registry-types';
 import type { ExtensionsOverview, InstalledExtension } from '../types';
@@ -20,7 +20,7 @@ const BUCKETS: Record<string, Bucket> = {
 };
 
 const usable = (item: InstalledExtension) =>
-  item.enabled && (item.approval === 'approved' || item.approval === 'notRequired');
+  item.enabled && item.problem === null;
 
 const capability = (item: InstalledExtension, key: string): CapabilityDto => ({
   extensionId: item.id,

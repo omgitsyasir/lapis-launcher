@@ -1,4 +1,4 @@
-//! A temp data folder, a throwaway signing key, signed zips packed in the test and a fake
+//! A temp data folder, packed zips packed in the test and a fake
 //! release source. Nothing here touches the network or the real Lapis data folder.
 #![allow(dead_code)]
 
@@ -6,7 +6,7 @@ use std::error::Error;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Arc, Mutex};
 
 use chrono::{DateTime, Utc};
 use lapis_engine::{
@@ -14,7 +14,7 @@ use lapis_engine::{
     RepoRef,
 };
 use lapis_extpack::args::PackRequest;
-use lapis_extpack::{key, pack, Platform};
+use lapis_extpack::{pack, Platform};
 use uuid::Uuid;
 
 pub type Test = Result<(), Box<dyn Error>>;
@@ -43,29 +43,6 @@ impl Drop for Scratch {
     }
 }
 
-/// The public key and fingerprint of the throwaway key, made once per test process. Its seed
-/// goes into `LAPIS_SIGNING_KEY` here and nowhere else.
-pub fn test_key() -> Result<&'static (String, String), Box<dyn Error>> {
-    static KEY: OnceLock<Result<(String, String), String>> = OnceLock::new();
-    static GUARD: Mutex<()> = Mutex::new(());
-    let _guard = GUARD.lock().map_err(|_| "key lock poisoned")?;
-    KEY.get_or_init(|| {
-        let dir = std::env::temp_dir().join(format!("lapis-ext-key-{}", Uuid::new_v4()));
-        let made = (|| -> Result<(String, String), Box<dyn Error>> {
-            std::fs::create_dir_all(&dir)?;
-            let file = dir.join("seed");
-            let generated = key::generate(&file)?;
-            let seed = std::fs::read_to_string(&file)?;
-            std::env::set_var(key::SEED_VARIABLE, seed.trim());
-            Ok((generated.public_key, generated.fingerprint))
-        })();
-        let _ = std::fs::remove_dir_all(&dir);
-        made.map_err(|e| e.to_string())
-    })
-    .as_ref()
-    .map_err(|e| e.clone().into())
-}
-
 fn platform() -> Platform {
     if cfg!(windows) {
         Platform::Windows
@@ -76,7 +53,7 @@ fn platform() -> Platform {
     }
 }
 
-/// A signed `lapis-extension-<platform>.zip` for [`EXT_ID`] at `version`.
+/// A packed `lapis-extension-<platform>.zip` for [`EXT_ID`] at `version`.
 pub fn pack_zip(version: &str) -> Result<Vec<u8>, Box<dyn Error>> {
     let template = serde_json::json!({
         "schemaVersion": 1,
@@ -94,7 +71,7 @@ pub fn pack_zip(version: &str) -> Result<Vec<u8>, Box<dyn Error>> {
 
 pub const EMU_ID: &str = "test.emu";
 
-/// A signed Overlay pack that replaces `steam_api64.dll` and provides `overlay:steam-emulator`.
+/// A packed Overlay pack that replaces `steam_api64.dll` and provides `overlay:steam-emulator`.
 pub fn pack_emulator_zip() -> Result<Vec<u8>, Box<dyn Error>> {
     let template = serde_json::json!({
         "schemaVersion": 1,
@@ -115,7 +92,6 @@ fn pack_files(
     template: &serde_json::Value,
     files: &[(&str, &[u8])],
 ) -> Result<Vec<u8>, Box<dyn Error>> {
-    test_key()?;
     let work = Scratch::new()?;
     let root = work.0.join("staging");
     for (path, bytes) in files {
@@ -137,17 +113,14 @@ fn pack_files(
     Ok(std::fs::read(packed.zip)?)
 }
 
-/// Installs the emulator pack, trusts its signer and approves it; `enabled` also turns it on.
+/// Installs the emulator pack (it arrives off); `enabled` also turns it on.
 pub async fn install_emulator(
     engine: &LapisEngine,
     scratch: &Scratch,
     enabled: bool,
 ) -> Result<(), Box<dyn Error>> {
     let zip = write_zip(&scratch.0, "emulator.zip", &pack_emulator_zip()?)?;
-    let installed = engine.install_extension_file(&zip).await?;
-    let key = installed.publisher_key.ok_or("no publisher key")?;
-    engine.trust_publisher(&key, "Test publisher").await?;
-    engine.approve(EMU_ID, &installed.version).await?;
+    engine.install_extension_file(&zip).await?;
     engine.set_enabled(EMU_ID, enabled).await?;
     Ok(())
 }
