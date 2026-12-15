@@ -1,7 +1,8 @@
-export type SetupReason = 'added' | 'setup' | 'folderChanged';
+export type SetupReason = 'add' | 'setup' | 'folderChanged';
 
 /**
- * Which game is being set up, and in which form. `open` resolves once the flow ends: `true`
+ * Which wizard is open: `add` has no game yet (`gameId` stays null until the Add step), the
+ * others set up a game already in the library. `open` resolves once the flow ends: `true`
  * when a plan was applied, `false` on skip or cancel. It calls no api itself.
  */
 class SetupFlow {
@@ -10,7 +11,7 @@ class SetupFlow {
   mode = $state<'auto' | 'manual'>('auto');
   #pending: ((applied: boolean) => void) | null = null;
 
-  open(gameId: string, reason: SetupReason): Promise<boolean> {
+  open(gameId: string | null, reason: SetupReason): Promise<boolean> {
     this.#settle(false);
     this.gameId = gameId;
     this.reason = reason;
@@ -18,6 +19,11 @@ class SetupFlow {
     return new Promise((resolve) => {
       this.#pending = resolve;
     });
+  }
+
+  /** The add wizard created its game; the manual fallback needs the id. */
+  adopt(gameId: string): void {
+    this.gameId = gameId;
   }
 
   manual(): void {

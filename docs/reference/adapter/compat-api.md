@@ -2,6 +2,18 @@
 
 Compatibility probe and save-path suggestions. Source: `src/lib/compat-types.ts`; live: `tauri-compat.ts`; mock: `mock-compat.ts` (fixtures in `src/lib/mock/compat-fixtures.ts`).
 
+### `engineFeatures`
+
+- **Since**: `0.4.0`
+- **Signature**: `engineFeatures(): Promise<EngineFeatures>`
+- **Params**: none.
+- **Result**: `{ achievementSources: boolean; configPaths: boolean }`: which optional engine capabilities the pinned core has.
+- **Errors**: None in practice.
+- **Events**: None.
+- **Live**: [`engine_features`](../commands/engine.md#engine_features). Both flags are `false` on core `v0.1.0-beta.5`.
+- **Mock**: Both `false` unless the page URL has `?features=achievementSources,configPaths` (any subset); this URL switch exists only in the preview.
+- **Notes**: The Add-game wizard gates on these flags, never on a version string.
+
 ### `probeGame`
 
 - **Since**: `0.3.0`

@@ -2,10 +2,17 @@
 // Everything is fixed: no clock, no randomness. Other games get GENERIC_PROBE on a re-scan.
 
 import type {
-  CompatProbe, ExeCandidate, SaveSuggestions, SteamworksProbe,
+  CompatProbe, EngineFeatures, ExeCandidate, SaveSuggestions, SteamworksProbe,
 } from '../compat-types';
 import { GENERIC_SETUP_PROBE, SETUP_SUGGESTIONS, genericSuggestions } from './setup-fixtures.ts';
 import type { GameProcessor, ProcessorRecord, ProcessorStatus, ProcessorTool } from '../processor-types';
+
+/** None by default; `?features=achievementSources,configPaths` turns them on in the preview. */
+export function mockFeatures(search?: string): EngineFeatures {
+  const query = search ?? (typeof window === 'undefined' ? '' : window.location.search);
+  const on = new Set((new URLSearchParams(query).get('features') ?? '').split(','));
+  return { achievementSources: on.has('achievementSources'), configPaths: on.has('configPaths') };
+}
 
 export const PROBED_AT = '2026-01-01T00:00:00Z';
 const NONE = { exeCandidates: [], antiCheat: [], launchers: [], probedAt: PROBED_AT };

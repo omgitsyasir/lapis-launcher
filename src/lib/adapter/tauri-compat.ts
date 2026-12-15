@@ -7,6 +7,7 @@ import { withUrls } from './tauri-urls';
 
 /** The Tauri half of the probe, processor and version calls: one command per call. */
 export const tauriCompat: CompatApi & ProcessorApi & VersionApi = {
+  engineFeatures: () => invoke('engine_features'),
   probeGame: (gameId) => invoke<CompatProbe | null>('game_probe', { gameId }),
   rescanGame: (gameId) =>
     invoke<CompatProbe>('probe_game_folder', { target: { gameId } }),

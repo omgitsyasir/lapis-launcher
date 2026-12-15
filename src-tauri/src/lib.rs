@@ -37,6 +37,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             commands::get_engine_status,
+            commands::engine_features,
             library::list_games,
             library::get_game,
             details::game_details,

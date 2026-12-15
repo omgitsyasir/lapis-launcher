@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createMockProcessor } from '../../src/lib/adapter/mock-processor.ts';
 import { createMockVersions, seedVersions } from '../../src/lib/adapter/mock-versions.ts';
-import { processorFixture } from '../../src/lib/mock/compat-fixtures.ts';
+import { mockFeatures, processorFixture, suggestionsFor } from '../../src/lib/mock/compat-fixtures.ts';
 import type { EngineEvent, GameEntity } from '../../src/lib/types.ts';
 
 const base = (id: string, installDir: string | null = `C:\\Games\\${id}`): GameEntity =>
@@ -174,4 +174,19 @@ test('processor: a rerun follows the output pattern', async () => {
   const done = await api.rerunProcessor('a');
   assert.equal(done.status, 'notNeeded');
   assert.equal(done.message, 'the tool left the executable as it was');
+});
+
+test('engine features: none by default, the URL param turns them on', async () => {
+  assert.deepEqual(mockFeatures(''), { achievementSources: false, configPaths: false });
+  assert.deepEqual(mockFeatures('?features=configPaths'), { achievementSources: false, configPaths: true });
+  assert.deepEqual(mockFeatures('?features=achievementSources,configPaths'), {
+    achievementSources: true, configPaths: true,
+  });
+  assert.deepEqual(mockFeatures('?mock=sample'), { achievementSources: false, configPaths: false });
+});
+
+test('save suggestions: a freshly added game gets the generic rows', async () => {
+  const suggested = suggestionsFor('brand-new');
+  assert.ok(suggested.rules.length >= 2);
+  assert.ok(suggested.rules.some((rule) => rule.exists && rule.rule !== null));
 });

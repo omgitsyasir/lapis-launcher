@@ -1,13 +1,14 @@
 <script lang="ts">
   import { tick } from 'svelte';
   import { api, toEngineError } from '../../api';
-  import { candidateLabel, pickBlock } from '../../metadata-match';
+  import { pickBlock } from '../../metadata-match';
   import { PROVIDER_MISSING, type Candidate } from '../../search-types';
   import { libraryEdit } from '../../stores/library-edit.svelte';
   import { library } from '../../stores/library.svelte';
   import { friendly, hasFriendly } from '../../play-errors';
   import type { EngineError } from '../../types';
   import Button from '../ui/Button.svelte';
+  import MatchResults from './MatchResults.svelte';
 
   type Props = { gameId: string; title: string; ondone: () => void };
 
@@ -100,25 +101,10 @@
     </p>
   {/if}
   {#if results}
-    {#if results.length === 0}
-      <p class="muted" role="status">No Steam games match "{searched}".</p>
-    {:else}
-      <ul>
-        {#each results as candidate (candidate.canonicalId)}
-          {@const block = pickBlock(candidate, gameId)}
-          <li>
-            <button type="button" disabled={block !== null || busy !== null || live} onclick={() => void pick(candidate)}>
-              <span>{candidateLabel(candidate)}</span>
-              {#if block}
-                <span class="muted">{block}</span>
-              {:else if candidate.shortDescription}
-                <span class="muted">{candidate.shortDescription}</span>
-              {/if}
-            </button>
-          </li>
-        {/each}
-      </ul>
-    {/if}
+    <MatchResults
+      {results} {searched} blockOf={(candidate) => pickBlock(candidate, gameId)}
+      disabled={busy !== null || live} onpick={(candidate) => void pick(candidate)}
+    />
   {/if}
   <div class="actions">
     <Button variant="ghost" onclick={() => dialog?.close()}>Cancel</Button>
@@ -156,34 +142,6 @@
 
   form input {
     flex: 1;
-  }
-
-  ul {
-    display: grid;
-    gap: 0.25rem;
-    max-height: 16rem;
-    padding: 0;
-    overflow-y: auto;
-    list-style: none;
-  }
-
-  li button {
-    display: grid;
-    gap: 0.125rem;
-    width: 100%;
-    padding: 0.5rem 0.75rem;
-    text-align: left;
-    background: var(--bg-surface);
-    border: 1px solid var(--border-subtle);
-    border-radius: calc(var(--radius-base) * 0.75);
-  }
-
-  li button:hover:enabled {
-    background: var(--bg-hover);
-  }
-
-  li button:disabled {
-    opacity: 0.6;
   }
 
   .error {

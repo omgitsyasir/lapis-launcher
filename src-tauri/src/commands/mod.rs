@@ -51,3 +51,22 @@ pub async fn get_engine_status(state: State<'_, EngineState>) -> Result<EngineSt
         report: state.report(),
     })
 }
+
+/// What the pinned lapis-core build can do beyond the baseline; the window hides the
+/// wizard steps and editor tabs for anything reported `false`.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EngineFeatures {
+    /// Flips to `true` when the pinned core gains `AchievementSource` (P3-core-01).
+    achievement_sources: bool,
+    /// Flips to `true` when the pinned core gains `ConfigPathRule` (P3-core-03).
+    config_paths: bool,
+}
+
+#[tauri::command]
+pub async fn engine_features() -> EngineFeatures {
+    EngineFeatures {
+        achievement_sources: false,
+        config_paths: false,
+    }
+}

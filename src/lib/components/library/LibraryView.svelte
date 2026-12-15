@@ -6,10 +6,10 @@
   import type { GameView } from '../../game';
   import { allHidden } from '../../library-empty';
   import { library } from '../../stores/library.svelte';
+  import { setupFlow } from '../../stores/setup-flow.svelte';
   import { ui, type Filter, type Section, type Sort } from '../../stores/ui.svelte';
   import Plus from 'lucide-svelte/icons/plus';
   import Button from '../ui/Button.svelte';
-  import AddGameDialog from './AddGameDialog.svelte';
   import EmptyLibrary from './EmptyLibrary.svelte';
   import GameTile from './GameTile.svelte';
 
@@ -65,7 +65,6 @@
   });
 
   let grid = $state<HTMLElement>();
-  let addDialog = $state<AddGameDialog>();
 
   function onkeydown(event: KeyboardEvent): void {
     const tiles = [...(grid?.querySelectorAll<HTMLButtonElement>('[data-tile]') ?? [])];
@@ -93,9 +92,8 @@
 
 <header>
   <h1>{TITLES[section]}</h1>
-  <Button icon={Plus} onclick={() => addDialog?.show()}>Add game</Button>
+  <Button icon={Plus} onclick={() => void setupFlow.open(null, 'add')}>Add game</Button>
 </header>
-<AddGameDialog bind:this={addDialog} />
 
 {#if games.length}
   <ul bind:this={grid}>
@@ -115,7 +113,7 @@
 {:else if inSection.length === 0}
   <EmptyLibrary {...EMPTY[library.games.length === 0 ? 'all' : section]} />
   {#if library.games.length === 0}
-    <div class="empty"><Button variant="primary" icon={Plus} onclick={() => addDialog?.show()}>Add game</Button></div>
+    <div class="empty"><Button variant="primary" icon={Plus} onclick={() => void setupFlow.open(null, 'add')}>Add game</Button></div>
   {/if}
 {:else}
   <div class="empty">

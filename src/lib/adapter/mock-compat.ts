@@ -3,7 +3,7 @@
 
 import type { CompatApi } from '../compat-types';
 import {
-  FOLDER_PROBE, GENERIC_PROBE, PROBES, processorFixture, suggestionsFor,
+  FOLDER_PROBE, GENERIC_PROBE, mockFeatures, PROBES, processorFixture, suggestionsFor,
 } from '../mock/compat-fixtures';
 import { SETUP_PROBES } from '../mock/setup-fixtures';
 import type { EngineError, EngineEvent, GameEntity } from '../types';
@@ -37,6 +37,7 @@ export function createMockCompat({ game, emit }: Host): CompatApi {
     }
   };
   return {
+    engineFeatures: async () => mockFeatures(),
     probeGame: async (gameId) => structuredClone(known(gameId)?.probe ?? null),
     processorStatus: async (gameId) => known(gameId)?.processor?.status ?? null,
     rescanGame: async (gameId) => {

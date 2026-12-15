@@ -97,3 +97,12 @@ Relink, install folder and emulator saves. Source: `src/lib/install-types.ts`; l
 - **Live**: No command, client-side: `open()` with `defaultPath: installDir`, a Programs filter (exe, bat, cmd, sh, x86_64, AppImage) and an All files filter.
 - **Mock**: `<installDir>\Game.exe`, or `C:\Tools\processor.exe` without a folder.
 - **Notes**: None.
+
+## Add-game wizard
+
+One stepped dialog serves both Add game (mode `add`) and Set up / folder changed for a game already in the library (mode `existing`). Pure rules: `src/lib/wizard-steps.ts`; state and api calls: `src/lib/stores/wizard.svelte.ts`.
+
+- **Order**: Folder, Detect, Play action, Match, Add, Save locations, [Achievement sources], [Config files], Review. Existing mode drops Match and Add, and Folder when the game already has an install folder.
+- **Commit point**: the Add step creates the record. Back cannot cross it; Cancel after it keeps the game.
+- **Capability gating**: Achievement sources and Config files appear only when [`engineFeatures`](compat-api.md#enginefeatures) reports `achievementSources` / `configPaths`. They show a neutral placeholder until the core can detect them.
+- **Calls per step**: Folder `pickFolder` (existing: `setInstallDir`); Detect `probeFolder` (existing: `rescanGame`, then `probeFolder`) and `processorSettings`; Match `searchGames`; Add `addLocalGame` then `suggestSavePaths` (existing: `suggestSavePaths` during Detect); Review `setGameActions`, `setGameSavePaths`, `setGameProcessor` for what changed.

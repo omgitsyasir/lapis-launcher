@@ -70,7 +70,14 @@ export interface SaveSuggestions {
   rules: SuggestedRule[];
 }
 
+/** What the pinned core can do; the wizard hides the steps whose flag is false. */
+export interface EngineFeatures {
+  achievementSources: boolean;
+  configPaths: boolean;
+}
+
 export interface CompatApi {
+  engineFeatures(): Promise<EngineFeatures>;
   /** The probe stored on the game; it runs none. */
   probeGame(gameId: string): Promise<CompatProbe | null>;
   /** Probes the game's folder again (installed-here games only). */

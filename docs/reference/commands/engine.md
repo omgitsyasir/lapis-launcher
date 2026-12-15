@@ -11,3 +11,13 @@ Engine connection status, defined in `src-tauri/src/commands/mod.rs`.
 - **Events**: none
 - **Example**: `status: () => invoke('get_engine_status')`
 - **Notes**: Read-only; no engine call is made. The window calls it to decide whether to show the open-failure screen.
+
+### `engine_features`
+
+- **Since**: `0.4.0`
+- **Params**: none
+- **Result**: `EngineFeatures` (`src/lib/compat-types.ts`): `{ achievementSources: boolean; configPaths: boolean }`. Both are `false` on the pinned core `v0.1.0-beta.5`.
+- **Errors**: none (the command cannot fail).
+- **Events**: none
+- **Example**: `engineFeatures: () => invoke('engine_features')`
+- **Notes**: Static; no engine call is made. `achievementSources` flips to `true` when the pinned core gains `AchievementSource` (P3-core-01), `configPaths` when it gains `ConfigPathRule` (P3-core-03). The Add-game wizard shows its Achievement sources and Config files steps only for flags that are `true`.
