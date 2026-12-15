@@ -8,7 +8,7 @@ import type { LaunchAction, LibraryEditApi, SavePathRule } from './edit-types';
 import type { ExtensionInstallApi } from './extension-types';
 import type { GameSetupApi, SetupStatus } from './install-types'; import type { P2pApi } from './p2p-types';
 import type { ScriptsApi, GameScripts } from './script-types'; import type { SearchApi } from './search-types';
-import type { UpdateApi } from './update-types';
+import type { RegistryApi } from './registry-types'; import type { UpdateApi } from './update-types';
 import type { DlcEntry, GameVersion, VersionApi, VersionCheck } from './version-types';
 import type { EffectiveDetails, UserDetails, UserDetailsApi } from './user-types';
 import type { GameOverlay, InstallOrigin, PlayApi, Protection } from './play-types';
@@ -96,6 +96,7 @@ export interface TransferJob {
   state: TransferState;
   gameId: string | null;
   title: string;
+  driverKey: string; sourceLabel: string | null; destination: string | null;
   steps: { name: string; state: TransferState; progress: number | null }[];
   bytesDone: number;
   bytesTotal: number | null;
@@ -262,7 +263,7 @@ export interface PlaytimeDay { date: string; minutes: number }
 
 export interface LapisApi
   extends LibraryEditApi, ExtensionInstallApi, PlayApi, P2pApi, UpdateApi, SearchApi, UserDetailsApi,
-    GameSetupApi, ScriptsApi, CompatApi, VersionApi, ProcessorApi {
+    GameSetupApi, ScriptsApi, CompatApi, VersionApi, ProcessorApi, RegistryApi {
   status(): Promise<EngineStatus>;
   listGames(): Promise<GameEntity[]>;
   getGame(id: string): Promise<GameEntity | null>;

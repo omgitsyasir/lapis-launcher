@@ -1,8 +1,8 @@
-//! Binding a Steam emulator pack to a game: which installed packs can be one, building the
+//! Binding a storefront emulator pack to a game: which installed packs can be one, building the
 //! overlay binding with its generated settings, and keeping it current.
 //!
-//! An "emulator" is an installed extension of kind Overlay that provides
-//! `overlay:steam-emulator`. The engine applies the pack at launch; this module only decides
+//! An "emulator" is an installed extension of kind Overlay that provides an
+//! `overlay:<namespace>-emulator` capability (any namespace). The engine applies the pack at launch; this module only decides
 //! what extra files go with it and where.
 
 use std::path::Path;
@@ -21,7 +21,6 @@ use crate::library_edit::error;
 use crate::overlay_rules::read_overlay_rules;
 use crate::play_info::play_info;
 
-pub const EMULATOR_CAPABILITY: &str = "overlay:steam-emulator";
 const FALLBACK_TARGETS: [&str; 3] = ["steam_api64.dll", "steam_api.dll", "libsteam_api.so"];
 
 #[derive(Debug, Clone, Serialize)]
@@ -40,9 +39,19 @@ pub struct EmulatorCandidate {
     pub rules_readable: bool,
 }
 
+/// `epic` of `overlay:epic-emulator`; other overlay keys (and a blank namespace) have none.
+pub fn emulator_namespace(key: &str) -> Option<&str> {
+    key.strip_prefix("overlay:")?
+        .strip_suffix("-emulator")
+        .filter(|ns| !ns.is_empty())
+}
+
 pub fn is_emulator(extension: &InstalledExtension) -> bool {
     extension.kind == ExtensionKind::Overlay
-        && extension.provides.iter().any(|p| p == EMULATOR_CAPABILITY)
+        && extension
+            .provides
+            .iter()
+            .any(|p| emulator_namespace(p).is_some())
 }
 
 fn candidate(extension: &InstalledExtension) -> EmulatorCandidate {
@@ -156,7 +165,7 @@ pub async fn build(
     if !is_emulator(extension) {
         return Err(error(
             "extension.notOverlay",
-            "That extension is not a Steam emulator.",
+            "That extension is not an emulator.",
         ));
     }
     let chosen = candidate(extension);

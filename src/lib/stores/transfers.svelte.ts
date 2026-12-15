@@ -17,7 +17,8 @@ class TransfersStore {
   /** Why the list could not be read, so it is not mistaken for an empty one. */
   error = $state<EngineError | null>(null);
 
-  active = $derived(this.jobs.filter((job) => job.state === 'Running').length);
+  /** Running or waiting to run: what the rail badge counts. */
+  active = $derived(this.jobs.filter((job) => job.state === 'Running' || job.state === 'Queued').length);
 
   async readAll(): Promise<void> {
     const read = await api.listTransfers(LIMIT).catch((error: unknown) => {

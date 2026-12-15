@@ -11,11 +11,13 @@
   import { primaryAction } from '../../setup-logic';
   import { statusOf } from '../../status';
   import { library, type Pending } from '../../stores/library.svelte';
+  import { providers } from '../../stores/providers.svelte';
   import { saves } from '../../stores/saves.svelte';
   import { setupFlow } from '../../stores/setup-flow.svelte';
   import { transfers } from '../../stores/transfers.svelte';
   import Button from '../ui/Button.svelte';
   import Pill from '../ui/Pill.svelte';
+  import AcquireDialog from './AcquireDialog.svelte';
   import RunControls from './RunControls.svelte';
   import SendToFriend from './SendToFriend.svelte';
   import GameSettingsMenu from './GameSettingsMenu.svelte';
@@ -44,6 +46,8 @@
       : game.actions.map((name) => ({ name, requiresDlc: false })),
   );
   let chosen = $state<string | null>(null);
+  let acquire = $state<AcquireDialog>();
+  let notInstalled = $derived(game.state === 'Catalog' || game.state === 'Available');
   let review = $derived(details?.review ?? null);
   let reviewText = $derived(review ? reviewLabel(review.score) : null);
 
@@ -110,6 +114,9 @@
       {/each}
     </select>
   {/if}
+  {#if notInstalled && providers.acquisition.length}
+    <Button icon={Download} onclick={() => acquire?.show()}>Acquire…</Button>
+  {/if}
   <GameSettingsMenu {game} />
   <RunControls {game} />
   <SendToFriend {game} />
@@ -143,9 +150,13 @@
     </div>
   </dl>
 </div>
+<AcquireDialog bind:this={acquire} {game} />
 <RefreshStatus {game} />
 {#if game.stateDetail}
   <p>{game.stateDetail}</p>
+{/if}
+{#if notInstalled && !providers.acquisition.length}
+  <p class="muted">Enable an acquisition extension in Extensions to download this game.</p>
 {/if}
 {#if action.hint}
   <p class="muted">{action.hint}</p>

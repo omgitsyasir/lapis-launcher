@@ -15,6 +15,9 @@ export function mockTransfers(): TransferJob[] {
   return jobs.map(([id, gameId, title, state, bytesDone, bytesTotal, bytesPerSecond]) => ({
     id, gameId, title, state, bytesDone, bytesTotal, bytesPerSecond,
     kind: 'Depot',
+    driverKey: 'depot',
+    sourceLabel: 'Depot downloader',
+    destination: `D:\\Games\\${title}`,
     steps: [],
     logTail: [],
     error:

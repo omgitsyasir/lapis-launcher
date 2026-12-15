@@ -194,6 +194,30 @@ Members declared directly on `LapisApi` in `src/lib/types.ts`; the other members
 - **Mock**: Filters the in-memory history per game.
 - **Notes**: None.
 
+### `listRegistry`
+
+- **Since**: `0.4.0`
+- **Signature**: `listRegistry(): Promise<RegistryDto>`
+- **Params**: none
+- **Result**: The engine registry: capabilities of enabled, approved extensions by kind.
+- **Errors**: Live: rejects with an `EngineError` (`{code, message}`).
+- **Events**: None (the window re-reads on `extensionsChanged`).
+- **Live**: [`extension_registry`](../commands/extensions.md#extension_registry) with no args
+- **Mock**: Derived from the current mock extensions on every call (`mockRegistry`), so toggling an extension changes it. Only enabled extensions whose approval is `approved`/`notRequired` count.
+- **Notes**: None.
+
+### `enqueueTransfer`
+
+- **Since**: `0.4.0`
+- **Signature**: `enqueueTransfer(request: TransferRequestDto): Promise<EnqueueResult>`
+- **Params**: `request`: the game, its source, driver key, kind and destination.
+- **Result**: `{ job, alreadyActive }`.
+- **Errors**: Live: rejects with an `EngineError` (`{code, message}`). Mock: `transfer.unknownProvider` (no enabled acquisition extension has that driver key), `transfer.badDestination` (blank or relative destination).
+- **Events**: `transferChanged`; `gameStateChanged` (to `Queued`) in the mock.
+- **Live**: [`enqueue_transfer`](../commands/transfers.md#enqueue_transfer) with `{ request }`
+- **Mock**: Pushes a `Queued` job (provider label from the extension name) and moves the game to `Queued`; the same game with an active job returns it with `alreadyActive: true`. Mock jobs do not progress.
+- **Notes**: None.
+
 ### `listExtensions`
 
 - **Since**: `0.3.0`

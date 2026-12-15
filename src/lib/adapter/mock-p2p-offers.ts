@@ -92,7 +92,8 @@ export function createMockOffers(context: P2pContext, seed: IncomingOffer[]): Mo
     const at = new Date().toISOString();
     const job: TransferJob = {
       id: `p2p-job-${jobCount}`, kind: 'Swarm', state: 'Running', gameId: game.id,
-      title: game.title, steps: [], bytesDone: 0, bytesTotal: total, bytesPerSecond: 38_000_000,
+      title: game.title, driverKey: 'p2p', sourceLabel: 'Friend', destination,
+      steps: [], bytesDone: 0, bytesTotal: total, bytesPerSecond: 38_000_000,
       logTail: [], error: null, pendingCommit: null, attempt: 1, createdAt: at, updatedAt: at,
     };
     host.jobs().unshift(job);

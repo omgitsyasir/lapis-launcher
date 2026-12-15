@@ -5,6 +5,7 @@ import { withMockP2p } from '../mock/p2p';
 import { mockPlaytime } from '../mock/stats';
 import { createMockCompat, seedCompat } from './mock-compat';
 import { createMockDetails, withEffective } from './mock-details';
+import { createMockAcquire } from './mock-acquire';
 import { createMockEdit } from './mock-edit';
 import { createMockInstalls } from './mock-installs';
 import { createMockP2p } from './mock-p2p';
@@ -123,6 +124,7 @@ export function createMockApi(mode: MockMode): LapisApi {
     ...createMockSetup({ games: () => games, game, emit }),
     ...createMockScripts({ game, emit }),
     ...installs,
+    ...createMockAcquire({ overview, games: () => games, jobs: () => jobs, emit, move }),
     ...p2p.api,
     ...play.api,
     ...createMockSearch({ games: () => games, emit, overview }),

@@ -65,11 +65,12 @@ fn art(game: &GameEntity) -> dto::Art {
     }
 }
 
-fn dlc(entry: &DlcEntry) -> dto::Dlc {
+/// DLC ids are numeric keys in the parent game's own namespace; other namespaces map to 0.
+fn dlc(entry: &DlcEntry, namespace: &str) -> dto::Dlc {
     let app_id = entry
         .canonical_id
         .as_ref()
-        .filter(|id| id.namespace() == "steam")
+        .filter(|id| id.namespace() == namespace)
         .and_then(|id| id.key().parse().ok())
         .unwrap_or(0);
     dto::Dlc {
@@ -191,7 +192,7 @@ pub fn to_details(game: &GameEntity, achievements: &[Achievement], root: &Path) 
         controller_support: controller(&game),
         deck: deck(&game),
         build_id: game.version.as_ref().and_then(|v| v.build_id.clone()),
-        review: rating(&game, "steam").and_then(|r| {
+        review: rating(&game, game.canonical_id.namespace()).and_then(|r| {
             Some(dto::Review {
                 score: f64::from(r.score?),
                 percent: r.percent.map(f64::from),
@@ -200,7 +201,11 @@ pub fn to_details(game: &GameEntity, achievements: &[Achievement], root: &Path) 
         metacritic: rating(&game, "metacritic").and_then(|r| r.score.map(f64::from)),
         screenshots: details_media::screenshots(&game),
         trailers: details_media::trailers(&game),
-        dlc: game.dlc.iter().map(dlc).collect(),
+        dlc: game
+            .dlc
+            .iter()
+            .map(|entry| dlc(entry, game.canonical_id.namespace()))
+            .collect(),
         progress: if achievements.iter().any(has_progress) {
             "known"
         } else {
@@ -216,3 +221,7 @@ pub fn to_details(game: &GameEntity, achievements: &[Achievement], root: &Path) 
 #[cfg(test)]
 #[path = "details_map_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "details_map_namespace_tests.rs"]
+mod namespace_tests;

@@ -1,6 +1,6 @@
 //! Extensions, approvals and trusted publishers.
 
-use lapis_engine::{EngineError, ExtensionsOverview};
+use lapis_engine::{EngineError, ExtensionsOverview, RegistryDto};
 use tauri::State;
 
 use crate::engine::EngineState;
@@ -11,6 +11,12 @@ pub async fn list_extensions(
     state: State<'_, EngineState>,
 ) -> Result<ExtensionsOverview, EngineError> {
     state.engine()?.extensions().await
+}
+
+/// What the enabled, approved extensions provide, by capability kind.
+#[tauri::command]
+pub async fn extension_registry(state: State<'_, EngineState>) -> Result<RegistryDto, EngineError> {
+    state.engine()?.registry().await
 }
 
 #[tauri::command]

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { search } from '../../stores/search.svelte';
+  import ProviderPicker from '../search/ProviderPicker.svelte';
   import GamePreview from '../search/GamePreview.svelte';
   import DiscoverGrid from '../search/DiscoverGrid.svelte';
   import RecentSearches from '../search/RecentSearches.svelte';
@@ -14,6 +15,7 @@
 <div class="page">
   <h1>Search</h1>
   <SearchField />
+  <ProviderPicker />
   <div class="toolbar">
     <Toggle
       checked={search.hideInstalled}

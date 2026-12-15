@@ -2,6 +2,7 @@
 // resume, uninstall, and what a launch does to a bound game. It keeps the Rust rules.
 
 import { fixtureRole } from '../mock/games';
+import { isEmulatorKey } from '../registry-logic';
 import type { GameDetails } from '../media-types';
 import type {
   EmulatorCandidate, EmulatorStatus, Identity, PlayApi, PlayInfo, UninstallChoice,
@@ -18,7 +19,6 @@ const fail = (code: string, message: string): never => {
 const STEAM_BASE = 76561197960265728n;
 const LANGUAGES = ['english', 'german', 'french', 'spanish', 'japanese', 'russian', 'schinese'];
 const ACHIEVEMENT_MS = 3000;
-const CAPABILITY = 'overlay:steam-emulator';
 
 interface Binding {
   extensionId: string;
@@ -76,7 +76,7 @@ export function createMockPlay(host: Host): MockPlay {
 
   function candidates(): EmulatorCandidate[] {
     return overview.extensions
-      .filter((item) => item.kind === 'Overlay' && item.provides.includes(CAPABILITY))
+      .filter((item) => item.kind === 'Overlay' && item.provides.some(isEmulatorKey))
       .map((item) => ({
         id: item.id, displayName: item.displayName, version: item.version, enabled: item.enabled,
         approval: item.approval, problem: item.problem,
@@ -130,7 +130,7 @@ export function createMockPlay(host: Host): MockPlay {
     }
     const pack = overview.extensions.find((item) => item.id === extensionId) ??
       fail('extension.notFound', 'That extension is not installed.');
-    if (!pack.provides.includes(CAPABILITY)) fail('extension.notOverlay', 'That extension is not a Steam emulator.');
+    if (!pack.provides.some(isEmulatorKey)) fail('extension.notOverlay', 'That extension is not an emulator.');
     if (!candidates().find((item) => item.id === extensionId)?.usable) {
       fail('extension.notUsable', pack.problem ?? 'Enable and approve this emulator in Extensions first.');
     }

@@ -48,14 +48,15 @@ export interface TagCatalog {
 }
 
 /**
- * The namespace is 'steam' until C5b decides otherwise. Engine errors:
+ * `provider` is a metadata namespace from the registry; left out, the engine uses the first
+ * one it lists. Engine errors:
  * metadata.noProvider, metadata.unsupported, metadata.invalidQuery, metadata.failed,
  * search.unavailable.
  */
 export interface SearchApi {
-  searchGames(query: string, limit: number): Promise<SearchResult>;
-  discoverTags(): Promise<TagCatalog>;
-  listByTag(tagId: string, limit: number): Promise<SearchResult>;
+  searchGames(query: string, limit: number, provider?: string): Promise<SearchResult>;
+  discoverTags(provider?: string): Promise<TagCatalog>;
+  listByTag(tagId: string, limit: number, provider?: string): Promise<SearchResult>;
   addCatalogGame(canonicalId: string, title: string): Promise<GameEntity>;
 }
 

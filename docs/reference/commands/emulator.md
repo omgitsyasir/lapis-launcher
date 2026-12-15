@@ -1,6 +1,6 @@
 # emulator commands
 
-Binding a Steam emulator extension to a game. Nothing is written without `confirmed` (types: `src/lib/play-types.ts`).
+Binding a storefront emulator extension to a game. An emulator is an installed Overlay extension providing `overlay:<namespace>-emulator` for any namespace (`overlay:steam-emulator`, `overlay:epic-emulator`); other overlays such as `overlay:hd-textures` are not emulators (changed in `0.4.0`: no namespace is hardcoded). Nothing is written without `confirmed` (types: `src/lib/play-types.ts`).
 
 ### `emulator_status`
 
@@ -10,7 +10,7 @@ Binding a Steam emulator extension to a game. Nothing is written without `confir
 - **Errors**: `game.notFound` ("No such game."); plus `EngineError` (`{code, message, notices?}`, structured, not a plain String); `EngineState::engine()` fails with the engine's startup error if the engine did not open
 - **Events**: none
 - **Example**: ``invoke('emulator_status', { gameId })``
-- **Notes**: Read-only. `candidates` are installed Overlay extensions providing `overlay:steam-emulator`; `usable` means enabled and approved. `targets` lists folders holding the library to replace (scan of the install dir for the emulator's `replaces`, falling back to `steam_api64.dll`, `steam_api.dll`, `libsteam_api.so`). A failed scan is returned in `scanError` (e.g. `emulator.notInstalled` when the game has no install dir) with `targets: null`, not as a command error. `suggestedAppId` comes from the canonical id; `info` is `PlayInfo`.
+- **Notes**: Read-only. `candidates` are installed Overlay extensions providing an `overlay:<namespace>-emulator` key; `usable` means enabled and approved. `targets` lists folders holding the library to replace (scan of the install dir for the emulator's `replaces`, falling back to `steam_api64.dll`, `steam_api.dll`, `libsteam_api.so`). A failed scan is returned in `scanError` (e.g. `emulator.notInstalled` when the game has no install dir) with `targets: null`, not as a command error. `suggestedAppId` comes from the canonical id; `info` is `PlayInfo`.
 
 ### `bind_emulator`
 

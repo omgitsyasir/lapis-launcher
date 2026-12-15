@@ -3,6 +3,8 @@
 import { hash, artFor } from '../mock/discover-art';
 import { byTag, TAG_CATALOG } from '../mock/discover-tags';
 import { ALL_KNOWN, SEARCH_FIXTURES, type Fixture } from '../mock/discover-fixtures';
+import { mockRegistry } from '../mock/registry';
+import { metadataNamespace, metadataNamespaces } from '../registry-logic';
 import type { Candidate, SearchApi, SearchResult } from '../search-types';
 import type { EngineEvent, EngineError, ExtensionsOverview, GameEntity } from '../types';
 
@@ -42,42 +44,44 @@ function find(query: string): Fixture[] {
 }
 
 export function createMockSearch({ games, emit, overview }: Deps): SearchApi {
-  const needProvider = () => {
-    const found = overview.extensions.some(
-      (item) => item.enabled && item.provides.includes('metadata:steam'),
-    );
-    if (!found) fail('metadata.noProvider', 'No extension provides Steam metadata.');
+  // As the engine does: the named provider if listed, else the first; none listed is an error.
+  // It answers with the providing extension's id, as the engine's results do.
+  const needProvider = (provider?: string): string => {
+    const reg = mockRegistry(overview);
+    const ns = provider === undefined ? metadataNamespaces(reg)[0] : provider;
+    const cap = reg.metadata.find((item) => metadataNamespace(item.key) === ns);
+    return cap?.extensionId ?? fail('metadata.noProvider', 'No enabled extension provides that metadata.');
   };
 
-  const result = (list: Fixture[], limit: number): SearchResult => {
+  const result = (list: Fixture[], limit: number, provider: string): SearchResult => {
     const library = games();
     const candidates: Candidate[] = structuredClone(list.slice(0, Math.min(50, Math.max(1, limit)))).map(
       (item) => ({ ...item, inLibrary: library.find((g) => g.canonicalId === item.canonicalId)?.id ?? null }),
     );
-    return { provider: 'lapis-meta-steam', candidates };
+    return { provider, candidates };
   };
 
   return {
-    searchGames: (query, limit) => {
-      needProvider();
+    searchGames: (query, limit, provider) => {
+      const namespace = needProvider(provider);
       const text = query.trim();
       if (!text || text.length > MAX_QUERY) {
         return Promise.reject({ code: 'metadata.invalidQuery', message: 'That search is not valid.' });
       }
       return later(SEARCH_MS, () => {
         if (text === 'fail') fail('metadata.failed', 'The metadata provider did not answer.');
-        return result(find(text), limit);
+        return result(find(text), limit, namespace);
       });
     },
-    discoverTags: () => {
-      needProvider();
-      return later(CATALOG_MS, () => structuredClone(TAG_CATALOG));
+    discoverTags: (provider) => {
+      const namespace = needProvider(provider);
+      return later(CATALOG_MS, () => ({ ...structuredClone(TAG_CATALOG), provider: namespace }));
     },
-    listByTag: (tagId, limit) => {
-      needProvider();
+    listByTag: (tagId, limit, provider) => {
+      const namespace = needProvider(provider);
       return later(SEARCH_MS, () => {
         const list = byTag(tagId) ?? fail('metadata.invalidQuery', 'Unknown tag.');
-        return result(list, limit);
+        return result(list, limit, namespace);
       });
     },
     addCatalogGame: async (canonicalId, title) => {

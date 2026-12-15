@@ -33,12 +33,38 @@ fn binding(id: &str) -> OverlayBinding {
     }
 }
 
+const EMULATOR: &str = "overlay:steam-emulator";
+
 #[test]
-fn only_steam_emulator_overlays_are_candidates() {
+fn namespace_comes_from_the_emulator_key() {
+    assert_eq!(emulator_namespace("overlay:steam-emulator"), Some("steam"));
+    assert_eq!(emulator_namespace("overlay:epic-emulator"), Some("epic"));
+    assert_eq!(emulator_namespace("overlay:-emulator"), None);
+    assert_eq!(emulator_namespace("overlay:hd-textures"), None);
+    assert_eq!(emulator_namespace("metadata:steam-emulator"), None);
+}
+
+#[test]
+fn any_namespace_emulator_counts_but_other_overlays_do_not() {
+    let epic = extension(
+        "e",
+        ExtensionKind::Overlay,
+        &["overlay:epic-emulator"],
+        true,
+    );
+    let textures = extension("t", ExtensionKind::Overlay, &["overlay:hd-textures"], true);
+    let wrong_kind = extension("w", ExtensionKind::Companion, &[EMULATOR], true);
+    assert!(is_emulator(&epic));
+    assert!(!is_emulator(&textures));
+    assert!(!is_emulator(&wrong_kind));
+}
+
+#[test]
+fn only_emulator_overlays_are_candidates() {
     let overview = ExtensionsOverview {
         extensions: vec![
-            extension("emu", ExtensionKind::Overlay, &[EMULATOR_CAPABILITY], true),
-            extension("off", ExtensionKind::Overlay, &[EMULATOR_CAPABILITY], false),
+            extension("emu", ExtensionKind::Overlay, &[EMULATOR], true),
+            extension("off", ExtensionKind::Overlay, &[EMULATOR], false),
             extension("other", ExtensionKind::Overlay, &["overlay:x"], true),
             extension("hud", ExtensionKind::Companion, &["companion:hud"], true),
         ],

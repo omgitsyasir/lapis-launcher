@@ -34,6 +34,8 @@ export const tauriApi: LapisApi = {
   restoreSaves: (request, saveId) => invoke('restore_saves', { request, saveId }),
   saveHistory: (gameId, limit) => invoke('save_history', { gameId, limit }),
   listSaves: (limitPerGame) => invoke('list_saves', { limitPerGame }),
+  listRegistry: () => invoke('extension_registry'),
+  enqueueTransfer: (request) => invoke('enqueue_transfer', { request }),
   listExtensions: () => invoke('list_extensions'),
   reloadExtensions: () => invoke('reload_extensions'),
   setExtensionEnabled: (id, enabled) => invoke('set_extension_enabled', { id, enabled }),
@@ -85,9 +87,11 @@ export const tauriApi: LapisApi = {
   appInfo: () => invoke('app_info'),
   checkUpdate: () => invoke('check_update'),
   installUpdate: (version) => invoke('install_update', { version }),
-  searchGames: (query, limit) => invoke('search_games', { query, limit }),
-  discoverTags: () => invoke('discover_tags'),
-  listByTag: (tagId, limit) => invoke('list_by_tag', { tagId, limit }),
+  searchGames: (query, limit, provider) =>
+    invoke('search_games', { query, limit, provider: provider ?? null }),
+  discoverTags: (provider) => invoke('discover_tags', { provider: provider ?? null }),
+  listByTag: (tagId, limit, provider) =>
+    invoke('list_by_tag', { tagId, limit, provider: provider ?? null }),
   addCatalogGame: async (canonicalId, title) =>
     withUrls(await invoke<GameEntity>('add_catalog_game', { canonicalId, title })),
   setUserDetails: async (gameId, input) =>

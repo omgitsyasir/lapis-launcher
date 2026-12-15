@@ -36,6 +36,8 @@ export function mockExtensions(): ExtensionsOverview {
       extension('lapis-emu-epic', 'Epic emulator', 'Overlay', false, true, 'needed', 'folder', 'overlay:epic-emulator'),
       extension('lapis-hud', 'In-game HUD', 'Companion', true, true, 'approved', 'github:omgitsyasir/lapis-hud', 'companion:hud'),
       extension('lapis-meta-steam', 'Steam metadata', 'MetadataProvider', true, true, 'approved', 'github:omgitsyasir/lapis-extensions-official', 'metadata:steam'),
+      extension('lapis-meta-igdb', 'IGDB metadata', 'MetadataProvider', true, true, 'approved', 'github:omgitsyasir/lapis-extensions-official', 'metadata:igdb'),
+      extension('lapis-acq-depot', 'Depot downloader', 'Acquisition', true, true, 'approved', 'github:omgitsyasir/lapis-extensions-official', 'acquisition:depot'),
       extension('lapis-presets', 'Community presets', 'Preset', true, false, 'notRequired'),
     ],
     errors: [],

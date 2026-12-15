@@ -17,10 +17,10 @@ Transfer jobs (installs, downloads, p2p receives). `TransferJob` is in `src/lib/
 - **Since**: `0.3.0`
 - **Params**: `request: TransferRequestDto` (`request`)
 - **Result**: `EnqueueResult` (contains the queued `job`).
-- **Errors**: engine validation errors for the request.
-- **Events**: `transferChanged`
-- **Example**: none (registered in `lib.rs` but no adapter call; the Rust side enqueues p2p installs directly)
-- **Notes**: Queues a transfer; the engine runs it in the background.
+- **Errors**: engine validation errors for the request (e.g. `transfer.badDestination`, `transfer.unknownProvider`).
+- **Events**: `transferChanged`, `gameStateChanged`
+- **Example**: ``enqueueTransfer: (request) => invoke('enqueue_transfer', { request })`` with `{ canonicalId: 'steam:620', title: 'Portal 2', source: { kind: 'Depot', driverKey: 'depot', scope: '', externalKey: '620', label: null, manifestHash: null }, driverKey: 'depot', kind: 'Depot', destination: 'D:\\Games' }`
+- **Notes**: Queues a transfer; the engine runs it in the background. Called by the adapter since `0.4.0` (the Acquire dialog, see `acquireRequest` in `registry-logic.ts`); `alreadyActive: true` means the game already had an active job and nothing was added. The Rust side still enqueues p2p installs directly.
 
 ### `pause_transfer`
 

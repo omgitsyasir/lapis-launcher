@@ -12,6 +12,16 @@ Listing, enabling and approving extensions, and trusted publishers (types: `src/
 - **Example**: ``invoke('list_extensions')``
 - **Notes**: Read-only snapshot of installed extensions, load errors and trusted publishers.
 
+### `extension_registry`
+
+- **Since**: `0.4.0`
+- **Params**: none
+- **Result**: `RegistryDto` (`src/lib/registry-types.ts`): `acquisition`, `overlay`, `manifestSource`, `discover`, `saveSync`, `preset`, `metadata`, `companion` (each a list of `CapabilityDto { extensionId, version, folder, key, permissions, entryPoints }`) and `conflicts`
+- **Errors**: `EngineError` (`{code, message, notices?}`, structured, not a plain String); `EngineState::engine()` fails with the engine's startup error if the engine did not open
+- **Events**: none (re-read on `extensionsChanged`)
+- **Example**: ``invoke('extension_registry')``
+- **Notes**: What the enabled, approved extensions provide, bucketed by capability prefix (`metadata:steam` is in `metadata`). The window takes metadata providers, acquisition sources and emulator keys from here; no vendor is named in the app.
+
 ### `reload_extensions`
 
 - **Since**: `0.3.0`

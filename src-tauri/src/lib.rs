@@ -11,6 +11,7 @@ mod events;
 pub mod extension_install;
 pub mod identity;
 pub mod library_edit;
+pub mod metadata_provider;
 pub mod open_path;
 mod overlay_rules;
 pub mod p2p;
@@ -52,6 +53,7 @@ pub fn run() {
             saves::save_history,
             saves::list_saves,
             extensions::list_extensions,
+            extensions::extension_registry,
             extensions::reload_extensions,
             extensions::set_extension_enabled,
             extensions::approve_extension,

@@ -32,6 +32,10 @@
       {:else if job.state === 'Running'}
         <progress aria-label="{job.title} progress"></progress>
       {/if}
+      <p class="muted">
+        {job.sourceLabel ?? job.driverKey}{#if job.destination}
+          · <span class="mono">{job.destination}</span>{/if}
+      </p>
       <p class="mono muted">
         {#if percent !== null}{percent}% ·{/if}
         {formatBytes(job.bytesDone)}

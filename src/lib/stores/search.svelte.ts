@@ -4,6 +4,7 @@ import type { Candidate, DiscoveredTag, SearchResult, TagCatalog } from '../sear
 import type { EngineError } from '../types';
 import { libraryEdit } from './library-edit.svelte';
 import { library } from './library.svelte';
+import { providers } from './providers.svelte';
 import { toasts } from './toasts.svelte';
 
 export type Status = 'idle' | 'loading' | 'done' | 'error';
@@ -83,7 +84,7 @@ class SearchStore {
     const turn = ++this.#turn;
     this.error = null;
     try {
-      const found = await api.searchGames(query, 20);
+      const found = await api.searchGames(query, 20, providers.chosen ?? undefined);
       // An older answer, or one for a query no longer typed, is dropped.
       if (turn !== this.#turn || query !== this.query) return;
       this.results = found;
@@ -111,11 +112,20 @@ class SearchStore {
     this.#save();
   }
 
+  /** The provider changed: what was found is from the old one, so ask the new one. */
+  providerChanged(): void {
+    this.catalog = null;
+    this.catalogError = null;
+    void this.loadCatalog();
+    if (this.tag) void this.openTag(this.tag);
+    this.retry();
+  }
+
   async loadCatalog(): Promise<void> {
     if (this.catalog) return;
     this.catalogError = null;
     try {
-      this.catalog = await api.discoverTags();
+      this.catalog = await api.discoverTags(providers.chosen ?? undefined);
     } catch (caught) {
       this.catalogError = toEngineError(caught);
     }
@@ -128,7 +138,7 @@ class SearchStore {
     this.tagError = null;
     this.tagStatus = 'loading';
     try {
-      const found = await api.listByTag(tag.id, 24);
+      const found = await api.listByTag(tag.id, 24, providers.chosen ?? undefined);
       if (turn !== this.#tagTurn) return;
       this.tagResult = found;
       this.tagStatus = 'done';

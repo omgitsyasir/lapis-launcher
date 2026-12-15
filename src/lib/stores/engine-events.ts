@@ -7,6 +7,7 @@ import { details } from './details.svelte';
 import { extensions } from './extensions.svelte';
 import { library } from './library.svelte';
 import { processor } from './processor.svelte';
+import { providers } from './providers.svelte';
 import { saves } from './saves.svelte';
 import { sessions } from './sessions.svelte';
 import { transfers } from './transfers.svelte';
@@ -21,6 +22,7 @@ const readAll = () =>
     transfers.readAll().catch(readFailed),
     saves.readAll().catch(readFailed),
     extensions.reread(),
+    providers.load(),
   ]);
 
 /** Store data of a game is read again, if anyone has opened it. */
@@ -99,6 +101,7 @@ function apply(event: EngineEvent): void {
       break;
     case 'extensionsChanged':
       void extensions.reread();
+      void providers.load();
       break;
     case 'connectivityChanged':
       void library.readAll().catch(readFailed);
