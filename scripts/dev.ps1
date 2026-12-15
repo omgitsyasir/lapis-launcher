@@ -4,7 +4,7 @@
 param(
     [Parameter(Position = 0)]
     [ValidateSet('verify', 'dev-web', 'dev', 'ship', 'ship-push', 'ship-dry',
-        'reset-flow', 'prompt-worker', 'prompt-audit', 'bundle')]
+        'reset-flow', 'prompt-worker', 'prompt-audit', 'bundle', 'docs-check')]
     [string]$Target = 'verify'
 )
 
@@ -65,6 +65,7 @@ try {
         'prompt-worker' { & "$PSScriptRoot/handoff.ps1" -Role worker }
         'prompt-audit' { & "$PSScriptRoot/handoff.ps1" -Role audit }
         'bundle' { Invoke-Bundle }
+        'docs-check' { Invoke-Step node @('scripts/docs/check.ts') }
     }
 }
 catch {

@@ -1,0 +1,217 @@
+# Events reference
+
+The launcher has two Tauri event channels, both Rust to window. No other `emit(`/`listen(` channels exist in `src-tauri/src` or `src/lib` (searched). Every entry below reads **Since** `0.3.0`.
+
+## Channels
+
+### `engine-event`
+
+- **Since**: `0.3.0`
+- **Payload**: one `EngineEvent` (`src/lib/types.ts`), serialised with a `type` tag. The Rust enum lives in the `lapis-engine` crate; the variants below are taken from the TS union.
+- **Emitted by**: `src-tauri/src/engine.rs` subscribes to `engine.subscribe()` once the engine opens and passes events through `forward()` in `src-tauri/src/events.rs` to `app.emit(EVENT_NAME, event)`. `EVENT_NAME = "engine-event"`.
+- **Consumed by**: `src/lib/adapter/tauri.ts` (`subscribe` = `listen<EngineEvent>('engine-event', e => handler(e.payload))`), applied in `src/lib/stores/engine-events.ts` (`apply`). `startEngine()` subscribes first, buffers early events, reads state, then replays them.
+- **Notes**: Throttle (`Throttle` in `events.rs`, `FLUSH_AFTER` = 200 ms). Only `transferChanged` is coalesced. A `transferChanged` is sent immediately when it is the first seen for that job or when `state`, `error`, `gameId`, `attempt`, the step count, or any step `name`/`state` changed. A progress-only update (bytes, speed, step progress, log lines) is held; the latest per job wins and is flushed once 200 ms after the first held update (a busy stream cannot starve the flush). `transferRemoved` drops held updates for that id. `shutDown` flushes held updates first, then is sent. All other events pass through unchanged. If the broadcast receiver lags, the forwarder emits a synthetic `resync`. When the engine channel closes, held updates are flushed and the loop ends. Mock: `subscribe` in `src/lib/adapter/mock.ts` keeps a handler set; its `emit` delivers a `structuredClone` via `setTimeout(0)`, so events arrive after the causing call. No throttling in the mock.
+
+### `p2p-event`
+
+- **Since**: `0.3.0`
+- **Payload**: one `P2pEvent` (`src-tauri/src/p2p/host.rs`; serde `tag = "type"`, `rename_all` and `rename_all_fields` camelCase), mirrored by `src/lib/p2p-types.ts`.
+- **Emitted by**: `P2pHost::emit` (`host.rs`) calls the `Emit` closure built in `src-tauri/src/p2p/mod.rs` (`start`), which calls `handle.emit(EVENT_NAME, event)`; `EVENT_NAME = "p2p-event"`. Emit failures are logged with `eprintln!`.
+- **Consumed by**: `src/lib/adapter/tauri-p2p.ts` (`subscribeP2p` = `listen<P2pEvent>('p2p-event', ...)`), handled in `src/lib/stores/p2p.svelte.ts` (`#apply`), which delegates `incomingChanged`, `outgoingChanged` and `extensionProgress` to `p2pOffers.apply` (`src/lib/stores/p2p-offers.svelte.ts`).
+- **Notes**: No throttle in Rust, except the outgoing progress rate limit noted under `outgoingChanged`. Mock: `createMockP2p` (`src/lib/adapter/mock-p2p.ts`) keeps its own handler set; `emitP2p` delivers a `structuredClone` via `setTimeout(0)`; `subscribeP2p` adds/removes handlers.
+
+## engine-event variants
+
+### `engine-event.transferChanged`
+
+- **Since**: `0.3.0`
+- **Payload**: `job: TransferJob`
+- **Emitted by**: engine crate (transfer lifecycle and progress). Passes through the throttle in `src-tauri/src/events.rs`.
+- **Consumed by**: `engine-events.ts` -> `transfers.upsert(job)`. Also read by the Rust P2P host (`watch.rs` `job_changed`) via its own engine subscription, to track installs from received offers.
+- **Notes**: Coalesced, see `engine-event`. Mock: `mock.ts` `emit` (line ~71) and `mock-p2p-offers.ts` (`host.emit`, simulated receive transfer).
+
+### `engine-event.transferRemoved`
+
+- **Since**: `0.3.0`
+- **Payload**: `id: string` (job id)
+- **Emitted by**: engine crate when a job is removed.
+- **Consumed by**: `engine-events.ts` -> `transfers.drop(id)`.
+- **Notes**: Never delayed; clears throttle state for the job. Mock: `mock.ts` (job removal, line ~154).
+
+### `engine-event.gameStarted`
+
+- **Since**: `0.3.0`
+- **Payload**: `gameId: string`, `sessionId: string | null`, `pid: number | null`
+- **Emitted by**: engine crate, on game launch.
+- **Consumed by**: `engine-events.ts` -> activity entry "Started <title>", `library.refresh`, then `sessions.started`. Also triggers `game_changed` in the P2P host.
+- **Notes**: Mock: `mock.ts` (launch) with `sessionId`/`pid` null.
+
+### `engine-event.gameExited`
+
+- **Since**: `0.3.0`
+- **Payload**: `gameId: string`, `summary: ExitSummary` (`exitCode: number | null`, `playedSeconds: number`, `saveId: string | null`, `notices: LaunchNotice[]`, `errors: string[]`, `detached: boolean`)
+- **Emitted by**: engine crate, when the game process ends.
+- **Consumed by**: `engine-events.ts` -> `sessions.exited`, `library.refresh`, `saves.refresh`. Also P2P host `game_changed`.
+- **Notes**: Mock: `mock.ts` (stop) sends `exitCode 0`, `playedSeconds 60`.
+
+### `engine-event.gameStateChanged`
+
+- **Since**: `0.3.0`
+- **Payload**: `gameId: string`, `state: GameState | null` (`Catalog | Available | Queued | Transferring | Staged | Installed | Running | Suspended | Broken`; `null` = game removed)
+- **Emitted by**: engine crate on state transitions.
+- **Consumed by**: `engine-events.ts` -> `null`: `library.remove` and `saves.drop`; otherwise `library.refresh`. Also P2P host `game_changed`.
+- **Notes**: Mock: `mock.ts` `move`, `mock-edit.ts` (`Staged`, `Installed`), `mock-search.ts` (`Catalog`), `mock-play.ts` (`null` on uninstall), `mock-p2p-offers.ts` (`Transferring`, `Installed`).
+
+### `engine-event.gameChanged`
+
+- **Since**: `0.3.0`
+- **Payload**: `gameId: string`
+- **Emitted by**: engine crate when a game's record/details change (edits, setup, processor, versions, scripts, compat).
+- **Consumed by**: `engine-events.ts` -> `library.refresh` then `details.invalidate` for its canonical id. Also P2P host `game_changed`.
+- **Notes**: Mock: `mock-edit.ts`, `mock-details.ts`, `mock-setup.ts`, `mock-versions.ts`, `mock-scripts.ts`, `mock-compat.ts`, `mock-processor.ts`.
+
+### `engine-event.gameSuspended`
+
+- **Since**: `0.3.0`
+- **Payload**: `gameId: string`
+- **Emitted by**: engine crate when a running game is suspended.
+- **Consumed by**: `engine-events.ts` -> activity entry "Suspended <title>", `library.refresh`.
+- **Notes**: Mock: `mock-play.ts` `suspend`.
+
+### `engine-event.gameResumed`
+
+- **Since**: `0.3.0`
+- **Payload**: `gameId: string`
+- **Emitted by**: engine crate when a suspended game resumes.
+- **Consumed by**: `engine-events.ts` -> activity entry "Resumed <title>", `library.refresh`.
+- **Notes**: Mock: `mock-play.ts` `suspend`.
+
+### `engine-event.achievementUnlocked`
+
+- **Since**: `0.3.0`
+- **Payload**: `gameId: string`, `apiName: string`, `unlockedAt: string` (ISO timestamp)
+- **Emitted by**: engine crate (achievement tracking while a game runs).
+- **Consumed by**: `engine-events.ts` -> `achievementUnlocked()` (toast, `src/lib/stores/achievement-toast.ts`).
+- **Notes**: Mock: `mock-play.ts` `unlock`, fired by a timer while the game is `Running`.
+
+### `engine-event.richPresence`
+
+- **Since**: `0.3.0`
+- **Payload**: `gameId: string`, `platform: string`, `status: string | null`, `fields: Record<string, string>`
+- **Emitted by**: engine crate (rich presence reported by the game or emulator).
+- **Consumed by**: `engine-events.ts` has an explicit no-op case; nothing reads it yet.
+- **Notes**: Not emitted by the mock.
+
+### `engine-event.processorStarted`
+
+- **Since**: `0.3.0`
+- **Payload**: `gameId: string`, `toolId: string`, `trigger: 'auto' | 'launch' | 'rerun'`
+- **Emitted by**: engine crate when a game processor run begins.
+- **Consumed by**: `engine-events.ts` -> `processor.started`, `compat.load`, `library.refresh`.
+- **Notes**: Mock: `mock-processor.ts` (rerun, `trigger: 'rerun'`).
+
+### `engine-event.processorFinished`
+
+- **Since**: `0.3.0`
+- **Payload**: `gameId: string`, `record: ProcessorRecord`
+- **Emitted by**: engine crate when a processor run ends.
+- **Consumed by**: `engine-events.ts` -> `processor.finished`; a `failed` record adds a warning activity entry; then `compat.load`, `library.refresh`.
+- **Notes**: Mock: `mock-processor.ts`.
+
+### `engine-event.diagnostic`
+
+- **Since**: `0.3.0`
+- **Payload**: `diagnostic: Diagnostic` (`id: number`, `level: 'info' | 'warning' | 'error'`, `source: 'engine' | 'recovery' | 'extension' | 'launch' | 'transfer'`, `code: string`, `message: string`, `game: string | null`)
+- **Emitted by**: engine crate.
+- **Consumed by**: `engine-events.ts` -> activity log: `companion.failed` becomes "The in-game HUD did not start"; other `warning`/`error` levels are logged; `info` is ignored.
+- **Notes**: Not emitted by the mock.
+
+### `engine-event.saveConflict`
+
+- **Since**: `0.3.0`
+- **Payload**: `gameId: string`, `reason: 'conflictCopy' | 'changedOutside' | 'diverged'`, `saveId: string | null`
+- **Emitted by**: engine crate (save sync).
+- **Consumed by**: `engine-events.ts` -> `saves.markConflict`, warning activity entry, `saves.refresh`.
+- **Notes**: Not emitted by the mock.
+
+### `engine-event.extensionsChanged`
+
+- **Since**: `0.3.0`
+- **Payload**: none (`type` only)
+- **Emitted by**: engine crate when extensions are installed, removed, enabled or approved.
+- **Consumed by**: `engine-events.ts` -> `extensions.reread()`. The P2P host also calls `reconcile()` (`watch.rs`) to start/stop the daemon.
+- **Notes**: Mock: `mock-installs.ts` `changed`, `mock-p2p.ts` (`host.emit`); `mock.ts` also calls `p2p.sync()` on it.
+
+### `engine-event.connectivityChanged`
+
+- **Since**: `0.3.0`
+- **Payload**: none (`type` only)
+- **Emitted by**: engine crate when server connectivity changes.
+- **Consumed by**: `engine-events.ts` -> `library.readAll()`.
+- **Notes**: Not emitted by the mock.
+
+### `engine-event.resync`
+
+- **Since**: `0.3.0`
+- **Payload**: none (`type` only)
+- **Emitted by**: the engine crate, and synthesised in `forward()` (`src-tauri/src/events.rs`) when the broadcast receiver reports `RecvError::Lagged`.
+- **Consumed by**: `engine-events.ts` -> `readAll()` (full re-read). The P2P host also reconciles.
+- **Notes**: Never delayed. Not emitted by the mock.
+
+### `engine-event.shutDown`
+
+- **Since**: `0.3.0`
+- **Payload**: none (`type` only)
+- **Emitted by**: engine crate when the engine closes.
+- **Consumed by**: `engine-events.ts` -> activity entry "The engine shut down". The P2P engine loop exits on it.
+- **Notes**: In `Throttle::push`, held transfer updates are flushed before it. Not emitted by the mock.
+
+## p2p-event variants
+
+### `p2p-event.statusChanged`
+
+- **Since**: `0.3.0`
+- **Payload**: `status: P2pStatus` (`state: 'unavailable' | 'starting' | 'running' | 'incompatible' | 'failed'`, `detail: string | null`, `deviceId: string | null`, `deviceName: string | null`, `version: string | null`, `installed: boolean`, `enabled: boolean`)
+- **Emitted by**: `status_loop` in `src-tauri/src/p2p/watch.rs`, on every supervisor status change (`host.status()` adds `installed`/`enabled` from the extension list).
+- **Consumed by**: `p2p.svelte.ts` `#apply` -> takes the status, logs an activity entry when `state` changes, and re-reads the library (games can be sent only while running).
+- **Notes**: Mock: `mock-p2p.ts` (`status()` after enable/retry/extension sync).
+
+### `p2p-event.friendsChanged`
+
+- **Since**: `0.3.0`
+- **Payload**: none (`type` only)
+- **Emitted by**: `watch.rs` (`resync`, `stop_daemon_loop`, `pair.succeeded`, `peer.connected`/`disconnected`/`introduced`/`unintroduced` daemon events); `host.rs` (forget device); `outgoing_upkeep.rs` `remove_friend`.
+- **Consumed by**: `p2p.svelte.ts` -> `refreshFriends()`.
+- **Notes**: Mock: `mock-p2p.ts` (pair accept, rename, remove friend).
+
+### `p2p-event.pairing`
+
+- **Since**: `0.3.0`
+- **Payload**: `ok: boolean`, `message: string`
+- **Emitted by**: `watch.rs` `on_daemon_event`: `pair.succeeded` (`ok: true`, "Paired with <name>." or "Paired.") and `pair.failed` (`ok: false`, the daemon's `reason`).
+- **Consumed by**: `p2p.svelte.ts` -> sets `pairNotice`, clears `pairing` on success, adds an activity entry.
+- **Notes**: Mock: `mock-p2p.ts` (pair accept, success only).
+
+### `p2p-event.incomingChanged`
+
+- **Since**: `0.3.0`
+- **Payload**: none (`type` only)
+- **Emitted by**: `incoming.rs` (`update`, `remove`, `on_offered`); `watch.rs` `resync`.
+- **Consumed by**: `p2p-offers.svelte.ts` `apply` -> `readIncoming()`.
+- **Notes**: Mock: `mock-p2p-offers.ts` (offers, accept/decline/install).
+
+### `p2p-event.outgoingChanged`
+
+- **Since**: `0.3.0`
+- **Payload**: none (`type` only)
+- **Emitted by**: `outgoing.rs` `save_records`; `watch.rs` (`resync`; daemon `transfer.completed`/`transfer.failed` for outgoing; `transfer.accepted`/`transfer.progress` for outgoing).
+- **Consumed by**: `p2p-offers.svelte.ts` `apply` -> `readOutgoing()`.
+- **Notes**: Outgoing `transfer.accepted`/`transfer.progress` are rate limited to once per `PROGRESS_EVERY` in `watch.rs`. Mock: `mock-p2p-offers.ts`.
+
+### `p2p-event.extensionProgress`
+
+- **Since**: `0.3.0`
+- **Payload**: `offerId: string`, `bytesDone: number` (Rust `u64`), `bytesTotal: number` (Rust `u64`)
+- **Emitted by**: `incoming_install.rs` (progress callback of `pull_extension` while installing a received extension offer).
+- **Consumed by**: `p2p-offers.svelte.ts` `apply` -> `progress[offerId] = { done, total }`.
+- **Notes**: Mock: `mock-p2p-offers.ts` (stepped progress for a simulated extension install).

@@ -1,0 +1,56 @@
+# Adapter reference
+
+The window never talks to the engine directly. It calls `api`, an object typed as `LapisApi` (`src/lib/types.ts`), exported from `src/lib/api.ts`. Two implementations exist: the live one (Tauri commands) and an in-memory mock for the browser preview.
+
+## How `api.ts` picks an implementation
+
+- `isTauri` is true when `window.__TAURI_INTERNALS__` exists.
+- `api = isTauri ? tauriApi : createMockApi(mockMode)`.
+- Inside Tauri there is no fallback to the mock: an engine that did not open is an error to show.
+- `isPreviewData` is `!isTauri`; the UI uses it to mark mock data.
+- `mockMode` comes from the `?mock=` URL parameter: `empty` (no games, no extensions, no friends), `sample` (seeded library), anything else is `auto`.
+- `toEngineError(error)` normalises a rejection to `{code, message}`; unknown errors become code `internal`.
+
+## Files
+
+- Live: `src/lib/adapter/tauri.ts` (core, library edit, extensions, play, updates, search, user details, setup, scripts), `tauri-p2p.ts` (P2pApi), `tauri-compat.ts` (CompatApi, ProcessorApi, VersionApi).
+- Mock: `src/lib/adapter/mock.ts` composes `mock-edit.ts`, `mock-details.ts`, `mock-compat.ts`, `mock-processor.ts`, `mock-versions.ts`, `mock-setup.ts`, `mock-scripts.ts`, `mock-installs.ts`, `mock-p2p.ts` (with `mock-p2p-offers.ts`), `mock-play.ts`, `mock-search.ts` and `mock-updates.ts`.
+
+## Interface docs
+
+Each file documents every method of one interface, one `###` heading per method.
+
+- [lapis-api.md](lapis-api.md): members declared directly on `LapisApi`.
+- [library-edit-api.md](library-edit-api.md): `LibraryEditApi`.
+- [extension-install-api.md](extension-install-api.md): `ExtensionInstallApi`.
+- [play-api.md](play-api.md): `PlayApi`.
+- [p2p-api.md](p2p-api.md): `P2pApi`.
+- [update-api.md](update-api.md): `UpdateApi`.
+- [search-api.md](search-api.md): `SearchApi`.
+- [user-details-api.md](user-details-api.md): `UserDetailsApi`.
+- [game-setup-api.md](game-setup-api.md): `GameSetupApi`.
+- [scripts-api.md](scripts-api.md): `ScriptsApi`.
+- [compat-api.md](compat-api.md): `CompatApi`.
+- [version-api.md](version-api.md): `VersionApi`.
+- [processor-api.md](processor-api.md): `ProcessorApi`.
+
+Rust command pages are linked as `../commands/<module>.md#<fn_name>`.
+
+## Entry fields
+
+- **Since**: launcher version the entry was documented against (`0.3.0` for all; earlier history is not derived).
+- **Live**: the Tauri command and the argument object, or "no command, client-side" for dialogs and constants.
+- **Mock**: how the mock differs.
+
+## Live versus mock
+
+- Live calls are one `invoke` each; arguments are camelCase objects. Games returned by the engine carry absolute file paths and are mapped to URLs with `convertFileSrc` (`withUrls`).
+- Live rejections are `EngineError` objects `{code, message}`. The mock throws the same shape, but only for the cases it implements, so its set of codes is smaller.
+- Mock state lives in memory and resets on reload. Every call except `assetUrl` waits for the library to load.
+- Mock events are delivered one macrotask after the call that caused them; they are a subset of the engine's events.
+- The mock simulates delays and progress only where noted: extension install (800 ms), metadata refresh (1.5 s), search (150-250 ms), processor re-run (1.2 s), P2P start (1 s), P2P transfers (steps 1 s apart). Nothing is executed, downloaded or written to disk.
+- Native dialogs (`pick*`) return fixed Windows paths in the mock.
+- The mock models a Windows host: paths such as `C:\Games`, and `sh` scripts are refused.
+- `playtimeDays` resolves `null` live (no history) but an array in the mock.
+- `updateProvider` is always `false` live (v0.3.0 has no updater) but `true` for some mock games.
+- Mock fixtures flag some behaviours by game role or id (protected title, multiplayer-only, no Steam DLL, `neon-courier` changed on disk) and by magic inputs (query `fail`, repo prefixes `fail/` and `limit/`, pairing code starting `wrong`).

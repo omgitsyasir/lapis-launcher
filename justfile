@@ -44,3 +44,7 @@ prompt-audit:
 # installers without updater signing (NSIS on Windows)
 bundle:
     {{run}} bundle
+
+# docs/reference/ covers every command, event and api method
+docs-check:
+    {{run}} docs-check

@@ -1,0 +1,16 @@
+# Build against a local lapis-core checkout. Copy to config.toml (gitignored) and never commit it;
+# CI and releases use the pinned git tag from Cargo.toml. See docs/local-core.md.
+# Paths resolve relative to the directory holding .cargo/ (src-tauri/), so ../../lapis-core is a
+# sibling of the launcher checkout.
+[patch."https://github.com/omgitsyasir/lapis-core"]
+lapis-domain = { path = "../../lapis-core/crates/lapis-domain" }
+lapis-engine = { path = "../../lapis-core/crates/lapis-engine" }
+lapis-extensions = { path = "../../lapis-core/crates/lapis-extensions" }
+lapis-extpack = { path = "../../lapis-core/crates/lapis-extpack" }
+lapis-fs = { path = "../../lapis-core/crates/lapis-fs" }
+lapis-launch = { path = "../../lapis-core/crates/lapis-launch" }
+lapis-proc = { path = "../../lapis-core/crates/lapis-proc" }
+lapis-rpc = { path = "../../lapis-core/crates/lapis-rpc" }
+lapis-saves = { path = "../../lapis-core/crates/lapis-saves" }
+lapis-store = { path = "../../lapis-core/crates/lapis-store" }
+lapis-transfers = { path = "../../lapis-core/crates/lapis-transfers" }

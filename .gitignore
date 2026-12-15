@@ -13,3 +13,7 @@ mock_dumps/
 *.key.pub
 *.tauri-key*
 .tauri/
+
+# local lapis-core [patch] overrides (see docs/local-core.md)
+/src-tauri/.cargo/config.toml
+/.cargo/config.toml
