@@ -43,11 +43,11 @@ Identity, emulator binding, suspend and resume, uninstall. Source: `src/lib/play
 - **Since**: `0.3.0`
 - **Signature**: `emulatorStatus(gameId: string): Promise<EmulatorStatus>`
 - **Params**: `gameId`.
-- **Result**: Binding, candidate emulators, suggested app id, play info, scan targets and scan error.
+- **Result**: Binding (`{ extensionId, appId, confirmed, files, notes }`; `notes: string[]` since `0.4.0`), candidate emulators, suggested app id, play info, scan targets and scan error.
 - **Errors**: Live: rejects with an `EngineError` (`{code, message}`). Mock: `game.notFound`.
 - **Events**: None.
 - **Live**: [`emulator_status`](../commands/emulator.md#emulator_status) with `{ gameId }`
-- **Mock**: Candidates are Overlay extensions whose pack has the role `emulator` (the registry entry while it lists the pack, else the manifest stand-in in `mock/extension-configs.ts`, so the disabled `lapis-emu-epic` is still listed); each carries `emulates`, which decides the suggested app id; fixture roles (`denuvo`, `noDll`, `multiplayer`) decide blocking and scan errors.
+- **Mock**: Candidates are Overlay extensions whose pack has the role `emulator` (the registry entry while it lists the pack, else the manifest stand-in in `mock/extension-configs.ts`, so the disabled `lapis-emu-epic` is still listed); each carries `emulates`, which decides the suggested app id; fixture roles (`denuvo`, `noDll`, `multiplayer`) decide blocking and scan errors. `binding.notes` is `[]` except the seeded protected fixture, which carries the "achievements did not fit" note.
 - **Notes**: None.
 
 ### `bindEmulator`

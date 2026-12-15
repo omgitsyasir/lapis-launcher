@@ -38,7 +38,14 @@ pub fn rfc3339(secs: u64) -> String {
     )
 }
 
-pub fn write(extension_data: &Path, info: &StartedInfo, pid: Option<u32>) -> Result<(), String> {
+/// Fields (v 1): `controlAddress`, `deviceId`, `version`, `pid`, `startedAt`, and
+/// `transferDirectory` (the absolute sync inbox the sidecar scans for `lapis-sync-*`).
+pub fn write(
+    extension_data: &Path,
+    info: &StartedInfo,
+    pid: Option<u32>,
+    transfer_dir: &Path,
+) -> Result<(), String> {
     let file = json!({
         "v": 1,
         "controlAddress": info.control_address,
@@ -46,6 +53,7 @@ pub fn write(extension_data: &Path, info: &StartedInfo, pid: Option<u32>) -> Res
         "version": info.version,
         "pid": pid,
         "startedAt": rfc3339(epoch_secs(SystemTime::now())),
+        "transferDirectory": transfer_dir.to_string_lossy(),
     });
     std::fs::create_dir_all(extension_data).map_err(|e| e.to_string())?;
     lapis_fs::write_atomic(&path(extension_data), file.to_string().as_bytes())
@@ -81,13 +89,14 @@ mod tests {
             device_id: "DEV".to_owned(),
             version: "v0.1.0".to_owned(),
         };
-        write(&scratch.0, &info, Some(7))?;
+        write(&scratch.0, &info, Some(7), Path::new("sync-inbox"))?;
         let text = std::fs::read_to_string(path(&scratch.0))?;
         let value: serde_json::Value = serde_json::from_str(&text)?;
         assert_eq!(value["v"], 1);
         assert_eq!(value["controlAddress"], "pipe");
         assert_eq!(value["deviceId"], "DEV");
         assert_eq!(value["pid"], 7);
+        assert_eq!(value["transferDirectory"], "sync-inbox");
         assert!(value["startedAt"]
             .as_str()
             .is_some_and(|t| t.ends_with('Z')));

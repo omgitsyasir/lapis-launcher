@@ -103,6 +103,12 @@ impl Paths {
     pub fn tmp(&self) -> PathBuf {
         self.profile().join("tmp")
     }
+
+    /// The daemon's `transfer.directory`, scanned by the lapis-p2p sidecar for `lapis-sync-*`
+    /// hints. Launcher-owned; friend cards never land here.
+    pub fn sync_inbox(&self) -> PathBuf {
+        self.data_dir.join("launcher").join("p2p").join("inbox")
+    }
 }
 
 pub struct Inner {
@@ -250,14 +256,16 @@ impl P2pHost {
                 "Turn peer-to-peer off before forgetting this device.",
             ));
         }
-        match std::fs::remove_dir_all(&self.paths.home) {
-            Ok(()) => {}
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
-            Err(e) => {
-                return Err(error(
-                    "p2p.rpc-error",
-                    &format!("Could not forget this device: {e}"),
-                ))
+        for dir in [self.paths.home.clone(), self.paths.sync_inbox()] {
+            match std::fs::remove_dir_all(&dir) {
+                Ok(()) => {}
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+                Err(e) => {
+                    return Err(error(
+                        "p2p.rpc-error",
+                        &format!("Could not forget this device: {e}"),
+                    ))
+                }
             }
         }
         self.clear_offers();

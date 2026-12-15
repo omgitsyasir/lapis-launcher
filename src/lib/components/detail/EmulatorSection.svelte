@@ -82,6 +82,9 @@
         <Pill tone="accent">Bound</Pill>
         {boundName} · app id <span class="mono">{status.binding.appId ?? 'unknown'}</span>
       </p>
+      {#each status.binding.notes as note (note)}
+        <p class="warn" role="status">{note}</p>
+      {/each}
       <details>
         <summary class="muted">Files written at launch ({status.binding.files.length})</summary>
         <ul class="mono">

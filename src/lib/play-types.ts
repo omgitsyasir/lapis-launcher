@@ -61,6 +61,8 @@ export interface EmulatorBinding {
   appId: string | null;
   confirmed: boolean;
   files: string[];
+  /** What to tell the user about the binding, e.g. achievements that did not fit. */
+  notes: string[];
 }
 
 export interface EmulatorStatus {

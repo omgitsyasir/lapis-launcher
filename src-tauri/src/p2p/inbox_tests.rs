@@ -12,6 +12,20 @@ fn paired() -> Vec<String> {
 }
 
 #[test]
+fn own_device_sync_traffic_needs_the_prefix_and_the_full_role() {
+    let name = "lapis-sync-DEV1-42.json";
+    assert!(is_own_sync_traffic(name, Some("full")));
+    assert!(is_own_sync_traffic("lapis-sync-", Some("full")));
+    assert!(!is_own_sync_traffic(name, Some("restricted")));
+    assert!(!is_own_sync_traffic(name, Some("other")));
+    assert!(!is_own_sync_traffic(name, None));
+    assert!(!is_own_sync_traffic(GAME_FILE, Some("full")));
+    for odd in ["xlapis-sync-1.json", "Lapis-Sync-1.json", ""] {
+        assert!(!is_own_sync_traffic(odd, Some("full")), "{odd}");
+    }
+}
+
+#[test]
 fn a_good_offer_from_a_friend_is_left_for_the_user() {
     assert!(!should_auto_reject(
         &paired(),

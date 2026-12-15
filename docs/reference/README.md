@@ -13,6 +13,7 @@ adapter. Releases pin `lapis-core` by git tag (this branch pins revision `802cdd
   declared on `LapisApi` itself). `adapter/README.md` explains how `src/lib/api.ts` picks Tauri or mock.
 
 - [`bundled-extensions.md`](bundled-extensions.md): the pinned official extensions shipped inside installers.
+- [`p2p-daemon.md`](p2p-daemon.md): the supervised daemon's config, `daemon.json` and the sync inbox.
 
 ## Removed in 0.4.0
 

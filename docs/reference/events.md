@@ -206,7 +206,7 @@ The launcher has two Tauri event channels, both Rust to window. No other `emit(`
 - **Payload**: none (`type` only)
 - **Emitted by**: `incoming.rs` (`update`, `remove`, `on_offered`); `watch.rs` `resync`.
 - **Consumed by**: `p2p-offers.svelte.ts` `apply` -> `readIncoming()`.
-- **Notes**: Mock: `mock-p2p-offers.ts` (offers, accept/decline/install).
+- **Notes**: Not emitted for `lapis-sync-*` offers from own (`full` role) devices; those are ignored by the launcher (see [p2p-daemon.md](p2p-daemon.md)). Mock: `mock-p2p-offers.ts` (offers, accept/decline/install).
 
 ### `p2p-event.outgoingChanged`
 

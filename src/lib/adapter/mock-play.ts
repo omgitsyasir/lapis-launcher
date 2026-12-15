@@ -24,6 +24,7 @@ interface Binding {
   extensionId: string;
   appId: string;
   files: string[];
+  notes?: string[];
 }
 
 export interface Host {
@@ -63,7 +64,15 @@ export function createMockPlay(host: Host): MockPlay {
     if (seeded.has(id)) return;
     seeded.add(id);
     if (role(id) === 'denuvo') {
-      bindings.set(id, { extensionId: 'lapis-emu-steam', appId: '1245620', files: files(['bin']) });
+      // Also shows the "achievements did not fit" note the live status gives such a binding.
+      bindings.set(id, {
+        extensionId: 'lapis-emu-steam',
+        appId: '1245620',
+        files: files(['bin']),
+        notes: [
+          "5000 achievements are too many for the emulator's 256 KiB file limit; unlocks are still reported, but names and descriptions are not.",
+        ],
+      });
     }
   }
 
@@ -120,7 +129,12 @@ export function createMockPlay(host: Host): MockPlay {
       ? null
       : new RegExp(`^${namespace}:(\\d+)$`).exec(target.canonicalId)?.[1] ?? null;
     return {
-      binding: bound ? { extensionId: bound.extensionId, appId: bound.appId, confirmed: true, files: bound.files } : null,
+      binding: bound
+        ? {
+            extensionId: bound.extensionId, appId: bound.appId, confirmed: true,
+            files: bound.files, notes: bound.notes ?? [],
+          }
+        : null,
       candidates: list,
       suggestedAppId: appId,
       info: info(id),

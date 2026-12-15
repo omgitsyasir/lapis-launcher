@@ -8,11 +8,11 @@ Binding a storefront emulator extension to a game. An emulator is an installed O
 
 - **Since**: `0.3.0`
 - **Params**: `game_id`: `Uuid`, `gameId`
-- **Result**: `EmulatorStatus` (`{ binding, candidates, suggestedAppId, info, targets, scanError }`; TS `EmulatorStatus` in `play-types.ts`)
+- **Result**: `EmulatorStatus` (`{ binding, candidates, suggestedAppId, info, targets, scanError }`; TS `EmulatorStatus` in `play-types.ts`). `binding` is `{ extensionId, appId, confirmed, files, notes }`; `notes: string[]` is new in `0.4.0`.
 - **Errors**: `game.notFound` ("No such game."); plus `EngineError` (`{code, message, notices?}`, structured, not a plain String); `EngineState::engine()` fails with the engine's startup error if the engine did not open
 - **Events**: none
 - **Example**: ``invoke('emulator_status', { gameId })``
-- **Notes**: Read-only. `candidates` are the installed emulator packs (each with `emulates`); `usable` means enabled with no problem. `targets` lists the folders holding the library to replace (see above; it may probe the game once). A failure is returned in `scanError` (`emulator.notInstalled` when the game has no install dir, `emulator.noTarget`, `emulator.tooManyTargets` for more than 16 folders, or the probe's own error) with `targets: null`, not as a command error. `suggestedAppId` comes from the canonical id when it is in the namespace the chosen candidate `emulates`; `info` is `PlayInfo`.
+- **Notes**: Read-only. `candidates` are the installed emulator packs (each with `emulates`); `usable` means enabled with no problem. `targets` lists the folders holding the library to replace (see above; it may probe the game once). A failure is returned in `scanError` (`emulator.notInstalled` when the game has no install dir, `emulator.noTarget`, `emulator.tooManyTargets` for more than 16 folders, or the probe's own error) with `targets: null`, not as a command error. `suggestedAppId` comes from the canonical id when it is in the namespace the chosen candidate `emulates`; `info` is `PlayInfo`. `binding.notes` (since `0.4.0`) holds one note when the game has achievements but the binding has no `steam_settings/achievements.json` (it did not fit the engine's 256 KiB per-file overlay limit, `MAX_EXTRA_BYTES` in lapis-engine `v0.1.0-beta.6`); an achievements lookup error leaves `notes` empty and does not fail the status. When binding, `achievements.json` is written pretty if it fits, else compact, else compact without descriptions (the generator returns a note), else dropped.
 
 ### `bind_emulator`
 

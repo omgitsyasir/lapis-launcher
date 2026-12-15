@@ -55,20 +55,97 @@ fn only_owned_steam_dlc_is_listed_and_names_are_cleaned() -> Result<(), EngineEr
     Ok(())
 }
 
+const ACH: &str = "steam_settings/achievements.json";
+
+/// `count` achievements with the given display and description lengths.
+fn with_achievements(display: usize, description: usize, count: usize) -> EmulatorInputs {
+    let mut many = inputs(&[""]);
+    many.achievements = (0..count)
+        .map(|n| {
+            (
+                format!("A{n}"),
+                "n".repeat(display),
+                Some("d".repeat(description)),
+                false,
+            )
+        })
+        .collect();
+    many
+}
+
+/// The fewest entries whose pretty form, or compact form, passes the limit.
+fn first_over(display: usize, description: usize, pretty: bool) -> usize {
+    (1..)
+        .find(|&n| {
+            let made = with_achievements(display, description, n);
+            let list = definitions(&made, true);
+            let text = if pretty {
+                serde_json::to_string_pretty(&list)
+            } else {
+                serde_json::to_string(&list)
+            };
+            text.is_ok_and(|t| t.len() > MAX_FILE_BYTES)
+        })
+        .unwrap_or(1)
+}
+
 #[test]
-fn achievements_are_left_out_when_there_are_none_or_too_many() -> Result<(), EngineError> {
+fn achievements_are_left_out_when_there_are_none() -> Result<(), EngineError> {
     let mut none = inputs(&[""]);
     none.achievements.clear();
-    assert!(text(&generate(&none)?, "steam_settings/achievements.json").is_none());
-
-    let mut many = inputs(&[""]);
-    many.achievements = (0..4000)
-        .map(|n| (format!("A{n}"), "n".repeat(60), Some("d".repeat(60)), false))
-        .collect();
-    let generated = generate(&many)?;
-    assert!(text(&generated, "steam_settings/achievements.json").is_none());
-    assert_eq!(generated.notes.len(), 1);
+    let generated = generate(&none)?;
+    assert!(text(&generated, ACH).is_none());
+    assert!(generated.notes.is_empty());
     Ok(())
+}
+
+#[test]
+fn a_list_too_big_pretty_is_written_compact() -> Result<(), EngineError> {
+    let count = first_over(60, 60, true);
+    let generated = generate(&with_achievements(60, 60, count))?;
+    let written = text(&generated, ACH).unwrap_or_default();
+    assert!(!written.is_empty() && written.len() <= MAX_FILE_BYTES);
+    assert!(!written.contains('\n'));
+    assert!(written.contains(&"d".repeat(60)));
+    assert!(generated.notes.is_empty());
+    Ok(())
+}
+
+#[test]
+fn a_list_too_big_compact_loses_its_descriptions() -> Result<(), EngineError> {
+    let count = first_over(10, 400, false);
+    let generated = generate(&with_achievements(10, 400, count))?;
+    let written = text(&generated, ACH).unwrap_or_default();
+    assert!(!written.is_empty() && written.len() <= MAX_FILE_BYTES);
+    assert!(!written.contains("dddddddddd"));
+    assert!(written.contains("\"description\":\"\""));
+    assert_eq!(generated.notes.len(), 1);
+    assert!(generated.notes[0].contains("descriptions were left out"));
+    Ok(())
+}
+
+#[test]
+fn a_list_too_big_even_bare_is_dropped_with_a_note() -> Result<(), EngineError> {
+    let generated = generate(&with_achievements(2000, 0, 200))?;
+    assert!(text(&generated, ACH).is_none());
+    assert_eq!(generated.notes.len(), 1);
+    assert!(generated.notes[0].starts_with("200 achievements"));
+    Ok(())
+}
+
+#[test]
+fn a_binding_without_its_achievements_file_says_so() {
+    let file = |path: &str| OverlayTextFile {
+        path: path.to_owned(),
+        text: String::new(),
+    };
+    let has = [file("bin/steam_settings/achievements.json")];
+    let lacks = [file("steam_settings/steam_appid.txt")];
+    assert!(binding_notes(&has, 5).is_empty());
+    assert!(binding_notes(&lacks, 0).is_empty());
+    let notes = binding_notes(&lacks, 5);
+    assert_eq!(notes.len(), 1);
+    assert!(notes[0].starts_with("5 achievements are too many"));
 }
 
 #[test]

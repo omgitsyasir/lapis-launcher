@@ -50,7 +50,7 @@ Peer-to-peer offers: what this device sends and what it is offered. TS types in 
 - **Errors**: `p2p.daemon-unavailable` only (no host).
 - **Events**: none (changes arrive as `incomingChanged`)
 - **Example**: `p2pIncoming: () => invoke('p2p_incoming')`
-- **Notes**: Offers that arrived from friends; `state` is one of `pending | receiving | ready | installing | done | invalid | failed`.
+- **Notes**: Offers that arrived from friends; `state` is one of `pending | receiving | ready | installing | done | invalid | failed`. `lapis-sync-*` offers from own devices (peer role `full`) are never listed; a `lapis-sync-*` offer from any other peer is auto-rejected like any non-card name.
 
 ### `p2p_accept`
 
@@ -60,7 +60,7 @@ Peer-to-peer offers: what this device sends and what it is offered. TS types in 
 - **Errors**: `p2p.bad-offer` ("That offer is not waiting for you.") if the id is invalid or the offer is not `pending`; `p2p.rpc-error` (inbox folder); daemon errors.
 - **Events**: `incomingChanged`
 - **Example**: `p2pAccept: (offerId) => invoke('p2p_accept', { offerId })`
-- **Notes**: Approves the transfer (`v1.transfer.approve`) into a per-offer inbox folder; only the card (up to 64 KiB) moves at this step. State becomes `receiving`.
+- **Notes**: Approves the transfer (`v1.transfer.approve`) into a per-offer inbox folder (`extension-data/lapis-p2p/p2p/lapis/inbox/<offerId>`, passed as an explicit `directory`, not the daemon's `transfer.directory`, which is the sync inbox); only the card (up to 64 KiB) moves at this step. State becomes `receiving`. Never used for `lapis-sync-*` offers.
 
 ### `p2p_decline`
 

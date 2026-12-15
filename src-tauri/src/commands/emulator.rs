@@ -9,7 +9,7 @@ use crate::emulator_binding::{
     self, candidates, emulator_ids, known_game, overview_and_registry, same, targets_of,
     EmulatorCandidate,
 };
-use crate::emulator_files::{app_id_from_canonical, app_id_of};
+use crate::emulator_files::{app_id_from_canonical, app_id_of, binding_notes};
 use crate::emulator_targets::{probe_libraries, target_dirs};
 use crate::engine::EngineState;
 use crate::library_edit::error;
@@ -22,6 +22,8 @@ pub struct BindingView {
     pub app_id: Option<String>,
     pub confirmed: bool,
     pub files: Vec<String>,
+    /// Things to tell the user about the binding, e.g. achievements that did not fit.
+    pub notes: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -43,15 +45,23 @@ async fn status(engine: &LapisEngine, game_id: Uuid) -> Result<EmulatorStatus, E
     let list = candidates(&overview, &registry);
     let ids = emulator_ids(&overview, &registry);
     let existing = engine.game_overlays(game_id).await?;
-    let binding = existing
+    let found = existing
         .iter()
-        .find(|b| ids.iter().any(|id| same(id, &b.extension_id)))
-        .map(|b| BindingView {
-            extension_id: b.extension_id.clone(),
-            app_id: app_id_of(b),
-            confirmed: b.confirmed,
-            files: b.extra_files.iter().map(|f| f.path.clone()).collect(),
-        });
+        .find(|b| ids.iter().any(|id| same(id, &b.extension_id)));
+    let binding = match found {
+        Some(b) => {
+            // An achievements error must not fail the status.
+            let count = engine.achievements(game_id).await.map_or(0, |a| a.len());
+            Some(BindingView {
+                extension_id: b.extension_id.clone(),
+                app_id: app_id_of(b),
+                confirmed: b.confirmed,
+                files: b.extra_files.iter().map(|f| f.path.clone()).collect(),
+                notes: binding_notes(&b.extra_files, count),
+            })
+        }
+        None => None,
+    };
     let pick = list.iter().find(|c| c.usable).or(list.first());
     let scanned = match &game.install_dir {
         Some(_) => match probe_libraries(engine, &game).await {
