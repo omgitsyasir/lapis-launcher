@@ -25,6 +25,8 @@ Desktop game launcher UI for Lapis (Tauri 2 + Svelte 5 + TypeScript + Vite, pnpm
 | Settings modal and Appearance | `src/lib/components/settings` |
 | Tauri shell and commands | `src-tauri` |
 | Workflow and developer scripts | `scripts`, `.lapis/templates`, `justfile` |
+| Bundled official extensions (pins, fetch, engine folder) | `src-tauri/bundled-extensions.json`, `scripts/release`, `src-tauri/src/bundled_dir.rs` |
+| Reference docs for every command, event and adapter method; `just docs-check` keeps them in step | `docs/reference` |
 
 ## Workflow (`.lapis/`)
 - **Git:** Never run `git commit` or `git push` directly unless asked; `just ship` handles it.
