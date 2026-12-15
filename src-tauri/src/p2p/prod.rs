@@ -239,7 +239,11 @@ impl Hooks for ProdHooks {
             return Vec::new();
         };
         let name = device_name(&settings_path(&host.paths.data_dir));
-        config_calls(&host.paths.home, &name, &host.options.extra_config)
+        let sync_inbox = host.paths.sync_inbox();
+        if let Err(e) = std::fs::create_dir_all(&sync_inbox) {
+            eprintln!("[p2p] could not create the sync inbox: {e}");
+        }
+        config_calls(&sync_inbox, &name, &host.options.extra_config)
     }
 
     fn write_daemon_file<'a>(
@@ -247,10 +251,12 @@ impl Hooks for ProdHooks {
         info: &'a StartedInfo,
         pid: Option<u32>,
     ) -> Fut<'a, Result<(), String>> {
-        let dir = self.host().map(|h| h.paths.ext_data.clone());
+        let dirs = self
+            .host()
+            .map(|h| (h.paths.ext_data.clone(), h.paths.sync_inbox()));
         Box::pin(async move {
-            let dir = dir.ok_or("the launcher is closing")?;
-            daemon_file::write(&dir, info, pid)
+            let (dir, sync_inbox) = dirs.ok_or("the launcher is closing")?;
+            daemon_file::write(&dir, info, pid, &sync_inbox)
         })
     }
 

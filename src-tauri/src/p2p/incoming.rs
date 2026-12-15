@@ -104,6 +104,11 @@ impl P2pHost {
         let files = offer.get("files").and_then(Value::as_i64).unwrap_or(-1);
         let bytes = offer.get("bytes").and_then(Value::as_i64).unwrap_or(-1);
         let friends = pairing::friends(link).await.unwrap_or_default();
+        let peer = friends.iter().find(|f| f.device_id == device);
+        // Own devices' sync hints belong to the sidecar: not rejected, listed or moved here.
+        if is_own_sync_traffic(name, peer.map(|f| f.role.as_str())) {
+            return;
+        }
         let paired: Vec<String> = friends.iter().map(|f| f.device_id.clone()).collect();
         let kind = kind_of(name);
         if !valid_id(id)
@@ -123,11 +128,7 @@ impl P2pHost {
         let Some(kind) = kind else { return };
         let from = Sender {
             device_id: device.to_owned(),
-            name: friends
-                .iter()
-                .find(|f| f.device_id == device)
-                .map(|f| f.name.clone())
-                .unwrap_or_default(),
+            name: peer.map(|f| f.name.clone()).unwrap_or_default(),
         };
         {
             let mut list = self.incoming.lock().await;

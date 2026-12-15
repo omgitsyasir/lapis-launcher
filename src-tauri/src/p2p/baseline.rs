@@ -61,9 +61,14 @@ pub fn device_name(path: &Path) -> String {
     name
 }
 
-/// The `v1.config.set` calls made after every start, then the caller's extras.
-pub fn config_calls(home: &Path, name: &str, extra: &[(String, Value)]) -> Vec<(String, Value)> {
-    let inbox = home.join("lapis").join("inbox");
+/// The `v1.config.set` calls made after every start, then the caller's extras. Setting
+/// `transfer.directory` every start also moves an older install off its previous folder
+/// (nothing in the old folder is touched).
+pub fn config_calls(
+    transfer_dir: &Path,
+    name: &str,
+    extra: &[(String, Value)],
+) -> Vec<(String, Value)> {
     let mut calls = vec![
         ("device.name".to_owned(), json!(name)),
         ("mesh.enabled".to_owned(), json!(false)),
@@ -71,7 +76,7 @@ pub fn config_calls(home: &Path, name: &str, extra: &[(String, Value)]) -> Vec<(
         ("control.http.enabled".to_owned(), json!(false)),
         (
             "transfer.directory".to_owned(),
-            json!(inbox.to_string_lossy()),
+            json!(transfer_dir.to_string_lossy()),
         ),
     ];
     calls.extend(extra.iter().cloned());
@@ -88,7 +93,7 @@ mod tests {
     #[test]
     fn the_baseline_turns_networking_extras_off_and_never_touches_trust() {
         let calls = config_calls(
-            Path::new("home"),
+            Path::new("sync-inbox"),
             "PC",
             &[("listen.addresses".to_owned(), json!([]))],
         );
@@ -114,6 +119,7 @@ mod tests {
             assert!(!paths.iter().any(|p| p.contains(forbidden)), "{forbidden}");
         }
         assert_eq!(calls[1].1, json!(false));
+        assert_eq!(calls[4].1, json!("sync-inbox"));
     }
 
     #[test]

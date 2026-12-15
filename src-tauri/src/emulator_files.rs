@@ -10,6 +10,9 @@ use serde::Serialize;
 use crate::identity::Identity;
 use crate::library_edit::error;
 
+/// The most one file may hold. Equals lapis-engine v0.1.0-beta.6 `overlays.rs`
+/// `MAX_EXTRA_BYTES`: the engine rejects the whole binding above it, so this cannot be raised
+/// without a core change.
 const MAX_FILE_BYTES: usize = 256 * 1024;
 pub const SETTINGS: &str = "steam_settings";
 const APP_ID_FILE: &str = "steam_appid.txt";
@@ -87,23 +90,67 @@ fn user_ini(identity: &Identity) -> String {
     )
 }
 
-fn achievements_json(inputs: &EmulatorInputs) -> Option<String> {
-    let list: Vec<Definition> = inputs
+/// What `achievements.json` could be made to fit.
+enum Fitted {
+    /// Written as is, pretty or compact.
+    Whole(String),
+    /// Written with every description left out.
+    NoDescriptions(String),
+    Dropped,
+}
+
+fn definitions(inputs: &EmulatorInputs, descriptions: bool) -> Vec<Definition<'_>> {
+    inputs
         .achievements
         .iter()
         .map(|(name, display, description, hidden)| Definition {
             name,
             display_name: display,
-            description: description.as_deref().unwrap_or(""),
+            description: if descriptions {
+                description.as_deref().unwrap_or("")
+            } else {
+                ""
+            },
             hidden: if *hidden { "1" } else { "0" },
             icon: "",
             icongray: "",
         })
-        .collect();
-    if list.is_empty() {
+        .collect()
+}
+
+/// Pretty JSON, else compact, else compact without descriptions, else nothing.
+fn fit_achievements(inputs: &EmulatorInputs) -> Option<Fitted> {
+    if inputs.achievements.is_empty() {
         return None;
     }
-    serde_json::to_string_pretty(&list).ok()
+    let full = definitions(inputs, true);
+    let fits = |text: &String| text.len() <= MAX_FILE_BYTES;
+    if let Some(text) = serde_json::to_string_pretty(&full).ok().filter(fits) {
+        return Some(Fitted::Whole(text));
+    }
+    if let Some(text) = serde_json::to_string(&full).ok().filter(fits) {
+        return Some(Fitted::Whole(text));
+    }
+    let bare = definitions(inputs, false);
+    Some(match serde_json::to_string(&bare).ok().filter(fits) {
+        Some(text) => Fitted::NoDescriptions(text),
+        None => Fitted::Dropped,
+    })
+}
+
+/// A note for a binding that has achievements to report but no `achievements.json`.
+pub fn binding_notes(files: &[OverlayTextFile], achievement_count: usize) -> Vec<String> {
+    let name = format!("{SETTINGS}/achievements.json");
+    let has_file = files
+        .iter()
+        .any(|f| f.path == name || f.path.ends_with(&format!("/{name}")));
+    if achievement_count == 0 || has_file {
+        return Vec::new();
+    }
+    vec![format!(
+        "{achievement_count} achievements are too many for the emulator's 256 KiB file limit; \
+         unlocks are still reported, but names and descriptions are not."
+    )]
 }
 
 pub fn generate(inputs: &EmulatorInputs) -> Result<Generated, EngineError> {
@@ -120,13 +167,24 @@ pub fn generate(inputs: &EmulatorInputs) -> Result<Generated, EngineError> {
         .cloned()
         .collect();
     let mut notes = Vec::new();
-    let achievements = achievements_json(inputs).filter(|text| {
-        let fits = text.len() <= MAX_FILE_BYTES;
-        if !fits {
-            notes.push("There are too many achievements to hand to the emulator; they will not be reported.".to_owned());
+    let achievements = match fit_achievements(inputs) {
+        Some(Fitted::Whole(text)) => Some(text),
+        Some(Fitted::NoDescriptions(text)) => {
+            notes.push(
+                "Achievement descriptions were left out so the list fits the emulator's 256 KiB file limit."
+                    .to_owned(),
+            );
+            Some(text)
         }
-        fits
-    });
+        Some(Fitted::Dropped) => {
+            notes.push(format!(
+                "{} achievements are too many for the emulator's 256 KiB file limit; unlocks are still reported, but names and descriptions are not.",
+                inputs.achievements.len()
+            ));
+            None
+        }
+        None => None,
+    };
     let mut files = Vec::new();
     for dir in &inputs.dirs {
         let prefix = if dir.is_empty() {

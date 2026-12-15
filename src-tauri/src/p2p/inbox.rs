@@ -108,6 +108,16 @@ pub fn should_auto_reject(
         || !(0..=OFFER_FILE_MAX as i64).contains(&bytes)
 }
 
+/// File-name prefix of the lapis-p2p sidecar's sync hints.
+pub const SYNC_PREFIX: &str = "lapis-sync-";
+
+/// Sync traffic from one of this user's own devices: the name starts with [`SYNC_PREFIX`] and
+/// the sender's daemon role is `full` (from `v1.peers.list`; the launcher never grants `full`
+/// to friends). The prefix is a stopgap until the daemon has a transfer tag or app channel.
+pub fn is_own_sync_traffic(name: &str, peer_role: Option<&str>) -> bool {
+    name.starts_with(SYNC_PREFIX) && peer_role == Some("full")
+}
+
 /// The one regular file in `dir`, which must hold nothing else: no links, no folders.
 pub fn sole_regular_file(dir: &Path) -> Result<(String, PathBuf), EngineError> {
     let entries = std::fs::read_dir(dir).map_err(|e| bad_offer(&e.to_string()))?;
