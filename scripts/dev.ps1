@@ -23,6 +23,7 @@ function Invoke-Verify {
     Invoke-Step cargo @('clippy', '--manifest-path', 'src-tauri/Cargo.toml', '--all-targets', '--', '-D', 'warnings')
     # Builds the seed_demo example too.
     Invoke-Step cargo @('test', '--manifest-path', 'src-tauri/Cargo.toml', '--all-targets')
+    Invoke-Step node @('scripts/docs/check.ts')
 }
 
 function Invoke-Bundle {

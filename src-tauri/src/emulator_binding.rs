@@ -18,7 +18,7 @@ use crate::emulator_files::{app_id_from_canonical, app_id_of, generate, Emulator
 use crate::emulator_scan::find_target_dirs;
 use crate::identity::load_or_create;
 use crate::library_edit::error;
-use crate::pack_manifest::read_overlay_rules;
+use crate::overlay_rules::read_overlay_rules;
 use crate::play_info::play_info;
 
 pub const EMULATOR_CAPABILITY: &str = "overlay:steam-emulator";

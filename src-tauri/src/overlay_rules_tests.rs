@@ -1,0 +1,37 @@
+use super::*;
+
+fn manifest(overlay: &str) -> Vec<u8> {
+    format!(
+        r#"{{"schemaVersion":1,"id":"emu.test","version":"1.0.0","kind":"Overlay",
+        "displayName":"Test","overlay":{overlay}}}"#
+    )
+    .into_bytes()
+}
+
+#[test]
+fn rules_are_read_and_beside_becomes_a_folder() {
+    let json = manifest(
+        r#"{"replace":[{"target":"steam_api64.dll","source":"x"}],
+        "add":[{"path":"n.txt","source":"y","beside":"bin/steam_api64.dll"},{"path":"m.txt","source":"y"}]}"#,
+    );
+    let rules = parse(&json);
+    assert!(rules.readable);
+    assert_eq!(rules.replace_targets, vec!["steam_api64.dll"]);
+    assert_eq!(rules.adds, vec!["bin/n.txt", "m.txt"]);
+}
+
+#[test]
+fn adds_that_land_on_the_same_path_are_shown_once() {
+    let json = manifest(
+        r#"{"add":[
+        {"path":"n.txt","source":"y","beside":"steam_api.dll"},
+        {"path":"n.txt","source":"y","beside":"steam_api64.dll"}]}"#,
+    );
+    assert_eq!(parse(&json).adds, vec!["n.txt"]);
+}
+
+#[test]
+fn garbage_and_missing_files_give_empty_rules() {
+    assert_eq!(parse(b"nope"), PackRules::default());
+    assert_eq!(read_overlay_rules("no/such/folder"), PackRules::default());
+}

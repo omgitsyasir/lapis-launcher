@@ -2,6 +2,7 @@
 
 use lapis_engine::{
     EngineError, GameEntity, GameProcessorConfig, ProcessorRecord, ProcessorSettings,
+    ProcessorStatus,
 };
 use tauri::State;
 use uuid::Uuid;
@@ -49,4 +50,17 @@ pub async fn clear_processor_cache(
 ) -> Result<GameEntity, EngineError> {
     let game = state.engine()?.clear_processor_cache(game_id).await?;
     Ok(shown(&state, game))
+}
+
+/// The processor's status for a game; `None` for an unknown game.
+#[tauri::command]
+pub async fn processor_status(
+    state: State<'_, EngineState>,
+    game_id: Uuid,
+) -> Result<Option<ProcessorStatus>, EngineError> {
+    Ok(state
+        .engine()?
+        .game(game_id)
+        .await?
+        .map(|game| game.processor.status))
 }

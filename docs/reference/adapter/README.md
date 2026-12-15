@@ -51,6 +51,6 @@ Rust command pages are linked as `../commands/<module>.md#<fn_name>`.
 - The mock simulates delays and progress only where noted: extension install (800 ms), metadata refresh (1.5 s), search (150-250 ms), processor re-run (1.2 s), P2P start (1 s), P2P transfers (steps 1 s apart). Nothing is executed, downloaded or written to disk.
 - Native dialogs (`pick*`) return fixed Windows paths in the mock.
 - The mock models a Windows host: paths such as `C:\Games`, and `sh` scripts are refused.
-- `playtimeDays` resolves `null` live (no history) but an array in the mock.
+- `playtimeDays` is the engine's play history live (365 dense days, `null` if it could not be read) and fixed data in the mock.
 - `updateProvider` is always `false` live (v0.3.0 has no updater) but `true` for some mock games.
 - Mock fixtures flag some behaviours by game role or id (protected title, multiplayer-only, no Steam DLL, `neon-courier` changed on disk) and by magic inputs (query `fail`, repo prefixes `fail/` and `limit/`, pairing code starting `wrong`).

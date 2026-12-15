@@ -2,7 +2,6 @@
 // Tauri imports, so node --test can load it.
 
 import type { ArtworkImage } from './artwork-types';
-import type { CompatProbe, ProcessorStatus } from './compat-types';
 import type { GameEntity } from './types';
 import type {
   MediaOverride, MediaOverrideInput, ScreenshotInput, TrailerInput, UserDetails,
@@ -60,12 +59,6 @@ export function gameWithUrls(game: GameEntity, toUrl: ToUrl): GameEntity {
     },
   };
 }
-
-/** The stored probe, or `null` when none ran (or the game predates probes). */
-export const probeOf = (game: GameEntity): CompatProbe | null => game.probe ?? null;
-
-export const processorStatusOf = (game: GameEntity): ProcessorStatus | null =>
-  game.processor?.status ?? null;
 
 function overrideInput(over: MediaOverride): MediaOverrideInput {
   return over.kind === 'local' ? { kind: 'stored', path: over.path } : { kind: 'url', url: over.url };

@@ -10,7 +10,7 @@ Compatibility probe and save-path suggestions. Source: `src/lib/compat-types.ts`
 - **Result**: The probe stored on the game, or `null`. Runs no probe.
 - **Errors**: Live: rejects with an `EngineError` (`{code, message}`).
 - **Events**: None.
-- **Live**: No dedicated command: [`get_game`](../commands/library.md#get_game) with `{ id: gameId }`, then `probeOf(game)` from `wire-map.ts`.
+- **Live**: [`game_probe`](../commands/compat.md#game_probe) with `{ gameId }`.
 - **Mock**: Returns the game's `probe` field (seeded for sample games); `null` for an unknown game instead of rejecting.
 - **Notes**: None.
 
@@ -58,6 +58,6 @@ Compatibility probe and save-path suggestions. Source: `src/lib/compat-types.ts`
 - **Result**: The processor's status, or `null`.
 - **Errors**: Live: rejects with an `EngineError` (`{code, message}`).
 - **Events**: None.
-- **Live**: No dedicated command: [`get_game`](../commands/library.md#get_game) with `{ id: gameId }`, then `processorStatusOf(game)`.
+- **Live**: [`processor_status`](../commands/processor.md#processor_status) with `{ gameId }`.
 - **Mock**: Returns the stored `processor.status`; `null` for an unknown game.
 - **Notes**: Declared on `CompatApi` but implemented next to the other compat calls in `tauriCompat`.

@@ -52,7 +52,7 @@
     </ul>
   </Card>
   {#if library.days === null}
-    <p class="muted">Daily history is not available in this engine version.</p>
+    <p class="muted">Daily history could not be read.</p>
   {/if}
 </div>
 

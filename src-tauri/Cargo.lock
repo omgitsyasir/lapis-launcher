@@ -1995,6 +1995,7 @@ name = "lapis-launcher"
 version = "0.3.0"
 dependencies = [
  "chrono",
+ "lapis-domain",
  "lapis-engine",
  "lapis-extensions",
  "lapis-extpack",

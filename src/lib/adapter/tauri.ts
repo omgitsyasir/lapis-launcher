@@ -1,4 +1,4 @@
-import { convertFileSrc, invoke } from '@tauri-apps/api/core';
+import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import type { RefreshResult } from '../edit-types';
 import { mapAssets, type GameDetails } from '../media-types';
@@ -6,12 +6,8 @@ import { open } from '@tauri-apps/plugin-dialog';
 import { tauriCompat } from './tauri-compat';
 import { tauriP2p } from './tauri-p2p';
 import type { EngineEvent, GameEntity, LapisApi } from '../types';
-import { gameWithUrls } from '../wire-map';
-
-const assetUrl = (path: string): string => convertFileSrc(path);
-
-/** The engine hands over absolute files (Rust resolves them); the window needs URLs. */
-const withUrls = (game: GameEntity): GameEntity => gameWithUrls(game, assetUrl);
+import { playtimeByDay, playtimeWindow, type PlaytimeDayWire } from '../playtime-map';
+import { assetUrl, withUrls } from './tauri-urls';
 
 export const tauriApi: LapisApi = {
   ...tauriP2p,
@@ -132,6 +128,9 @@ export const tauriApi: LapisApi = {
     });
     return typeof picked === 'string' ? picked : null;
   },
-  playtimeDays: async () => null,
+  playtimeDays: async () => {
+    const { dates, ...window } = playtimeWindow(new Date());
+    return playtimeByDay(await invoke<PlaytimeDayWire[]>('playtime_days', window), dates);
+  },
   subscribe: (handler) => listen<EngineEvent>('engine-event', (event) => handler(event.payload)),
 };

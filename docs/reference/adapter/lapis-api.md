@@ -283,12 +283,12 @@ Members declared directly on `LapisApi` in `src/lib/types.ts`; the other members
 - **Since**: `0.3.0`
 - **Signature**: `playtimeDays(): Promise<PlaytimeDay[] | null>`
 - **Params**: none
-- **Result**: Daily playtime, or `null` when the source keeps no history.
-- **Errors**: Never rejects.
+- **Result**: Daily playtime for the past year on this device, or `null` when it could not be read.
+- **Errors**: Live: rejects with an `EngineError` (`{code, message}`); the library store turns that into `null`.
 - **Events**: None.
-- **Live**: No command, client-side: always resolves `null` (the engine keeps no history).
+- **Live**: [`playtime_days`](../commands/playtime.md#playtime_days) over the past 365 local days, aggregated per date by `playtimeByDay` (`src/lib/playtime-map.ts`).
 - **Mock**: `[]` in `empty` mode, else `mockPlaytime().days`.
-- **Notes**: Callers must treat `null` (live) as no data.
+- **Notes**: Callers must treat `null` as no data.
 
 ### `subscribe`
 

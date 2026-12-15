@@ -49,4 +49,4 @@ Each kind is its own namespace; a name documented twice within a kind is an erro
 `src-tauri/src` (not `*_tests.rs`), every member of `LapisApi` and the interfaces it extends, the
 `EVENT_NAME` channels and the `type` variants of `EngineEvent` and `P2pEvent`. It diffs them against the
 headings and prints missing (in code, not docs), stale (in docs, not code) and duplicate names, exiting 1
-on any finding. It is not part of `just verify` yet; unit tests are in `scripts/tests/docs-check.test.ts`.
+on any finding. It runs as the last step of `just verify`; unit tests are in `scripts/tests/docs-check.test.ts`.

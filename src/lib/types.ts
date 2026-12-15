@@ -288,7 +288,8 @@ export interface LapisApi
   revokeExtensionApproval(id: string, version: string): Promise<void>;
   trustPublisher(key: string, name: string): Promise<void>;
   untrustPublisher(key: string): Promise<void>;
-  /** Daily playtime, or `null` when the source keeps no history (the engine does not). */
+  /** Daily playtime for the past year on this device (live: engine play history; mock: fixed
+   *  data); `null` when it could not be read. */
   playtimeDays(): Promise<PlaytimeDay[] | null>;
   subscribe(handler: (event: EngineEvent) => void): Promise<() => void>;
 }

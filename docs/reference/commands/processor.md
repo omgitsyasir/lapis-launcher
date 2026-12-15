@@ -51,3 +51,13 @@ The executable processor: its tools, per-game settings and cache (types: `src/li
 - **Events**: `gameChanged` possible
 - **Example**: ``shown(await invoke<GameEntity>('clear_processor_cache', { gameId }))``
 - **Notes**: Discards the cached processed output. Artwork paths are made absolute against the engine media root (`absolutize`); the adapter then converts them to asset URLs with `withUrls`.
+
+### `processor_status`
+
+- **Since**: `0.4.0`
+- **Params**: `game_id`: `Uuid`, `gameId`
+- **Result**: `ProcessorStatus | null` (`src/lib/processor-types.ts`); `null` for an unknown game
+- **Errors**: `EngineError` (`{code, message}`); `EngineState::engine()` fails with the engine's startup error if the engine did not open
+- **Events**: none
+- **Example**: ``invoke<ProcessorStatus | null>('processor_status', { gameId })`` (`processorStatus`)
+- **Notes**: Async, read-only; returns only the status, not the whole game.

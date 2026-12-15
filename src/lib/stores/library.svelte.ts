@@ -51,7 +51,7 @@ class LibraryStore {
 
   async readAll(): Promise<void> {
     const before = new Map(this.#turns);
-    const [games, days] = await Promise.all([api.listGames(), api.playtimeDays()]);
+    const [games, days] = await Promise.all([api.listGames(), api.playtimeDays().catch(() => null)]);
     // A game read on its own meanwhile is newer than this list.
     const moved = (id: string) => this.#turns.get(id) !== before.get(id);
     this.#games = [

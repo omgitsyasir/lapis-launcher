@@ -14,6 +14,7 @@ pub mod metadata;
 pub mod p2p;
 pub mod p2p_offers;
 pub mod play;
+pub mod playtime;
 pub mod processor;
 pub mod providers;
 pub mod saves;

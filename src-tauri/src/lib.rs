@@ -12,8 +12,8 @@ pub mod extension_install;
 pub mod identity;
 pub mod library_edit;
 pub mod open_path;
+mod overlay_rules;
 pub mod p2p;
-mod pack_manifest;
 pub mod play_info;
 mod provider_config;
 pub mod uninstall_options;
@@ -116,11 +116,14 @@ pub fn run() {
             user_details::open_media_folder,
             compat::probe_game_folder,
             compat::suggest_save_paths,
+            compat::game_probe,
+            commands::playtime::playtime_days,
             processor::processor_settings,
             processor::set_processor_settings,
             processor::set_game_processor,
             processor::rerun_processor,
             processor::clear_processor_cache,
+            processor::processor_status,
             versions::set_installed_version,
             versions::check_latest_version,
             versions::snapshot_before_update,

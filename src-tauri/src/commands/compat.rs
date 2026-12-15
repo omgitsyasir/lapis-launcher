@@ -22,3 +22,16 @@ pub async fn suggest_save_paths(
 ) -> Result<SaveSuggestions, EngineError> {
     state.engine()?.suggest_save_paths(game_id).await
 }
+
+/// The stored probe of a game; `None` for an unknown game or one never probed.
+#[tauri::command]
+pub async fn game_probe(
+    state: State<'_, EngineState>,
+    game_id: Uuid,
+) -> Result<Option<GameProbe>, EngineError> {
+    Ok(state
+        .engine()?
+        .game(game_id)
+        .await?
+        .and_then(|game| game.probe))
+}

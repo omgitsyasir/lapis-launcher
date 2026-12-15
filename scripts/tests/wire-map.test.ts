@@ -4,7 +4,7 @@ import { mapAssets, type GameDetails } from '../../src/lib/media-types.ts';
 import type { ArtworkImage } from '../../src/lib/artwork-types.ts';
 import type { GameEntity } from '../../src/lib/types.ts';
 import {
-  gameWithUrls, mediaUrl, probeOf, processorStatusOf, userMediaInputs,
+  gameWithUrls, mediaUrl, userMediaInputs,
 } from '../../src/lib/wire-map.ts';
 
 const toUrl = (path: string) => `asset://${path}`;
@@ -80,18 +80,6 @@ test('mapAssets passes remote screenshots, posters and streams through', () => {
     [out.trailers[0]!.poster, out.trailers[0]!.webm, out.trailers[0]!.mp4, out.trailers[0]!.hls],
     ['https://x/p.png', 'https://x/t.webm', '/f/local.mp4', 'https://x/h.m3u8'],
   );
-});
-
-test('probeOf and processorStatusOf are null for a game without the fields', () => {
-  assert.equal(probeOf(game()), null);
-  assert.equal(processorStatusOf(game()), null);
-  const probe = { exeCandidates: [], steamworks: null, antiCheat: [], launchers: [], willUseEmu: false, probedAt: null };
-  const known = game({
-    probe,
-    processor: { enabled: true, toolId: 't', exe: null, status: 'pending', record: null },
-  });
-  assert.equal(probeOf(known), probe);
-  assert.equal(processorStatusOf(known), 'pending');
 });
 
 test('userMediaInputs turns stored overrides into inputs', () => {
