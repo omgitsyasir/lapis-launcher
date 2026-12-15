@@ -43,6 +43,9 @@ Settings > Environments > New environment `release`:
    `releases/download/<tag>/<file>` and validates it (version equals the tag, `windows-x86_64`
    and `linux-x86_64` are present, every signature is non-empty, every file is an asset of the
    release). Check that job is green; if it fails the draft's `latest.json` is not usable.
+   Before building, the workflow fetches the pinned official extensions for each OS into
+   `src-tauri/resources/extensions/`; the build fails on a hash mismatch or a missing asset
+   (see [bundled extensions](reference/bundled-extensions.md)).
 6. Open the draft release and check it has: the NSIS `setup.exe` and its `.sig`, the
    `.AppImage` and its `.sig`, the `.deb`, and `latest.json`.
 7. Publish the draft as a full release: NOT a pre-release, and not left as a draft. The updater
@@ -62,7 +65,9 @@ just bundle
 
 Builds the installer for this OS (NSIS on Windows; AppImage and deb on Linux) into
 `src-tauri/target/release/bundle/`. No signing key is needed and no `.sig` or `latest.json`
-is produced.
+is produced. `just bundle` first fetches the pinned official extensions so the installer carries
+them; `just fetch-extensions` does only that step (see
+[bundled extensions](reference/bundled-extensions.md)).
 
 ## 6. Known limits
 

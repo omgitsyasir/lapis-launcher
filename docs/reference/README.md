@@ -12,6 +12,8 @@ adapter. Releases pin `lapis-core` by git tag; to build against a local checkout
 - `adapter/<interface>.md`: one file per interface `LapisApi` extends (`lapis-api.md` holds the members
   declared on `LapisApi` itself). `adapter/README.md` explains how `src/lib/api.ts` picks Tauri or mock.
 
+- [`bundled-extensions.md`](bundled-extensions.md): the pinned official extensions shipped inside installers.
+
 ## Entry template
 
 Copy this block for each new item:

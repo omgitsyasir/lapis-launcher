@@ -76,6 +76,11 @@ jobs:
             throw 'TAURI_SIGNING_PRIVATE_KEY is not set in the release environment.'
           }
 
+      - name: Fetch bundled extensions
+        run: node scripts/release/fetch-extensions.ts
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
       - uses: tauri-apps/tauri-action@v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

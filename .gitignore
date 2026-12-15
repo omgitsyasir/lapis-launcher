@@ -9,6 +9,10 @@ src-tauri/gen/
 
 mock_dumps/
 
+# fetched official extensions (just fetch-extensions)
+/src-tauri/resources/extensions/*.zip
+/src-tauri/resources/extensions/*.part
+
 *.key
 *.key.pub
 *.tauri-key*

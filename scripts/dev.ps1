@@ -4,7 +4,7 @@
 param(
     [Parameter(Position = 0)]
     [ValidateSet('verify', 'dev-web', 'dev', 'ship', 'ship-push', 'ship-dry',
-        'reset-flow', 'prompt-worker', 'prompt-audit', 'bundle', 'docs-check')]
+        'reset-flow', 'prompt-worker', 'prompt-audit', 'bundle', 'docs-check', 'fetch-extensions')]
     [string]$Target = 'verify'
 )
 
@@ -30,6 +30,7 @@ function Invoke-Bundle {
     if (-not (Test-Path -LiteralPath (Join-Path $Root 'node_modules'))) {
         Invoke-Step pnpm @('install', '--frozen-lockfile')
     }
+    Invoke-Step node @('scripts/release/fetch-extensions.ts')
     # The base config has createUpdaterArtifacts false, so no signing key is needed here.
     if ($IsWindows) {
         Invoke-Step pnpm @('tauri', 'build', '--bundles', 'nsis')
@@ -67,6 +68,7 @@ try {
         'prompt-audit' { & "$PSScriptRoot/handoff.ps1" -Role audit }
         'bundle' { Invoke-Bundle }
         'docs-check' { Invoke-Step node @('scripts/docs/check.ts') }
+        'fetch-extensions' { Invoke-Step node @('scripts/release/fetch-extensions.ts') }
     }
 }
 catch {

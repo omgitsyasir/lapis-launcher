@@ -45,6 +45,10 @@ prompt-audit:
 bundle:
     {{run}} bundle
 
+# download the pinned official extensions into src-tauri/resources/extensions
+fetch-extensions:
+    {{run}} fetch-extensions
+
 # docs/reference/ covers every command, event and api method
 docs-check:
     {{run}} docs-check
