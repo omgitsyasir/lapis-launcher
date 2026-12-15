@@ -71,7 +71,6 @@ export interface OfferSummary {
   id?: string;
   version?: string;
   displayName?: string;
-  publisherKey?: string;
 }
 
 export interface IncomingOffer {
@@ -113,7 +112,7 @@ export interface P2pApi {
   p2pDecline(offerId: string): Promise<void>;
   /** The job then shows up in the Transfers list. */
   p2pInstallGame(offerId: string, destination: string): Promise<void>;
-  /** Arrives disabled and unapproved. */
+  /** Arrives disabled; the person turns it on in Extensions. */
   p2pInstallExtension(offerId: string): Promise<InstalledExtension>;
   /** The library folder a received game goes into, or `null` if cancelled. */
   pickLibraryFolder(): Promise<string | null>;

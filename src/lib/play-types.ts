@@ -36,9 +36,8 @@ export interface EmulatorCandidate {
   displayName: string;
   version: string;
   enabled: boolean;
-  approval: 'notRequired' | 'approved' | 'needed' | 'changed' | 'refused';
   problem: string | null;
-  /** Enabled and approved: the engine will apply it. */
+  /** Enabled with no problem: the engine will apply it. */
   usable: boolean;
   replaces: string[];
   adds: string[];

@@ -5,8 +5,8 @@ mod support;
 
 use std::time::Duration;
 
-use lapis_engine::{ApprovalState, GameSourceKind, GameState, TransferKind, TransferRequestDto};
 use lapis_engine::{CanonicalId, GameMetadata, GameSource, TransferState};
+use lapis_engine::{GameSourceKind, GameState, TransferKind, TransferRequestDto};
 use lapis_launcher_lib::p2p::inbox::{OfferKind, OfferState};
 use lapis_launcher_lib::p2p::pairing;
 use lapis_launcher_lib::p2p::supervisor_types::State;
@@ -161,17 +161,11 @@ async fn two_daemons_pair_and_exchange_a_game_and_an_extension() -> Test {
         .iter()
         .any(|s| s.kind == GameSourceKind::Peer && s.driver_key == "p2p"));
 
-    // The extension: installed only on A, sent to B, lands disabled and unapproved.
+    // The extension: installed only on A, sent to B, lands disabled.
     let ext_zip = work.0.join("test-ext.zip");
     std::fs::write(&ext_zip, pack_zip("1.0.0")?)?;
-    let record = a.engine.install_extension_file(&ext_zip).await?;
-    a.engine
-        .trust_publisher(
-            &record.publisher_key.clone().ok_or("no key")?,
-            "Test publisher",
-        )
-        .await?;
-    a.engine.approve(EXT_ID, &record.version).await?;
+    a.engine.install_extension_file(&ext_zip).await?;
+    a.engine.set_enabled(EXT_ID, true).await?;
     a.host.offer_extension(EXT_ID, vec![b_id.clone()]).await?;
     let offer = first_offer(&b, OfferKind::Extension, OfferState::Pending).await?;
     b.host.accept(&offer).await?;
@@ -179,7 +173,6 @@ async fn two_daemons_pair_and_exchange_a_game_and_an_extension() -> Test {
     let received = b.host.install_extension(&offer).await?;
     assert_eq!(received.id, EXT_ID);
     assert!(!received.enabled);
-    assert_ne!(received.approval, ApprovalState::Approved);
     assert_eq!(received.source_key, "folder");
     assert!(b
         .host

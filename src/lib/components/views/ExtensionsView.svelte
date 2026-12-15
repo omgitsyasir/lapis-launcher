@@ -1,14 +1,14 @@
 <script lang="ts">
   import RefreshCw from 'lucide-svelte/icons/refresh-cw';
+  import { splitBySource } from '../../extension-sections';
   import { extensionInstalls } from '../../stores/extension-installs.svelte';
   import { extensions } from '../../stores/extensions.svelte';
   import Button from '../ui/Button.svelte';
   import Card from '../ui/Card.svelte';
   import AddExtensionSource from './AddExtensionSource.svelte';
-  import ExtensionCard from './ExtensionCard.svelte';
-  import ExtensionCatalog from './ExtensionCatalog.svelte';
-  import PublisherTrust from './PublisherTrust.svelte';
-  import TrustPrompt from './TrustPrompt.svelte';
+  import BundledNotice from './BundledNotice.svelte';
+  import ExtensionConsentDialog from './ExtensionConsentDialog.svelte';
+  import ExtensionSection from './ExtensionSection.svelte';
 
   // Errors of packages that never became an extension have no row of their own.
   let loose = $derived.by(() => {
@@ -18,6 +18,7 @@
     );
   });
   let none = $derived(extensions.overview.extensions.length === 0);
+  let sections = $derived(splitBySource(extensions.overview.extensions));
 </script>
 
 <div class="head">
@@ -39,15 +40,17 @@
   <p role="alert">{extensions.error.message} <span class="mono muted">{extensions.error.code}</span></p>
 {/if}
 <div class="stack">
-  {#if none}
-    <ExtensionCatalog heading="Get started" />
-  {:else}
-    <ul>
-      {#each extensions.overview.extensions as extension (extension.id)}
-        <ExtensionCard {extension} />
-      {/each}
-    </ul>
-  {/if}
+  <BundledNotice />
+  <ExtensionSection
+    heading="Official (bundled)"
+    items={sections.official}
+    empty="No official extensions are installed. They come with the installer."
+  />
+  <ExtensionSection
+    heading="Added"
+    items={sections.added}
+    empty="Nothing added yet. Use Add an extension below."
+  />
   {#if loose.length}
     <Card>
       <h2>Could not load</h2>
@@ -57,13 +60,9 @@
       {/each}
     </Card>
   {/if}
-  {#if !none}
-    <ExtensionCatalog />
-  {/if}
   <AddExtensionSource />
-  <PublisherTrust />
 </div>
-<TrustPrompt />
+<ExtensionConsentDialog />
 
 <style>
   .head {
@@ -80,15 +79,9 @@
     gap: 0.5rem;
   }
 
-  ul {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr));
-    gap: 0.75rem;
-  }
-
   .stack {
     display: grid;
-    gap: 0.75rem;
+    gap: 1rem;
   }
 
   p {

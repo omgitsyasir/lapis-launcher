@@ -1,5 +1,5 @@
-// Installing and updating extensions (lapis-engine v0.1.0-beta.3 wire types).
-// None of these calls trusts a publisher, approves or enables anything.
+// Installing, updating and removing extensions (lapis-engine v0.1.0-beta.6 wire types).
+// Installing never enables anything.
 
 import type { EngineError, InstalledExtension } from './types';
 
@@ -22,23 +22,17 @@ export interface ExtensionUpdate {
   error: EngineError | null;
 }
 
-export interface CatalogEntry {
-  id: string;
-  displayName: string;
-  description: string;
-  repo: string;
-  tagPrefix?: string;
-  publisherName: string;
-}
-
 export interface ExtensionInstallApi {
   installExtension(source: InstallSource): Promise<InstalledExtension>;
   installExtensionFile(path: string): Promise<InstalledExtension>;
+  installExtensionFolder(path: string): Promise<InstalledExtension>;
+  /** Bundled extensions refuse with `extension.bundled`; in use ones with `extension.inUse`. */
+  uninstallExtension(id: string): Promise<void>;
   checkExtensionUpdates(): Promise<ExtensionUpdate[]>;
   /** `null` when there is no newer release. */
   updateExtension(id: string): Promise<InstalledExtension | null>;
-  /** `null` for a key that is not a base64 ed25519 public key. */
-  publisherFingerprint(key: string): Promise<string | null>;
   /** The .zip the person picked, or `null` if they cancelled. */
   pickExtensionZip(): Promise<string | null>;
+  /** The unpacked extension folder the person picked, or `null` if they cancelled. */
+  pickExtensionFolder(): Promise<string | null>;
 }

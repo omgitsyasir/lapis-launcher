@@ -54,9 +54,6 @@
           <span class="mono muted">{summary.id} {summary.version}</span>
         {/if}
       </p>
-      {#if offer.kind === 'extension' && summary.publisherKey}
-        <p class="key mono muted">Publisher key {summary.publisherKey}</p>
-      {/if}
     {/if}
     <p class="muted">From {offer.from.name}</p>
 
@@ -84,7 +81,7 @@
         </Button>
       </div>
     {:else if offer.state === 'ready'}
-      <p class="muted">Installing asks you to trust its publisher and approve it. It stays disabled until you enable it.</p>
+      <p class="muted">It arrives turned off until you enable it.</p>
       <div class="buttons">
         <Button variant="primary" disabled={busy} onclick={() => void p2pOffers.installExtension(offer.offerId)}>
           Install

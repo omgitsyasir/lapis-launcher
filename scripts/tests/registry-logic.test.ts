@@ -10,8 +10,8 @@ const cap = (key: string, extensionId = 'ext'): CapabilityDto => ({
   extensionId, version: '1.0.0', folder: 'x', key, permissions: [], entryPoints: [],
 });
 const registry = (over: Partial<RegistryDto>): RegistryDto => ({
-  acquisition: [], overlay: [], manifestSource: [], discover: [], saveSync: [], preset: [],
-  metadata: [], companion: [], conflicts: [], ...over,
+  acquisition: [], overlay: [], metadata: [], companion: [], remote: [], service: [],
+  conflicts: [], ...over,
 });
 const code = (work: () => unknown) => {
   try {

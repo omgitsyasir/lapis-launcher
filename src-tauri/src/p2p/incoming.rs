@@ -1,5 +1,5 @@
 //! Offers pushed to this device: what the host does with each event and each click. Nothing
-//! is accepted, installed, trusted or enabled without a call from the window.
+//! is accepted, installed or enabled without a call from the window.
 
 use std::path::PathBuf;
 use std::time::SystemTime;

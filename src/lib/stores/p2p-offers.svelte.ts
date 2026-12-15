@@ -3,7 +3,6 @@ import { describeP2pError } from '../p2p-errors';
 import type { IncomingOffer, OutgoingOffer, P2pEvent } from '../p2p-types';
 import type { EngineError } from '../types';
 import { activity } from './activity.svelte';
-import { extensionInstalls } from './extension-installs.svelte';
 import { extensions } from './extensions.svelte';
 import { transfers } from './transfers.svelte';
 
@@ -94,17 +93,13 @@ class P2pOffersStore {
       activity.add('info', 'p2p', 'The game is installing; follow it in Transfers.');
     });
 
-  /** Arrives disabled and unapproved; the normal trust prompt takes it from here. */
+  /** Arrives disabled; the person turns it on in Extensions. */
   installExtension = (offerId: string) =>
     this.#act(offerId, async () => {
-      const offer = this.incoming.find((item) => item.offerId === offerId);
       const installed = await api.p2pInstallExtension(offerId);
       delete this.progress[offerId];
       activity.add('info', 'p2p', `Installed ${installed.displayName} ${installed.version}; it is disabled.`);
       await extensions.reread();
-      if (installed.publisherKey !== null && !extensions.isTrusted(installed.publisherKey)) {
-        await extensionInstalls.openTrust(installed, offer?.from.name ?? '');
-      }
     });
 
   /** Returns the error, if any, so the send dialog can show it with its code. */

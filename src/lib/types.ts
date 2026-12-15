@@ -23,8 +23,10 @@ export type TransferState =
 export type TransferKind = 'ServerDownload' | 'ToolRun' | 'Depot' | 'Swarm' | 'Packaging';
 
 export type ExtensionKind =
-  | 'Overlay' | 'Discover' | 'ManifestSource' | 'Acquisition' | 'SaveSync' | 'Preset'
-  | 'MetadataProvider' | 'Companion';
+  | 'Overlay' | 'Acquisition' | 'MetadataProvider' | 'Companion' | 'Remote' | 'Service';
+
+/** Where an extension came from; `bundled` ones ship with the launcher. */
+export type ExtensionSource = 'bundled' | 'github' | 'file' | 'folder';
 
 export type { ArtworkImage } from './artwork-types';
 export type {
@@ -213,16 +215,14 @@ export interface InstalledExtension {
   enabled: boolean;
   isExecutable: boolean;
   folder: string;
-  publisherKey: string | null;
   permissions: ('network' | 'server' | 'gameFiles')[];
-  /** Whether this exact build may run; only `approved` and `notRequired` can be enabled. */
-  approval: 'notRequired' | 'approved' | 'needed' | 'changed' | 'refused';
   /** Why it can't be used, for people. */
   problem: string | null;
   /** Capabilities such as `acquisition:steam`. */
   provides: string[];
   /** `folder`, or where a release came from. */
   sourceKey: string;
+  source: ExtensionSource;
   installedAt: string;
 }
 
@@ -232,12 +232,16 @@ export interface ExtensionLoadError {
   message: string;
 }
 
-export interface TrustedPublisher { key: string; name: string; addedAt: string }
-
 export interface ExtensionsOverview {
   extensions: InstalledExtension[];
   errors: ExtensionLoadError[];
-  publishers: TrustedPublisher[];
+}
+
+/** What installing the bundled extension zips did on open. */
+export interface BundledReport {
+  installed: string[];
+  updated: string[];
+  failed: { file: string; reason: string }[];
 }
 
 export interface StartupReport {
@@ -251,6 +255,7 @@ export interface StartupReport {
     resumed?: string[];
   };
   extensionErrors: ExtensionLoadError[];
+  bundled?: BundledReport;
 }
 
 export interface EngineStatus {
@@ -285,10 +290,6 @@ export interface LapisApi
   listExtensions(): Promise<ExtensionsOverview>;
   reloadExtensions(): Promise<void>;
   setExtensionEnabled(id: string, enabled: boolean): Promise<void>;
-  approveExtension(id: string, version: string): Promise<void>;
-  revokeExtensionApproval(id: string, version: string): Promise<void>;
-  trustPublisher(key: string, name: string): Promise<void>;
-  untrustPublisher(key: string): Promise<void>;
   /** Daily playtime for the past year on this device (live: engine play history; mock: fixed
    *  data); `null` when it could not be read. */
   playtimeDays(): Promise<PlaytimeDay[] | null>;

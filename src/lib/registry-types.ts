@@ -1,5 +1,5 @@
 // The engine's extension registry and transfer request wire types (lapis-engine
-// v0.1.0-beta.5: report.rs RegistryDto, dto.rs TransferRequestDto / EnqueueResult).
+// v0.1.0-beta.6: report.rs RegistryDto, dto.rs TransferRequestDto / EnqueueResult).
 
 import type { TransferJob, TransferKind } from './types';
 
@@ -24,12 +24,12 @@ export interface ConflictDto {
 export interface RegistryDto {
   acquisition: CapabilityDto[];
   overlay: CapabilityDto[];
-  manifestSource: CapabilityDto[];
-  discover: CapabilityDto[];
-  saveSync: CapabilityDto[];
-  preset: CapabilityDto[];
   metadata: CapabilityDto[];
   companion: CapabilityDto[];
+  /** Listed, not run yet. */
+  remote: CapabilityDto[];
+  /** Listed, not run yet. */
+  service: CapabilityDto[];
   conflicts: ConflictDto[];
 }
 
@@ -65,7 +65,7 @@ export interface EnqueueResult {
 /** Engine errors: metadata.noProvider (see SearchApi), transfer.badDestination,
  *  transfer.unknownProvider. */
 export interface RegistryApi {
-  /** What the enabled, approved extensions provide, by capability kind. */
+  /** What the enabled extensions provide, by capability kind. */
   listRegistry(): Promise<RegistryDto>;
   enqueueTransfer(request: TransferRequestDto): Promise<EnqueueResult>;
 }

@@ -1,5 +1,5 @@
 import { api, toEngineError } from '../api';
-import type { EngineEvent, StartupReport } from '../types';
+import type { BundledReport, EngineEvent, StartupReport } from '../types';
 import { achievementUnlocked } from './achievement-toast';
 import { activity } from './activity.svelte';
 import { compat } from './compat.svelte';
@@ -114,7 +114,19 @@ function apply(event: EngineEvent): void {
   }
 }
 
-function logStartup({ deviceId, transfers: jobs, launches, extensionErrors }: StartupReport): void {
+function logBundled(report: BundledReport | undefined): void {
+  extensions.bundled = report ?? null;
+  if (!report) return;
+  if (report.installed.length) {
+    activity.add('info', 'extensions', `Installed ${report.installed.length} official extension(s)`);
+  }
+  if (report.updated.length) {
+    activity.add('info', 'extensions', `Updated ${report.updated.length} official extension(s)`);
+  }
+  for (const failed of report.failed) activity.add('warn', 'extensions', `${failed.file}: ${failed.reason}`);
+}
+
+function logStartup({ deviceId, transfers: jobs, launches, extensionErrors, bundled }: StartupReport): void {
   activity.add('info', 'engine', `Engine opened as device ${deviceId.slice(0, 8)}`);
   if (jobs.interrupted.length) {
     activity.add('warn', 'transfers', `${jobs.interrupted.length} transfer(s) were interrupted`);
@@ -133,6 +145,7 @@ function logStartup({ deviceId, transfers: jobs, launches, extensionErrors }: St
   for (const error of extensionErrors) {
     activity.add('warn', 'extensions', `${error.extensionId ?? error.folder}: ${error.message}`);
   }
+  logBundled(bundled);
 }
 
 let started = false;

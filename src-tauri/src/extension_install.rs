@@ -1,11 +1,9 @@
 //! The pure parts of installing extensions: turning what the window sends into engine
-//! options, checking a file path, and refusing to enable what is not approved.
+//! options, checking a file path, and refusing to enable what has a problem.
 
 use std::path::PathBuf;
 
-use lapis_engine::{
-    ApprovalState, EngineError, ExtensionsOverview, InstallOptions, InstalledExtension,
-};
+use lapis_engine::{EngineError, ExtensionsOverview, InstallOptions, InstalledExtension};
 use serde::Deserialize;
 
 use crate::library_edit::error;
@@ -61,12 +59,19 @@ pub fn check_zip_path(path: &str) -> Result<PathBuf, EngineError> {
     }
 }
 
-/// The fingerprint a person compares with the publisher's; `None` for a bad key.
-pub fn fingerprint(key: &str) -> Option<String> {
-    lapis_extensions::publisher_fingerprint(key.trim())
+/// A path that names a folder to install from (the folder itself is checked by the engine).
+pub fn check_folder_path(path: &str) -> Result<PathBuf, EngineError> {
+    let trimmed = path.trim();
+    if trimmed.is_empty() {
+        return Err(error(
+            "extension.invalidManifest",
+            "Choose a folder to install.",
+        ));
+    }
+    Ok(PathBuf::from(trimmed))
 }
 
-/// Enabling needs an approved build (or one that carries only data). Disabling is always fine.
+/// Enabling needs an extension with no problem. Disabling is always fine.
 pub fn ensure_enableable(
     overview: &ExtensionsOverview,
     id: &str,
@@ -83,15 +88,9 @@ pub fn ensure_enableable(
 }
 
 pub fn ensure_usable(extension: &InstalledExtension) -> Result<(), EngineError> {
-    match extension.approval {
-        ApprovalState::Approved | ApprovalState::NotRequired => Ok(()),
-        _ => Err(error(
-            "extension.notUsable",
-            &extension
-                .problem
-                .clone()
-                .unwrap_or_else(|| "Approve this version before enabling it.".to_owned()),
-        )),
+    match &extension.problem {
+        None => Ok(()),
+        Some(problem) => Err(error("extension.notUsable", problem)),
     }
 }
 

@@ -44,7 +44,7 @@
     {#if !installed}
       <Button onclick={toCatalog}>Get it in Extensions</Button>
     {:else if !enabled && !usable}
-      <Button onclick={toCatalog}>Approve it in Extensions</Button>
+      <Button onclick={toCatalog}>Enable it in Extensions</Button>
     {:else}
       <Toggle
         checked={enabled}

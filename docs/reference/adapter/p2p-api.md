@@ -32,7 +32,7 @@ Peer-to-peer sharing through the `lapis-p2p` extension. Source: `src/lib/p2p-typ
 - **Signature**: `p2pSetEnabled(enabled: boolean): Promise<void>`
 - **Params**: `enabled`.
 - **Result**: Resolves when set.
-- **Errors**: Live: rejects with an `EngineError` (`{code, message}`). Codes: p2p.not-installed, extension.notUsable. Mock: `p2p.not-installed`; `extension.notUsable` if the extension is not approved.
+- **Errors**: Live: rejects with an `EngineError` (`{code, message}`). Codes: p2p.not-installed, extension.notUsable. Mock: `p2p.not-installed`; `extension.notUsable` if the extension has a problem.
 - **Events**: Mock: engine `extensionsChanged`; P2P `statusChanged` (`starting`, then `running`).
 - **Live**: [`p2p_set_enabled`](../commands/p2p.md#p2p_set_enabled) with `{ enabled }`
 - **Mock**: Flips the extension's `enabled`.
@@ -152,7 +152,7 @@ Peer-to-peer sharing through the `lapis-p2p` extension. Source: `src/lib/p2p-typ
 - **Signature**: `p2pOfferExtension(extensionId: string, friendIds: string[]): Promise<void>`
 - **Params**: `extensionId`; `friendIds`.
 - **Result**: Resolves when offered.
-- **Errors**: Live: rejects with an `EngineError` (`{code, message}`). Codes: p2p.not-shareable. Mock: `p2p.not-shareable` unless the extension is approved; also `p2p.daemon-unavailable` unless the service is running (mock; live behaviour TODO).
+- **Errors**: Live: rejects with an `EngineError` (`{code, message}`). Codes: p2p.not-shareable. Mock: `p2p.not-shareable` unless the extension has no problem; also `p2p.daemon-unavailable` unless the service is running (mock; live behaviour TODO).
 - **Events**: Mock: `outgoingChanged`.
 - **Live**: [`p2p_offer_extension`](../commands/p2p_offers.md#p2p_offer_extension) with `{ extensionId, friendIds }`
 - **Mock**: No transfer progress is simulated.
@@ -235,7 +235,7 @@ Peer-to-peer sharing through the `lapis-p2p` extension. Source: `src/lib/p2p-typ
 - **Since**: `0.3.0`
 - **Signature**: `p2pInstallExtension(offerId: string): Promise<InstalledExtension>`
 - **Params**: `offerId`.
-- **Result**: The installed extension (disabled, unapproved).
+- **Result**: The installed extension (disabled).
 - **Errors**: Live: rejects with an `EngineError` (`{code, message}`). Codes: p2p.bad-offer. Mock: `p2p.bad-offer` unless an extension offer in state `ready`; an install failure restores the offer to `ready`; also `p2p.daemon-unavailable` unless the service is running (mock; live behaviour TODO).
 - **Events**: Mock: `incomingChanged`; P2P `extensionProgress` (3 steps); engine `extensionsChanged`.
 - **Live**: [`p2p_install_extension`](../commands/p2p_offers.md#p2p_install_extension) with `{ offerId }`

@@ -138,7 +138,7 @@ The launcher has two Tauri event channels, both Rust to window. No other `emit(`
 
 - **Since**: `0.3.0`
 - **Payload**: none (`type` only)
-- **Emitted by**: engine crate when extensions are installed, removed, enabled or approved.
+- **Emitted by**: engine crate when extensions are installed, removed or enabled.
 - **Consumed by**: `engine-events.ts` -> `extensions.reread()`. The P2P host also calls `reconcile()` (`watch.rs`) to start/stop the daemon.
 - **Notes**: Mock: `mock-installs.ts` `changed`, `mock-p2p.ts` (`host.emit`); `mock.ts` also calls `p2p.sync()` on it.
 

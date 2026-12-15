@@ -109,9 +109,7 @@ export function createMockP2p(host: P2pHost, empty: boolean): { api: P2pApi; syn
     p2pRetry: async () => status(),
     p2pSetEnabled: async (enabled) => {
       const found = extension() ?? failP2p('p2p.not-installed', 'The peer-to-peer extension is not installed.');
-      if (enabled && found.approval !== 'approved' && found.approval !== 'notRequired') {
-        failP2p('extension.notUsable', found.problem ?? 'Approve this version before enabling it.');
-      }
+      if (enabled && found.problem !== null) failP2p('extension.notUsable', found.problem);
       found.enabled = enabled;
       host.emit({ type: 'extensionsChanged' });
       sync();

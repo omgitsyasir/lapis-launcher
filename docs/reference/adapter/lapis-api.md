@@ -11,8 +11,8 @@ Members declared directly on `LapisApi` in `src/lib/types.ts`; the other members
 - **Errors**: Live: rejects with an `EngineError` (`{code, message}`). Mock: never rejects.
 - **Events**: None.
 - **Live**: [`get_engine_status`](../commands/mod.md#get_engine_status) with no args
-- **Mock**: Always `{connected: true, error: null, report: null}`.
-- **Notes**: The only place a startup report (interrupted or committed transfers, launches, extension errors) is delivered.
+- **Mock**: `{connected: true, error: null, report}`; `report` is a sample (`mockStartupReport`) with `bundled: {installed: [], updated: ['lapis-hud'], failed: [{file: 'lapis-remote-store.zip', ...}]}`, and `null` in `empty` mode.
+- **Notes**: The only place a startup report (interrupted or committed transfers, launches, extension errors, and `bundled`: the official extensions installed, updated or failed on open) is delivered. The failures show in the Extensions view and the activity drawer.
 
 ### `listGames`
 
@@ -199,11 +199,11 @@ Members declared directly on `LapisApi` in `src/lib/types.ts`; the other members
 - **Since**: `0.4.0`
 - **Signature**: `listRegistry(): Promise<RegistryDto>`
 - **Params**: none
-- **Result**: The engine registry: capabilities of enabled, approved extensions by kind.
+- **Result**: The engine registry: capabilities of enabled extensions by kind.
 - **Errors**: Live: rejects with an `EngineError` (`{code, message}`).
 - **Events**: None (the window re-reads on `extensionsChanged`).
 - **Live**: [`extension_registry`](../commands/extensions.md#extension_registry) with no args
-- **Mock**: Derived from the current mock extensions on every call (`mockRegistry`), so toggling an extension changes it. Only enabled extensions whose approval is `approved`/`notRequired` count.
+- **Mock**: Derived from the current mock extensions on every call (`mockRegistry`), so toggling an extension changes it. Only enabled extensions without a problem count.
 - **Notes**: None.
 
 ### `enqueueTransfer`
@@ -223,11 +223,11 @@ Members declared directly on `LapisApi` in `src/lib/types.ts`; the other members
 - **Since**: `0.3.0`
 - **Signature**: `listExtensions(): Promise<ExtensionsOverview>`
 - **Params**: none
-- **Result**: Installed extensions, load errors and trusted publishers.
+- **Result**: Installed extensions, and load errors. Each extension has a `source` (`bundled`, `github`, `file` or `folder`) and `permissions`.
 - **Errors**: Live: rejects with an `EngineError` (`{code, message}`).
 - **Events**: None.
 - **Live**: [`list_extensions`](../commands/extensions.md#list_extensions) with no args
-- **Mock**: A clone of the overview: blank in `empty` mode, else `mockExtensions()` plus the mock P2P extension.
+- **Mock**: A clone of the overview: blank in `empty` mode, else `mockExtensions()` (three bundled, four added) plus the bundled mock P2P extension.
 - **Notes**: None.
 
 ### `reloadExtensions`
@@ -248,58 +248,10 @@ Members declared directly on `LapisApi` in `src/lib/types.ts`; the other members
 - **Signature**: `setExtensionEnabled(id: string, enabled: boolean): Promise<void>`
 - **Params**: `id`; `enabled`.
 - **Result**: Resolves when set.
-- **Errors**: Live: rejects with an `EngineError` (`{code, message}`). Codes: extension.notUsable. Mock: `extension.notFound`; `extension.notUsable` when enabling a version whose approval is not `approved` or `notRequired`.
+- **Errors**: Live: rejects with an `EngineError` (`{code, message}`). Codes: extension.notUsable. Mock: `extension.notFound`; `extension.notUsable` when enabling an extension that has a `problem`.
 - **Events**: Mock: `extensionsChanged`; also drives the mock P2P state (see p2p-api.md).
 - **Live**: [`set_extension_enabled`](../commands/extensions.md#set_extension_enabled) with `{ id, enabled }`
 - **Mock**: Flips `enabled` in memory.
-- **Notes**: None.
-
-### `approveExtension`
-
-- **Since**: `0.3.0`
-- **Signature**: `approveExtension(id: string, version: string): Promise<void>`
-- **Params**: `id`; `version`.
-- **Result**: Resolves when approved.
-- **Errors**: Live: rejects with an `EngineError` (`{code, message}`). Codes: extension.notUsable. Mock: `extension.notFound`; `extension.notUsable` when approval is `refused`.
-- **Events**: Mock: `extensionsChanged`.
-- **Live**: [`approve_extension`](../commands/extensions.md#approve_extension) with `{ id, version }`
-- **Mock**: Ignores `version`; sets approval `approved`.
-- **Notes**: None.
-
-### `revokeExtensionApproval`
-
-- **Since**: `0.3.0`
-- **Signature**: `revokeExtensionApproval(id: string, version: string): Promise<void>`
-- **Params**: `id`; `version`.
-- **Result**: Resolves when revoked.
-- **Errors**: Live: rejects with an `EngineError` (`{code, message}`). Mock: `extension.notFound`.
-- **Events**: Mock: `extensionsChanged`.
-- **Live**: [`revoke_extension_approval`](../commands/extensions.md#revoke_extension_approval) with `{ id, version }`
-- **Mock**: Ignores `version`; `approved` becomes `needed`; `enabled` is left alone, as in the engine.
-- **Notes**: None.
-
-### `trustPublisher`
-
-- **Since**: `0.3.0`
-- **Signature**: `trustPublisher(key: string, name: string): Promise<void>`
-- **Params**: `key`: base64 ed25519 public key; `name`.
-- **Result**: Resolves when trusted.
-- **Errors**: Live: rejects with an `EngineError` (`{code, message}`). Codes: extension.invalidPublisherKey. Mock: `extension.invalidPublisherKey` for a non-base64 key.
-- **Events**: Mock: `extensionsChanged`.
-- **Live**: [`trust_publisher`](../commands/extensions.md#trust_publisher) with `{ key, name }`
-- **Mock**: Upserts the publisher; that publisher's `refused` extensions become `needed`.
-- **Notes**: None.
-
-### `untrustPublisher`
-
-- **Since**: `0.3.0`
-- **Signature**: `untrustPublisher(key: string): Promise<void>`
-- **Params**: `key`.
-- **Result**: Resolves when removed.
-- **Errors**: Live: rejects with an `EngineError` (`{code, message}`).
-- **Events**: Mock: `extensionsChanged`.
-- **Live**: [`untrust_publisher`](../commands/extensions.md#untrust_publisher) with `{ key }`
-- **Mock**: Removes the publisher; its executable extensions become `refused` and disabled.
 - **Notes**: None.
 
 ### `playtimeDays`

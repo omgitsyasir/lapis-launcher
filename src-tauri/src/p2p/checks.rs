@@ -3,7 +3,7 @@
 
 use std::path::{Path, PathBuf};
 
-use lapis_engine::{ApprovalState, ExtensionsOverview, RegistryDto};
+use lapis_engine::{ExtensionsOverview, RegistryDto};
 use serde_json::Value;
 
 pub const EXTENSION_ID: &str = "lapis-p2p";
@@ -57,12 +57,11 @@ pub fn daemon_entry() -> &'static str {
     }
 }
 
-/// `Some` exactly while the installed `lapis-p2p` is enabled, approved, usable and the one the
+/// `Some` exactly while the installed `lapis-p2p` is enabled, problem-free and the one the
 /// registry uses for `acquisition:p2p`, without a conflict.
 pub fn eligible(overview: &ExtensionsOverview, registry: &RegistryDto) -> Option<Target> {
     let record = overview.extensions.iter().find(|e| e.id == EXTENSION_ID)?;
     let usable = record.enabled
-        && record.approval == ApprovalState::Approved
         && record.problem.is_none()
         && record.provides.iter().any(|p| p == CAPABILITY);
     if !usable || registry.conflicts.iter().any(|c| c.key == CAPABILITY) {

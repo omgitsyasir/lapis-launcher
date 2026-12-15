@@ -86,8 +86,8 @@ Peer-to-peer offers: what this device sends and what it is offered. TS types in 
 
 - **Since**: `0.3.0`
 - **Params**: `offer_id: String` (`offerId`)
-- **Result**: `InstalledExtension` (`src/lib/types.ts`); arrives disabled and unapproved.
+- **Result**: `InstalledExtension` (`src/lib/types.ts`); arrives disabled.
 - **Errors**: `p2p.bad-offer` if the offer is not ready or not an extension; `p2p.transfer-failed`; engine extension-install errors.
 - **Events**: `extensionProgress` (`offerId`, `bytesDone`, `bytesTotal`), `incomingChanged`
 - **Example**: `p2pInstallExtension: (offerId) => invoke('p2p_install_extension', { offerId })`
-- **Notes**: Installs the received extension through the engine; the user must still enable and approve it.
+- **Notes**: Installs the received extension through the engine; the user must still enable it.

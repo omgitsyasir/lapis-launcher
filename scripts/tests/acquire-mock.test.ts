@@ -14,7 +14,7 @@ test('mockRegistry buckets enabled approved capabilities and skips the rest', ()
   assert.deepEqual(keys(reg.acquisition), ['acquisition:depot']);
   assert.deepEqual(keys(reg.overlay), ['overlay:steam-emulator']);
   assert.deepEqual(keys(reg.companion), ['companion:hud']);
-  assert.deepEqual(keys(reg.preset), ['preset:lapis-presets']);
+  assert.deepEqual(keys(reg.remote), ['remote:sync']);
 });
 
 function host() {

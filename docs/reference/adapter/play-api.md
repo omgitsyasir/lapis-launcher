@@ -47,7 +47,7 @@ Identity, emulator binding, suspend and resume, uninstall. Source: `src/lib/play
 - **Errors**: Live: rejects with an `EngineError` (`{code, message}`). Mock: `game.notFound`.
 - **Events**: None.
 - **Live**: [`emulator_status`](../commands/emulator.md#emulator_status) with `{ gameId }`
-- **Mock**: Candidates are enabled, approved Overlay extensions providing `overlay:steam-emulator`; fixture roles (`denuvo`, `noDll`, `multiplayer`) decide blocking and scan errors.
+- **Mock**: Candidates are enabled Overlay extensions providing `overlay:steam-emulator`; fixture roles (`denuvo`, `noDll`, `multiplayer`) decide blocking and scan errors.
 - **Notes**: None.
 
 ### `bindEmulator`

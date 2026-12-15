@@ -14,7 +14,10 @@ const FRIENDLY: Record<string, string> = {
   'p2p.timeout': 'The peer-to-peer service did not answer in time.',
   'p2p.running': 'This cannot be changed while the peer-to-peer service is running.',
   'extension.sourceConflict': 'An extension with this id was installed from somewhere else.',
-  'extension.notUsable': 'This extension must be approved before it can be enabled.',
+  'extension.notUsable': 'This extension cannot be used: it has a problem.',
+  'extension.integrity': 'A file in the package does not match what it lists. It may be damaged or altered.',
+  'extension.wrongPlatform': 'This package is for a different operating system.',
+  'extension.tooLarge': 'The package is larger than Lapis allows.',
 };
 
 /** Friendly text where there is some, else the message. The code stays visible. */

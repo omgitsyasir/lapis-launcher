@@ -3,9 +3,10 @@
 use std::error::Error;
 
 use lapis_engine::{
-    CandidateArtwork, CanonicalId, DlcEntry, EmulatorSaveDir, EmulatorSaves, EngineEvent,
-    GameCapabilities, GameProcessorConfig, Hook, InstalledVersionInput, LibraryCandidate,
-    ProbeTarget, ProcessorTrigger, ScriptReport, ScriptShell, SearchCandidate,
+    BundledFailure, BundledReport, CandidateArtwork, CanonicalId, DlcEntry, EmulatorSaveDir,
+    EmulatorSaves, EngineEvent, ExtensionSource, GameCapabilities, GameProcessorConfig, Hook,
+    InstalledVersionInput, LibraryCandidate, ProbeTarget, ProcessorTrigger, ScriptReport,
+    ScriptShell, SearchCandidate,
 };
 use serde_json::{json, Value};
 use uuid::Uuid;
@@ -154,5 +155,30 @@ fn a_dlc_entry_reports_its_override_and_derived_active() -> Test {
     let value = serde_json::to_value(entry)?;
     assert_eq!(value["activeOverride"], false);
     assert_eq!(value["active"], false);
+    Ok(())
+}
+
+#[test]
+fn extension_sources_and_the_bundled_report_use_the_names_the_window_reads() -> Test {
+    for (source, name) in [
+        (ExtensionSource::Bundled, "bundled"),
+        (ExtensionSource::Github, "github"),
+        (ExtensionSource::File, "file"),
+        (ExtensionSource::Folder, "folder"),
+    ] {
+        assert_eq!(serde_json::to_value(source)?, name);
+    }
+    let report = BundledReport {
+        installed: vec!["a".to_owned()],
+        updated: Vec::new(),
+        failed: vec![BundledFailure {
+            file: "a.zip".to_owned(),
+            reason: "bad".to_owned(),
+        }],
+    };
+    let value = serde_json::to_value(report)?;
+    assert_eq!(value["installed"][0], "a");
+    assert_eq!(value["failed"][0]["file"], "a.zip");
+    assert_eq!(value["failed"][0]["reason"], "bad");
     Ok(())
 }

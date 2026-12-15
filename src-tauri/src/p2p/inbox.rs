@@ -53,8 +53,6 @@ pub struct Summary {
     pub version: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub display_name: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub publisher_key: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -157,7 +155,7 @@ pub fn single_zip(dir: &Path, platform: &str) -> Result<PathBuf, EngineError> {
 }
 
 /// What the window shows for a parsed card. `raw` is the card's JSON, read only for the
-/// display name and publisher key, which no check depends on.
+/// display name, which no check depends on.
 pub fn summarize(card: &Card, raw: &Value) -> Summary {
     let text = |key: &str| raw.get(key).and_then(Value::as_str).map(str::to_owned);
     match card {
@@ -172,7 +170,6 @@ pub fn summarize(card: &Card, raw: &Value) -> Summary {
             id: Some(e.id.clone()),
             version: Some(e.version.clone()),
             display_name: text("displayName"),
-            publisher_key: text("publisherKey"),
             size_bytes: Some(e.size_bytes),
             ..Summary::default()
         },
