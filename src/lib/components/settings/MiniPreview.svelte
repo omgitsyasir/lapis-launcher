@@ -2,24 +2,27 @@
   import Play from 'lucide-svelte/icons/play';
   import { library } from '../../stores/library.svelte';
   import Cover from '../library/Cover.svelte';
-  import Button from '../ui/Button.svelte';
   import Card from '../ui/Card.svelte';
-  import Pill from '../ui/Pill.svelte';
+  import Button from '../ui/Button.svelte';
 
-  let tiles = $derived(library.games.slice(0, 2));
+  let hero = $derived(library.games[0]);
+  let tiles = $derived(library.games.slice(0, 4));
 </script>
 
-<p class="muted">Live preview</p>
+<h2 class="label">Preview</h2>
 <div class="frame" inert>
   <div class="rail">
     <strong>Lapis</strong>
-    <span>Search</span>
     <span class="active">Library</span>
+    <span>Recent</span>
     <span>Installed</span>
     <span>Stats</span>
   </div>
   <div class="canvas">
-    <h3>Library</h3>
+    <div class="banner">
+      <Cover title={hero?.title ?? 'Your game'} cover={hero?.header ?? hero?.cover ?? null} />
+      <Button class="play" variant="primary" size="sm" icon={Play}>Play</Button>
+    </div>
     <div class="tiles">
       {#each tiles as game (game.id)}
         <Card padded={false}>
@@ -31,65 +34,94 @@
         </Card>
       {/each}
     </div>
-    <Pill tone="installed">Installed</Pill>
-    <span class="mono muted">42h 20m</span>
-    <Button variant="primary" size="sm" icon={Play}>Play</Button>
   </div>
 </div>
+<p class="hint">Changes show here as you make them.</p>
 
 <style>
+  .label {
+    margin: 0;
+    font-size: var(--text-label);
+    font-weight: 650;
+    letter-spacing: var(--label-tracking);
+    text-transform: uppercase;
+    color: var(--text-muted);
+  }
+
   .frame {
     display: flex;
-    margin-top: 0.5rem;
+    min-height: 15.5rem;
+    margin: var(--space-2) 0;
     background: var(--bg-canvas);
     border: 1px solid var(--border-subtle);
-    border-radius: var(--radius-base);
+    border-radius: calc(var(--radius-base) * 1.4);
     overflow: hidden;
-    font-size: 0.6875rem;
+    font-size: 0.75rem;
   }
 
   .rail {
     display: flex;
     flex-direction: column;
     gap: 0.25rem;
-    flex: 0 0 5.5rem;
+    flex: 0 0 5.75rem;
     min-width: 0;
-    padding: 0.5rem 0.375rem;
+    padding: 0.75rem 0.5rem;
     background: var(--bg-rail);
     border-right: 1px solid var(--border-subtle);
     color: var(--text-secondary);
   }
 
-  .rail > *,
-  .canvas h3,
-  .canvas .mono {
+  .rail > * {
     max-width: 100%;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
+  .rail strong {
+    margin-bottom: 0.375rem;
+    color: var(--text-primary);
+  }
+
   .active {
-    padding: 0 0.25rem;
+    padding: 0.125rem 0.375rem;
     background: var(--bg-active);
     border-radius: calc(var(--radius-base) * 0.75);
     color: var(--text-primary);
   }
 
   .canvas {
-    display: grid;
+    display: flex;
     flex: 1;
-    justify-items: start;
-    gap: 0.5rem;
+    flex-direction: column;
+    gap: 0.625rem;
     min-width: 0;
-    padding: 0.5rem;
+    padding: 0.75rem;
     background: var(--ambient-layer) no-repeat;
+  }
+
+  .banner {
+    position: relative;
+    height: 6rem;
+    overflow: hidden;
+    border-radius: var(--radius-base);
+  }
+
+  .banner :global(.art) {
+    aspect-ratio: auto;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .banner :global(.play) {
+    position: absolute;
+    left: 0.5rem;
+    bottom: 0.5rem;
   }
 
   .tiles {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(4, 1fr);
     gap: 0.375rem;
-    width: 100%;
   }
 </style>

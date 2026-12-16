@@ -1,7 +1,14 @@
-import { FONTS, PRESETS, type FontId, type PresetId, type Seed } from './presets';
+import { FONTS, PRESETS, presetById, type FontId, type PresetId, type Seed } from './presets.ts';
+import { SCHEME_CHOICES, type SchemeChoice } from './scheme.ts';
 
 export interface ThemeSettings {
-  preset: PresetId;
+  /** Light, Dark, or System (follow the computer). */
+  scheme: SchemeChoice;
+  /** The theme each scheme remembers. */
+  darkPreset: PresetId;
+  lightPreset: PresetId;
+  /** Keep appearance in step with the other devices through the host settings store. */
+  appearanceSync: boolean;
   accentOverride: Seed | null;
   adaptArtwork: boolean;
   roundness: number;
@@ -14,7 +21,10 @@ const KEY = 'lapis.theme.v1';
 
 export function defaultSettings(): ThemeSettings {
   return {
-    preset: 'lapis-oled',
+    scheme: 'dark',
+    darkPreset: 'lapis-oled',
+    lightPreset: 'lapis-light',
+    appearanceSync: false,
     accentOverride: null,
     adaptArtwork: true,
     roundness: 8,
@@ -45,22 +55,50 @@ function pick<T extends string>(value: unknown, allowed: readonly { id: T }[], f
   return allowed.find((item) => item.id === value)?.id ?? fallback;
 }
 
-export function loadSettings(): ThemeSettings {
+/** `value` when it names a preset of `scheme`, else `fallback`. */
+function presetOf(value: unknown, scheme: 'dark' | 'light', fallback: PresetId): PresetId {
+  const id = PRESETS.find((preset) => preset.id === value)?.id;
+  return id && presetById(id).scheme === scheme ? id : fallback;
+}
+
+/**
+ * Reads stored or synced settings; bad values fall back to the defaults. Version 1 held a single
+ * `preset`: it moves to the slot of its own scheme and that scheme becomes the choice.
+ */
+export function parseSettings(raw: unknown): ThemeSettings {
   const base = defaultSettings();
+  if (!isRecord(raw)) return base;
+  let { scheme, darkPreset, lightPreset } = base;
+  if (typeof raw.scheme === 'string' && SCHEME_CHOICES.includes(raw.scheme as SchemeChoice)) {
+    scheme = raw.scheme as SchemeChoice;
+  }
+  darkPreset = presetOf(raw.darkPreset, 'dark', darkPreset);
+  lightPreset = presetOf(raw.lightPreset, 'light', lightPreset);
+  const legacy = PRESETS.find((preset) => preset.id === raw.preset);
+  if (legacy && raw.scheme === undefined) {
+    scheme = legacy.scheme;
+    if (legacy.scheme === 'dark') darkPreset = legacy.id;
+    else lightPreset = legacy.id;
+  }
+  return {
+    scheme,
+    darkPreset,
+    lightPreset,
+    appearanceSync: typeof raw.appearanceSync === 'boolean' ? raw.appearanceSync : base.appearanceSync,
+    accentOverride: parseSeed(raw.accentOverride),
+    adaptArtwork: typeof raw.adaptArtwork === 'boolean' ? raw.adaptArtwork : base.adaptArtwork,
+    roundness: clampNumber(raw.roundness, 0, 16, base.roundness),
+    uiScale: clampNumber(raw.uiScale, 80, 130, base.uiScale),
+    fontUi: pick(raw.fontUi, FONTS, base.fontUi),
+    fontHeading: pick(raw.fontHeading, FONTS, base.fontHeading),
+  };
+}
+
+export function loadSettings(): ThemeSettings {
   try {
-    const raw: unknown = JSON.parse(localStorage.getItem(KEY) ?? 'null');
-    if (!isRecord(raw)) return base;
-    return {
-      preset: pick(raw.preset, PRESETS, base.preset),
-      accentOverride: parseSeed(raw.accentOverride),
-      adaptArtwork: typeof raw.adaptArtwork === 'boolean' ? raw.adaptArtwork : base.adaptArtwork,
-      roundness: clampNumber(raw.roundness, 0, 16, base.roundness),
-      uiScale: clampNumber(raw.uiScale, 80, 130, base.uiScale),
-      fontUi: pick(raw.fontUi, FONTS, base.fontUi),
-      fontHeading: pick(raw.fontHeading, FONTS, base.fontHeading),
-    };
+    return parseSettings(JSON.parse(localStorage.getItem(KEY) ?? 'null'));
   } catch {
-    return base;
+    return defaultSettings();
   }
 }
 

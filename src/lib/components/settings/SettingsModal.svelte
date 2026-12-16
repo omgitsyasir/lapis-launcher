@@ -1,4 +1,5 @@
 <script lang="ts">
+  import RotateCcw from 'lucide-svelte/icons/rotate-ccw';
   import X from 'lucide-svelte/icons/x';
   import { discord } from '../../stores/discord.svelte';
   import { identity } from '../../stores/identity.svelte';
@@ -6,6 +7,7 @@
   import { processor } from '../../stores/processor.svelte';
   import { scripts } from '../../stores/scripts.svelte';
   import { ui } from '../../stores/ui.svelte';
+  import { theme } from '../../theme/theme.svelte';
   import PreviewPane from '../discord/PreviewPane.svelte';
   import EmptyState from '../patterns/EmptyState.svelte';
   import Button from '../ui/Button.svelte';
@@ -154,6 +156,10 @@
       {#if preview === 'mini'}
         <aside aria-label="Live preview">
           <MiniPreview />
+          <div class="reset">
+            <Button icon={RotateCcw} onclick={() => theme.reset()}>Reset appearance</Button>
+            <p class="hint">Drops colour, roundness and font changes. Keeps the theme.</p>
+          </div>
         </aside>
       {:else if preview === 'discord'}
         <aside aria-label="Live preview">
@@ -239,9 +245,19 @@
   }
 
   aside {
+    display: flex;
+    flex-direction: column;
     overflow-y: auto;
     padding: var(--space-4) var(--space-5);
     border-left: 1px solid var(--border-subtle);
+  }
+
+  .reset {
+    display: grid;
+    justify-items: start;
+    gap: var(--space-2);
+    margin-top: auto;
+    padding-top: var(--space-4);
   }
 
   @keyframes open {

@@ -25,7 +25,7 @@
 </script>
 
 <nav aria-label="Settings sections">
-  <h2>Settings</h2>
+  <h1>Settings</h1>
   <div class="search">
     <input
       bind:this={searchInput}
@@ -38,7 +38,7 @@
   </div>
   {#each groups as group (group.id)}
     <div class="group">
-      {#if group.label}<h3>{group.label}</h3>{/if}
+      {#if group.label}<h2>{group.label}</h2>{/if}
       {#each group.items as section (section.id)}
         {@const Icon = section.icon}
         <button
@@ -59,7 +59,7 @@
   {:else}
     <p class="muted">No matching settings.</p>
   {/each}
-  <p class="version hint">Lapis Launcher {updates.info?.version ?? ''}</p>
+  <p class="version hint">{updates.info?.version ? `Lapis Launcher ${updates.info.version}` : 'Lapis Launcher'}</p>
 </nav>
 
 <style>
@@ -74,7 +74,7 @@
     border-right: 1px solid var(--border-subtle);
   }
 
-  h2 {
+  h1 {
     margin: 0 0 var(--space-3) var(--space-2);
     font-size: 1.25rem;
   }
@@ -110,7 +110,7 @@
     margin-bottom: var(--space-3);
   }
 
-  h3 {
+  .group h2 {
     margin: var(--space-1) 0 var(--space-1) var(--space-2);
     font-size: var(--text-label);
     font-weight: 650;

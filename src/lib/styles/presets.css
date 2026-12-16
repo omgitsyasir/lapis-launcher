@@ -113,3 +113,25 @@
   --l-tone: 0.5;
   --ambient-mix: 0%;
 }
+
+/* Light member of the Lapis family: pale surfaces on the Lapis seed. */
+[data-theme='lapis-light'] {
+  color-scheme: light;
+  --k-surface: 0.3;
+  --chroma-max: 0.03;
+  --l-canvas: 0.97;
+  --l-rail: 0.94;
+  --l-surface: 0.99;
+  --l-elevated: 1;
+  --l-hover: 0.92;
+  --l-active: 0.885;
+  --l-border: 0.87;
+  --l-border-strong: 0.56;
+  --l-text: 0.22;
+  --l-text-2: 0.36;
+  --l-text-3: 0.45;
+  --l-accent: 0.5;
+  --l-accent-fg: 0.98;
+  --l-tone: 0.5;
+  --ambient-mix: 0%;
+}

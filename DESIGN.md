@@ -17,8 +17,10 @@ Components NEVER use raw hex/rgb values. Every color, radius, and font flows fro
 - **Geometry & Scale:** `--radius-base` (user slider `0px–16px`, default `8px`; cards use `var(--radius-base)`, pills use `999px`, inputs use `calc(var(--radius-base) * 0.75)`), `--ui-scale` (`80%–130%`, default `100%`).
 
 ## 2. Theme Presets & Adaptive Color
-- **Presets:** `Lapis OLED` (default: near-black OLED surfaces, ambient lapis/indigo radial glow behind the content top, crisp accent), `Lapis Navy` (deep slate + cobalt, the v0.1.0 default), `AMOLED` (pure `#000000` canvas, `#0B0B0D` cards), `Catppuccin`, `Tokyo Night`, `Breeze`. The ambient layer is token-driven (`--ambient-mix` per preset, 0 = flat).
+- **Presets:** `Lapis OLED` (default: near-black OLED surfaces, ambient lapis/indigo radial glow behind the content top, crisp accent), `Lapis Navy` (deep slate + cobalt, the v0.1.0 default), `AMOLED` (pure `#000000` canvas, `#0B0B0D` cards), `Catppuccin`, `Tokyo Night` (dark), `Lapis Light` and `Breeze` (light). The ambient layer is token-driven (`--ambient-mix` per preset, 0 = flat).
 - **Adapt Colors to Artwork (toggle):** Extracts a dominant vibrant seed from the currently selected (or running) game's cover art and updates `--seed-h` / `--seed-c` across canvas, rail, and borders. The accent follows the artwork only while the accent swatch is Automatic; a picked swatch wins over it. Turning the toggle off reverts cleanly to the chosen preset + primary accent override.
+- **Light, Dark or System:** each preset belongs to a scheme (`dark` or `light`). The three-way switch in Appearance picks the scheme; System follows `prefers-color-scheme` and flips live (`theme/scheme.ts`). The launcher remembers one theme per scheme (`darkPreset`, `lightPreset`), and the theme chips list only the themes of the scheme in force. Settings saved before schemes existed move their one preset to its scheme's slot.
+- **Match my other devices:** appearance is written to the host settings store (`HostSettingsApi`, keys `appearance.*`) while the toggle is on, and read back when it is turned on. The live adapter refuses with `lapis.needsCore` until core has a synced store; the row then shows "Needs sync" and the toggle stays off.
 - **Wallpaper Palette (future Linux hook):** Reserved slot in the theme store for Matugen / pywal / wallust palettes.
 
 ## 3. Typography & Icons

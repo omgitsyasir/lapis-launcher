@@ -1,21 +1,57 @@
+import { api, toEngineError } from '../api';
 import { extractSeed } from './extract-color';
+import { fromHost, hasAppearance, toHostChanges } from './host-sync';
 import { defaultSettings, loadSettings, saveSettings, type ThemeSettings } from './persist';
-import { PRESETS, presetById, type Seed } from './presets';
+import { presetsOf, type PresetId, type Seed } from './presets';
+import { presetFor, resolveScheme, systemPrefersDark, watchSystemScheme, withPreset } from './scheme';
 
 /** Unwrapped hue nearest to `from`, so transitions take the short way round. */
 function nearestHue(from: number, to: number): number {
   return from + ((((to - from) % 360) + 540) % 360) - 180;
 }
 
+/** Why "Match my other devices" is not on: core cannot store host settings yet. */
+export type SyncNote = 'needs-core' | 'failed' | null;
+
 class ThemeStore {
   settings = $state<ThemeSettings>(loadSettings());
   artworkSeed = $state<Seed | null>(null);
+  syncNote = $state<SyncNote>(null);
+  systemDark = $state(systemPrefersDark());
   /** Reserved for Matugen / pywal / wallust palettes. */
   wallpaperPalette: null = null;
 
   #request = 0;
   #seedHue: number | null = null;
   #accentHue: number | null = null;
+  #pushed = '';
+  /** While the first read of the host store is out, local changes must not overwrite it. */
+  #pulling = false;
+
+  constructor() {
+    watchSystemScheme((dark) => (this.systemDark = dark));
+    if (this.settings.appearanceSync) void this.#pull();
+  }
+
+  /** The theme on screen: the remembered one of the scheme in force. */
+  get preset() {
+    return presetFor(this.settings, this.systemDark);
+  }
+
+  get scheme() {
+    return resolveScheme(this.settings.scheme, this.systemDark);
+  }
+
+  /** Remember `id` for its scheme and, when that scheme is not showing, switch to it. */
+  setPreset(id: PresetId): void {
+    Object.assign(this.settings, withPreset(this.settings, id));
+  }
+
+  /** Reset keeps the device's sync switch and everything about Light, Dark and the themes. */
+  reset(): void {
+    const { appearanceSync, scheme, darkPreset, lightPreset } = this.settings;
+    this.settings = { ...defaultSettings(), appearanceSync, scheme, darkPreset, lightPreset };
+  }
 
   /** Sample a cover, or clear the artwork tint with `null`. Stale loads are ignored. */
   async setArtwork(url: string | null): Promise<void> {
@@ -24,19 +60,66 @@ class ThemeStore {
     if (request === this.#request) this.artworkSeed = seed;
   }
 
-  reset(): void {
-    this.settings = defaultSettings();
+  /** Next theme of the scheme in force. */
+  cyclePreset(): void {
+    const list = presetsOf(this.scheme);
+    const index = list.findIndex((preset) => preset.id === this.preset.id);
+    const next = list[(index + 1) % list.length];
+    if (next) this.setPreset(next.id);
   }
 
-  cyclePreset(): void {
-    const index = PRESETS.findIndex((preset) => preset.id === this.settings.preset);
-    this.settings.preset = PRESETS[(index + 1) % PRESETS.length]!.id;
+  /** Turn "Match my other devices" on or off; stays off with a note when the adapter refuses. */
+  async setSync(on: boolean): Promise<void> {
+    this.syncNote = null;
+    if (!on) {
+      this.settings.appearanceSync = false;
+      return;
+    }
+    await this.#pull();
+  }
+
+  async #pull(): Promise<void> {
+    this.#pulling = true;
+    try {
+      const host = await api.hostSettings();
+      this.settings.appearanceSync = true;
+      if (hasAppearance(host)) {
+        this.settings = fromHost(host, this.settings);
+        this.#pushed = JSON.stringify(toHostChanges(this.settings));
+      } else {
+        this.#pulling = false;
+        await this.#push();
+      }
+    } catch (error) {
+      this.#refused(error);
+    } finally {
+      this.#pulling = false;
+    }
+  }
+
+  async #push(): Promise<void> {
+    if (this.#pulling) return;
+    const changes = toHostChanges(this.settings);
+    const json = JSON.stringify(changes);
+    if (json === this.#pushed) return;
+    this.#pushed = json;
+    try {
+      await api.setHostSettings(changes);
+    } catch (error) {
+      this.#pushed = '';
+      this.#refused(error);
+    }
+  }
+
+  #refused(error: unknown): void {
+    this.settings.appearanceSync = false;
+    this.syncNote = toEngineError(error).code === 'lapis.needsCore' ? 'needs-core' : 'failed';
   }
 
   /** Write the effective theme to the document and persist the settings. */
   apply(): void {
     const s = this.settings;
-    const preset = presetById(s.preset);
+    const preset = this.preset;
     const art = s.adaptArtwork ? this.artworkSeed : null;
     const seed = preset.neutralSurfaces ? preset.seed : (art ?? preset.seed);
     const accent = s.accentOverride ?? art ?? preset.accent;
@@ -65,6 +148,7 @@ class ThemeStore {
       root.style.removeProperty('--ambient-c');
     }
     saveSettings(s);
+    if (s.appearanceSync) void this.#push();
   }
 }
 

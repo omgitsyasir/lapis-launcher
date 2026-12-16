@@ -15,7 +15,6 @@
   import { library } from '../../stores/library.svelte';
   import { transfers } from '../../stores/transfers.svelte';
   import { ui, type Section } from '../../stores/ui.svelte';
-  import { presetById } from '../../theme/presets';
   import { theme } from '../../theme/theme.svelte';
   import Button from '../ui/Button.svelte';
   import SidebarItem from '../ui/SidebarItem.svelte';
@@ -52,7 +51,7 @@
       variant="ghost"
       size="sm"
       icon={Palette}
-      aria-label="Switch theme (current: {presetById(theme.settings.preset).name})"
+      aria-label="Switch theme (current: {theme.preset.name})"
       title="Switch theme"
       onclick={() => theme.cyclePreset()}
     />

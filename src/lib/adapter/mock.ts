@@ -10,6 +10,7 @@ import { createMockDetails, withEffective } from './mock-details';
 import { createMockAcquire } from './mock-acquire';
 import { createMockAchievements } from './mock-achievements';
 import { createMockConfigPaths } from './mock-config-paths';
+import { createMockHostSettings } from './mock-host-settings';
 import { createMockEdit } from './mock-edit';
 import { createMockExtensionConfig } from './mock-extension-config';
 import { createMockGameSettings } from './mock-game-settings';
@@ -141,6 +142,7 @@ export function createMockApi(mode: MockMode): LapisApi {
     ...installs,
     ...createMockExtensionConfig({ overview, emit, problems: mockDiscordProblems() }),
     ...createMockGameSettings({ game }),
+    ...createMockHostSettings(),
     ...createMockAcquire({ overview, games: () => games, jobs: () => jobs, emit, move }),
     ...p2p.api,
     ...play.api,
