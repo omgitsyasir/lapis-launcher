@@ -31,6 +31,44 @@
   );
   let list = $state<HTMLElement>();
 
+  // The bar scrolls sideways rather than wrapping; keep the chosen tab in view.
+  $effect(() => {
+    list
+      ?.querySelector<HTMLElement>(`#edit-tab-${selected}`)
+      ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  });
+
+  // Which ends have tabs scrolled out of sight; those ends fade instead of showing a scrollbar.
+  let before = $state(false);
+  let after = $state(false);
+
+  function measure(): void {
+    if (!list) return;
+    before = list.scrollLeft > 2;
+    after = list.scrollLeft + list.clientWidth < list.scrollWidth - 2;
+  }
+
+  $effect(() => {
+    if (!list) return;
+    const bar = list;
+    const observer = new ResizeObserver(measure);
+    observer.observe(bar);
+    // Svelte adds wheel handlers as passive; this one has to stop the page scrolling.
+    bar.addEventListener('wheel', onwheel, { passive: false });
+    measure();
+    return () => {
+      observer.disconnect();
+      bar.removeEventListener('wheel', onwheel);
+    };
+  });
+
+  /** A plain mouse wheel scrolls the bar sideways while it overflows. */
+  function onwheel(event: WheelEvent): void {
+    if (!list || (!before && !after) || Math.abs(event.deltaX) >= Math.abs(event.deltaY)) return;
+    event.preventDefault();
+    list.scrollLeft += event.deltaY;
+  }
+
   function onkeydown(event: KeyboardEvent): void {
     const at = shown.findIndex((tab) => tab.id === selected);
     const to = {
@@ -47,7 +85,16 @@
   }
 </script>
 
-<div class="tabs" role="tablist" aria-label="Edit sections" bind:this={list}>
+<div class="bar">
+<div
+  class="tabs"
+  class:before
+  class:after
+  role="tablist"
+  aria-label="Edit sections"
+  bind:this={list}
+  onscroll={measure}
+>
   {#each shown as tab (tab.id)}
     <Button
       variant="ghost"
@@ -64,14 +111,50 @@
     </Button>
   {/each}
 </div>
+</div>
 
 <style>
+  .bar {
+    border-bottom: 1px solid var(--border-subtle);
+  }
+
+  /* Scrolls sideways with no scrollbar; an end with tabs out of sight fades out. A mask
+     reads only alpha, so the opaque stops can be any token. */
   .tabs {
+    --fade: 3rem;
+    --edge-start: var(--text-primary);
+    --edge-end: var(--text-primary);
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     gap: 0.25rem;
     padding-bottom: 0.5rem;
-    border-bottom: 1px solid var(--border-subtle);
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    mask-image: linear-gradient(
+      to right,
+      var(--edge-start),
+      var(--text-primary) var(--fade),
+      var(--text-primary) calc(100% - var(--fade)),
+      var(--edge-end)
+    );
+  }
+
+  .tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .tabs.before {
+    --edge-start: transparent;
+  }
+
+  .tabs.after {
+    --edge-end: transparent;
+  }
+
+  .tabs :global(.button) {
+    flex-shrink: 0;
+    white-space: nowrap;
   }
 
   .tabs :global(.button[aria-selected='true']) {
