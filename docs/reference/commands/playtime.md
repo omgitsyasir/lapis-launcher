@@ -10,4 +10,4 @@ Play history, every synced device's by default (adapter: `src/lib/adapter/tauri.
 - **Errors**: `EngineError` (`{code, message}`); `playtime.invalidOffset` for an offset of a day or more; `EngineState::engine()` fails with the engine's startup error if the engine did not open
 - **Events**: none
 - **Example**: ``invoke<PlaytimeDayWire[]>('playtime_days', { from, to, utcOffsetMinutes })`` (`playtimeDays`)
-- **Notes**: Async. The adapter asks for the past 365 local days and sums games per date into `{date, minutes}`.
+- **Notes**: Async. The Stats device picker passes `deviceId` through `playtimeDays(deviceId?)`. The adapter asks for the past 365 local days and sums games per date into `{date, minutes}`.

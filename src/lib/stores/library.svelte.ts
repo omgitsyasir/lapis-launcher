@@ -62,6 +62,12 @@ class LibraryStore {
     this.days = days;
   }
 
+  /** The past year of playtime of one device (`null` is every device: `days`); `null` when unread. */
+  daysFor(deviceId: string | null): Promise<PlaytimeDay[] | null> {
+    if (deviceId === null) return Promise.resolve(this.days);
+    return api.playtimeDays(deviceId).catch(() => null);
+  }
+
   async refresh(id: string): Promise<void> {
     const turn = this.#bump(id);
     try {

@@ -8,8 +8,10 @@ import { details } from './details.svelte';
 import { extensionConfig } from './extension-config.svelte';
 import { extensions } from './extensions.svelte';
 import { library } from './library.svelte';
+import { pendingActions } from './pending-actions.svelte';
 import { processor } from './processor.svelte';
 import { providers } from './providers.svelte';
+import { saveNodes } from './save-nodes.svelte';
 import { saves } from './saves.svelte';
 import { sessions } from './sessions.svelte';
 import { sync } from './sync.svelte';
@@ -28,7 +30,15 @@ const readAll = () =>
     providers.load(),
     conflicts.readAll(),
     sync.start().catch(readFailed),
-  ]);
+  ]).then(() => saveNodes.reloadAll());
+
+/** A save conflict was reported: said once, whichever event told of it. */
+function conflictFound(gameId: string, saveId: string | null): void {
+  saves.markConflict(gameId, saveId);
+  activity.add('warn', 'saves', `${library.title(gameId)} has a save conflict`);
+  void saves.refresh(gameId);
+  saveNodes.reload(gameId);
+}
 
 /** Store data of a game is read again, if anyone has opened it. */
 function reloadDetails(gameId: string): void {
@@ -52,6 +62,7 @@ function apply(event: EngineEvent): void {
       sessions.exited(event.gameId, event.summary);
       void library.refresh(event.gameId);
       void saves.refresh(event.gameId);
+      saveNodes.reload(event.gameId);
       break;
     case 'gameStateChanged':
       if (event.state === null) {
@@ -63,6 +74,7 @@ function apply(event: EngineEvent): void {
       break;
     case 'gameChanged':
       void library.refresh(event.gameId).then(() => reloadDetails(event.gameId));
+      pendingActions.reload(event.gameId);
       break;
     case 'gameSuspended':
     case 'gameResumed': {
@@ -100,17 +112,25 @@ function apply(event: EngineEvent): void {
     case 'richPresence':
       break;
     case 'saveConflict':
-      saves.markConflict(event.gameId, event.saveId);
-      activity.add('warn', 'saves', `${library.title(event.gameId)} has a save conflict`);
-      void saves.refresh(event.gameId);
+      conflictFound(event.gameId, event.saveId);
       break;
     case 'conflictDetected':
+      conflicts.apply(event);
+      conflictFound(event.gameId, null);
+      break;
     case 'conflictResolved':
       conflicts.apply(event);
       void saves.refresh(event.gameId);
+      saveNodes.reload(event.gameId);
+      break;
+    case 'saveFetchProgress':
+      saveNodes.progressed(event);
       break;
     case 'syncStateChanged':
-      for (const gameId of event.gameIds ?? []) void library.refresh(gameId);
+      for (const gameId of event.gameIds ?? []) {
+        void library.refresh(gameId);
+        saveNodes.reload(gameId);
+      }
       break;
     case 'extensionConfigChanged':
       extensionConfig.reloadIfKnown(event.id);

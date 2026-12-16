@@ -2,6 +2,7 @@
 // and the events the engine sends for each change.
 
 import { resolveGameSync, settleGameSync } from './mock-game-sync.ts';
+import { fetchWithProgress, splitMockAlias } from './mock-sync-extras.ts';
 import { THIS_DEVICE, seedSync, type MockSyncState } from './mock-sync-seed.ts';
 import {
   SECRET_KEYS, STORE_EXTENSION, STORE_SCHEMA, hasKeys, missingPaths, readyStatus, startStatus,
@@ -198,10 +199,9 @@ export function createMockSync({ games, emit, empty }: Deps): MockSync {
     fetchSave: async (gameId, saveId) => {
       const node = current().nodes.get(gameId)?.find((item) => item.saveId === saveId)
         ?? fail('saves.snapshotMissing', 'That snapshot is gone.');
-      node.blobsLocal = true;
-      emit({ type: 'saveFetchProgress', gameId, saveId, bytesDone: node.sizeBytes, bytesTotal: node.sizeBytes });
+      await fetchWithProgress(node, gameId, emit);
     },
-    splitAlias: async () => fail('sync.notAnAlias', 'That record is not merged into another.'),
+    splitAlias: async (aliasId) => splitMockAlias(games(), aliasId, emit),
     pendingActions: async (gameId) => structuredClone(current().pending.get(gameId) ?? []),
     acceptActions: async (gameId, ids) => decide(gameId, ids),
     rejectActions: async (gameId, ids) => decide(gameId, ids),

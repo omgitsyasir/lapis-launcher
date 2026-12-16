@@ -2,7 +2,7 @@
 
 Sync, remotes and devices (core v0.1.0-beta.9). Source: `src/lib/sync-types.ts`; live: `adapter/tauri-sync.ts`; mock: `adapter/mock-sync.ts` (starting state in `mock-sync-seed.ts`). Commands are in [sync](../commands/sync.md). Events arrive on `subscribe` (`syncStateChanged`, `conflictDetected`, `conflictResolved`, `remotesChanged`, `devicesChanged`, `saveFetchProgress`, `extensionNotification`, `extensionProcessChanged`).
 
-The mock is stateful and in memory. `sample` (and `auto`) has three remotes, all of `lapis-remote-store` with `config.backend` (Google Drive, `ok`, encrypted, 1.2 GB of 15 GB, all six datasets; an S3 bucket, `saves` only, `authRequired` with action `editConfig` because it has no keys; OneDrive, no encryption, `authRequired` with action `authorize`), two devices (Desktop, which is this one, and Steam Deck seen 2 h ago), one save conflict on the library game at index 4 (`CONFLICT_INDEX` in `mock-game-sync.ts`, an installed game; it also gives the games their `GameEntity.sync`: indexes 0 and 7 synced 4 min ago, 1 syncing, 3 synced 95 min ago, 4 conflict, the rest not synced), save nodes for the first game across two devices (one not local) and one pending launch action on the first game from Steam Deck. `empty` has no remotes, no `GameEntity.sync`, only this device and nothing pending. Mock errors use the engine's codes.
+The mock is stateful and in memory. `sample` (and `auto`) has three remotes, all of `lapis-remote-store` with `config.backend` (Google Drive, `ok`, encrypted, 1.2 GB of 15 GB, all six datasets; an S3 bucket, `saves` only, `authRequired` with action `editConfig` because it has no keys; OneDrive, no encryption, `authRequired` with action `authorize`), two devices (Desktop, which is this one, and Steam Deck seen 2 h ago), one save conflict on the library game at index 4 (`CONFLICT_INDEX` in `mock-game-sync.ts`, an installed game; it also gives the games their `GameEntity.sync`: indexes 0 and 7 synced 4 min ago, 1 syncing, 3 synced 95 min ago, 4 conflict, the rest not synced), save nodes for the first game across two devices (one not local), one pending launch action on the first game from Steam Deck, and one merged record (`ALIAS_ID`, on the library game at index `ALIAS_INDEX` 1) that `splitAlias` shows apart. `empty` has no remotes, no `GameEntity.sync`, only this device and nothing pending. Mock errors use the engine's codes.
 
 ### `syncStatus`
 
@@ -109,8 +109,8 @@ The mock is stateful and in memory. `sample` (and `auto`) has three remotes, all
 - **Errors**: `saves.snapshotMissing`, `sync.blobMissing` (`data.retryable`)
 - **Events**: `saveFetchProgress`
 - **Live**: [`fetch_save`](../commands/sync.md#fetch_save)
-- **Mock**: Marks the node local and emits `saveFetchProgress`; unknown nodes are `saves.snapshotMissing`.
-- **Notes**: Makes a save node's manifest and files local, asking each remote in turn.
+- **Mock**: Emits `saveFetchProgress` four times, 120 ms apart (`FETCH_STEPS`, `FETCH_STEP_MS` in `mock-sync-extras.ts`), then marks the node local; unknown nodes are `saves.snapshotMissing`.
+- **Notes**: Makes a save node's manifest and files local, asking each remote in turn. The Saves & Launch tab fetches before it restores a node that is on another device, and shows the progress.
 
 ### `splitAlias`
 
@@ -121,8 +121,8 @@ The mock is stateful and in memory. `sample` (and `auto`) has three remotes, all
 - **Errors**: `sync.notAnAlias`; `lapis.needsCore`
 - **Events**: `gameChanged`
 - **Live**: [`split_alias`](../commands/sync.md#split_alias)
-- **Mock**: The mock has no merged records: always `sync.notAnAlias`.
-- **Notes**: Undoes the merge of two records of one game on every device. **Core v0.1.0-beta.9 documents this call but does not compile it in**, so the command answers `lapis.needsCore` until the pin moves to a tag that has it.
+- **Mock**: Removes the alias from the game that has it, adds a not installed record under the alias id, emits `gameChanged` for both and returns the new record; any other id is `sync.notAnAlias`.
+- **Notes**: Undoes the merge of two records of one game on every device. **Core v0.1.0-beta.9 documents this call but does not compile it in**, so the command answers `lapis.needsCore` until the pin moves to a tag that has it. The game settings menu then drops "These are different games", with no message.
 
 ### `pendingActions`
 
@@ -134,7 +134,7 @@ The mock is stateful and in memory. `sample` (and `auto`) has three remotes, all
 - **Events**: none
 - **Live**: [`pending_actions`](../commands/sync.md#pending_actions)
 - **Mock**: One action on the first game until accepted or rejected.
-- **Notes**: Launch actions another device wrote that wait for this device's decision; they cannot be launched until accepted. **Answers `lapis.needsCore` on core v0.1.0-beta.9** (see `split_alias`).
+- **Notes**: Launch actions another device wrote that wait for this device's decision; they cannot be launched until accepted. **Answers `lapis.needsCore` on core v0.1.0-beta.9** (see `split_alias`); the game page then shows no review notice and no error.
 
 ### `acceptActions`
 

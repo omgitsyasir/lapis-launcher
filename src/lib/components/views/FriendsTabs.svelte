@@ -29,6 +29,7 @@
       type="button"
       role="tab"
       id="friends-tab-{tab.id}"
+      aria-controls="friends-panel"
       aria-selected={value === tab.id}
       tabindex={value === tab.id ? 0 : -1}
       onclick={() => onchange(tab.id)}

@@ -9,6 +9,7 @@
   import EmulatorSavesRow from './EmulatorSavesRow.svelte';
   import EmulatorSection from './EmulatorSection.svelte';
   import ProcessorSection from './ProcessorSection.svelte';
+  import SaveHistory from './SaveHistory.svelte';
   import SavePanel from './SavePanel.svelte';
   import SaveRulesEditor from './SaveRulesEditor.svelte';
   import StoreSaveInfo from './StoreSaveInfo.svelte';
@@ -29,12 +30,13 @@
   let bound = $derived(emulator.status.get(game.id)?.binding != null);
 </script>
 
-<!-- Order, top to bottom by how often it matters: snapshots, then where saves are found, then
+<!-- Order, top to bottom by how often it matters: snapshots, the history across devices, then where saves are found, then
      the emulator's own saves, then the store's list. LAUNCHING: what Play runs, the emulator,
      the Processor, then the store's profiles. -->
 <div class="tab" tabindex="-1" aria-label="Saves and launch" bind:this={root}>
   <SettingsSection title="Saves">
     <SavePanel {game} />
+    <SaveHistory {game} />
     <SaveRulesEditor {game} />
     {#if bound}<EmulatorSavesRow {game} />{/if}
     {#if details}<StoreSaveInfo {details} kind="saves" />{/if}

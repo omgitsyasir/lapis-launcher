@@ -1,15 +1,22 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
   import { formatDate, shortId } from '../../format';
+  import { snapshotDevice } from '../../save-history-logic';
   import { lineageNote, snapshotCoverage } from '../../snapshot-coverage';
   import { emulator } from '../../stores/emulator.svelte';
   import { library } from '../../stores/library.svelte';
   import { entryKey, saves } from '../../stores/saves.svelte';
+  import { sync } from '../../stores/sync.svelte';
   import { ui } from '../../stores/ui.svelte';
   import SnapshotCategories from '../detail/SnapshotCategories.svelte';
   import Button from '../ui/Button.svelte';
   import Card from '../ui/Card.svelte';
   import Pill from '../ui/Pill.svelte';
   import ReadError from '../shell/ReadError.svelte';
+
+  onMount(() => void sync.start());
+
+  const device = (id: string | null) => snapshotDevice(sync.devices, id);
 
   const fallback = (gameId: string) =>
     snapshotCoverage(library.find(gameId) ?? {}, emulator.status.get(gameId)?.binding != null);
@@ -26,7 +33,7 @@
           {#if save.note}
             <p>{lineageNote(save.note)}</p>
           {/if}
-          <p class="mono muted">{shortId(save.saveId)} · {formatDate(save.savedAt)} · {save.provider}</p>
+          <p class="mono muted">{shortId(save.saveId)} · {formatDate(save.savedAt)} · {save.provider}{#if device(save.deviceId)} · {device(save.deviceId)}{/if}</p>
           <SnapshotCategories entry={save} fallback={fallback(save.gameId)} />
         </div>
         {#if saves.hasConflict(save)}

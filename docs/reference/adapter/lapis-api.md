@@ -257,13 +257,13 @@ Members declared directly on `LapisApi` in `src/lib/types.ts`; the other members
 ### `playtimeDays`
 
 - **Since**: `0.3.0`
-- **Signature**: `playtimeDays(): Promise<PlaytimeDay[] | null>`
-- **Params**: none
-- **Result**: Daily playtime for the past year on this device, or `null` when it could not be read.
+- **Signature**: `playtimeDays(deviceId?: string): Promise<PlaytimeDay[] | null>`
+- **Params**: `deviceId`: optional, counts only that device's sessions (the Stats device picker); absent is every device's synced sessions
+- **Result**: Daily playtime for the past year, or `null` when it could not be read.
 - **Errors**: Live: rejects with an `EngineError` (`{code, message}`); the library store turns that into `null`.
 - **Events**: None.
-- **Live**: [`playtime_days`](../commands/playtime.md#playtime_days) over the past 365 local days, aggregated per date by `playtimeByDay` (`src/lib/playtime-map.ts`).
-- **Mock**: `[]` in `empty` mode, else `mockPlaytime().days`.
+- **Live**: [`playtime_days`](../commands/playtime.md#playtime_days) over the past 365 local days, aggregated per date by `playtimeByDay` (`src/lib/playtime-map.ts`); `deviceId` is passed on as the command's `device_id`.
+- **Mock**: `[]` in `empty` mode, else `mockPlaytime(deviceId).days`; with a device, only the days that device owns (`dev-desktop` three days in five, `dev-deck` the rest, any other id none), so the devices add up to the whole.
 - **Notes**: Callers must treat `null` as no data.
 
 ### `subscribe`

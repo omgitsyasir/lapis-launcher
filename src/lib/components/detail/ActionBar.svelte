@@ -2,12 +2,16 @@
   import { friendly } from '../../play-errors';
   import type { GameView } from '../../game';
   import type { GameDetails } from '../../media-types';
+  import { ACTION_PENDING } from '../../pending-actions-logic';
   import { library } from '../../stores/library.svelte';
+  import { pendingActions } from '../../stores/pending-actions.svelte';
   import Notice from '../patterns/Notice.svelte';
+  import ProblemRow from '../patterns/ProblemRow.svelte';
   import AcquireDialog from './AcquireDialog.svelte';
   import GameSettingsMenu from './GameSettingsMenu.svelte';
   import HeaderStats from './HeaderStats.svelte';
   import MainAction from './MainAction.svelte';
+  import PendingActionsNotice from './PendingActionsNotice.svelte';
   import RefreshStatus from './RefreshStatus.svelte';
   import RunControls from './RunControls.svelte';
   import SendToFriend from './SendToFriend.svelte';
@@ -36,8 +40,17 @@
 {#if game.stateDetail}
   <p>{game.stateDetail}</p>
 {/if}
+<PendingActionsNotice {game} />
 {#if feedback?.error}
-  <Notice tone="error" error={{ message: friendly(feedback.error), code: feedback.error.code }} />
+  {#if feedback.error.code === ACTION_PENDING && !pendingActions.unavailable}
+    <ProblemRow
+      message={friendly(feedback.error)}
+      fixLabel="Review"
+      onfix={() => pendingActions.open(game.id)}
+    />
+  {:else}
+    <Notice tone="error" error={{ message: friendly(feedback.error), code: feedback.error.code }} />
+  {/if}
 {/if}
 {#each feedback?.notices ?? [] as notice}
   <Notice tone="info">{notice}</Notice>

@@ -57,6 +57,8 @@ export interface GameView {
   configPaths: ConfigPathRule[];
   /** The engine's cloud-sync state for this game; null until sync reports one. */
   sync: GameSync | null;
+  /** Other records of this game that sync merged into this one; each can be split apart. */
+  aliases: string[];
 }
 
 export { loadable, userLoadable };
@@ -124,5 +126,6 @@ export function toGameView(game: GameEntity): GameView {
     primaryExe: primaryExeOf(game.actions ?? []),
     configPaths: game.configPaths ?? [],
     sync: game.sync ?? null,
+    aliases: game.aliases ?? [],
   };
 }

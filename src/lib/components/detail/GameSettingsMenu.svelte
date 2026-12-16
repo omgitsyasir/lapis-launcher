@@ -7,7 +7,9 @@
   import { gameEdit } from '../../stores/game-edit.svelte';
   import { libraryEdit } from '../../stores/library-edit.svelte';
   import { library } from '../../stores/library.svelte';
+  import { splitAlias } from '../../stores/split-alias.svelte';
   import Button from '../ui/Button.svelte';
+  import DifferentGamesAction from './DifferentGamesAction.svelte';
   import UninstallDialog from './UninstallDialog.svelte';
 
   let { game }: { game: GameView } = $props();
@@ -15,6 +17,7 @@
   let root = $state<HTMLElement>();
   let menu = $state<HTMLElement>();
   let dialog = $state<UninstallDialog>();
+  let different = $state<DifferentGamesAction>();
   let open = $state(false);
 
   let running = $derived(game.state === 'Running' || game.state === 'Suspended');
@@ -24,6 +27,7 @@
       canUninstall: game.canUninstall,
       canRescan: game.canRescan,
       canVerify: game.canVerify,
+      canSplit: game.aliases.length > 0 && !splitAlias.unavailable,
       running: running || busy,
     }),
   );
@@ -50,6 +54,7 @@
     if (id === 'edit') gameEdit.open(game.id);
     else if (id === 'refresh') void libraryEdit.startRefresh(game.id, false);
     else if (id === 'rescan') void compat.rescan(game.id);
+    else if (id === 'split') different?.show();
     else if (id === 'uninstall') dialog?.show();
   }
 
@@ -109,6 +114,7 @@
   {/if}
 </div>
 <UninstallDialog bind:this={dialog} {game} />
+<DifferentGamesAction bind:this={different} {game} />
 
 <style>
   .root {

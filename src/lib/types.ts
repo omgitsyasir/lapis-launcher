@@ -259,8 +259,8 @@ export interface LapisApi
   listExtensions(): Promise<ExtensionsOverview>;
   reloadExtensions(): Promise<void>;
   setExtensionEnabled(id: string, enabled: boolean): Promise<void>;
-  /** Daily playtime for the past year on this device (live: engine play history; mock: fixed
-   *  data); `null` when it could not be read. */
-  playtimeDays(): Promise<PlaytimeDay[] | null>;
+  /** Daily playtime for the past year (live: engine play history; mock: fixed data), of every
+   *  device, or of `deviceId` alone; `null` when it could not be read. */
+  playtimeDays(deviceId?: string): Promise<PlaytimeDay[] | null>;
   subscribe(handler: (event: EngineEvent) => void): Promise<() => void>;
 }

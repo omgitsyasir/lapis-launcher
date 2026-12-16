@@ -40,6 +40,9 @@ const TEXT: Record<string, string> = {
   'script.timedOut': 'A launch script took too long and was stopped.',
   'script.skipped': 'Launch scripts were skipped because game scripts are turned off.',
   'script.invalid': 'That script cannot be used.',
+  'launch.actionPending': 'This launch option came from another device. Review it before it can run here.',
+  'sync.blobMissing': 'That save is not on any of your remotes yet. Try again once the other device has synced.',
+  'saves.snapshotMissing': 'That save is gone.',
   'launch.runnerRequired': 'This game needs a runner (Wine or Proton) set up first.',
 };
 

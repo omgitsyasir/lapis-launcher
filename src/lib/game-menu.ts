@@ -1,6 +1,6 @@
 // What the game settings menu offers, and which entries are switched off.
 
-export type MenuItemId = 'edit' | 'refresh' | 'rescan' | 'verify' | 'uninstall';
+export type MenuItemId = 'edit' | 'refresh' | 'rescan' | 'verify' | 'split' | 'uninstall';
 
 export interface MenuItem {
   id: MenuItemId;
@@ -13,6 +13,8 @@ interface MenuGame {
   canUninstall: boolean;
   canRescan?: boolean;
   canVerify?: boolean;
+  /** Sync merged another record into this game, and the core can split it again. */
+  canSplit?: boolean;
   running: boolean;
 }
 
@@ -32,6 +34,12 @@ export function menuItems(game: MenuGame): MenuItem[] {
       disabled: game.canVerify !== true, reason: game.canVerify === true ? null : NEEDS_PROVIDER,
     },
   ];
+  if (game.canSplit === true) {
+    items.push({
+      id: 'split', label: 'These are different games',
+      disabled: game.running, reason: game.running ? 'Close the game first' : null,
+    });
+  }
   if (game.canUninstall) {
     items.push({
       id: 'uninstall', label: 'Uninstall…',

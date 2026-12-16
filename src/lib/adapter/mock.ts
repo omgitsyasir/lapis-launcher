@@ -232,7 +232,7 @@ export function createMockApi(mode: MockMode): LapisApi {
         }),
       );
     },
-    playtimeDays: async () => (empty ? [] : mockPlaytime().days),
+    playtimeDays: async (deviceId) => (empty ? [] : mockPlaytime(deviceId).days),
     subscribe: async (handler) => {
       handlers.add(handler);
       return () => void handlers.delete(handler);

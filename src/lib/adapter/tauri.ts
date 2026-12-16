@@ -146,9 +146,10 @@ export const tauriApi: LapisApi = {
     });
     return typeof picked === 'string' ? picked : null;
   },
-  playtimeDays: async () => {
+  playtimeDays: async (deviceId) => {
     const { dates, ...window } = playtimeWindow(new Date());
-    return playtimeByDay(await invoke<PlaytimeDayWire[]>('playtime_days', window), dates);
+    const wire = await invoke<PlaytimeDayWire[]>('playtime_days', { ...window, deviceId: deviceId ?? null });
+    return playtimeByDay(wire, dates);
   },
   subscribe: (handler) => listen<EngineEvent>('engine-event', (event) => handler(event.payload)),
 };

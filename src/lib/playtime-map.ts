@@ -30,3 +30,31 @@ export function playtimeByDay(wire: PlaytimeDayWire[], dates: string[]): Playtim
   }
   return dates.map((date) => ({ date, minutes: Math.round((seconds.get(date) ?? 0) / 60) }));
 }
+
+/** What the Stats totals show of a run of days. */
+export function dayTotals(days: PlaytimeDay[]): { minutes: number; active: number } {
+  return {
+    minutes: days.reduce((sum, day) => sum + day.minutes, 0),
+    active: days.filter((day) => day.minutes > 0).length,
+  };
+}
+
+export interface DeviceChoice {
+  /** `null` is every device. */
+  id: string | null;
+  label: string;
+}
+
+/** The picker's choices: nothing to choose between while only one device is known. */
+export function deviceChoices(
+  devices: readonly { deviceId: string; name: string; isThisDevice: boolean }[],
+): DeviceChoice[] {
+  if (devices.length < 2) return [];
+  return [
+    { id: null, label: 'All devices' },
+    ...devices.map((device) => ({
+      id: device.deviceId,
+      label: device.isThisDevice ? `${device.name} (this device)` : device.name,
+    })),
+  ];
+}

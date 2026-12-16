@@ -29,43 +29,45 @@
   <h1>Friends</h1>
 </div>
 <FriendsTabs value={ui.friendsTab} onchange={(next) => (ui.friendsTab = next)} />
-{#if ui.friendsTab === 'devices'}
-  <MyDevicesTab />
-{:else if !p2p.running}
-  <Card>
-    <h2>Peer-to-peer is not running</h2>
-    <p><Pill tone={shown.tone}>{shown.label}</Pill></p>
-    {#if status?.detail}
-      <p>{status.detail}</p>
-    {/if}
-    <p class="muted">Turn it on, and see what it needs, in Settings.</p>
-    <Button variant="primary" onclick={() => p2p.openSettings()}>Open Settings › P2P</Button>
-  </Card>
-{:else}
-  <div class="stack">
+<div id="friends-panel" role="tabpanel" aria-labelledby="friends-tab-{ui.friendsTab}">
+  {#if ui.friendsTab === 'devices'}
+    <MyDevicesTab />
+  {:else if !p2p.running}
     <Card>
-      <h2>This device</h2>
-      <p>{status?.deviceName ?? 'This PC'}</p>
-      {#if status?.deviceId}
-        <p class="id">
-          <span class="mono muted">{status.deviceId}</span>
-          <Button
-            size="sm"
-            variant="ghost"
-            icon={Copy}
-            aria-label="Copy device id"
-            onclick={() => copyText(status?.deviceId ?? '')}
-          />
-        </p>
+      <h2>Peer-to-peer is not running</h2>
+      <p><Pill tone={shown.tone}>{shown.label}</Pill></p>
+      {#if status?.detail}
+        <p>{status.detail}</p>
       {/if}
+      <p class="muted">Turn it on, and see what it needs, in Settings.</p>
+      <Button variant="primary" onclick={() => p2p.openSettings()}>Open Settings › P2P</Button>
     </Card>
-    <FriendsDevicesNote />
-    <PairingCard />
-    <FriendList />
-    <IncomingOffers />
-    <OutgoingOffers />
-  </div>
-{/if}
+  {:else}
+    <div class="stack">
+      <Card>
+        <h2>This device</h2>
+        <p>{status?.deviceName ?? 'This PC'}</p>
+        {#if status?.deviceId}
+          <p class="id">
+            <span class="mono muted">{status.deviceId}</span>
+            <Button
+              size="sm"
+              variant="ghost"
+              icon={Copy}
+              aria-label="Copy device id"
+              onclick={() => copyText(status?.deviceId ?? '')}
+            />
+          </p>
+        {/if}
+      </Card>
+      <FriendsDevicesNote />
+      <PairingCard />
+      <FriendList />
+      <IncomingOffers />
+      <OutgoingOffers />
+    </div>
+  {/if}
+</div>
 
 <style>
   .head {
