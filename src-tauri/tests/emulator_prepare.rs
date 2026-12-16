@@ -74,3 +74,67 @@ async fn stale_files_of_a_prepare_binding_are_stripped_once() -> Test {
     .await;
     bed.finish(outcome).await
 }
+
+fn stale_binding(app_id: &str) -> OverlayBinding {
+    OverlayBinding {
+        extension_id: EMU_ID.to_owned(),
+        confirmed: true,
+        extra_files: vec![OverlayTextFile {
+            path: "steam_settings/steam_appid.txt".to_owned(),
+            text: app_id.to_owned(),
+        }],
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_local_game_keeps_the_app_id_its_stale_files_held() -> Test {
+    let bed = Bed::new().await?;
+    let outcome = async {
+        let game = bed.game("repack", &["steam_api64.dll"]).await?;
+        // A hand-added repack: no store id, the app id lived only in steam_appid.txt.
+        bed.engine
+            .relink_game(game.id, "local:my-repack".to_owned())
+            .await?;
+        install_emulator(&bed.engine, &bed.scratch, true).await?;
+        bed.engine
+            .set_game_overlays(game.id, vec![stale_binding("1145360")])
+            .await?;
+        refresh(&bed.engine, game.id).await?;
+        let relinked = bed
+            .engine
+            .game(game.id)
+            .await?
+            .map(|g| g.canonical_id.to_string());
+        assert_eq!(relinked.as_deref(), Some("steam:1145360"));
+        let stored = bed.engine.game_overlays(game.id).await?;
+        assert!(stored.len() == 1 && stored[0].extra_files.is_empty());
+        Ok(())
+    }
+    .await;
+    bed.finish(outcome).await
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn stale_files_with_another_app_id_refuse_the_launch_and_change_nothing() -> Test {
+    let bed = Bed::new().await?;
+    let outcome = async {
+        let game = bed.game("other", &["steam_api64.dll"]).await?;
+        install_emulator(&bed.engine, &bed.scratch, true).await?;
+        let stale = stale_binding("1145360");
+        bed.engine
+            .set_game_overlays(game.id, vec![stale.clone()])
+            .await?;
+        let refused = refresh(&bed.engine, game.id).await;
+        assert_eq!(code(refused)?, "emulator.appIdConflict");
+        let kept = bed
+            .engine
+            .game(game.id)
+            .await?
+            .map(|g| g.canonical_id.to_string());
+        assert_eq!(kept.as_deref(), Some("steam:480"));
+        assert_eq!(bed.engine.game_overlays(game.id).await?, vec![stale]);
+        Ok(())
+    }
+    .await;
+    bed.finish(outcome).await
+}

@@ -18,27 +18,77 @@ fn bound(files: Vec<OverlayTextFile>) -> OverlayBinding {
     }
 }
 
-#[test]
-fn a_prepare_binding_without_files_is_kept() {
-    assert_eq!(refresh_step(&bound(Vec::new()), true), RefreshStep::Keep);
+fn step(binding: &OverlayBinding, prepare: bool, canonical: &str) -> RefreshStep {
+    refresh_step(binding, prepare, canonical, Some("steam"))
+}
+
+fn stripped(relink_to: Option<&str>) -> RefreshStep {
+    RefreshStep::Strip {
+        binding: bound(Vec::new()),
+        relink_to: relink_to.map(str::to_owned),
+    }
 }
 
 #[test]
-fn a_prepare_binding_with_stale_files_is_stripped_once() {
+fn a_prepare_binding_without_files_is_kept() {
+    assert_eq!(step(&bound(Vec::new()), true, "local:x"), RefreshStep::Keep);
+}
+
+#[test]
+fn stale_files_of_a_local_game_relink_it_to_their_app_id_before_they_go() {
+    let stale = bound(vec![file("steam_settings/steam_appid.txt", "480\n")]);
+    assert_eq!(
+        step(&stale, true, "local:my-repack"),
+        stripped(Some("steam:480"))
+    );
+    // A nested settings folder (a game whose library is not at the root) is read too.
+    let nested = bound(vec![file("bin/x64/steam_settings/steam_appid.txt", "480")]);
+    assert_eq!(
+        step(&nested, true, "local:my-repack"),
+        stripped(Some("steam:480"))
+    );
+}
+
+#[test]
+fn stale_files_with_the_games_own_app_id_are_just_stripped_once() {
     let stale = bound(vec![file("steam_settings/steam_appid.txt", "480")]);
-    let RefreshStep::Strip(stripped) = refresh_step(&stale, true) else {
-        panic!("expected Strip");
-    };
-    assert_eq!(stripped.extension_id, "emu");
-    assert!(stripped.confirmed && stripped.extra_files.is_empty());
-    assert_eq!(refresh_step(&stripped, true), RefreshStep::Keep);
+    assert_eq!(step(&stale, true, "steam:480"), stripped(None));
+    assert_eq!(
+        step(&bound(Vec::new()), true, "steam:480"),
+        RefreshStep::Keep
+    );
+}
+
+#[test]
+fn stale_files_with_another_app_id_are_kept_and_named_as_a_conflict() {
+    let stale = bound(vec![file("steam_settings/steam_appid.txt", "480")]);
+    assert_eq!(
+        step(&stale, true, "steam:220"),
+        RefreshStep::Conflict {
+            existing: "220".to_owned(),
+            files: "480".to_owned()
+        }
+    );
+}
+
+#[test]
+fn stale_files_without_a_valid_app_id_or_namespace_are_stripped_as_they_are() {
+    let none = bound(vec![file("steam_settings/configs.user.ini", "[user]")]);
+    assert_eq!(step(&none, true, "local:x"), stripped(None));
+    let junk = bound(vec![file("steam_settings/steam_appid.txt", "abc")]);
+    assert_eq!(step(&junk, true, "local:x"), stripped(None));
+    let id = bound(vec![file("steam_settings/steam_appid.txt", "480")]);
+    assert_eq!(refresh_step(&id, true, "local:x", None), stripped(None));
 }
 
 #[test]
 fn a_binding_of_a_pack_that_does_not_prepare_is_too_old_whatever_it_holds() {
     let with_id = bound(vec![file("steam_settings/steam_appid.txt", "480\n")]);
-    assert_eq!(refresh_step(&with_id, false), RefreshStep::TooOld);
-    assert_eq!(refresh_step(&bound(Vec::new()), false), RefreshStep::TooOld);
+    assert_eq!(step(&with_id, false, "local:x"), RefreshStep::TooOld);
+    assert_eq!(
+        step(&bound(Vec::new()), false, "steam:480"),
+        RefreshStep::TooOld
+    );
 }
 
 #[test]

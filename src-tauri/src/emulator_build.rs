@@ -7,7 +7,7 @@ use uuid::Uuid;
 
 use crate::emulator_binding::{
     app_id_from_canonical, candidate, is_emulator, known_game, merge, not_usable,
-    overview_and_registry, package_too_old, same, targets_of, EmulatorCandidate,
+    overview_and_registry, package_too_old, same, targets_of, valid_app_id, EmulatorCandidate,
 };
 use crate::emulator_targets::{probe_libraries, target_dirs};
 use crate::library_edit::error;
@@ -16,29 +16,71 @@ use crate::play_info::play_info;
 /// Shown for a binding whose pack writes its own settings.
 pub const PREPARE_NOTE: &str = "The emulator writes its settings at launch.";
 
+/// Where a binding made before packs prepared their own settings kept its app id.
+const APP_ID_FILE: &str = "steam_settings/steam_appid.txt";
+
+/// The app id an old binding was made with, read back from its stale files.
+pub fn app_id_in_files(binding: &OverlayBinding) -> Option<String> {
+    binding
+        .extra_files
+        .iter()
+        .find(|f| f.path == APP_ID_FILE || f.path.ends_with(&format!("/{APP_ID_FILE}")))
+        .map(|f| f.text.trim().to_owned())
+        .filter(|id| valid_app_id(id))
+}
+
 /// What a refresh does with the emulator binding the game has.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RefreshStep {
     /// Leave it as it is; nothing is written.
     Keep,
-    /// Store this binding instead (a prepare pack's, without the stale files).
-    Strip(OverlayBinding),
+    /// Store this binding instead (a prepare pack's, without the stale files), after relinking
+    /// the game to `relink_to` so the app id the files held is not lost.
+    Strip {
+        binding: OverlayBinding,
+        relink_to: Option<String>,
+    },
+    /// The stale files hold app id `files` but the game is already `existing` in the
+    /// namespace: nothing is changed and the launch is refused until the player chooses.
+    Conflict { existing: String, files: String },
     /// The pack does not prepare its own settings: launching is refused.
     TooOld,
 }
 
-pub fn refresh_step(bound: &OverlayBinding, prepare: bool) -> RefreshStep {
+/// `canonical` is the game's canonical id; `emulates` the pack's namespace (`steam`).
+pub fn refresh_step(
+    bound: &OverlayBinding,
+    prepare: bool,
+    canonical: &str,
+    emulates: Option<&str>,
+) -> RefreshStep {
     if !prepare {
         return RefreshStep::TooOld;
     }
     if bound.extra_files.is_empty() {
         return RefreshStep::Keep;
     }
-    RefreshStep::Strip(OverlayBinding {
-        extension_id: bound.extension_id.clone(),
-        confirmed: bound.confirmed,
-        extra_files: Vec::new(),
-    })
+    // The same decision as bind, never replacing an id the game already has.
+    let relink_to = match (emulates, app_id_in_files(bound)) {
+        (Some(namespace), Some(files)) => {
+            match relink_decision(canonical, namespace, &files, false) {
+                RelinkDecision::Keep => None,
+                RelinkDecision::Relink(to) => Some(to),
+                RelinkDecision::Conflict(existing) => {
+                    return RefreshStep::Conflict { existing, files }
+                }
+            }
+        }
+        _ => None,
+    };
+    RefreshStep::Strip {
+        binding: OverlayBinding {
+            extension_id: bound.extension_id.clone(),
+            confirmed: bound.confirmed,
+            extra_files: Vec::new(),
+        },
+        relink_to,
+    }
 }
 
 /// What binding does to the game's canonical id so the emulator's app id matches it.
@@ -154,9 +196,11 @@ pub async fn build(
 }
 
 /// Looks at the emulator binding a game has before it launches. A prepare pack's stale files
-/// (from before packs prepared their own settings) are dropped once; a bound pack that does
-/// not prepare makes the launch fail with `emulator.packageTooOld`. No emulator binding:
-/// nothing to do.
+/// (from before packs prepared their own settings) are dropped once, after the game is
+/// relinked to the app id they held when it has none in the namespace (a `local:` game);
+/// when it has a different one the files stay and the launch fails with
+/// `emulator.appIdConflict`. A bound pack that does not prepare makes the launch fail with
+/// `emulator.packageTooOld`. No emulator binding: nothing to do.
 pub async fn refresh(engine: &LapisEngine, game_id: Uuid) -> Result<(), EngineError> {
     let existing = engine.game_overlays(game_id).await?;
     if existing.is_empty() {
@@ -169,13 +213,28 @@ pub async fn refresh(engine: &LapisEngine, game_id: Uuid) -> Result<(), EngineEr
         .iter()
         .find(|b| ids.iter().any(|id| same(id, &b.extension_id)));
     let Some(bound) = bound else { return Ok(()) };
-    let prepare = list
+    let pack = list
         .iter()
-        .find(|c: &&EmulatorCandidate| same(&c.id, &bound.extension_id))
-        .is_some_and(|c| c.prepare);
-    let replacement = match refresh_step(bound, prepare) {
+        .find(|c: &&EmulatorCandidate| same(&c.id, &bound.extension_id));
+    let prepare = pack.is_some_and(|c| c.prepare);
+    let emulates = pack.and_then(|c| c.emulates.as_deref());
+    let canonical = known_game(engine, game_id).await?.canonical_id.to_string();
+    let replacement = match refresh_step(bound, prepare, &canonical, emulates) {
         RefreshStep::Keep => return Ok(()),
-        RefreshStep::Strip(stripped) => stripped,
+        RefreshStep::Strip { binding, relink_to } => {
+            if let Some(to) = relink_to {
+                engine.relink_game(game_id, to).await?;
+            }
+            binding
+        }
+        RefreshStep::Conflict { existing, files } => {
+            let namespace = emulates.unwrap_or("steam");
+            let message = format!(
+                "This game is {namespace}:{existing}, but its emulator was bound with \
+                 {namespace}:{files}. Bind the emulator again to choose one."
+            );
+            return Err(error("emulator.appIdConflict", &message));
+        }
         RefreshStep::TooOld => return Err(package_too_old()),
     };
     engine
