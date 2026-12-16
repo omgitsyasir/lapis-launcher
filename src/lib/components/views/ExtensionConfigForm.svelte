@@ -1,7 +1,7 @@
 <script lang="ts">
   import {
-    buildValue, checkAll, fieldsOf, fromInput, initialDraft, type ConfigField as Field,
-    type RawInput,
+    buildValue, checkAll, fieldsOf, fromInput, initialDraft, secretState, type ConfigField as Field,
+    type RawInput, type SecretEdit,
   } from '../../config-schema';
   import { extensionConfig } from '../../stores/extension-config.svelte';
   import Button from '../ui/Button.svelte';
@@ -15,6 +15,7 @@
   const problems = $derived(extensionConfig.problems[id]);
 
   let draft = $state<Record<string, unknown>>({});
+  let secretEdits = $state<Record<string, SecretEdit>>({});
   let touched = $state<Record<string, boolean>>({});
   // Engine messages of a field are hidden once the field is edited, until the next save.
   let edited = $state<Record<string, boolean>>({});
@@ -30,12 +31,22 @@
 
   function reset(): void {
     draft = initialDraft(fieldsOf(config?.schema ?? null), config?.value ?? {});
+    secretEdits = {};
     touched = {};
     edited = {};
   }
 
   // The client's own check is a hint until the engine has answered; the engine's word wins.
-  const hints = $derived(checkAll(fields, draft));
+  const hints = $derived(checkAll(fields, draft, secretEdits));
+
+  function editSecret(field: Field, edit: SecretEdit | null): void {
+    const next = { ...secretEdits };
+    if (edit === null) delete next[field.key];
+    else next[field.key] = edit;
+    secretEdits = next;
+    touched[field.key] = true;
+    edited[field.key] = true;
+  }
 
   function shown(field: Field): string | null {
     const fromEngine = edited[field.key] ? undefined : problems?.fields[field.key];
@@ -53,7 +64,7 @@
 
   async function save(): Promise<void> {
     edited = {};
-    const saved = await extensionConfig.save(id, buildValue(fields, draft, config?.value ?? {}));
+    const saved = await extensionConfig.save(id, buildValue(fields, draft, config?.value ?? {}, secretEdits));
     if (saved) onsaved?.();
   }
 </script>
@@ -78,7 +89,15 @@
         value={draft[field.key]}
         error={shown(field)}
         disabled={saving}
+        secret={field.kind === 'secret'
+          ? {
+              isSet: secretState(field, config) === 'set',
+              available: config.secretStoreAvailable,
+              edit: secretEdits[field.key],
+            }
+          : undefined}
         onchange={(raw) => change(field, raw)}
+        onsecret={(edit) => editSecret(field, edit)}
       />
     {/each}
     {#if problems?.form}

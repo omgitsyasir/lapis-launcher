@@ -52,13 +52,19 @@ export interface ConfigSchema {
 export interface ExtensionConfigDto {
   schema: ConfigSchema | null;
   value: Record<string, unknown>;
+  /** JSON pointers (`/webApiKey`, sorted) of the secrets that hold a value; values never leave. */
+  secretsSet: string[];
+  /** The system keychain can be used; when false secrets cannot be set or cleared. */
+  secretStoreAvailable: boolean;
 }
 
 /** Engine errors: extension.notFound, extension.noConfig, extension.invalidConfig (the message
- *  lists each failing JSON pointer). */
+ *  lists each failing JSON pointer), extension.secretStoreUnavailable (a secret was set or
+ *  cleared while the keychain is unusable; nothing was stored). */
 export interface ExtensionConfigApi {
   extensionConfig(id: string): Promise<ExtensionConfigDto>;
-  /** Replaces the config; returns what is stored now. Emits `extensionConfigChanged`. */
+  /** Replaces the config; returns what is stored now. Emits `extensionConfigChanged`. For a
+   *  secret member a string sets it, `null` clears it and an absent member leaves it. */
   setExtensionConfig(id: string, value: Record<string, unknown>): Promise<ExtensionConfigDto>;
 }
 

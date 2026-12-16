@@ -87,7 +87,8 @@ async fn open<R: Runtime>(app: AppHandle<R>) -> EngineState {
     let mut legacy_key = None;
     let opened = match data_dir(&app) {
         Ok(dir) => {
-            // Read before the engine opens: it owns this folder's config.json afterwards.
+            // The key an older launcher left in extension-data/<id>/config.json; moved into
+            // the engine's config (or keychain) once it is open.
             legacy_key = read_legacy(&dir);
             let mut config = EngineConfig::new(dir.clone());
             config.bundled_extensions_dir = bundled_dir(&app);

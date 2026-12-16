@@ -3,6 +3,9 @@ import { problemsByField, type ConfigProblems } from '../config-problems';
 import type { ExtensionConfigDto } from '../extension-types';
 import type { EngineError } from '../types';
 
+const KEYCHAIN_UNAVAILABLE =
+  'The system keychain is unavailable; the secret was not changed. Other settings were not saved either.';
+
 interface Entry {
   config: ExtensionConfigDto | null;
   /** The read failed; not tried again until the next `clear`. */
@@ -70,6 +73,7 @@ class ExtensionConfigStore {
       return true;
     } catch (caught) {
       this.problems[id] = this.#explain(toEngineError(caught));
+      if (toEngineError(caught).code === 'extension.secretStoreUnavailable') await this.reload(id);
       return false;
     } finally {
       this.saving[id] = false;
@@ -77,6 +81,9 @@ class ExtensionConfigStore {
   }
 
   #explain(error: EngineError): SaveProblems {
+    if (error.code === 'extension.secretStoreUnavailable') {
+      return { fields: {}, other: [], form: KEYCHAIN_UNAVAILABLE };
+    }
     if (error.code !== 'extension.invalidConfig') {
       return { fields: {}, other: [], form: error.message };
     }

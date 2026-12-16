@@ -1,5 +1,8 @@
 <script lang="ts">
-  import { display, type ConfigField, type RawInput } from '../../config-schema';
+  import {
+    display, type ConfigField, type RawInput, type SecretEdit, type SecretView,
+  } from '../../config-schema';
+  import Button from '../ui/Button.svelte';
   import SettingsRow from '../ui/SettingsRow.svelte';
   import Toggle from '../ui/Toggle.svelte';
 
@@ -8,10 +11,23 @@
     value: unknown;
     error?: string | null;
     disabled?: boolean;
+    secret?: SecretView;
     onchange: (raw: RawInput) => void;
+    /** A typed value, a clear, or `null` for no edit. */
+    onsecret?: (edit: SecretEdit | null) => void;
   };
 
-  let { field, value, error = null, disabled = false, onchange }: Props = $props();
+  let { field, value, error = null, disabled = false, secret, onchange, onsecret }: Props = $props();
+
+  const clearing = $derived(secret?.edit?.kind === 'clear');
+  const locked = $derived(disabled || secret?.available === false);
+  const status = $derived(clearing ? 'Will be cleared on Save' : secret?.isSet ? 'Set' : 'Not set');
+  const typed = $derived(secret?.edit?.kind === 'set' ? secret.edit.value : '');
+  const hint = $derived(
+    secret?.available === false
+      ? "The system keychain is unavailable, so secrets can't be set or cleared here."
+      : 'Stored in the system keychain, never in Lapis files.',
+  );
 
   const described = $derived(field.description ?? undefined);
   const invalid = $derived(error ? true : undefined);
@@ -21,17 +37,33 @@
 <SettingsRow title={field.title} description={described}>
   {#snippet control()}
     {#if field.kind === 'secret'}
-      <input
-        type="password"
-        autocomplete="off"
-        spellcheck="false"
-        value={display(value)}
-        {disabled}
-        aria-label={field.title}
-        aria-invalid={invalid}
-        placeholder="Not stored by Lapis"
-        oninput={(event) => onchange(text(event))}
-      />
+      <div class="secret">
+        <span class="status muted" data-testid="secret-status">{status}</span>
+        <input
+          type="password"
+          autocomplete="off"
+          spellcheck="false"
+          value={typed}
+          disabled={locked || clearing}
+          aria-label={field.title}
+          aria-invalid={invalid}
+          placeholder={secret?.isSet ? 'Leave empty to keep the stored key' : 'Not set'}
+          oninput={(event) => {
+            const next = text(event);
+            onsecret?.(next === '' ? null : { kind: 'set', value: next });
+          }}
+        />
+        {#if secret?.isSet}
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={locked}
+            onclick={() => onsecret?.(clearing ? null : { kind: 'clear' })}
+          >
+            {clearing ? 'Undo clear' : 'Clear'}
+          </Button>
+        {/if}
+      </div>
     {:else if field.kind === 'select'}
       <select
         value={display(value)}
@@ -79,13 +111,24 @@
   {/snippet}
 </SettingsRow>
 {#if field.kind === 'secret'}
-  <p class="hint muted">Not stored by Lapis; handed to the extension when it supports setup.</p>
+  <p class="hint muted">{hint}</p>
 {/if}
 {#if error}
   <p class="error" role="alert">{field.title}: {error}</p>
 {/if}
 
 <style>
+  .secret {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .status {
+    font-size: 0.8125rem;
+    white-space: nowrap;
+  }
+
   .hint,
   .error {
     margin: 0.25rem 0 0;

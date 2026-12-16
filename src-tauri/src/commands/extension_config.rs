@@ -1,5 +1,6 @@
 //! Each extension's config: the schema its manifest declares and the values the player set.
-//! The engine checks values against the schema and strips secrets before storing.
+//! The engine checks values against the schema; secrets (`format: "secret"`) go to the system
+//! keychain and are reported only as `secretsSet` pointers.
 
 use lapis_engine::{EngineError, ExtensionConfigDto};
 use serde_json::Value;

@@ -15,7 +15,7 @@ export const MOCK_CONFIG_SCHEMAS: Record<string, ConfigSchema> = {
         type: 'string',
         format: 'secret',
         title: 'Steam Web API key',
-        description: 'Optional. Used to fetch achievements. Never stored by Lapis.',
+        description: 'Optional. Used to fetch achievements. Kept in the system keychain.',
         pattern: '^[0-9A-Fa-f]{32}$',
       },
       language: {

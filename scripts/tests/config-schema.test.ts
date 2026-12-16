@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { problemsByField } from '../../src/lib/config-problems.ts';
 import {
-  buildValue, checkAll, checkField, fieldsOf, fromInput, initialDraft,
+  buildValue, checkAll, checkField, fieldsOf, fromInput, initialDraft, secretPointer, secretState,
 } from '../../src/lib/config-schema.ts';
 import type { ConfigSchema } from '../../src/lib/extension-types.ts';
 
@@ -93,8 +93,39 @@ test('the value sent drops empty secrets and optionals and keeps what the form c
   assert.deepEqual(buildValue(fields, draft, current), {
     language: 'de', adult: false, port: 5, tags: ['a', 'b'], nested: { x: 1 },
   });
-  assert.deepEqual(buildValue(fields, { ...draft, key: 'ab12' }).key, 'ab12');
   assert.equal('key' in buildValue(fields, draft), false);
+});
+
+test('a secret is sent only when edited: set as a string, clear as null, otherwise absent', () => {
+  const draft = { key: 'typed-into-the-draft', language: 'de', adult: false, port: 5 };
+  const sent = (edits: Parameters<typeof buildValue>[3], current = {}) => buildValue(fields, draft, current, edits);
+  assert.equal('key' in sent({}), false);
+  assert.equal('key' in sent({ key: { kind: 'set', value: '' } }), false);
+  assert.equal(sent({ key: { kind: 'set', value: 'ab12' } }).key, 'ab12');
+  assert.equal(sent({ key: { kind: 'clear' } }).key, null);
+  assert.equal('key' in sent({ key: { kind: 'clear' } }), true);
+  // A secret in `current` never rides along, and other fields are unaffected by an edit.
+  const leaked = sent({}, { key: 'ab12' });
+  assert.equal('key' in leaked, false);
+  assert.deepEqual(sent({ key: { kind: 'clear' } }), { key: null, language: 'de', adult: false, port: 5 });
+});
+
+test('secret pointers escape like RFC 6901; the state comes from secretsSet', () => {
+  assert.equal(secretPointer('webApiKey'), '/webApiKey');
+  assert.equal(secretPointer('a/b~c'), '/a~1b~0c');
+  const key = field('key');
+  assert.equal(secretState(key, { secretsSet: ['/key'] }), 'set');
+  assert.equal(secretState(key, { secretsSet: ['/other'] }), 'notSet');
+  assert.equal(secretState(key, { secretsSet: [] }), 'notSet');
+});
+
+test('a secret is checked only when a value is set; a clear or untouched one is valid', () => {
+  const required = fieldsOf({ properties: { key: { type: 'string', format: 'secret', pattern: '^[0-9a-f]{4}$' } }, required: ['key'] });
+  assert.deepEqual(checkAll(required, {}), {});
+  assert.deepEqual(checkAll(required, {}, { key: { kind: 'clear' } }), {});
+  assert.deepEqual(checkAll(required, {}, { key: { kind: 'set', value: 'ab12' } }), {});
+  assert.deepEqual(checkAll(required, {}, { key: { kind: 'set', value: 'nope' } }), { key: 'must match the pattern' });
+  assert.equal(checkField(required[0], undefined), null);
 });
 
 test('engine problems are split by field', () => {

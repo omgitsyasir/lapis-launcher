@@ -108,11 +108,21 @@ function listed(problems: string[]): string[] {
   return [...problems.slice(0, MAX_LISTED), `and ${problems.length - MAX_LISTED} more`];
 }
 
+const secretNames = (schema: ConfigSchema): string[] =>
+  properties(schema).filter(([, sub]) => sub.format === 'secret').map(([name]) => name);
+
 export function createMockExtensionConfig(host: {
   overview: ExtensionsOverview;
   emit: (event: EngineEvent) => void;
+  /** Whether the system keychain works; default true. When false, setting or clearing a secret
+   *  fails like the engine's `extension.secretStoreUnavailable`. */
+  secretStoreAvailable?: boolean;
 }): ExtensionConfigApi {
   const stored = new Map<string, Json>();
+  // Secrets stay in memory, by extension id and JSON pointer, and are never returned.
+  const secrets = new Map<string, string>();
+  const available = host.secretStoreAvailable !== false;
+  const secretKey = (id: string, name: string) => `${id}\u0000/${escape(name)}`;
 
   const known = (id: string) =>
     host.overview.extensions.find((item) => item.id.toLowerCase() === id.toLowerCase()) ??
@@ -121,9 +131,14 @@ export function createMockExtensionConfig(host: {
   function read(id: string): ExtensionConfigDto {
     const extension = known(id);
     const schema = MOCK_CONFIG_SCHEMAS[extension.id] ?? null;
-    if (!schema) return { schema: null, value: {} };
+    if (!schema) return { schema: null, value: {}, secretsSet: [], secretStoreAvailable: true };
     const value = withoutSecrets(schema, withDefaults(schema, stored.get(extension.id) ?? {}));
-    return structuredClone({ schema, value });
+    const secretsSet = available
+      ? secretNames(schema).filter((name) => secrets.has(secretKey(extension.id, name))).map((name) => `/${escape(name)}`).sort()
+      : [];
+    // Only a schema with a secret field depends on the keychain.
+    const usable = available || secretNames(schema).length === 0;
+    return structuredClone({ schema, value, secretsSet, secretStoreAvailable: usable });
   }
 
   return {
@@ -132,11 +147,26 @@ export function createMockExtensionConfig(host: {
       const extension = known(id);
       const schema = MOCK_CONFIG_SCHEMAS[extension.id];
       if (!schema) fail('extension.noConfig', `extension '${extension.id}' has no config`);
-      const problems = validateConfig(schema, value);
+      // Like core's `split_secrets`: a string sets, `null` clears, an absent member is untouched.
+      const given: Json = isObject(value) ? { ...value } : {};
+      const clears: string[] = [];
+      for (const name of secretNames(schema)) {
+        if (given[name] === null) {
+          clears.push(name);
+          delete given[name];
+        }
+      }
+      const setting = secretNames(schema).filter((name) => typeof given[name] === 'string');
+      if (!available && (clears.length > 0 || setting.length > 0)) {
+        fail('extension.secretStoreUnavailable', 'the system keychain is unavailable');
+      }
+      const problems = validateConfig(schema, isObject(value) ? given : value);
       if (problems.length) {
         fail('extension.invalidConfig', `invalid config for extension '${extension.id}': ${listed(problems).join('; ')}`);
       }
-      stored.set(extension.id, structuredClone(withoutSecrets(schema, value)));
+      for (const name of clears) secrets.delete(secretKey(extension.id, name));
+      for (const name of setting) secrets.set(secretKey(extension.id, name), String(given[name]));
+      stored.set(extension.id, structuredClone(withoutSecrets(schema, given)));
       host.emit({ type: 'extensionConfigChanged', id: extension.id });
       return read(extension.id);
     },

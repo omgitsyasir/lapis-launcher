@@ -2,7 +2,7 @@
 // becomes a config value, and the checks the window can make before asking the engine.
 // Pure. The engine checks again and its message wins (see config-problems.ts).
 
-import type { ConfigProperty, ConfigSchema } from './extension-types';
+import type { ConfigProperty, ConfigSchema, ExtensionConfigDto } from './extension-types';
 
 export type FieldKind = 'secret' | 'select' | 'toggle' | 'number' | 'text' | 'unsupported';
 
@@ -25,6 +25,29 @@ export interface ConfigField {
 
 /** What each raw control hands over: text for most, a boolean for a toggle. */
 export type RawInput = string | boolean;
+
+/** A pending change to a secret: a new value, or removing the stored one. No edit = untouched. */
+export type SecretEdit = { kind: 'set'; value: string } | { kind: 'clear' };
+
+/** What a secret field's control needs: whether the engine holds a value, whether the keychain
+ *  works, and the pending edit (none = untouched). */
+export interface SecretView {
+  isSet: boolean;
+  available: boolean;
+  edit: SecretEdit | undefined;
+}
+
+/** The JSON pointer (RFC 6901) of a top-level property, as `secretsSet` lists it. */
+export const secretPointer = (key: string): string =>
+  `/${key.replace(/~/g, '~0').replace(/\//g, '~1')}`;
+
+/** Whether the engine holds a value for the secret field. The value itself is never sent. */
+export function secretState(
+  field: ConfigField,
+  dto: Pick<ExtensionConfigDto, 'secretsSet'>,
+): 'set' | 'notSet' {
+  return dto.secretsSet.includes(secretPointer(field.key)) ? 'set' : 'notSet';
+}
 
 const num = (value: unknown): number | null =>
   typeof value === 'number' && Number.isFinite(value) ? value : null;
@@ -102,7 +125,8 @@ const missing = (value: unknown) => value === undefined || value === null || val
 
 /** What is wrong with `value`, in the engine's words; `null` when it fits. */
 export function checkField(field: ConfigField, value: unknown): string | null {
-  if (missing(value)) return field.required ? 'is required' : null;
+  // A secret is only checked when a new value is typed; an untouched one keeps what is stored.
+  if (missing(value)) return field.required && field.kind !== 'secret' ? 'is required' : null;
   switch (field.kind) {
     case 'select':
       return field.options.includes(value) ? null : 'must be one of the listed values';
@@ -132,10 +156,16 @@ export function checkField(field: ConfigField, value: unknown): string | null {
 }
 
 /** Every failing field of the draft by key. */
-export function checkAll(fields: ConfigField[], draft: Record<string, unknown>): Record<string, string> {
+export function checkAll(
+  fields: ConfigField[],
+  draft: Record<string, unknown>,
+  secretEdits: Record<string, SecretEdit> = {},
+): Record<string, string> {
   const problems: Record<string, string> = {};
   for (const field of fields) {
-    const problem = checkField(field, draft[field.key]);
+    const edit = secretEdits[field.key];
+    const entry = field.kind === 'secret' ? (edit?.kind === 'set' ? edit.value : undefined) : draft[field.key];
+    const problem = checkField(field, entry);
     if (problem) problems[field.key] = problem;
   }
   return problems;
@@ -152,15 +182,23 @@ export function initialDraft(fields: ConfigField[], value: Record<string, unknow
   return draft;
 }
 
-/** The config to send. Empty secrets and empty optionals are left out; a property the form
- *  cannot edit keeps the value it has, since the engine replaces the whole config. */
+/** The config to send. Empty optionals are left out; a property the form cannot edit keeps the
+ *  value it has, since the engine replaces the whole config. A secret is sent only when edited:
+ *  a typed value as the string, an explicit clear as `null`, otherwise it is absent (untouched). */
 export function buildValue(
   fields: ConfigField[],
   draft: Record<string, unknown>,
   current: Record<string, unknown> = {},
+  secretEdits: Record<string, SecretEdit> = {},
 ): Record<string, unknown> {
   const value: Record<string, unknown> = {};
   for (const field of fields) {
+    if (field.kind === 'secret') {
+      const edit = secretEdits[field.key];
+      if (edit?.kind === 'clear') value[field.key] = null;
+      else if (edit?.kind === 'set' && edit.value !== '') value[field.key] = edit.value;
+      continue;
+    }
     if (field.kind === 'unsupported') {
       if (current[field.key] !== undefined) value[field.key] = current[field.key];
       continue;

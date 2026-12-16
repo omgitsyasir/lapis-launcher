@@ -200,15 +200,24 @@ fn an_extension_config_carries_its_schema_and_value() -> Test {
     let config = ExtensionConfigDto {
         schema: Some(json!({"type": "object"})),
         value: json!({"a": 1}),
+        secrets_set: vec!["/webApiKey".to_owned()],
+        secret_store_available: true,
     };
     let value = serde_json::to_value(config)?;
     assert_eq!(value["schema"]["type"], "object");
     assert_eq!(value["value"]["a"], 1);
+    assert_eq!(value["secretsSet"], json!(["/webApiKey"]));
+    assert_eq!(value["secretStoreAvailable"], true);
     let none = ExtensionConfigDto {
         schema: None,
         value: json!({}),
+        secrets_set: Vec::new(),
+        secret_store_available: false,
     };
-    assert_eq!(serde_json::to_value(none)?["schema"], Value::Null);
+    let none = serde_json::to_value(none)?;
+    assert_eq!(none["schema"], Value::Null);
+    assert_eq!(none["secretsSet"], json!([]));
+    assert_eq!(none["secretStoreAvailable"], false);
     Ok(())
 }
 
