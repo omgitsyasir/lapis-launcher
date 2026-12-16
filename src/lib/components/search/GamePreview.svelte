@@ -6,6 +6,7 @@
   import { ui } from '../../stores/ui.svelte';
   import Button from '../ui/Button.svelte';
   import Pill from '../ui/Pill.svelte';
+  import Notice from '../patterns/Notice.svelte';
 
   let dialog = $state<HTMLDialogElement>();
   let opener: HTMLElement | null = null;
@@ -55,7 +56,7 @@
         </ul>
       {/if}
       {#if preview.shortDescription}<p>{preview.shortDescription}</p>{/if}
-      {#if search.addError}<p class="error" role="alert">{search.addError}</p>{/if}
+      {#if search.addError}<Notice tone="error">{search.addError}</Notice>{/if}
       {#if preview.inLibrary && fetched?.status === 'running'}
         <p class="muted" role="status">Fetching details…</p>
       {:else if preview.inLibrary && fetched?.status === 'error'}
@@ -64,12 +65,10 @@
             Details need the lapis-meta-steam extension. Install or enable it in Extensions.
           </p>
         {:else}
-          <p class="error" role="alert">
-            {fetched.error.message} <span class="mono muted">{fetched.error.code}</span>
-            <Button size="sm" onclick={() => void libraryEdit.startRefresh(preview.inLibrary ?? '', false)}>
-              Retry
-            </Button>
-          </p>
+          <Notice tone="error" error={fetched.error} />
+          <Button size="sm" onclick={() => void libraryEdit.startRefresh(preview.inLibrary ?? '', false)}>
+            Retry
+          </Button>
         {/if}
       {/if}
       <div class="actions">
@@ -131,8 +130,8 @@
 
   .body {
     display: grid;
-    gap: 0.75rem;
-    padding: 2rem 1.25rem 1.25rem;
+    gap: var(--space-3);
+    padding: 2rem var(--space-5) var(--space-5);
   }
 
   .body > :global(*) {
@@ -142,19 +141,15 @@
   .tags {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.375rem;
+    gap: var(--space-1);
     padding: 0;
     list-style: none;
-  }
-
-  .error {
-    color: var(--status-error);
   }
 
   .actions {
     display: flex;
     align-items: center;
     justify-content: flex-end;
-    gap: 0.5rem;
+    gap: var(--space-2);
   }
 </style>

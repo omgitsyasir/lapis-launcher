@@ -46,6 +46,16 @@ Components NEVER use raw hex/rgb values. Every color, radius, and font flows fro
 All screens compose these shared primitives rather than ad-hoc markup:
 `Card`, `Button`, `Pill`, `Toggle`, `SidebarItem`, `SettingsRow`.
 
+### Shared patterns (`src/lib/components/patterns/`)
+Compositions of the six primitives; screens use them instead of ad-hoc markup.
+- `Dialog`: the one modal shell (native `<dialog>`; `show()`/`close()`, restores focus to the opener). Size steps `sm` 26rem, `md` 34rem, `lg` 42rem; padding `--space-5`; scrolls past 85vh; optional `lede` under the title.
+- `Notice`: `tone` error | warn | info, optionally with an engine error rendered as `message (code)`; error is `role="alert"`, others `role="status"`. `boxed` draws a bordered panel.
+- `EmptyState`: empty and loading lines, `.muted`. Wording: sentence case, ends with a full stop.
+- `SectionHeader`: title (h2/h3), optional description, and an actions slot.
+- Tokens and utilities: spacing `--space-1`..`--space-6`, text `--text-xs`/`--text-sm`; `.hint` (small muted help text) and `.list-row` (hairline-separated row) in `base.css`. Checkbox and radio inputs use the accent colour.
+- Footer order: Cancel (`ghost`) first, secondary actions next, the single `primary` action last.
+- Breadcrumbs use `›` ("Settings › Identity").
+
 ## 7. Browser-First Preview Adapter (`src/lib/api.ts`)
 - Detects Tauri runtime (`'__TAURI_INTERNALS__' in window`).
 - Inside Tauri: calls Rust `invoke()` commands.

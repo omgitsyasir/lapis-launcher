@@ -12,6 +12,7 @@
   import type { EngineError } from '../../types';
   import { MAX_SCREENSHOTS, type EffectiveDetails } from '../../user-types';
   import Button from '../ui/Button.svelte';
+  import Notice from '../patterns/Notice.svelte';
   import Card from '../ui/Card.svelte';
 
   type Props = { shots: ShotDraft[] | null; effective: EffectiveDetails };
@@ -57,7 +58,7 @@
     <span class="muted mono">{count} / {MAX_SCREENSHOTS}</span>
   </div>
   {#if shots === null}
-    <p class="muted">Showing the provider's screenshots ({count})</p>
+    <p class="hint">Showing the provider's screenshots ({count}).</p>
     <div><Button onclick={start}>Customize list</Button></div>
   {:else}
     <ul>
@@ -73,7 +74,7 @@
           </div>
           <div class="info">
             <span class="mono">{shot.full.kind === 'url' ? shot.full.url : shot.full.kind === 'file' ? shot.full.source : shot.full.kind === 'stored' ? shot.full.path : ''}</span>
-            {#if problem}<span class="error" role="alert">{problem}</span>{/if}
+            {#if problem}<Notice tone="error">{problem}</Notice>{/if}
           </div>
           <div class="tools">
             <Button size="sm" icon={ChevronUp} aria-label="Move screenshot {i + 1} up" disabled={i === 0} onclick={() => (shots = moveItem(shots ?? [], i, -1))} />
@@ -88,7 +89,7 @@
       <Button icon={Link} disabled={!canAddShot(shots)} aria-expanded={urlOpen} onclick={() => (urlOpen = !urlOpen)}>Add from URL</Button>
       <Button variant="ghost" onclick={() => ((shots = null), (note = null))}>Reset to provider</Button>
     </div>
-    {#if !canAddShot(shots)}<p class="muted">The list is full ({MAX_SCREENSHOTS} screenshots).</p>{/if}
+    {#if !canAddShot(shots)}<p class="hint">The list is full ({MAX_SCREENSHOTS} screenshots).</p>{/if}
     {#if urlOpen}
       <form class="url" onsubmit={(event) => { event.preventDefault(); addUrl(); }}>
         <input type="text" bind:value={urlText} placeholder="https://…" aria-label="Screenshot URL" />
@@ -96,28 +97,28 @@
       </form>
     {/if}
   {/if}
-  {#if note}<p class="muted" role="status">{note}</p>{/if}
-  {#if error}<p class="error" role="alert">{error.message} ({error.code})</p>{/if}
+  {#if note}<Notice tone="info">{note}</Notice>{/if}
+  {#if error}<Notice tone="error" {error} />{/if}
 </Card>
 
 <style>
   :global(.media-list) {
     display: grid;
-    gap: 0.5rem;
-    margin-top: 0.75rem;
+    gap: var(--space-2);
+    margin-top: var(--space-3);
   }
 
   .head {
     display: flex;
     align-items: baseline;
     justify-content: space-between;
-    padding-bottom: 0.375rem;
+    padding-bottom: var(--space-2);
     border-bottom: 1px solid var(--border-subtle);
   }
 
   ul {
     display: grid;
-    gap: 0.375rem;
+    gap: var(--space-2);
     margin: 0;
     padding: 0;
     list-style: none;
@@ -127,7 +128,7 @@
     display: grid;
     grid-template-columns: 6rem minmax(0, 1fr) auto;
     align-items: center;
-    gap: 0.625rem;
+    gap: var(--space-3);
   }
 
   .thumb {
@@ -148,7 +149,7 @@
   .info {
     display: grid;
     min-width: 0;
-    font-size: 0.8125rem;
+    font-size: var(--text-sm);
     overflow-wrap: anywhere;
   }
 
@@ -157,16 +158,11 @@
   .url {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.375rem;
+    gap: var(--space-2);
   }
 
   .url input {
     flex: 1;
     min-width: 0;
-  }
-
-  .error {
-    color: var(--status-error);
-    overflow-wrap: anywhere;
   }
 </style>

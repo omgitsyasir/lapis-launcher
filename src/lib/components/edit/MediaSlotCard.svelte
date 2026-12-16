@@ -6,6 +6,8 @@
   import type { MediaDraft } from '../../edit-logic';
   import type { EngineError } from '../../types';
   import Button from '../ui/Button.svelte';
+  import EmptyState from '../patterns/EmptyState.svelte';
+  import Notice from '../patterns/Notice.svelte';
   import Card from '../ui/Card.svelte';
 
   type Props = {
@@ -82,14 +84,14 @@
     </form>
   {/if}
   {#if error}
-    <p class="error" role="alert">{error.message} ({error.code})</p>
+    <Notice tone="error" {error} />
   {/if}
-  <p class="muted size mono">{size ?? ' '}</p>
+  <p class="hint mono">{size ?? ' '}</p>
   <div class="preview">
     {#if shown && !broken}
       <img src={shown} alt="{title} preview" onload={loaded} onerror={() => (broken = true)} />
     {:else}
-      <p class="muted">No image</p>
+      <EmptyState text="No image." />
     {/if}
   </div>
 </Card>
@@ -98,27 +100,23 @@
   :global(.slot) {
     display: grid;
     align-content: start;
-    gap: 0.5rem;
+    gap: var(--space-2);
   }
 
   h3 {
-    padding-bottom: 0.375rem;
+    padding-bottom: var(--space-2);
     border-bottom: 1px solid var(--border-subtle);
   }
 
   .tools,
   .url {
     display: flex;
-    gap: 0.375rem;
+    gap: var(--space-2);
   }
 
   .url input {
     flex: 1;
     min-width: 0;
-  }
-
-  .size {
-    font-size: 0.8125rem;
   }
 
   .preview {
@@ -130,10 +128,5 @@
   .preview img {
     max-height: 18rem;
     object-fit: contain;
-  }
-
-  .error {
-    color: var(--status-error);
-    overflow-wrap: anywhere;
   }
 </style>

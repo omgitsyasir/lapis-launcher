@@ -1,0 +1,110 @@
+import { api, toEngineError } from '../api';
+import { defaultDiscord } from '../discord-defaults';
+import { parseDiscordOverrides, parseDiscordSettings } from '../discord-parse';
+import { effectiveOf } from '../effective';
+import { EXAMPLE_SAMPLE, sampleFromGame } from '../discord-sample';
+import type { DiscordOverrides, DiscordSample, DiscordSettings } from '../discord-types';
+import type { EngineError } from '../types';
+import { library } from './library.svelte';
+import { providers } from './providers.svelte';
+
+export const DISCORD_ID = 'lapis-discord';
+const SAVE_DELAY_MS = 300;
+
+/** The Discord presence settings: the defaults (the extension's own config) and a game's
+ *  overrides (per-game extension settings), plus the game the preview is shown for. */
+class DiscordStore {
+  defaults = $state<DiscordSettings>(defaultDiscord());
+  loaded = $state(false);
+  error = $state<EngineError | null>(null);
+  /** The extension's standing problem, such as a missing application id. */
+  problem = $state<Pick<EngineError, 'code' | 'message'> | null>(null);
+  #sampleId = $state<string | null>(null);
+  sample = $state<DiscordSample>(EXAMPLE_SAMPLE);
+
+  /** The feature shows only while the registry lists an enabled `lapis-discord`. */
+  available = $derived(
+    providers.registry?.service.some((entry) => entry.extensionId === DISCORD_ID) ?? false,
+  );
+  sampleId = $derived(this.#sampleId ?? library.games[0]?.id ?? null);
+  /** Tags and collections of the library, for the rule editor's suggestions. */
+  tags = $state<string[]>([]);
+  collections = $state<string[]>([]);
+
+  async load(): Promise<void> {
+    try {
+      const config = await api.extensionConfig(DISCORD_ID);
+      this.defaults = parseDiscordSettings(config.value);
+      this.problem = config.problem ?? null;
+      this.#stored = this.defaults;
+      this.error = null;
+    } catch (caught) {
+      this.error = toEngineError(caught);
+    }
+    try {
+      const games = await api.listGames();
+      this.tags = [...new Set(games.flatMap((game) => (game.effective ?? effectiveOf(game)).tags))].sort();
+    } catch {
+      // No suggestions without the list.
+    }
+    this.loaded = true;
+    if (this.sampleId) await this.pick(this.sampleId);
+  }
+
+  /** The defaults show at once and are saved a moment after the last change; on failure the
+   *  screen goes back to what is stored. */
+  saveDefaults(next: DiscordSettings): void {
+    this.defaults = next;
+    this.#later('defaults', async () => {
+      try {
+        const saved = await api.setExtensionConfig(DISCORD_ID, $state.snapshot(this.defaults) as unknown as Record<string, unknown>);
+        this.#stored = parseDiscordSettings(saved.value);
+        this.error = null;
+      } catch (caught) {
+        this.defaults = this.#stored;
+        this.error = toEngineError(caught);
+      }
+    });
+  }
+
+  async overrides(gameId: string): Promise<DiscordOverrides> {
+    return parseDiscordOverrides(await api.gameExtensionSettings(gameId, DISCORD_ID));
+  }
+
+  /** What Edit Game starts its Discord tab from; `overrides` stays null when the feature is
+   *  unavailable or the read failed (then `error` says why and nothing is saved). */
+  async forEdit(gameId: string): Promise<{ overrides: DiscordOverrides | null; error: EngineError | null }> {
+    if (!this.available) return { overrides: null, error: null };
+    try {
+      return { overrides: await this.overrides(gameId), error: null };
+    } catch (caught) {
+      return { overrides: null, error: toEngineError(caught) };
+    }
+  }
+
+  #stored = defaultDiscord();
+  #timers = new Map<string, ReturnType<typeof setTimeout>>();
+
+  #later(key: string, run: () => Promise<void>): void {
+    clearTimeout(this.#timers.get(key));
+    this.#timers.set(key, setTimeout(() => {
+      this.#timers.delete(key);
+      void run();
+    }, SAVE_DELAY_MS));
+  }
+
+  /** Shows the preview for another game. */
+  async pick(gameId: string): Promise<void> {
+    this.#sampleId = gameId;
+    try {
+      const game = await api.getGame(gameId);
+      if (game && this.#sampleId === gameId) {
+        this.sample = sampleFromGame(game);
+      }
+    } catch {
+      // The preview keeps the last game it had.
+    }
+  }
+}
+
+export const discord = new DiscordStore();

@@ -8,7 +8,10 @@
   import type { EngineError, GameEntity } from '../../types';
   import ActionsEditor from '../detail/ActionsEditor.svelte';
   import SaveRulesEditor from '../detail/SaveRulesEditor.svelte';
+  import Notice from '../patterns/Notice.svelte';
   import Button from '../ui/Button.svelte';
+  import SettingsRow from '../ui/SettingsRow.svelte';
+  import Toggle from '../ui/Toggle.svelte';
   import FieldRow from './FieldRow.svelte';
 
   type Props = { draft: EditDraft; game: GameEntity; onapplied?: () => void };
@@ -58,10 +61,11 @@
     <input id="edit-install-dir" class="mono" type="text" readonly value={installDir ?? 'Not set'} />
     <Button disabled={busy !== null || live} onclick={() => void browse()}>Browse…</Button>
   </FieldRow>
-  <label class="check">
-    <input type="checkbox" bind:checked={autoDetect} />
-    Auto-detect after changing the folder
-  </label>
+  <SettingsRow title="Auto-detect after changing the folder">
+    {#snippet control()}
+      <Toggle label="Auto-detect" checked={autoDetect} onchange={(on) => (autoDetect = on)} />
+    {/snippet}
+  </SettingsRow>
   <FieldRow label="Install size" id="edit-install-size">
     <input
       id="edit-install-size"
@@ -75,7 +79,7 @@
     </Button>
   </FieldRow>
   {#if error}
-    <p class="error" role="alert">{error.message} <span class="mono">{error.code}</span></p>
+    <Notice tone="error" {error} />
   {/if}
   <ActionsEditor game={view} embedded bind:value={draft.actions} />
   <SaveRulesEditor game={view} embedded bind:value={draft.savePaths} />
@@ -84,22 +88,6 @@
 <style>
   .stack {
     display: grid;
-    gap: 0.75rem;
-  }
-
-  .check {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    font-size: 0.8125rem;
-  }
-
-  .check input {
-    accent-color: var(--accent);
-  }
-
-  .error {
-    color: var(--status-error);
-    overflow-wrap: anywhere;
+    gap: var(--space-3);
   }
 </style>

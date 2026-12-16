@@ -1,5 +1,6 @@
 import { SAMPLE_TOOLS } from '../mock/compat-fixtures';
 import { mockExtensions } from '../mock/extensions';
+import { mockDiscordProblems } from '../mock/discord-config';
 import { dumpUrl, loadLibrary, type MockMode } from '../mock/library';
 import { withMockP2p } from '../mock/p2p';
 import { mockStartupReport } from '../mock/startup';
@@ -11,6 +12,7 @@ import { createMockAchievements } from './mock-achievements';
 import { createMockConfigPaths } from './mock-config-paths';
 import { createMockEdit } from './mock-edit';
 import { createMockExtensionConfig } from './mock-extension-config';
+import { createMockGameSettings } from './mock-game-settings';
 import { createMockInstalls } from './mock-installs';
 import { createMockP2p } from './mock-p2p';
 import { createMockProcessor } from './mock-processor';
@@ -137,7 +139,8 @@ export function createMockApi(mode: MockMode): LapisApi {
     ...createMockSetup({ games: () => games, game, emit }),
     ...createMockScripts({ game, emit }),
     ...installs,
-    ...createMockExtensionConfig({ overview, emit }),
+    ...createMockExtensionConfig({ overview, emit, problems: mockDiscordProblems() }),
+    ...createMockGameSettings({ game }),
     ...createMockAcquire({ overview, games: () => games, jobs: () => jobs, emit, move }),
     ...p2p.api,
     ...play.api,
@@ -153,9 +156,9 @@ export function createMockApi(mode: MockMode): LapisApi {
     },
     gameDetails: async (canonicalId) => structuredClone(details.get(canonicalId) ?? null),
     assetUrl: dumpUrl,
-    launchGame: async ({ gameId }) => {
+    launchGame: async ({ gameId, attributes }) => {
       if (!game(gameId).capabilities.canPlay) fail('game.notInstalled', 'The game is not installed.');
-      play.onLaunch(gameId);
+      play.onLaunch(gameId, attributes);
       move(gameId, 'Running');
       emit({ type: 'gameStarted', gameId, sessionId: null, pid: null });
       return { sessionId: null, pid: null, notices: [] };

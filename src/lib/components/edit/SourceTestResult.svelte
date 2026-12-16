@@ -1,5 +1,7 @@
 <script lang="ts">
   import type { AchievementSourceTest } from '../../achievement-types';
+  import EmptyState from '../patterns/EmptyState.svelte';
+  import Notice from '../patterns/Notice.svelte';
 
   type Props = { result: AchievementSourceTest };
 
@@ -8,7 +10,7 @@
 
 <div class="result" role="status">
   {#if result.matchedFiles.length === 0}
-    <p class="muted">No files match yet.</p>
+    <EmptyState text="No files match yet." />
   {:else}
     <ul class="mono">
       {#each result.matchedFiles as file (file)}
@@ -18,24 +20,20 @@
     <p>{result.parsed} achievements, {result.unlocked} unlocked</p>
   {/if}
   {#if result.error}
-    <p class="error">{result.error.message} ({result.error.code})</p>
+    <Notice tone="error" error={result.error} />
   {/if}
 </div>
 
 <style>
   .result {
     display: grid;
-    gap: 0.25rem;
+    gap: var(--space-1);
     overflow-wrap: anywhere;
   }
 
   ul {
     display: grid;
     gap: 0.125rem;
-    font-size: 0.8125rem;
-  }
-
-  .error {
-    color: var(--status-error);
+    font-size: var(--text-sm);
   }
 </style>

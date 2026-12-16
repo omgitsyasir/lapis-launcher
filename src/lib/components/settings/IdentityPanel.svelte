@@ -5,6 +5,7 @@
   import { identity } from '../../stores/identity.svelte';
   import Button from '../ui/Button.svelte';
   import SettingsRow from '../ui/SettingsRow.svelte';
+  import Notice from '../patterns/Notice.svelte';
 
   let name = $state('');
   let steamId = $state('');
@@ -83,22 +84,15 @@
   {#if saved}<span class="muted" role="status">Saved.</span>{/if}
 </p>
 {#if identity.error}
-  <p class="error" role="alert">
-    {friendly(identity.error)} <span class="mono">{identity.error.code}</span>
-  </p>
+  <Notice tone="error">{friendly(identity.error)} ({identity.error.code})</Notice>
 {/if}
 
 <style>
   .actions {
     display: flex;
     align-items: center;
-    gap: 0.75rem;
-    margin-top: 0.875rem;
-  }
-
-  .error {
-    margin-top: 0.5rem;
-    color: var(--status-error);
+    gap: var(--space-3);
+    margin-top: var(--space-3);
   }
 
   input.mono {

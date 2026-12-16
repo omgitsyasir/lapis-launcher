@@ -3,6 +3,7 @@
   import { moveLink } from '../../edit-fields';
   import type { EditDraft } from '../../edit-logic';
   import { MAX_LINKS } from '../../user-types';
+  import EmptyState from '../patterns/EmptyState.svelte';
   import Button from '../ui/Button.svelte';
   import LinkRow from './LinkRow.svelte';
 
@@ -20,7 +21,7 @@
     Add link
   </Button>
   {#if full}
-    <span class="muted">A game can have {MAX_LINKS} links at most.</span>
+    <span class="hint">A game can have {MAX_LINKS} links at most.</span>
   {/if}
 </div>
 <ul>
@@ -33,7 +34,7 @@
       onremove={() => draft.details.links.splice(index, 1)}
     />
   {:else}
-    <li class="muted">No links yet.</li>
+    <EmptyState as="li" text="No links yet." />
   {/each}
 </ul>
 
@@ -41,12 +42,12 @@
   .head {
     display: flex;
     align-items: center;
-    gap: 0.75rem;
-    margin-bottom: 0.75rem;
+    gap: var(--space-3);
+    margin-bottom: var(--space-3);
   }
 
   ul {
     display: grid;
-    gap: 0.5rem;
+    gap: var(--space-2);
   }
 </style>

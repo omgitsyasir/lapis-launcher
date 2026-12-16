@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Notice from '../patterns/Notice.svelte';
   import Button from '../ui/Button.svelte';
 
   type Props = {
@@ -16,13 +17,13 @@
   let { namespace, typed, existing, disabled, onrelink, onkeep }: Props = $props();
 </script>
 
-<div class="choice" role="alert">
-  <p>
+<div class="choice">
+  <Notice tone="warn">
     The emulator uses the game's own id as its app id. This game is
     <span class="mono">{namespace}:{existing}</span>, not <span class="mono">{typed}</span>.
-  </p>
+  </Notice>
   <div class="options">
-    <Button variant="primary" {disabled} onclick={onrelink}>
+    <Button {disabled} onclick={onrelink}>
       Use {typed} (changes the game's {namespace} id)
     </Button>
     <Button variant="primary" {disabled} onclick={onkeep}>Use {existing}</Button>
@@ -32,15 +33,13 @@
 <style>
   .choice {
     display: grid;
-    gap: 0.5rem;
-    margin-top: 0.5rem;
-    color: var(--status-warn);
-    overflow-wrap: anywhere;
+    gap: var(--space-2);
+    margin-top: var(--space-2);
   }
 
   .options {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.5rem;
+    gap: var(--space-2);
   }
 </style>

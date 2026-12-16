@@ -18,7 +18,7 @@ class P2pStore {
   /** Work in flight by key, so a button cannot start the same thing twice. */
   pending = $state<Record<string, true>>({});
   loaded = $state(false);
-  /** Something elsewhere asked for Settings > P2P. */
+  /** Something elsewhere asked for Settings › P2P. */
   settingsWanted = $state(false);
   #started = false;
 

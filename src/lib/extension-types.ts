@@ -56,6 +56,8 @@ export interface ExtensionConfigDto {
   secretsSet: string[];
   /** The system keychain can be used; when false secrets cannot be set or cleared. */
   secretStoreAvailable: boolean;
+  /** The extension's own standing problem (`lapis-discord`: `discord.application-id-missing`); absent when it is fine. */
+  problem?: Pick<EngineError, 'code' | 'message'> | null;
 }
 
 /** Engine errors: extension.notFound, extension.noConfig, extension.invalidConfig (the message
@@ -81,4 +83,17 @@ export interface ExtensionInstallApi {
   pickExtensionZip(): Promise<string | null>;
   /** The unpacked extension folder the person picked, or `null` if they cancelled. */
   pickExtensionFolder(): Promise<string | null>;
+}
+
+/** One extension's settings for one game: the keys the game sets itself; any other key
+ *  inherits the extension's own config. Errors: `game.notFound`; the live adapter rejects with
+ *  `lapis.needsCore` until Lapis core beta.10. */
+export interface GameExtensionSettingsApi {
+  gameExtensionSettings(gameId: string, extensionId: string): Promise<Record<string, unknown>>;
+  /** Replaces the whole set (an empty object means all defaults); returns what is stored. */
+  setGameExtensionSettings(
+    gameId: string,
+    extensionId: string,
+    values: Record<string, unknown>,
+  ): Promise<Record<string, unknown>>;
 }

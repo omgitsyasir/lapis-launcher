@@ -4,7 +4,11 @@
   import type { SavePathRule } from '../../edit-types';
   import type { GameView } from '../../game';
   import type { EngineError } from '../../types';
+  import { TOKEN_HELP } from '../../path-help';
   import { firstWidePath, refusalRow, ruleProblem } from '../../save-rule-logic';
+  import EmptyState from '../patterns/EmptyState.svelte';
+  import Notice from '../patterns/Notice.svelte';
+  import SectionHeader from '../patterns/SectionHeader.svelte';
   import Button from '../ui/Button.svelte';
   import Card from '../ui/Card.svelte';
   import SaveRuleRow from './SaveRuleRow.svelte';
@@ -52,9 +56,9 @@
       const found = rule.path.trim() === '' ? null : ruleProblem(rule);
       if (!found || (!refused && loadedKeys.has(keyOf(rule)))) return null;
       if (refused && index === coreRow && found.code === 'rules.tooWide') {
-        return { text: `${refused.error.message} (${refused.error.code})`, core: true };
+        return { message: refused.error.message, code: refused.error.code, core: true };
       }
-      return { text: `${found.message} (${found.code})`, core: false };
+      return { message: found.message, code: found.code, core: false };
     }),
   );
 
@@ -84,51 +88,41 @@
 </script>
 
 <Card>
-  <div class="head">
-    <h2>Save path rules</h2>
-    <Button size="sm" icon={Plus} disabled={blocked} onclick={add}>Add rule</Button>
-  </div>
-  <p class="muted">
-    Tokens such as <span class="mono">{'{InstallDir}'}</span> and <span class="mono">%APPDATA%</span> are
-    filled in per computer.
-  </p>
+  <SectionHeader title="Save rules" description={TOKEN_HELP}>
+    {#snippet actions()}
+      <Button size="sm" icon={Plus} disabled={blocked} onclick={add}>Add rule</Button>
+    {/snippet}
+  </SectionHeader>
   <ul>
     {#each value as _, index (index)}
       <SaveRuleRow bind:rule={value[index]} {index} problem={problems[index]} onremove={() => value.splice(index, 1)} />
     {:else}
-      <li class="muted">No rules. Saves are not backed up for this game.</li>
+      <EmptyState as="li" text="No save rules. Lapis takes no snapshots of this game's saves." />
     {/each}
   </ul>
   <!-- Core's refusal shows once: on the row it belongs to, else here (a rule the local hint
        did not flag, when the two disagree). Once that row's path changed it shows nowhere. -->
   {#if error && !problems.some((problem) => problem?.core) && !(refused && refused.path !== null)}
-    <p class="error" role="alert">{error.message} ({error.code})</p>
+    <Notice tone="error" {error} />
   {/if}
   {#if !embedded}
     <div class="foot">
-      {#if saved}<span class="muted" role="status">Saved.</span>{/if}
+      {#if saved}<span class="hint" role="status">Saved.</span>{/if}
       <Button variant="primary" size="sm" disabled={blocked} onclick={save}>Save rules</Button>
     </div>
   {/if}
 </Card>
 
 <style>
-  .head,
+  ul {
+    margin-top: var(--space-2);
+  }
+
   .foot {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 0.75rem;
-  }
-
-  .foot {
     justify-content: flex-end;
-    margin-top: 0.5rem;
-  }
-
-  .error {
-    margin-top: 0.5rem;
-    color: var(--status-error);
-    overflow-wrap: anywhere;
+    gap: var(--space-3);
+    margin-top: var(--space-2);
   }
 </style>

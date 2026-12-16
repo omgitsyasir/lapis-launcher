@@ -5,6 +5,7 @@
   import Button from '../ui/Button.svelte';
   import Card from '../ui/Card.svelte';
   import Pill from '../ui/Pill.svelte';
+  import Notice from '../patterns/Notice.svelte';
 </script>
 
 <Card>
@@ -58,7 +59,7 @@
             {/each}
           </ul>
           {#if p2pOffers.errors[`withdraw:${offer.share}:`]}
-            <p class="error" role="alert">{p2pErrorText(p2pOffers.errors[`withdraw:${offer.share}:`] ?? null)}</p>
+            <Notice tone="error">{p2pErrorText(p2pOffers.errors[`withdraw:${offer.share}:`] ?? null)}</Notice>
           {/if}
         </li>
       {/each}
@@ -69,12 +70,12 @@
 <style>
   ul {
     display: grid;
-    gap: 0.625rem;
-    margin-top: 0.5rem;
+    gap: var(--space-2);
+    margin-top: var(--space-2);
   }
 
   li {
-    padding-top: 0.625rem;
+    padding-top: var(--space-2);
     border-top: 1px solid var(--border-subtle);
   }
 
@@ -82,8 +83,8 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.25rem 0.75rem;
-    padding: 0.25rem 0 0;
+    gap: var(--space-1) var(--space-3);
+    padding: var(--space-1) 0 0;
     border: 0;
   }
 
@@ -91,7 +92,7 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.5rem;
+    gap: var(--space-2);
   }
 
   .head h3 {
@@ -99,14 +100,10 @@
   }
 
   p {
-    margin: 0.25rem 0;
+    margin: var(--space-1) 0;
   }
 
   progress {
     width: 8rem;
-  }
-
-  .error {
-    color: var(--status-error);
   }
 </style>

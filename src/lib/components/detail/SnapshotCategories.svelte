@@ -14,7 +14,7 @@
     <Pill tone="neutral">{item.label}</Pill>
   {/each}
   {#if shown.inferred}
-    <span class="muted">from current rules</span>
+    <span class="hint">from current rules</span>
   {/if}
 </div>
 
@@ -23,6 +23,6 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.375rem;
+    gap: var(--space-2);
   }
 </style>

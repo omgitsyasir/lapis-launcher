@@ -30,13 +30,13 @@
       {#each shown as item (item)}
         <li class={['chip', value === null && 'inherited']}>
           {item}
-          <button
-            type="button"
+          <Button
+            variant="ghost"
+            size="sm"
+            icon={X}
             aria-label="Remove {item}"
             onclick={() => (value = shown.filter((other) => other !== item))}
-          >
-            <X size="0.875rem" strokeWidth={1.5} aria-hidden="true" />
-          </button>
+          />
         </li>
       {/each}
     </ul>
@@ -50,24 +50,24 @@
 <style>
   .chips {
     display: grid;
-    gap: 0.375rem;
+    gap: var(--space-2);
   }
 
   ul {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.25rem;
+    gap: var(--space-1);
   }
 
   .chip {
     display: inline-flex;
     align-items: center;
-    gap: 0.25rem;
-    padding: 0.0625rem 0.25rem 0.0625rem 0.5rem;
+    gap: var(--space-1);
+    padding: 0 var(--space-1) 0 var(--space-2);
     border: 1px solid var(--border-strong);
     border-radius: 999px;
     background: var(--accent-soft);
-    font-size: 0.8125rem;
+    font-size: var(--text-sm);
   }
 
   .inherited {
@@ -76,20 +76,15 @@
     color: var(--text-muted);
   }
 
-  .chip button {
-    display: inline-flex;
-    padding: 0.125rem;
+  .chip :global(.button) {
+    min-height: 1.5rem;
     border-radius: 999px;
     color: var(--text-secondary);
   }
 
-  .chip button:hover {
-    background: var(--bg-hover);
-  }
-
   .add {
     display: flex;
-    gap: 0.375rem;
+    gap: var(--space-2);
   }
 
   .add input {

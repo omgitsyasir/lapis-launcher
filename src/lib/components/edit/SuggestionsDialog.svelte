@@ -5,6 +5,9 @@
   } from '../../suggestion-logic';
   import type { RuleSuggestions } from '../../suggestion-types';
   import type { EngineError } from '../../types';
+  import Dialog from '../patterns/Dialog.svelte';
+  import EmptyState from '../patterns/EmptyState.svelte';
+  import Notice from '../patterns/Notice.svelte';
   import Button from '../ui/Button.svelte';
   import RuleSuggestionList from './RuleSuggestionList.svelte';
 
@@ -13,8 +16,7 @@
 
   let { gameId, rules }: Props = $props();
 
-  let dialog = $state<HTMLDialogElement>();
-  let opener: HTMLElement | null = null;
+  let dialog = $state<ReturnType<typeof Dialog>>();
   let busy = $state(false);
   let error = $state<EngineError | null>(null);
   let found = $state<RuleSuggestions | null>(null);
@@ -33,11 +35,10 @@
     groupRows(kind).map(({ label, reason, pick }) => ({ label, reason, added: inDraft(rules, pick) }));
 
   export async function show(): Promise<void> {
-    opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     busy = true;
     error = null;
     found = null;
-    dialog?.showModal();
+    dialog?.show();
     try {
       found = await api.suggestRules(gameId);
     } catch (caught) {
@@ -47,14 +48,13 @@
   }
 </script>
 
-<dialog bind:this={dialog} aria-label="Suggestions" onclose={() => opener?.focus()}>
-  <h2>Suggestions</h2>
+<Dialog bind:this={dialog} size="md" title="Suggestions">
   {#if busy}
-    <p class="muted" role="status">Looking for suggestions…</p>
+    <EmptyState status text="Looking for suggestions…" />
   {:else if error}
-    <p class="error" role="alert">{error.message} ({error.code})</p>
+    <Notice tone="error" {error} />
   {:else if found && rows.length === 0}
-    <p class="muted">No suggestions for this game.</p>
+    <EmptyState text="No suggestions for this game." />
   {/if}
   {#each GROUPS as group (group.kind)}
     <RuleSuggestionList
@@ -64,49 +64,12 @@
     />
   {/each}
   {#if warning}
-    <p class="muted">{warning}</p>
+    <p class="hint">{warning}</p>
   {/if}
   {#if rows.length}
-    <p class="muted">Added rules are saved with the dialog's Save.</p>
+    <p class="hint">Added rules are saved with the dialog's Save.</p>
   {/if}
-  <div class="actions">
-    <Button onclick={() => dialog?.close()}>Close</Button>
-  </div>
-</dialog>
-
-<style>
-  dialog {
-    width: min(34rem, 100vw - 2rem);
-    max-height: calc(100vh - 2rem);
-    margin: auto;
-    padding: 1.25rem;
-    overflow-y: auto;
-    background: var(--bg-elevated);
-    color: var(--text-primary);
-    border: 1px solid var(--border-subtle);
-    border-radius: var(--radius-base);
-    box-shadow: 0 1.5rem 4rem var(--shadow-color);
-  }
-
-  dialog::backdrop {
-    background: var(--scrim);
-  }
-
-  dialog > :global(*) {
-    margin-top: 0.75rem;
-  }
-
-  h2 {
-    margin-top: 0;
-  }
-
-  .error {
-    color: var(--status-error);
-    overflow-wrap: anywhere;
-  }
-
-  .actions {
-    display: flex;
-    justify-content: flex-end;
-  }
-</style>
+  {#snippet footer()}
+    <Button variant="ghost" onclick={() => dialog?.close()}>Close</Button>
+  {/snippet}
+</Dialog>

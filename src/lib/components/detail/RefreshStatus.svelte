@@ -3,6 +3,7 @@
   import { libraryEdit } from '../../stores/library-edit.svelte';
   import Button from '../ui/Button.svelte';
   import Pill from '../ui/Pill.svelte';
+  import Notice from '../patterns/Notice.svelte';
 
   let { game }: { game: GameView } = $props();
 
@@ -22,21 +23,24 @@
       {#if progress.skipped.length}Not written: {progress.skipped.join(', ')}.{/if}
     </p>
   {:else if progress.status === 'error'}
-    <p class="error" role="alert">
-      {#if progress.error.code === 'metadata.noProvider' && namespace === 'local'}
+    {#if progress.error.code === 'metadata.noProvider' && namespace === 'local'}
+      <Notice tone="error">
         Local games have no store to pull metadata from. Link a Steam AppID in Edit game &gt; Advanced,
-        or edit the details by hand.
-      {:else if progress.error.code === 'metadata.unsupported'}
+        or edit the details by hand. ({progress.error.code})
+      </Notice>
+    {:else if progress.error.code === 'metadata.unsupported'}
+      <Notice tone="error">
         The metadata provider for <span class="mono">{namespace}:</span> ids cannot refresh this game.
-        Edit the details by hand instead.
-      {:else if progress.error.code === 'metadata.noProvider'}
+        Edit the details by hand instead. ({progress.error.code})
+      </Notice>
+    {:else if progress.error.code === 'metadata.noProvider'}
+      <Notice tone="error">
         No metadata provider is installed and enabled for <span class="mono">{namespace}:</span> ids.
-        Install one under Extensions, then try again.
-      {:else}
-        {progress.error.message}
-      {/if}
-      ({progress.error.code})
-    </p>
+        Install one under Extensions, then try again. ({progress.error.code})
+      </Notice>
+    {:else}
+      <Notice tone="error" error={progress.error} />
+    {/if}
   {/if}
 </div>
 
@@ -44,10 +48,6 @@
   .inline {
     display: inline-flex;
     align-items: center;
-    gap: 0.5rem;
-  }
-
-  .error {
-    color: var(--status-error);
+    gap: var(--space-2);
   }
 </style>

@@ -3,6 +3,7 @@ import { buildUserDetailsInput, dirtyParts, type EditDraft, type Part } from '..
 import { scriptsFromDraft } from '../script-draft';
 import type { EngineError } from '../types';
 import { activity } from './activity.svelte';
+import { DISCORD_ID } from './discord.svelte';
 import { library } from './library.svelte';
 
 export interface PartResult {
@@ -18,7 +19,8 @@ export const PART_LABELS: Record<Part, string> = {
   saveRules: 'Save rules',
   scripts: 'Scripts',
   achievementSources: 'Achievement sources',
-  configPaths: 'Config paths',
+  configPaths: 'Config files',
+  discord: 'Discord settings',
 };
 
 class GameEditStore {
@@ -43,6 +45,7 @@ class GameEditStore {
       scripts: () => api.setGameScripts(gameId, scriptsFromDraft(draft.scripts)),
       achievementSources: () => api.setAchievementSources(gameId, draft.achievementSources),
       configPaths: () => api.setConfigPaths(gameId, draft.configPaths),
+      discord: () => api.setGameExtensionSettings(gameId, DISCORD_ID, draft.discord ?? {}),
     };
     const name = library.title(gameId);
     const results: PartResult[] = [];

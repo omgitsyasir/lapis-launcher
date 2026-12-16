@@ -9,6 +9,7 @@
   import Pill from '../ui/Pill.svelte';
   import SettingsRow from '../ui/SettingsRow.svelte';
   import Toggle from '../ui/Toggle.svelte';
+  import Notice from '../patterns/Notice.svelte';
 
   let name = $state('');
   let forgetting = $state(false);
@@ -119,21 +120,17 @@
   </SettingsRow>
 {/if}
 {#if p2p.error}
-  <p class="error" role="alert">{p2pErrorText(p2p.error)}</p>
+  <Notice tone="error">{p2pErrorText(p2p.error)}</Notice>
 {/if}
 
 <style>
   form {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.5rem;
+    gap: var(--space-2);
   }
 
   p {
-    margin-top: 0.5rem;
-  }
-
-  .error {
-    color: var(--status-error);
+    margin-top: var(--space-2);
   }
 </style>

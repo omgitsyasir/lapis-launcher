@@ -33,7 +33,7 @@
     {suspended ? 'Resume' : 'Suspend'}
   </Button>
   {#if running && refusal}
-    <span class="muted hint">Cannot suspend: {refusal}</span>
+    <span class="hint">Cannot suspend: {refusal}</span>
   {/if}
 {/if}
 {#if protectedLaunch}
@@ -45,9 +45,3 @@
     Remove emulator
   </Button>
 {/if}
-
-<style>
-  .hint {
-    font-size: 0.8125rem;
-  }
-</style>

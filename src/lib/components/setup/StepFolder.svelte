@@ -6,7 +6,7 @@
   let { wiz }: { wiz: Wizard } = $props();
 </script>
 
-<p class="muted">Pick the folder the game is already installed in. Nothing in it is changed.</p>
+<p class="hint">Pick the folder the game is already installed in. Nothing in it is changed.</p>
 <label>
   Game folder
   <span class="pick">
@@ -22,12 +22,12 @@
 <style>
   label {
     display: grid;
-    gap: 0.375rem;
+    gap: var(--space-2);
   }
 
   .pick {
     display: flex;
-    gap: 0.5rem;
+    gap: var(--space-2);
   }
 
   .pick input {

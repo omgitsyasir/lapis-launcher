@@ -3,6 +3,7 @@
   import type { PillTone } from '../../status';
   import { prefs } from '../../stores/prefs.svelte';
   import Button from '../ui/Button.svelte';
+  import EmptyState from '../patterns/EmptyState.svelte';
   import Card from '../ui/Card.svelte';
   import Pill from '../ui/Pill.svelte';
 
@@ -73,7 +74,7 @@
     {#each shown as item (item.id)}
       {@const icon = iconOf(item)}
       {@const hidden = masked(item)}
-      <li>
+      <li class="list-row">
         {#if icon.src}
           <img class={[icon.gray && 'gray']} src={icon.src} alt="" width="48" height="48" loading="lazy" />
         {:else}
@@ -82,7 +83,7 @@
         <div class="text">
           <p class="name">{hidden ? 'Hidden achievement' : item.name}</p>
           {#if !hidden}
-            <p class="muted">
+            <p class="hint">
               {item.description ?? (item.hidden ? 'The store does not publish a description.' : '')}
             </p>
           {/if}
@@ -99,7 +100,7 @@
         {/if}
       </li>
     {:else}
-      <li class="muted">Nothing here.</li>
+      <EmptyState as="li" text="No achievements in this list." />
     {/each}
   </ul>
 </Card>
@@ -114,17 +115,15 @@
   .controls {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.375rem;
-    margin: 0.75rem 0;
+    gap: var(--space-2);
+    margin: var(--space-3) 0;
   }
 
   li {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.75rem;
-    padding: 0.5rem 0;
-    border-top: 1px solid var(--border-subtle);
+    gap: var(--space-3);
   }
 
   img,

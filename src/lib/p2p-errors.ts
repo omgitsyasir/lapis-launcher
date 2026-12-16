@@ -1,7 +1,7 @@
 import type { EngineError } from './types';
 
 const FRIENDLY: Record<string, string> = {
-  'p2p.daemon-unavailable': 'The peer-to-peer service is not running. Check Settings > P2P.',
+  'p2p.daemon-unavailable': 'The peer-to-peer service is not running. Check Settings › P2P.',
   'p2p.not-installed': 'The peer-to-peer extension is not installed.',
   'p2p.wrong-code': 'That code or link did not work. Check it and try again.',
   'p2p.not-friend': 'That device is not one of your friends.',

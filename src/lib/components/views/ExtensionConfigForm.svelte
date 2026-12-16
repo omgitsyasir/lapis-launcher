@@ -6,6 +6,7 @@
   import { extensionConfig } from '../../stores/extension-config.svelte';
   import Button from '../ui/Button.svelte';
   import ConfigField from './ConfigField.svelte';
+  import Notice from '../patterns/Notice.svelte';
 
   let { id, onsaved }: { id: string; onsaved?: () => void } = $props();
 
@@ -101,10 +102,10 @@
       />
     {/each}
     {#if problems?.form}
-      <p class="error" role="alert">{problems.form}</p>
+      <Notice tone="error">{problems.form}</Notice>
     {/if}
     {#each problems?.other ?? [] as line (line)}
-      <p class="error" role="alert">{line}</p>
+      <Notice tone="error">{line}</Notice>
     {/each}
     <div class="buttons">
       <Button variant="primary" type="submit" disabled={saving}>{saving ? 'Saving…' : 'Save'}</Button>
@@ -114,15 +115,9 @@
 {/if}
 
 <style>
-  .error {
-    margin: 0.5rem 0 0;
-    font-size: 0.8125rem;
-    color: var(--status-error);
-  }
-
   .buttons {
     display: flex;
-    gap: 0.5rem;
-    margin-top: 0.75rem;
+    gap: var(--space-2);
+    margin-top: var(--space-3);
   }
 </style>

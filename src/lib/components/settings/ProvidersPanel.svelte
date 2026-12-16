@@ -2,6 +2,8 @@
   import { extensionConfig } from '../../stores/extension-config.svelte';
   import { extensions } from '../../stores/extensions.svelte';
   import { providers } from '../../stores/providers.svelte';
+  import EmptyState from '../patterns/EmptyState.svelte';
+  import SectionHeader from '../patterns/SectionHeader.svelte';
   import ExtensionConfigForm from '../views/ExtensionConfigForm.svelte';
 
   // The metadata providers the registry lists, once each.
@@ -20,20 +22,15 @@
 
 {#each withSettings as id (id)}
   <section>
-    <h3>{nameOf(id)}</h3>
+    <SectionHeader level={3} title={nameOf(id)} />
     <ExtensionConfigForm {id} />
   </section>
 {:else}
-  <p class="muted">No provider has settings.</p>
+  <EmptyState text="No provider has settings." />
 {/each}
 
 <style>
   section + section {
-    margin-top: 1.25rem;
-  }
-
-  h3 {
-    margin-bottom: 0.25rem;
-    font-size: 0.9375rem;
+    margin-top: var(--space-5);
   }
 </style>

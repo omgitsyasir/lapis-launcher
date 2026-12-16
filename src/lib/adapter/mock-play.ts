@@ -19,6 +19,7 @@ const fail = (code: string, message: string): never => {
 const STEAM_BASE = 76561197960265728n;
 const LANGUAGES = ['english', 'german', 'french', 'spanish', 'japanese', 'russian', 'schinese'];
 const ACHIEVEMENT_MS = 3000;
+const PRIVATE_NOTE = 'Playing privately: Discord shows nothing for this run.';
 
 export interface Host {
   games: () => GameEntity[];
@@ -34,7 +35,7 @@ export interface Host {
 export interface MockPlay {
   api: PlayApi;
   /** Before the game starts: may refuse, and puts the emulator's layer on a bound game. */
-  onLaunch: (gameId: string) => void;
+  onLaunch: (gameId: string, attributes?: Record<string, string>) => void;
   /** After the game exited: takes the layers off. */
   onExit: (gameId: string) => void;
 }
@@ -81,7 +82,7 @@ export function createMockPlay(host: Host): MockPlay {
   const emulator = createMockEmulator({ overview, game, emit, role, info, relink });
   const { bindings } = emulator;
 
-  function onLaunch(id: string): void {
+  function onLaunch(id: string, attributes: Record<string, string> = {}): void {
     emulator.seed(id);
     const target = game(id);
     const bound = bindings.get(id);
@@ -94,6 +95,7 @@ export function createMockPlay(host: Host): MockPlay {
         files: bound.files.map((relativePath) => ({ relativePath, replacesOriginal: false })),
       }];
     }
+    if (attributes.private === 'true') target.stateDetail = PRIVATE_NOTE;
     timers.set(id, setTimeout(() => unlock(id), ACHIEVEMENT_MS));
   }
 
@@ -112,6 +114,7 @@ export function createMockPlay(host: Host): MockPlay {
     clearTimeout(timers.get(id));
     timers.delete(id);
     game(id).overlay.layers = [];
+    if (game(id).stateDetail === PRIVATE_NOTE) game(id).stateDetail = null;
   }
 
   function suspend(id: string, wanted: 'Running' | 'Suspended'): void {

@@ -1,11 +1,12 @@
 <script lang="ts">
   import X from 'lucide-svelte/icons/x';
   import type { Os, SavePathRule } from '../../edit-types';
+  import Notice from '../patterns/Notice.svelte';
   import Button from '../ui/Button.svelte';
   import Toggle from '../ui/Toggle.svelte';
 
   /** `core`: core's own refusal; otherwise the local hint shown while typing. */
-  type RowProblem = { text: string; core: boolean };
+  type RowProblem = { message: string; code: string; core: boolean };
   type Props = { rule: SavePathRule; index: number; problem?: RowProblem | null; onremove: () => void };
 
   let { rule = $bindable(), index, problem = null, onremove }: Props = $props();
@@ -18,7 +19,7 @@
   }
 </script>
 
-<li class="row">
+<li class="row list-row">
   <input
     bind:value={rule.path}
     type="text"
@@ -55,40 +56,31 @@
     <Button variant="ghost" size="sm" icon={X} aria-label="Remove rule {index + 1}" onclick={onremove} />
   </div>
   {#if problem}
-    <p class={problem.core ? 'refused' : 'muted'} role={problem.core ? 'alert' : undefined}>
-      {problem.core ? problem.text : `Hint: ${problem.text}`}
-    </p>
+    {#if problem.core}
+      <Notice tone="error" error={problem} />
+    {:else}
+      <p class="hint">Hint: {problem.message} ({problem.code})</p>
+    {/if}
   {/if}
 </li>
 
 <style>
   .row {
     display: grid;
-    gap: 0.5rem;
-    padding: 0.625rem 0;
-    border-top: 1px solid var(--border-subtle);
+    gap: var(--space-2);
   }
 
   .options {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.5rem 0.875rem;
-  }
-
-  .refused {
-    color: var(--status-error);
-    overflow-wrap: anywhere;
+    gap: var(--space-2) var(--space-4);
   }
 
   label,
   .inline {
     display: inline-flex;
     align-items: center;
-    gap: 0.375rem;
-  }
-
-  input[type='checkbox'] {
-    accent-color: var(--accent);
+    gap: var(--space-2);
   }
 </style>

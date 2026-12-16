@@ -6,12 +6,13 @@
   import { library } from '../../stores/library.svelte';
   import type { EngineError } from '../../types';
   import ArgPreview from '../setup/ArgPreview.svelte';
+  import Dialog from '../patterns/Dialog.svelte';
+  import Notice from '../patterns/Notice.svelte';
   import Button from '../ui/Button.svelte';
 
   let { game, onclose }: { game: GameView; onclose?: (saved: boolean) => void } = $props();
 
-  let dialog = $state<HTMLDialogElement>();
-  let opener: HTMLElement | null = null;
+  let dialog = $state<ReturnType<typeof Dialog>>();
   let executable = $state<string | null>(null);
   let name = $state('Play');
   let args = $state('');
@@ -20,13 +21,12 @@
   let error = $state<EngineError | null>(null);
 
   export function show(): void {
-    opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     executable = null;
     name = 'Play';
     args = '';
     error = null;
     saved = false;
-    dialog?.showModal();
+    dialog?.show();
   }
 
   async function choose(): Promise<void> {
@@ -66,13 +66,14 @@
   }
 </script>
 
-<dialog bind:this={dialog} aria-label="Set up {game.title}" onclose={() => {
-  opener?.focus();
-  onclose?.(saved);
-}}>
-  <h2>Set up {game.title}</h2>
-  <p class="muted">Choose the program that starts this game. It is saved as the game's Play action.</p>
-  <p class="label muted">Install folder</p>
+<Dialog
+  bind:this={dialog}
+  size="md"
+  title="Set up {game.title}"
+  lede="Choose the program that starts this game. It is saved as the game's Play action."
+  onclose={() => onclose?.(saved)}
+>
+  <p class="hint">Install folder</p>
   <p class="mono path">{game.installDir ?? 'Not set'}</p>
   <div class="row">
     <Button onclick={() => void choose()}>Choose executable…</Button>
@@ -88,69 +89,31 @@
   </label>
   <ArgPreview text={args} />
   {#if error}
-    <p class="error" role="alert">{error.message} <span class="mono">{error.code}</span></p>
+    <Notice tone="error" {error} />
   {/if}
-  <div class="actions">
+  {#snippet footer()}
     <Button variant="ghost" onclick={() => dialog?.close()}>Cancel</Button>
     <Button variant="primary" disabled={!executable || busy} onclick={() => void save()}>
       {busy ? 'Saving…' : 'Save'}
     </Button>
-  </div>
-</dialog>
+  {/snippet}
+</Dialog>
 
 <style>
-  dialog {
-    width: min(32rem, 100vw - 2rem);
-    margin: auto;
-    padding: 1.25rem;
-    background: var(--bg-elevated);
-    color: var(--text-primary);
-    border: 1px solid var(--border-subtle);
-    border-radius: var(--radius-base);
-    box-shadow: 0 1.5rem 4rem var(--shadow-color);
-  }
-
-  dialog::backdrop {
-    background: var(--scrim);
-  }
-
-  dialog > :global(*) {
-    margin-top: 0.75rem;
-  }
-
-  h2 {
-    margin-top: 0;
-  }
-
-  .label {
-    font-size: 0.8125rem;
-  }
-
   .path {
     overflow-wrap: anywhere;
-    font-size: 0.8125rem;
+    font-size: var(--text-sm);
   }
 
   .row {
     display: flex;
     align-items: center;
-    gap: 0.75rem;
+    gap: var(--space-3);
   }
 
   label {
     display: grid;
-    gap: 0.25rem;
-    font-size: 0.8125rem;
-  }
-
-  .error {
-    color: var(--status-error);
-    overflow-wrap: anywhere;
-  }
-
-  .actions {
-    display: flex;
-    justify-content: flex-end;
-    gap: 0.5rem;
+    gap: var(--space-1);
+    font-size: var(--text-sm);
   }
 </style>

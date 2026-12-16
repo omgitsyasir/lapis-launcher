@@ -8,6 +8,7 @@
   import Button from '../ui/Button.svelte';
   import SettingsRow from '../ui/SettingsRow.svelte';
   import Toggle from '../ui/Toggle.svelte';
+  import Notice from '../patterns/Notice.svelte';
 
   let draft = $state<ScriptsDraft>(scriptsDraftFrom(undefined));
   let loaded = $state(false);
@@ -59,16 +60,11 @@
   </Button>
 </p>
 {#if scripts.error}
-  <p class="error" role="alert">{scripts.error.message} <span class="mono">{scripts.error.code}</span></p>
+  <Notice tone="error" error={scripts.error} />
 {/if}
 
 <style>
   h3 {
-    margin: 1rem 0 0.25rem;
-  }
-
-  .error {
-    color: var(--status-error);
-    overflow-wrap: anywhere;
+    margin: var(--space-4) 0 var(--space-1);
   }
 </style>

@@ -3,6 +3,7 @@
   import { exeOptions } from '../../processor-logic';
   import { compat } from '../../stores/compat.svelte';
   import { processor } from '../../stores/processor.svelte';
+  import EmptyState from '../patterns/EmptyState.svelte';
   import Button from '../ui/Button.svelte';
   import Card from '../ui/Card.svelte';
   import Toggle from '../ui/Toggle.svelte';
@@ -49,10 +50,10 @@
 <Card>
   <h2>Executable Processor</h2>
   {#if processor.settings && tools.length === 0}
-    <p class="muted">No tool set up</p>
+    <EmptyState text="No tool set up." />
     <p><Button size="sm" onclick={() => processor.show()}>Open Settings</Button></p>
   {:else if processor.settings}
-    <p class="muted">
+    <p class="hint">
       Runs a tool on a copy of the game's executable; the result is used when the game starts.
     </p>
     <div class="row">
@@ -66,7 +67,7 @@
     </div>
     <div class="selects">
       <label>
-        <span class="muted">Tool</span>
+        <span class="hint">Tool</span>
         <select
           disabled={!idle || !enabled}
           value={toolId}
@@ -76,7 +77,7 @@
         </select>
       </label>
       <label>
-        <span class="muted">Executable</span>
+        <span class="hint">Executable</span>
         <select
           disabled={!idle || !enabled}
           value={exe ?? ''}
@@ -90,32 +91,32 @@
     </div>
     <ProcessorStatusLine {game} {tools} {idle} />
   {:else}
-    <p class="muted">Reading…</p>
+    <EmptyState status text="Reading…" />
   {/if}
 </Card>
 
 <style>
   h2 {
-    margin-bottom: 0.5rem;
+    margin-bottom: var(--space-2);
   }
 
   .row {
     display: flex;
     align-items: center;
-    gap: 0.75rem;
-    margin: 0.75rem 0;
+    gap: var(--space-3);
+    margin: var(--space-3) 0;
   }
 
   .selects {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.75rem;
-    margin-bottom: 0.75rem;
+    gap: var(--space-3);
+    margin-bottom: var(--space-3);
   }
 
   label {
     display: grid;
     flex: 1 1 14rem;
-    gap: 0.25rem;
+    gap: var(--space-1);
   }
 </style>

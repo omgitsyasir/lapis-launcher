@@ -82,10 +82,10 @@ test('check errors', () => {
 test('snapshot toasts and source labels', () => {
   const at = (change: 'noSaves' | 'firstSeen' | 'unchanged' | 'changedOutside') =>
     snapshotToast({ saveId: null, change, reason: 'preUpdate' });
-  assert.equal(at('noSaves'), 'No saves to back up yet');
-  assert.equal(at('unchanged'), 'Saves were already backed up');
-  assert.equal(at('firstSeen'), 'Saves backed up before updating');
-  assert.equal(at('changedOutside'), 'Saves backed up before updating');
+  assert.equal(at('noSaves'), 'No saves to snapshot yet');
+  assert.equal(at('unchanged'), 'These saves already have a snapshot');
+  assert.equal(at('firstSeen'), 'Snapshot taken before updating');
+  assert.equal(at('changedOutside'), 'Snapshot taken before updating');
   assert.deepEqual(['provider', 'manual', null].map((s) => sourceLabel(s as 'manual' | null)), [
     'Metadata provider', 'Set by hand', 'Unknown',
   ]);

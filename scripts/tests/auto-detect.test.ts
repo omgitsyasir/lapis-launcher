@@ -157,7 +157,7 @@ test('plan: config paths are null when unchanged or not given, set and summarise
   assert.equal(buildApplyPlan(base({ configPaths: rules, currentConfigPaths: rules })).configPaths, null);
   const changed = buildApplyPlan(base({ configPaths: rules, currentConfigPaths: [] }));
   assert.deepEqual(changed.configPaths, rules);
-  assert.ok(changed.summary.includes('Config paths: 1'));
+  assert.ok(changed.summary.includes('Config files: 1'));
 });
 
 test('plan: achievement sources are null when unchanged or not given, set and summarised when changed', () => {

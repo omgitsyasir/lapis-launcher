@@ -20,30 +20,28 @@
 </script>
 
 {#if blocked && wiz.busy === null}
-  <p class="muted" id="wizard-reason" role="status">{blocked}</p>
+  <p class="hint reason" id="wizard-reason" role="status">{blocked}</p>
 {/if}
-<div class="actions">
-  {#if wiz.mode === 'existing' && wiz.step !== 'folder'}
-    <Button variant="ghost" disabled={working} onclick={() => wiz.skip()}>Skip auto-detect</Button>
-  {/if}
-  <Button variant="ghost" disabled={working} onclick={() => wiz.cancel()}>Cancel</Button>
-  {#if wiz.canBack}
-    <Button onclick={() => wiz.back()}>Back</Button>
-  {/if}
-  <Button
-    variant="primary"
-    disabled={wiz.busy !== null || blocked !== null || (last && nothing)}
-    aria-describedby={blocked ? 'wizard-reason' : undefined}
-    onclick={() => void wiz.next()}
-  >
-    {label}
-  </Button>
-</div>
+<Button variant="ghost" disabled={working} onclick={() => wiz.cancel()}>Cancel</Button>
+{#if wiz.mode === 'existing' && wiz.step !== 'folder'}
+  <Button disabled={working} onclick={() => wiz.skip()}>Skip auto-detect</Button>
+{/if}
+{#if wiz.canBack}
+  <Button onclick={() => wiz.back()}>Back</Button>
+{/if}
+<Button
+  variant="primary"
+  disabled={wiz.busy !== null || blocked !== null || (last && nothing)}
+  aria-describedby={blocked ? 'wizard-reason' : undefined}
+  onclick={() => void wiz.next()}
+>
+  {label}
+</Button>
 
 <style>
-  .actions {
-    display: flex;
-    justify-content: flex-end;
-    gap: 0.5rem;
+  /* The footer row wraps, so the reason sits above the buttons. */
+  .reason {
+    flex-basis: 100%;
+    text-align: end;
   }
 </style>

@@ -19,18 +19,18 @@
   ol {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.25rem 0.75rem;
+    gap: var(--space-1) var(--space-3);
     margin: 0;
     padding: 0;
     list-style: none;
-    font-size: 0.8125rem;
+    font-size: var(--text-sm);
     color: var(--text-muted);
   }
 
   li {
     display: inline-flex;
     align-items: center;
-    gap: 0.375rem;
+    gap: var(--space-2);
   }
 
   .num {

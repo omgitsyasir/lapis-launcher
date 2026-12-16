@@ -43,10 +43,10 @@
       disabled={progress.status === 'running'}
       onclick={() => (isSteam ? metadata?.show() : steamMatch?.show())}
     >
-      Download Metadata…
+      Download metadata…
     </Button>
     <Button icon={Lightbulb} onclick={() => suggestions?.show()}>Suggestions…</Button>
-    <span class="note muted" role="status">
+    <span class="hint" role="status">
       {#if progress.status === 'running'}
         Downloading metadata…
       {:else if progress.status === 'done'}
@@ -58,10 +58,10 @@
   </div>
   <div class="right">
     {#if problem}<span class="note problem" role="alert">{problem}</span>{/if}
+    <Button variant="ghost" onclick={oncancel}>Cancel</Button>
     <Button variant="primary" disabled={!dirty || saving || problem !== null} onclick={onsave}>
       {saving ? 'Saving…' : 'Save'}
     </Button>
-    <Button onclick={oncancel}>Cancel</Button>
   </div>
 </footer>
 <SuggestionsDialog bind:this={suggestions} {gameId} {rules} />
@@ -76,8 +76,8 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 1rem;
-    padding-top: 0.75rem;
+    gap: var(--space-4);
+    padding-top: var(--space-3);
     border-top: 1px solid var(--border-subtle);
   }
 
@@ -85,11 +85,11 @@
   .right {
     display: flex;
     align-items: center;
-    gap: 0.75rem;
+    gap: var(--space-3);
   }
 
   .note {
-    font-size: 0.8125rem;
+    font-size: var(--text-sm);
   }
 
   .problem {

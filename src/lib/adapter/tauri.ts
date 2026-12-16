@@ -6,6 +6,7 @@ import { open } from '@tauri-apps/plugin-dialog';
 import { tauriAchievements } from './tauri-achievements';
 import { tauriCompat } from './tauri-compat';
 import { tauriConfigPaths } from './tauri-config-paths';
+import { tauriDiscord, needsCore } from './tauri-discord';
 import { tauriP2p } from './tauri-p2p';
 import type { EngineEvent, GameEntity, LapisApi } from '../types';
 import { playtimeByDay, playtimeWindow, type PlaytimeDayWire } from '../playtime-map';
@@ -16,6 +17,7 @@ export const tauriApi: LapisApi = {
   ...tauriCompat,
   ...tauriAchievements,
   ...tauriConfigPaths,
+  ...tauriDiscord,
   status: () => invoke('get_engine_status'),
   listGames: async () => (await invoke<GameEntity[]>('list_games')).map(withUrls),
   getGame: async (id) => {
@@ -27,7 +29,8 @@ export const tauriApi: LapisApi = {
     return found && mapAssets(found, assetUrl);
   },
   assetUrl,
-  launchGame: (request) => invoke('launch_game', { request }),
+  launchGame: (request) =>
+    Object.keys(request.attributes ?? {}).length > 0 ? needsCore() : invoke('launch_game', { request }),
   stopGame: (gameId) => invoke('stop_game', { gameId }),
   listTransfers: (limit) => invoke('list_transfers', { limit }),
   pauseTransfer: (id) => invoke('pause_transfer', { id }),

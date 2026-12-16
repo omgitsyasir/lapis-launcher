@@ -92,11 +92,11 @@ export function checkErrorText(error: EngineError): { kind: 'unsupported' | 'err
 export function snapshotToast(result: PreUpdateSnapshot): string {
   switch (result.change) {
     case 'noSaves':
-      return 'No saves to back up yet';
+      return 'No saves to snapshot yet';
     case 'unchanged':
-      return 'Saves were already backed up';
+      return 'These saves already have a snapshot';
     default:
-      return 'Saves backed up before updating';
+      return 'Snapshot taken before updating';
   }
 }
 

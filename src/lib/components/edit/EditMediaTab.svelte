@@ -6,6 +6,7 @@
   import { toasts } from '../../stores/toasts.svelte';
   import type { EngineError, GameEntity } from '../../types';
   import type { MediaSlot } from '../../user-types';
+  import Notice from '../patterns/Notice.svelte';
   import Button from '../ui/Button.svelte';
   import MediaSlotCard from './MediaSlotCard.svelte';
   import ScreenshotList from './ScreenshotList.svelte';
@@ -18,8 +19,8 @@
   const SLOTS: { slot: MediaSlot; title: string }[] = [
     { slot: 'icon', title: 'Icon' },
     { slot: 'logo', title: 'Logo' },
-    { slot: 'cover', title: 'Cover Image' },
-    { slot: 'background', title: 'Background Image' },
+    { slot: 'cover', title: 'Cover image' },
+    { slot: 'background', title: 'Background image' },
   ];
 
   let error = $state<EngineError | null>(null);
@@ -60,7 +61,7 @@
 <div class="folder">
   <Button onclick={() => void openFolder()}>Open metadata folder</Button>
   {#if error}
-    <p class="error" role="alert">{error.message} ({error.code})</p>
+    <Notice tone="error" {error} />
   {/if}
 </div>
 
@@ -70,7 +71,7 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     grid-template-areas: 'icon logo' 'cover background';
     align-items: start;
-    gap: 0.75rem;
+    gap: var(--space-3);
   }
 
   .icon { grid-area: icon; }
@@ -81,13 +82,8 @@
   .folder {
     display: flex;
     align-items: center;
-    gap: 0.75rem;
-    margin-top: 0.75rem;
-  }
-
-  .error {
-    color: var(--status-error);
-    overflow-wrap: anywhere;
+    gap: var(--space-3);
+    margin-top: var(--space-3);
   }
 
   @media (max-width: 52rem) {

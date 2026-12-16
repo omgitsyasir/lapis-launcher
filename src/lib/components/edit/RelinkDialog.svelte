@@ -4,12 +4,13 @@
   import { libraryEdit } from '../../stores/library-edit.svelte';
   import { library } from '../../stores/library.svelte';
   import type { EngineError } from '../../types';
+  import Dialog from '../patterns/Dialog.svelte';
+  import Notice from '../patterns/Notice.svelte';
   import Button from '../ui/Button.svelte';
 
   let { gameId, fallbackId }: { gameId: string; fallbackId: string } = $props();
 
-  let dialog = $state<HTMLDialogElement>();
-  let opener: HTMLElement | null = null;
+  let dialog = $state<ReturnType<typeof Dialog>>();
   let text = $state('');
   let busy = $state(false);
   let error = $state<EngineError | null>(null);
@@ -19,10 +20,9 @@
   let live = $derived(current?.state === 'Running' || current?.state === 'Suspended');
 
   export function show(): void {
-    opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     text = '';
     error = null;
-    dialog?.showModal();
+    dialog?.show();
   }
 
   async function relink(): Promise<void> {
@@ -43,73 +43,41 @@
   }
 </script>
 
-<dialog bind:this={dialog} aria-label="Change linked store id" onclose={() => opener?.focus()}>
-  <h2>Change linked store id</h2>
-  <p class="muted">
-    Currently <span class="mono">{current?.canonicalId ?? fallbackId}</span>. The game keeps its saves, playtime and
-    your edits; its store details are fetched again for the new id.
-  </p>
+<Dialog
+  bind:this={dialog}
+  size="sm"
+  title="Change linked store id"
+  lede="Currently {current?.canonicalId ?? fallbackId}. The game keeps its saves, playtime and your edits; its store details are fetched again for the new id."
+>
   <label>
     New store id
     <input type="text" class="mono" placeholder="1245620 or steam:1245620" bind:value={text} />
   </label>
   {#if text.trim()}
-    <p class={parsed.ok ? 'muted' : 'error'} role="status">
-      {parsed.ok ? `Will link to ${parsed.id}` : parsed.message}
-    </p>
+    {#if parsed.ok}
+      <p class="hint" role="status">Will link to {parsed.id}</p>
+    {:else}
+      <Notice tone="error" role="status">{parsed.message}</Notice>
+    {/if}
   {/if}
   {#if live}
-    <p class="error" role="alert">Close the game before changing its id.</p>
+    <Notice tone="error">Close the game before changing its id.</Notice>
   {/if}
   {#if error}
-    <p class="error" role="alert">{error.message} <span class="mono">{error.code}</span></p>
+    <Notice tone="error" {error} />
   {/if}
-  <div class="actions">
+  {#snippet footer()}
     <Button variant="ghost" onclick={() => dialog?.close()}>Cancel</Button>
     <Button variant="primary" disabled={!parsed.ok || busy || live} onclick={() => void relink()}>
       {busy ? 'Relinking…' : 'Relink'}
     </Button>
-  </div>
-</dialog>
+  {/snippet}
+</Dialog>
 
 <style>
-  dialog {
-    width: min(30rem, 100vw - 2rem);
-    margin: auto;
-    padding: 1.25rem;
-    background: var(--bg-elevated);
-    color: var(--text-primary);
-    border: 1px solid var(--border-subtle);
-    border-radius: var(--radius-base);
-    box-shadow: 0 1.5rem 4rem var(--shadow-color);
-  }
-
-  dialog::backdrop {
-    background: var(--scrim);
-  }
-
-  dialog > :global(*) {
-    margin-top: 0.75rem;
-  }
-
-  h2 {
-    margin-top: 0;
-  }
-
   label {
     display: grid;
-    gap: 0.25rem;
-    font-size: 0.8125rem;
-  }
-
-  .error {
-    color: var(--status-error);
-    overflow-wrap: anywhere;
-  }
-
-  .actions {
-    display: flex;
-    justify-content: flex-end;
-    gap: 0.5rem;
+    gap: var(--space-1);
+    font-size: var(--text-sm);
   }
 </style>

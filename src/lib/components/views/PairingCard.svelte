@@ -6,6 +6,7 @@
   import type { EngineError } from '../../types';
   import Button from '../ui/Button.svelte';
   import Card from '../ui/Card.svelte';
+  import Notice from '../patterns/Notice.svelte';
 
   let entry = $state('');
   let name = $state('');
@@ -61,7 +62,11 @@
     </div>
   {/if}
   {#if p2p.pairNotice}
-    <p class={p2p.pairNotice.ok ? '' : 'error'} role="status">{p2p.pairNotice.message}</p>
+    {#if p2p.pairNotice.ok}
+      <p role="status">{p2p.pairNotice.message}</p>
+    {:else}
+      <Notice tone="error">{p2p.pairNotice.message}</Notice>
+    {/if}
   {/if}
 
   <form onsubmit={pair}>
@@ -73,13 +78,13 @@
     </Button>
   </form>
   {#if error}
-    <p class="error" role="alert">{p2pErrorText(error)}</p>
+    <Notice tone="error">{p2pErrorText(error)}</Notice>
   {/if}
 </Card>
 
 <style>
   p {
-    margin: 0.375rem 0;
+    margin: var(--space-1) 0;
     overflow-wrap: anywhere;
   }
 
@@ -88,8 +93,8 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.5rem;
-    margin-top: 0.625rem;
+    gap: var(--space-2);
+    margin-top: var(--space-2);
   }
 
   form h3 {
@@ -102,8 +107,8 @@
   }
 
   .session {
-    margin-top: 0.75rem;
-    padding: 0.75rem;
+    margin-top: var(--space-3);
+    padding: var(--space-3);
     background: var(--bg-elevated);
     border-radius: calc(var(--radius-base) * 0.75);
   }
@@ -116,10 +121,6 @@
   .uri {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
-  }
-
-  .error {
-    color: var(--status-error);
+    gap: var(--space-2);
   }
 </style>
