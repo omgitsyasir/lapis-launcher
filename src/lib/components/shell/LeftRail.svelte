@@ -124,9 +124,16 @@
     width: 13.75rem;
     overflow-y: auto;
     padding: 0.75rem;
-    background: color-mix(in oklab, var(--bg-rail) 72%, transparent);
-    backdrop-filter: blur(24px);
+    /* Opaque where the blur is not supported, so text never sits on a see-through rail. */
+    background: var(--bg-rail);
     border-right: 1px solid var(--border-subtle);
+  }
+
+  @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+    .rail {
+      background: color-mix(in oklab, var(--bg-rail) 72%, transparent);
+      backdrop-filter: blur(24px);
+    }
   }
 
   header {

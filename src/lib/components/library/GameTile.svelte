@@ -10,6 +10,7 @@
   import type { GameView } from '../../game';
   import { statusOf } from '../../status';
   import { primaryAction } from '../../setup-logic';
+  import { clock } from '../../stores/clock.svelte';
   import { conflicts } from '../../stores/conflicts.svelte';
   import { library } from '../../stores/library.svelte';
   import { saves } from '../../stores/saves.svelte';
@@ -60,7 +61,7 @@
                   compact
                   tone={CLOUD[cloud.kind].tone}
                   icon={CLOUD[cloud.kind].icon}
-                  label={cloudLabel(cloud, Date.now())}
+                  label={cloudLabel(cloud, clock.now)}
                 />
               </span>
             {/if}
@@ -82,7 +83,7 @@
           compact
           tone="warn"
           icon={TriangleAlert}
-          label={`${cloudLabel(cloud, Date.now())}: ${game.title}`}
+          label={`${cloudLabel(cloud, clock.now)}: ${game.title}`}
           onclick={() => conflicts.open(game.id)}
         />
       </span>

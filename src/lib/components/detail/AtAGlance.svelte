@@ -2,6 +2,7 @@
   import { gameLinks, glanceRows, glanceTags, glanceTiles } from '../../glance-logic';
   import type { GameView } from '../../game';
   import type { GameDetails } from '../../media-types';
+  import { clock } from '../../stores/clock.svelte';
   import { compat } from '../../stores/compat.svelte';
   import { saves } from '../../stores/saves.svelte';
   import Card from '../ui/Card.svelte';
@@ -18,6 +19,7 @@
     glanceTiles({
       details,
       cloud: saves.cloudOf(game.id),
+      now: clock.now,
       probe: compat.cache.get(game.id)?.probe ?? null,
     }),
   );

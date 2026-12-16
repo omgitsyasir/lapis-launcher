@@ -4,13 +4,18 @@
   import { search } from '../../stores/search.svelte';
 
   let { tag }: { tag: DiscoveredTag } = $props();
+
+  // The card's label replaces its text for a screen reader, so the count has to be in it.
+  let label = $derived(
+    tag.gameCount === null ? tag.name : `${tag.name}, ${tag.gameCount.toLocaleString()} ${tag.gameCount === 1 ? 'game' : 'games'}`,
+  );
 </script>
 
 <button
   type="button"
   class="card"
   style:--tag-tint="var(--tint-{tintFor(tag.id)})"
-  aria-label={tag.name}
+  aria-label={label}
   onclick={() => void search.openTag(tag)}
 >
   <span class="text">

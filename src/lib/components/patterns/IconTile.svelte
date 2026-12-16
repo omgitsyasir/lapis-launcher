@@ -11,12 +11,14 @@
     progress?: number;
     /** Lets the bar fill from zero the first time it appears (see ProgressBar). */
     fillKey?: string;
+    /** No box of its own: for a parent that draws the box. */
+    bare?: boolean;
   };
 
-  let { icon: Icon, tone, value, label, progress, fillKey }: Props = $props();
+  let { icon: Icon, tone, value, label, progress, fillKey, bare = false }: Props = $props();
 </script>
 
-<div class="tile" style:--tone={`var(--tone-${tone})`}>
+<div class="tile" class:bare style:--tone={`var(--tone-${tone})`}>
   <span class="square" aria-hidden="true"><Icon size="1.125rem" strokeWidth={1.75} /></span>
   <div class="text">
     <b>{value}</b>
@@ -36,6 +38,12 @@
     border: 1px solid var(--border-subtle);
     border-radius: var(--radius-base);
     background: var(--bg-elevated);
+  }
+
+  .tile.bare {
+    padding: 0;
+    border: 0;
+    background: none;
   }
 
   .square {

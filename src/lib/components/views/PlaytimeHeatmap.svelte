@@ -60,10 +60,17 @@
   .grid {
     display: grid;
     grid-auto-flow: column;
-    grid-template-rows: repeat(7, 0.6875rem);
-    grid-auto-columns: 0.6875rem;
+    grid-template-rows: repeat(7, auto);
+    grid-auto-columns: minmax(0.6875rem, 1fr);
     gap: 0.1875rem;
-    width: max-content;
+    width: 100%;
+    max-width: 72rem;
+  }
+
+  .grid .cell {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1;
   }
 
   .cell {

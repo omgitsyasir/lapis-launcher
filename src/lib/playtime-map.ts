@@ -58,3 +58,11 @@ export function deviceChoices(
     })),
   ];
 }
+
+/** The picked device, or `null` (all devices) once it is no longer one of the choices. */
+export function validDevice(
+  picked: string | null,
+  devices: readonly { deviceId: string; name: string; isThisDevice: boolean }[],
+): string | null {
+  return picked !== null && deviceChoices(devices).some((choice) => choice.id === picked) ? picked : null;
+}

@@ -14,10 +14,12 @@
 
   let dialog = $state<Dialog>();
   let step = $state<Step>('choose');
+  let confirming = $state(false);
   let result = $state<{ message: string; missingSync: boolean; unfinished: boolean } | null>(null);
 
   export function open(): void {
     step = 'choose';
+    confirming = false;
     result = null;
     dialog?.show();
   }
@@ -52,7 +54,10 @@
   size="md"
   title="Add my device"
   lede="Link another computer or handheld that is yours."
-  onclose={() => (step = 'choose')}
+  onclose={() => {
+    step = 'choose';
+    confirming = false;
+  }}
 >
   {#if step === 'choose' && !p2p.running}
     <Notice tone="info" boxed>
@@ -78,7 +83,7 @@
   {:else if step === 'show'}
     <DeviceCodeStep onlinked={(message) => finish(message)} />
   {:else if step === 'enter'}
-    <DeviceEnterStep onlinked={linked} />
+    <DeviceEnterStep onlinked={linked} bind:confirming />
   {:else if result}
     <p role="status">{result.message}</p>
     {#if result.unfinished}
@@ -91,8 +96,11 @@
     {/if}
   {/if}
   {#snippet footer()}
-    {#if step === 'show' || step === 'enter'}
-      <Button variant="ghost" onclick={() => (step = 'choose')}>Back</Button>
+    {#if step === 'show' || (step === 'enter' && !confirming)}
+      <Button variant="ghost" onclick={() => {
+          step = 'choose';
+          confirming = false;
+        }}>Back</Button>
     {/if}
     {#if step === 'choose' && !p2p.running}
       <Button onclick={toP2p}>Open P2P settings</Button>

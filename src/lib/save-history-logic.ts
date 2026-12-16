@@ -62,8 +62,9 @@ export function chipsOf(node: SaveNode, thisDeviceId: string | null): Chip[] {
   if (node.isHead) chips.push({ text: 'Current', tone: 'accent' });
   if (node.conflict) chips.push({ text: 'Conflict', tone: 'warn' });
   if (!node.blobsLocal) {
-    const who = node.deviceId === thisDeviceId ? 'another device' : deviceLabel(node, thisDeviceId);
-    chips.push({ text: `On ${who} only`, tone: 'neutral' });
+    // This device's own node whose files are not here: the files live elsewhere, so no device to name.
+    const text = node.deviceId === thisDeviceId ? 'Not on this device' : `On ${deviceLabel(node, thisDeviceId)} only`;
+    chips.push({ text, tone: 'neutral' });
   }
   return chips;
 }

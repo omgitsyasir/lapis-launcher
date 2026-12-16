@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { choices, KEEP_BOTH_NOTE, sideViews, stepLabel } from '../../conflict-logic';
+  import { choices, choicesNote, sideViews, stepLabel } from '../../conflict-logic';
   import type { ConflictChoice } from '../../sync-types';
   import type { EngineError } from '../../types';
   import { conflicts } from '../../stores/conflicts.svelte';
@@ -63,7 +63,7 @@
         <ConflictSide {view} />
       {/each}
     </div>
-    <p class="hint">{KEEP_BOTH_NOTE}</p>
+    <p class="hint">{choicesNote(current)}</p>
     {#if failure}
       <ProblemRow message={failure.message} code={failure.code} />
     {/if}

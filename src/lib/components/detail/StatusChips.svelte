@@ -12,6 +12,7 @@
   import { formatBytes } from '../../format';
   import type { GameView } from '../../game';
   import { statusOf } from '../../status';
+  import { clock } from '../../stores/clock.svelte';
   import { saves } from '../../stores/saves.svelte';
   import StatusChip from '../patterns/StatusChip.svelte';
 
@@ -59,7 +60,7 @@
   <StatusChip
     tone={CLOUD_TONE[cloud.kind]}
     icon={CLOUD_ICON[cloud.kind]}
-    label={cloudLabel(cloud, Date.now())}
+    label={cloudLabel(cloud, clock.now)}
     onclick={cloud.kind === 'conflict' ? onresolve : undefined}
   />
   {#if game.overlays.length}

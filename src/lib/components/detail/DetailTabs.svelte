@@ -104,6 +104,12 @@
     /* Room inside the scroller so focus rings are not clipped. */
     padding: var(--space-1);
     border-bottom: 1px solid var(--border-subtle);
+    /* No scrollbar between the tabs and the divider; the tabs still scroll and take arrow keys. */
+    scrollbar-width: none;
+  }
+
+  .tabs::-webkit-scrollbar {
+    display: none;
   }
 
   .tabs :global(.button) {
