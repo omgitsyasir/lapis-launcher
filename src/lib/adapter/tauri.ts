@@ -71,8 +71,8 @@ export const tauriApi: LapisApi = {
     return { ...result, game: withUrls(result.game) };
   },
   cancelMetadataRefresh: (gameId) => invoke('cancel_metadata_refresh', { gameId }),
-  steamKeyStatus: () => invoke('steam_key_status'),
-  setSteamKey: (key) => invoke('set_steam_key', { key }),
+  extensionConfig: (id) => invoke('extension_config', { id }),
+  setExtensionConfig: (id, value) => invoke('set_extension_config', { id, value }),
   getIdentity: () => invoke('get_identity'),
   setIdentity: (identity) => invoke('set_identity', { identity }),
   regenerateSteamId: () => invoke('regenerate_steam_id'),

@@ -29,7 +29,6 @@ const isAbsolute = (path: string) => /^([A-Za-z]:[\\/]|\/|\\\\)/.test(path);
 export function createMockEdit({ games, game, emit }: Host): LibraryEditApi {
   const folders = new Map<string, string>();
   const running = new Map<string, Running>();
-  let steamKey = false;
 
   const blank = (title: string, canonicalId: string): GameEntity => ({
     id: crypto.randomUUID(),
@@ -138,15 +137,6 @@ export function createMockEdit({ games, game, emit }: Host): LibraryEditApi {
       running.delete(gameId);
       current.reject({ code: 'metadata.cancelled', message: 'The refresh was cancelled.' });
       return true;
-    },
-    steamKeyStatus: async () => ({ configured: steamKey }),
-    setSteamKey: async (key) => {
-      const text = key.trim();
-      if (text && !/^[0-9A-Fa-f]{32}$/.test(text)) {
-        fail('providers.invalidKey', 'A Steam Web API key is 32 letters and digits (0-9, A-F).');
-      }
-      steamKey = text !== '';
-      return { configured: steamKey };
     },
   };
 }

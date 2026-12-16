@@ -1,7 +1,7 @@
 # Launcher reference
 
 What the launcher exposes, derived from the code: Tauri commands, frontend events and the `LapisApi`
-adapter. Releases pin `lapis-core` by git tag; to build against a local checkout see
+adapter. Releases pin `lapis-core` by git tag (this branch pins revision `802cdd7` until the next core release); to build against a local checkout see
 [Local lapis-core](../local-core.md).
 
 ## Layout
@@ -14,6 +14,10 @@ adapter. Releases pin `lapis-core` by git tag; to build against a local checkout
 
 - [`bundled-extensions.md`](bundled-extensions.md): the pinned official extensions shipped inside installers.
 - [`p2p-daemon.md`](p2p-daemon.md): the supervised daemon's config, `daemon.json` and the sync inbox.
+
+## Removed in 0.4.0
+
+The commands `steam_key_status` and `set_steam_key` (and the adapter methods `steamKeyStatus` and `setSteamKey`) are gone, with every `providers.*` error code (`providers.invalidKey`, `providers.configUnreadable`, `providers.writeFailed`). A provider's settings, the Steam Web API key included, are now its `configSchema`: see [`extension_config`](commands/extension_config.md). The engine no longer lists `launcher/identity.json` as the identity's home either: see [identity](commands/identity.md).
 
 ## Entry template
 

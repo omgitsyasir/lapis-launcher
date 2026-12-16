@@ -35,3 +35,15 @@ fn garbage_and_missing_files_give_empty_rules() {
     assert_eq!(parse(b"nope"), PackRules::default());
     assert_eq!(read_overlay_rules("no/such/folder"), PackRules::default());
 }
+
+#[test]
+fn role_and_emulates_are_read_and_default_to_a_plain_patch() {
+    let emulator = parse(&manifest(r#"{"role":"emulator","emulates":"steam"}"#));
+    assert_eq!(emulator.role, OverlayRole::Emulator);
+    assert_eq!(emulator.emulates.as_deref(), Some("steam"));
+
+    let plain = parse(&manifest(r#"{"replace":[]}"#));
+    assert_eq!(plain.role, OverlayRole::Patch);
+    assert_eq!(plain.emulates, None);
+    assert_eq!(parse(&manifest(r#"{"role":"mod"}"#)).role, OverlayRole::Mod);
+}

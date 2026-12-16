@@ -6,10 +6,11 @@ use tauri::State;
 use uuid::Uuid;
 
 use crate::emulator_binding::{
-    self, candidates, emulator_ids, known_game, same, targets_of, EmulatorCandidate,
+    self, candidates, emulator_ids, known_game, overview_and_registry, same, targets_of,
+    EmulatorCandidate,
 };
 use crate::emulator_files::{app_id_from_canonical, app_id_of, binding_notes};
-use crate::emulator_scan::find_target_dirs;
+use crate::emulator_targets::{probe_libraries, target_dirs};
 use crate::engine::EngineState;
 use crate::library_edit::error;
 use crate::play_info::{play_info, PlayInfo};
@@ -32,16 +33,17 @@ pub struct EmulatorStatus {
     pub candidates: Vec<EmulatorCandidate>,
     pub suggested_app_id: Option<String>,
     pub info: PlayInfo,
-    /// Folders holding the library to replace; `None` if the scan failed.
+    /// Folders holding the library to replace; `None` when there are none or the game could
+    /// not be probed.
     pub targets: Option<Vec<String>>,
     pub scan_error: Option<EngineError>,
 }
 
 async fn status(engine: &LapisEngine, game_id: Uuid) -> Result<EmulatorStatus, EngineError> {
     let game = known_game(engine, game_id).await?;
-    let overview = engine.extensions().await?;
-    let list = candidates(&overview);
-    let ids = emulator_ids(&overview);
+    let (overview, registry) = overview_and_registry(engine).await?;
+    let list = candidates(&overview, &registry);
+    let ids = emulator_ids(&overview, &registry);
     let existing = engine.game_overlays(game_id).await?;
     let found = existing
         .iter()
@@ -60,11 +62,12 @@ async fn status(engine: &LapisEngine, game_id: Uuid) -> Result<EmulatorStatus, E
         }
         None => None,
     };
+    let pick = list.iter().find(|c| c.usable).or(list.first());
     let scanned = match &game.install_dir {
-        Some(dir) => {
-            let pick = list.iter().find(|c| c.usable).or(list.first());
-            find_target_dirs(dir, &targets_of(pick))
-        }
+        Some(_) => match probe_libraries(engine, &game).await {
+            Ok(libraries) => target_dirs(&libraries, &targets_of(pick)),
+            Err(failure) => Err(failure),
+        },
         None => Err(error(
             "emulator.notInstalled",
             "Install the game before binding an emulator.",
@@ -74,10 +77,13 @@ async fn status(engine: &LapisEngine, game_id: Uuid) -> Result<EmulatorStatus, E
         Ok(found) => (Some(found), None),
         Err(failure) => (None, Some(failure)),
     };
+    let suggested_app_id = pick
+        .and_then(|c| c.emulates.as_deref())
+        .and_then(|ns| app_id_from_canonical(&game.canonical_id.to_string(), ns));
     Ok(EmulatorStatus {
         binding,
         candidates: list,
-        suggested_app_id: app_id_from_canonical(&game.canonical_id.to_string()),
+        suggested_app_id,
         info: play_info(&game),
         targets,
         scan_error,

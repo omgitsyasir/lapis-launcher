@@ -1,13 +1,13 @@
+use std::error::Error;
+use std::path::PathBuf;
+
 use chrono::{DateTime, Utc};
+use lapis_engine::CapabilityDto;
+use uuid::Uuid;
 
 use super::*;
 
-fn extension(
-    id: &str,
-    kind: ExtensionKind,
-    provides: &[&str],
-    enabled: bool,
-) -> InstalledExtension {
+fn extension(id: &str, kind: ExtensionKind, folder: &str, enabled: bool) -> InstalledExtension {
     InstalledExtension {
         id: id.to_owned(),
         version: "1.0.0".to_owned(),
@@ -15,11 +15,11 @@ fn extension(
         display_name: id.to_owned(),
         enabled,
         is_executable: true,
-        folder: "no/such/folder".to_owned(),
+        folder: folder.to_owned(),
         source_key: "folder".to_owned(),
         source: lapis_engine::ExtensionSource::Folder,
         installed_at: DateTime::<Utc>::UNIX_EPOCH,
-        provides: provides.iter().map(|p| (*p).to_owned()).collect(),
+        provides: Vec::new(),
         permissions: Vec::new(),
         problem: None,
     }
@@ -32,48 +32,112 @@ fn binding(id: &str) -> OverlayBinding {
     }
 }
 
-const EMULATOR: &str = "overlay:steam-emulator";
-
-#[test]
-fn namespace_comes_from_the_emulator_key() {
-    assert_eq!(emulator_namespace("overlay:steam-emulator"), Some("steam"));
-    assert_eq!(emulator_namespace("overlay:epic-emulator"), Some("epic"));
-    assert_eq!(emulator_namespace("overlay:-emulator"), None);
-    assert_eq!(emulator_namespace("overlay:hd-textures"), None);
-    assert_eq!(emulator_namespace("metadata:steam-emulator"), None);
+/// A registry that lists `id` as an overlay with this role.
+fn listing(id: &str, key: &str, role: OverlayRole, emulates: Option<&str>) -> CapabilityDto {
+    CapabilityDto {
+        extension_id: id.to_owned(),
+        version: "1.0.0".to_owned(),
+        folder: PathBuf::new(),
+        key: key.to_owned(),
+        permissions: Vec::new(),
+        entry_points: Vec::new(),
+        role: Some(role),
+        emulates: emulates.map(str::to_owned),
+    }
 }
 
-#[test]
-fn any_namespace_emulator_counts_but_other_overlays_do_not() {
-    let epic = extension(
-        "e",
-        ExtensionKind::Overlay,
-        &["overlay:epic-emulator"],
-        true,
-    );
-    let textures = extension("t", ExtensionKind::Overlay, &["overlay:hd-textures"], true);
-    let wrong_kind = extension("w", ExtensionKind::Companion, &[EMULATOR], true);
-    assert!(is_emulator(&epic));
-    assert!(!is_emulator(&textures));
-    assert!(!is_emulator(&wrong_kind));
+fn registry(entries: Vec<CapabilityDto>) -> RegistryDto {
+    RegistryDto {
+        overlay: entries,
+        ..Default::default()
+    }
 }
 
-#[test]
-fn only_emulator_overlays_are_candidates() {
-    let overview = ExtensionsOverview {
-        extensions: vec![
-            extension("emu", ExtensionKind::Overlay, &[EMULATOR], true),
-            extension("off", ExtensionKind::Overlay, &[EMULATOR], false),
-            extension("other", ExtensionKind::Overlay, &["overlay:x"], true),
-            extension("hud", ExtensionKind::Companion, &["companion:hud"], true),
-        ],
+fn overview(extensions: Vec<InstalledExtension>) -> ExtensionsOverview {
+    ExtensionsOverview {
+        extensions,
         errors: Vec::new(),
-    };
-    let found = candidates(&overview);
-    let ids: Vec<&str> = found.iter().map(|c| c.id.as_str()).collect();
-    assert_eq!(ids, vec!["emu", "off"]);
-    assert!(found[0].usable && !found[1].usable);
-    assert!(!found[0].rules_readable);
+    }
+}
+
+struct Pack(PathBuf);
+
+impl Pack {
+    fn new(overlay: &str) -> Result<Self, Box<dyn Error>> {
+        let dir = std::env::temp_dir().join(format!("lapis-pack-{}", Uuid::new_v4()));
+        std::fs::create_dir_all(&dir)?;
+        let manifest = format!(
+            r#"{{"schemaVersion":1,"id":"p","version":"1.0.0","kind":"Overlay",
+            "displayName":"P","overlay":{overlay}}}"#
+        );
+        std::fs::write(dir.join(lapis_extensions::MANIFEST_NAME), manifest)?;
+        Ok(Self(dir))
+    }
+
+    fn folder(&self) -> String {
+        self.0.to_string_lossy().into_owned()
+    }
+}
+
+impl Drop for Pack {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+#[test]
+fn the_registry_role_decides_not_the_key_name() {
+    let reg = registry(vec![
+        listing("emu", "overlay:steam", OverlayRole::Emulator, Some("steam")),
+        listing("fake", "overlay:x-emulator", OverlayRole::Patch, None),
+    ]);
+    let emu = extension("emu", ExtensionKind::Overlay, "no/such/folder", true);
+    let fake = extension("fake", ExtensionKind::Overlay, "no/such/folder", true);
+    assert!(is_emulator(&emu, &reg));
+    assert!(!is_emulator(&fake, &reg));
+}
+
+#[test]
+fn only_overlay_extensions_can_be_emulators() {
+    let reg = registry(vec![listing("w", "x", OverlayRole::Emulator, None)]);
+    let wrong_kind = extension("w", ExtensionKind::Companion, "no/such/folder", true);
+    assert!(!is_emulator(&wrong_kind, &reg));
+}
+
+#[test]
+fn a_pack_the_registry_omits_is_judged_by_its_manifest() -> Result<(), Box<dyn Error>> {
+    let emulator = Pack::new(r#"{"role":"emulator","emulates":"epic"}"#)?;
+    let patch = Pack::new(r#"{"replace":[]}"#)?;
+    let off = extension("off", ExtensionKind::Overlay, &emulator.folder(), false);
+    let plain = extension("plain", ExtensionKind::Overlay, &patch.folder(), false);
+    let reg = RegistryDto::default();
+    assert!(is_emulator(&off, &reg));
+    assert!(!is_emulator(&plain, &reg));
+    let found = candidates(&overview(vec![off, plain]), &reg);
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].emulates.as_deref(), Some("epic"));
+    assert!(!found[0].usable);
+    Ok(())
+}
+
+#[test]
+fn candidates_take_emulates_from_the_registry_and_usable_from_the_extension() {
+    let reg = registry(vec![listing(
+        "emu",
+        "overlay:steam",
+        OverlayRole::Emulator,
+        Some("steam"),
+    )]);
+    let list = candidates(
+        &overview(vec![
+            extension("emu", ExtensionKind::Overlay, "no/such/folder", true),
+            extension("hud", ExtensionKind::Companion, "no/such/folder", true),
+        ]),
+        &reg,
+    );
+    assert_eq!(list.len(), 1);
+    assert_eq!(list[0].emulates.as_deref(), Some("steam"));
+    assert!(list[0].usable && !list[0].rules_readable);
 }
 
 #[test]

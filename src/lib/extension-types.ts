@@ -22,6 +22,52 @@ export interface ExtensionUpdate {
   error: EngineError | null;
 }
 
+/** One property of a `configSchema`: the JSON Schema subset the settings form understands. */
+export interface ConfigProperty {
+  type?: string;
+  title?: string;
+  description?: string;
+  default?: unknown;
+  enum?: unknown[];
+  /** `secret` marks a value the engine never stores. */
+  format?: string;
+  minimum?: number;
+  maximum?: number;
+  minLength?: number;
+  maxLength?: number;
+  pattern?: string;
+  [other: string]: unknown;
+}
+
+/** An extension's `configSchema` as its manifest declares it. */
+export interface ConfigSchema {
+  type?: string;
+  properties?: Record<string, ConfigProperty>;
+  required?: string[];
+  [other: string]: unknown;
+}
+
+/** The schema (`null` when the extension has no settings) and its effective config: defaults
+ *  filled in, secrets left out. */
+export interface ExtensionConfigDto {
+  schema: ConfigSchema | null;
+  value: Record<string, unknown>;
+  /** JSON pointers (`/webApiKey`, sorted) of the secrets that hold a value; values never leave. */
+  secretsSet: string[];
+  /** The system keychain can be used; when false secrets cannot be set or cleared. */
+  secretStoreAvailable: boolean;
+}
+
+/** Engine errors: extension.notFound, extension.noConfig, extension.invalidConfig (the message
+ *  lists each failing JSON pointer), extension.secretStoreUnavailable (a secret was set or
+ *  cleared while the keychain is unusable; nothing was stored). */
+export interface ExtensionConfigApi {
+  extensionConfig(id: string): Promise<ExtensionConfigDto>;
+  /** Replaces the config; returns what is stored now. Emits `extensionConfigChanged`. For a
+   *  secret member a string sets it, `null` clears it and an absent member leaves it. */
+  setExtensionConfig(id: string, value: Record<string, unknown>): Promise<ExtensionConfigDto>;
+}
+
 export interface ExtensionInstallApi {
   installExtension(source: InstallSource): Promise<InstalledExtension>;
   installExtensionFile(path: string): Promise<InstalledExtension>;

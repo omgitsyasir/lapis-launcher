@@ -3,10 +3,10 @@
 use std::error::Error;
 
 use lapis_engine::{
-    BundledFailure, BundledReport, CandidateArtwork, CanonicalId, DlcEntry, EmulatorSaveDir,
-    EmulatorSaves, EngineEvent, ExtensionSource, GameCapabilities, GameProcessorConfig, Hook,
-    InstalledVersionInput, LibraryCandidate, ProbeTarget, ProcessorTrigger, ScriptReport,
-    ScriptShell, SearchCandidate,
+    BundledFailure, BundledReport, CandidateArtwork, CanonicalId, CapabilityDto, DlcEntry,
+    EmulatorSaveDir, EmulatorSaves, EngineEvent, ExtensionConfigDto, ExtensionSource,
+    GameCapabilities, GameProcessorConfig, Hook, InstalledVersionInput, LibraryCandidate,
+    OverlayRole, ProbeTarget, ProcessorTrigger, ScriptReport, ScriptShell, SearchCandidate,
 };
 use serde_json::{json, Value};
 use uuid::Uuid;
@@ -180,5 +180,81 @@ fn extension_sources_and_the_bundled_report_use_the_names_the_window_reads() -> 
     assert_eq!(value["installed"][0], "a");
     assert_eq!(value["failed"][0]["file"], "a.zip");
     assert_eq!(value["failed"][0]["reason"], "bad");
+    Ok(())
+}
+
+#[test]
+fn a_config_change_names_the_extension() -> Test {
+    let event = EngineEvent::ExtensionConfigChanged {
+        id: "lapis-meta-steam".to_owned(),
+    };
+    assert_eq!(
+        serde_json::to_value(event)?,
+        json!({"type": "extensionConfigChanged", "id": "lapis-meta-steam"})
+    );
+    Ok(())
+}
+
+#[test]
+fn an_extension_config_carries_its_schema_and_value() -> Test {
+    let config = ExtensionConfigDto {
+        schema: Some(json!({"type": "object"})),
+        value: json!({"a": 1}),
+        secrets_set: vec!["/webApiKey".to_owned()],
+        secret_store_available: true,
+    };
+    let value = serde_json::to_value(config)?;
+    assert_eq!(value["schema"]["type"], "object");
+    assert_eq!(value["value"]["a"], 1);
+    assert_eq!(value["secretsSet"], json!(["/webApiKey"]));
+    assert_eq!(value["secretStoreAvailable"], true);
+    let none = ExtensionConfigDto {
+        schema: None,
+        value: json!({}),
+        secrets_set: Vec::new(),
+        secret_store_available: false,
+    };
+    let none = serde_json::to_value(none)?;
+    assert_eq!(none["schema"], Value::Null);
+    assert_eq!(none["secretsSet"], json!([]));
+    assert_eq!(none["secretStoreAvailable"], false);
+    Ok(())
+}
+
+#[test]
+fn the_engine_status_lists_its_startup_notices() -> Test {
+    let status = super::EngineStatus {
+        connected: true,
+        error: None,
+        report: None,
+        notices: vec!["hello".to_owned()],
+    };
+    let value = serde_json::to_value(status)?;
+    assert_eq!(value["notices"][0], "hello");
+    Ok(())
+}
+
+#[test]
+fn a_capability_names_its_overlay_role_only_for_overlays() -> Test {
+    let overlay = CapabilityDto {
+        extension_id: "e".to_owned(),
+        version: "1.0.0".to_owned(),
+        folder: "f".into(),
+        key: "overlay:x".to_owned(),
+        permissions: Vec::new(),
+        entry_points: Vec::new(),
+        role: Some(OverlayRole::Emulator),
+        emulates: Some("steam".to_owned()),
+    };
+    let value = serde_json::to_value(&overlay)?;
+    assert_eq!(value["role"], "emulator");
+    assert_eq!(value["emulates"], "steam");
+    let other = CapabilityDto {
+        role: None,
+        emulates: None,
+        ..overlay
+    };
+    let value = serde_json::to_value(other)?;
+    assert!(value.get("role").is_none() && value.get("emulates").is_none());
     Ok(())
 }

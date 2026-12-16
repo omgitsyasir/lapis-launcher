@@ -1,10 +1,11 @@
-//! The fake Steam identity, kept by the launcher and told to the engine.
+//! The fake Steam identity, kept by the engine (`identity_store`).
 
 use lapis_engine::EngineError;
 use tauri::State;
 
 use crate::engine::EngineState;
-use crate::identity::{load_or_create, regenerated, save, to_store_identity, validate, Identity};
+use crate::identity::{regenerated, validate, Identity};
+use crate::identity_store::{load_or_create, save};
 use crate::library_edit::error;
 
 fn data_dir(state: &EngineState) -> Result<std::path::PathBuf, EngineError> {
@@ -13,29 +14,14 @@ fn data_dir(state: &EngineState) -> Result<std::path::PathBuf, EngineError> {
         .ok_or_else(|| error("internal", "The engine's data folder is not known."))
 }
 
-/// Stores `identity` only after the engine has accepted it.
 async fn apply(state: &EngineState, identity: Identity) -> Result<Identity, EngineError> {
-    let dir = data_dir(state)?;
-    state
-        .engine()?
-        .set_store_identity(to_store_identity(&identity))
-        .await?;
-    save(&dir, &identity)?;
+    save(state.engine()?, &data_dir(state)?, &identity).await?;
     Ok(identity)
 }
 
 #[tauri::command]
 pub async fn get_identity(state: State<'_, EngineState>) -> Result<Identity, EngineError> {
-    let dir = data_dir(&state)?;
-    let engine = state.engine()?;
-    let (identity, created) = load_or_create(&dir)?;
-    if created {
-        // So `{StoreUserId}` save paths resolve before anyone opens Settings.
-        engine
-            .set_store_identity(to_store_identity(&identity))
-            .await?;
-    }
-    Ok(identity)
+    load_or_create(state.engine()?, &data_dir(&state)?).await
 }
 
 #[tauri::command]
@@ -48,6 +34,6 @@ pub async fn set_identity(
 
 #[tauri::command]
 pub async fn regenerate_steam_id(state: State<'_, EngineState>) -> Result<Identity, EngineError> {
-    let (current, _) = load_or_create(&data_dir(&state)?)?;
+    let current = load_or_create(state.engine()?, &data_dir(&state)?).await?;
     apply(&state, regenerated(&current)).await
 }

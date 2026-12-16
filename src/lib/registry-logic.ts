@@ -1,7 +1,7 @@
 // Pure logic over the engine registry: which providers exist, and the requests built from
 // them. No vendor is named here; every namespace and driver comes from a capability key.
 
-import type { RegistryDto, TransferRequestDto } from './registry-types';
+import type { CapabilityDto, RegistryDto, TransferRequestDto } from './registry-types';
 import type { EngineError } from './types';
 
 export interface AcquisitionProvider {
@@ -36,13 +36,13 @@ export function pickNamespace(namespaces: string[], saved: string | null): strin
   return namespaces[0] ?? null;
 }
 
-/** `epic` of `overlay:epic-emulator`; other overlay keys have none. */
-export function emulatorNamespace(key: string): string | null {
-  if (!key.startsWith('overlay:') || !key.endsWith('-emulator')) return null;
-  return key.slice('overlay:'.length, -'-emulator'.length) || null;
-}
+/** An overlay entry whose pack declares itself an emulator; the key's name means nothing. */
+export const isEmulatorEntry = (capability: CapabilityDto): boolean =>
+  capability.role === 'emulator';
 
-export const isEmulatorKey = (key: string): boolean => emulatorNamespace(key) !== null;
+/** The ids of the enabled emulator packs, in registry order. */
+export const emulatorIds = (reg: RegistryDto): string[] =>
+  reg.overlay.filter(isEmulatorEntry).map((capability) => capability.extensionId);
 
 /** Sources the user can acquire a game from. */
 export function acquisitionProviders(reg: RegistryDto): AcquisitionProvider[] {

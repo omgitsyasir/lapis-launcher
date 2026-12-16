@@ -30,6 +30,9 @@ export interface SteamworksProbe {
   interfaces: string[];
   features: SteamworksFeatures;
   featureSource: 'game' | 'dll';
+  /** Every `steam_api` library found, relative with `/`, shallowest first; empty for a probe
+   *  stored by an older engine. */
+  libraries: string[];
 }
 
 export interface CompatProbe {

@@ -3,7 +3,7 @@
 
 use std::path::Path;
 
-use lapis_domain::{AddRule, ExtensionManifest};
+use lapis_domain::{AddRule, ExtensionManifest, OverlayRole};
 use lapis_extensions::MANIFEST_NAME;
 use serde::Serialize;
 
@@ -14,6 +14,10 @@ const MAX_BYTES: u64 = 1024 * 1024;
 pub struct PackRules {
     pub replace_targets: Vec<String>,
     pub adds: Vec<String>,
+    /// What the manifest says the pack is; `patch` when it names none.
+    pub role: OverlayRole,
+    /// The canonical-id namespace the pack stands in for, if it declares one.
+    pub emulates: Option<String>,
     /// False when the manifest was missing or not understood; the lists are then empty.
     pub readable: bool,
 }
@@ -45,6 +49,8 @@ pub fn parse(bytes: &[u8]) -> PackRules {
     PackRules {
         replace_targets: overlay.replace.into_iter().map(|r| r.target).collect(),
         adds,
+        role: overlay.role,
+        emulates: overlay.emulates,
         readable: true,
     }
 }

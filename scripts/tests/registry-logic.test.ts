@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  acquireRequest, acquisitionProviders, emulatorNamespace, isEmulatorKey, metadataNamespaces,
+  acquireRequest, acquisitionProviders, emulatorIds, isEmulatorEntry, metadataNamespaces,
   pickNamespace, providerLabel,
 } from '../../src/lib/registry-logic.ts';
 import type { CapabilityDto, RegistryDto } from '../../src/lib/registry-types.ts';
@@ -37,14 +37,14 @@ test('pickNamespace keeps a listed choice, else the first, else null', () => {
   assert.equal(pickNamespace([], 'a'), null);
 });
 
-test('emulator keys follow overlay:<ns>-emulator, other overlays are not emulators', () => {
-  assert.equal(emulatorNamespace('overlay:steam-emulator'), 'steam');
-  assert.equal(emulatorNamespace('overlay:epic-emulator'), 'epic');
-  assert.equal(emulatorNamespace('overlay:hd-textures'), null);
-  assert.equal(emulatorNamespace('overlay:-emulator'), null);
-  assert.equal(isEmulatorKey('overlay:epic-emulator'), true);
-  assert.equal(isEmulatorKey('overlay:hd-textures'), false);
-  assert.equal(isEmulatorKey('companion:steam-emulator'), false);
+test('emulators are overlay entries with the role emulator; the key name means nothing', () => {
+  const emulator: CapabilityDto = { ...cap('overlay:steam', 'emu'), role: 'emulator', emulates: 'steam' };
+  const lookalike: CapabilityDto = { ...cap('overlay:x-emulator', 'fake'), role: 'patch' };
+  const unlabelled = cap('overlay:y-emulator', 'old');
+  assert.equal(isEmulatorEntry(emulator), true);
+  assert.equal(isEmulatorEntry(lookalike), false);
+  assert.equal(isEmulatorEntry(unlabelled), false);
+  assert.deepEqual(emulatorIds(registry({ overlay: [lookalike, emulator, unlabelled] })), ['emu']);
 });
 
 test('acquisitionProviders leaves out p2p and reads the driver from the key', () => {

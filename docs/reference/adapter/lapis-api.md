@@ -7,12 +7,12 @@ Members declared directly on `LapisApi` in `src/lib/types.ts`; the other members
 - **Since**: `0.3.0`
 - **Signature**: `status(): Promise<EngineStatus>`
 - **Params**: none
-- **Result**: `EngineStatus` (`connected`, `error`, `report`).
+- **Result**: `EngineStatus` (`connected`, `error`, `report`, `notices`).
 - **Errors**: Live: rejects with an `EngineError` (`{code, message}`). Mock: never rejects.
 - **Events**: None.
 - **Live**: [`get_engine_status`](../commands/mod.md#get_engine_status) with no args
-- **Mock**: `{connected: true, error: null, report}`; `report` is a sample (`mockStartupReport`) with `bundled: {installed: [], updated: ['lapis-hud'], failed: [{file: 'lapis-remote-store.zip', ...}]}`, and `null` in `empty` mode.
-- **Notes**: The only place a startup report (interrupted or committed transfers, launches, extension errors, and `bundled`: the official extensions installed, updated or failed on open) is delivered. The failures show in the Extensions view and the activity drawer.
+- **Mock**: `{connected: true, error: null, report, notices: []}`; `report` is a sample (`mockStartupReport`) with `bundled: {installed: [], updated: ['lapis-hud'], failed: [{file: 'lapis-remote-store.zip', ...}]}`, and `null` in `empty` mode.
+- **Notes**: The only place a startup report (interrupted or committed transfers, launches, extension errors, and `bundled`: the official extensions installed, updated or failed on open) is delivered. The failures show in the Extensions view and the activity drawer. `notices` (since `0.4.0`) are startup messages from the launcher itself; `engine-events.ts` adds each to the activity list as a warning.
 
 ### `listGames`
 

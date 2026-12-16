@@ -46,10 +46,6 @@ export interface RefreshResult {
   skipped: string[];
 }
 
-export interface ProviderKeyStatus {
-  configured: boolean;
-}
-
 export interface LibraryEditApi {
   /** The folder the person picked, or `null` if they cancelled. */
   pickFolder(): Promise<string | null>;
@@ -58,7 +54,4 @@ export interface LibraryEditApi {
   setGameSavePaths(gameId: string, rules: SavePathRule[]): Promise<GameEntity>;
   refreshMetadata(gameId: string, replace: boolean): Promise<RefreshResult>;
   cancelMetadataRefresh(gameId: string): Promise<boolean>;
-  steamKeyStatus(): Promise<ProviderKeyStatus>;
-  /** Write-only: an empty key clears it. */
-  setSteamKey(key: string): Promise<ProviderKeyStatus>;
 }

@@ -2,7 +2,7 @@
 // resume, uninstall, and what a launch does to a bound game. It keeps the Rust rules.
 
 import { fixtureRole } from '../mock/games';
-import { isEmulatorKey } from '../registry-logic';
+import { mockRegistry, overlayDeclaration } from '../mock/registry';
 import type { GameDetails } from '../media-types';
 import type {
   EmulatorCandidate, EmulatorStatus, Identity, PlayApi, PlayInfo, UninstallChoice,
@@ -83,17 +83,24 @@ export function createMockPlay(host: Host): MockPlay {
       ),
     );
 
-  function candidates(): EmulatorCandidate[] {
+  // As in Rust: the registry's role decides, a pack it omits is judged by its manifest.
+  const emulators = () => {
+    const registry = mockRegistry(overview);
     return overview.extensions
-      .filter((item) => item.kind === 'Overlay' && item.provides.some(isEmulatorKey))
-      .map((item) => ({
-        id: item.id, displayName: item.displayName, version: item.version, enabled: item.enabled,
-        problem: item.problem,
-        usable: item.enabled && item.problem === null,
-        replaces: ['steam_api64.dll', 'steam_api.dll'],
-        adds: ['bin/lapis-emu-steam.NOTICE.txt'],
-        rulesReadable: true,
-      }));
+      .map((item) => ({ item, declared: overlayDeclaration(item, registry) }))
+      .filter(({ item, declared }) => item.kind === 'Overlay' && declared.role === 'emulator');
+  };
+
+  function candidates(): EmulatorCandidate[] {
+    return emulators().map(({ item, declared }) => ({
+      id: item.id, displayName: item.displayName, version: item.version, enabled: item.enabled,
+      problem: item.problem,
+      usable: item.enabled && item.problem === null,
+      replaces: ['steam_api64.dll', 'steam_api.dll'],
+      adds: ['bin/lapis-emu-steam.NOTICE.txt'],
+      rulesReadable: true,
+      emulates: declared.emulates,
+    }));
   }
 
   function info(id: string): PlayInfo {
@@ -115,7 +122,12 @@ export function createMockPlay(host: Host): MockPlay {
     const target = game(id);
     const bound = bindings.get(id);
     const noDll = role(id) === 'noDll';
-    const appId = /^steam:(\d+)$/.exec(target.canonicalId)?.[1] ?? null;
+    const list = candidates();
+    const pick = list.find((item) => item.usable) ?? list[0];
+    const namespace = pick?.emulates ?? null;
+    const appId = namespace === null
+      ? null
+      : new RegExp(`^${namespace}:(\\d+)$`).exec(target.canonicalId)?.[1] ?? null;
     return {
       binding: bound
         ? {
@@ -123,7 +135,7 @@ export function createMockPlay(host: Host): MockPlay {
             files: bound.files, notes: bound.notes ?? [],
           }
         : null,
-      candidates: candidates(),
+      candidates: list,
       suggestedAppId: appId,
       info: info(id),
       targets: noDll || !target.installDir ? null : ['bin'],
@@ -144,7 +156,7 @@ export function createMockPlay(host: Host): MockPlay {
     }
     const pack = overview.extensions.find((item) => item.id === extensionId) ??
       fail('extension.notFound', 'That extension is not installed.');
-    if (!pack.provides.some(isEmulatorKey)) fail('extension.notOverlay', 'That extension is not an emulator.');
+    if (!emulators().some(({ item }) => item.id === pack.id)) fail('extension.notOverlay', 'That extension is not an emulator.');
     if (!candidates().find((item) => item.id === extensionId)?.usable) {
       fail('extension.notUsable', pack.problem ?? 'Enable this emulator in Extensions first.');
     }

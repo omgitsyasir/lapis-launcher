@@ -44,9 +44,9 @@ struct Definition<'a> {
     icongray: &'static str,
 }
 
-/// `steam:123` gives `123`.
-pub fn app_id_from_canonical(canonical: &str) -> Option<String> {
-    let id = canonical.strip_prefix("steam:")?;
+/// `123` of `<namespace>:123`; another namespace has no app id.
+pub fn app_id_from_canonical(canonical: &str, namespace: &str) -> Option<String> {
+    let id = canonical.strip_prefix(namespace)?.strip_prefix(':')?;
     valid_app_id(id).then(|| id.to_owned())
 }
 

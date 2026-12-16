@@ -1,6 +1,6 @@
 # LibraryEditApi
 
-Adding and editing games, metadata refresh and the Steam key. Source: `src/lib/edit-types.ts`; live: `tauri.ts`; mock: `mock-edit.ts`.
+Adding and editing games and metadata refresh. Source: `src/lib/edit-types.ts`; live: `tauri.ts`; mock: `mock-edit.ts`.
 
 ### `pickFolder`
 
@@ -72,28 +72,4 @@ Adding and editing games, metadata refresh and the Steam key. Source: `src/lib/e
 - **Events**: The pending `refreshMetadata` rejects with `metadata.cancelled`.
 - **Live**: [`cancel_metadata_refresh`](../commands/metadata.md#cancel_metadata_refresh) with `{ gameId }`
 - **Mock**: Clears the timer and rejects the pending refresh; `false` when none runs.
-- **Notes**: None.
-
-### `steamKeyStatus`
-
-- **Since**: `0.3.0`
-- **Signature**: `steamKeyStatus(): Promise<ProviderKeyStatus>`
-- **Params**: none
-- **Result**: `{configured}`.
-- **Errors**: Live: rejects with an `EngineError` (`{code, message}`).
-- **Events**: None.
-- **Live**: [`steam_key_status`](../commands/providers.md#steam_key_status) with no args
-- **Mock**: A boolean in memory, starting false.
-- **Notes**: The key itself is never readable.
-
-### `setSteamKey`
-
-- **Since**: `0.3.0`
-- **Signature**: `setSteamKey(key: string): Promise<ProviderKeyStatus>`
-- **Params**: `key`: write-only; an empty string clears it.
-- **Result**: `{configured}`.
-- **Errors**: Live: rejects with an `EngineError` (`{code, message}`). Codes: providers.invalidKey. Mock: `providers.invalidKey` unless empty or 32 hex digits.
-- **Events**: None.
-- **Live**: [`set_steam_key`](../commands/providers.md#set_steam_key) with `{ key }`
-- **Mock**: Stores only whether a key is set.
 - **Notes**: None.

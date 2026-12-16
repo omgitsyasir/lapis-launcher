@@ -42,6 +42,8 @@ export interface EmulatorCandidate {
   replaces: string[];
   adds: string[];
   rulesReadable: boolean;
+  /** The canonical-id namespace the pack stands in for (`steam`); app ids come from it. */
+  emulates: string | null;
 }
 
 export interface PlayInfo {

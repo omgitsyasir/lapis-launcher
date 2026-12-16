@@ -15,12 +15,12 @@ tauri-build = { version = "2", features = [] }
 tauri = { version = "2", features = ["protocol-asset"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-lapis-engine = { git = "https://github.com/omgitsyasir/lapis-core", tag = "v0.1.0-beta.6" }
-lapis-extensions = { git = "https://github.com/omgitsyasir/lapis-core", tag = "v0.1.0-beta.6" }
+lapis-engine = { git = "https://github.com/omgitsyasir/lapis-core", tag = "v0.1.0-beta.7" }
+lapis-extensions = { git = "https://github.com/omgitsyasir/lapis-core", tag = "v0.1.0-beta.7" }
 tokio = { version = "1", features = ["sync", "time", "net", "io-util", "process", "rt", "macros"] }
-lapis-domain = { git = "https://github.com/omgitsyasir/lapis-core", tag = "v0.1.0-beta.6" }
+lapis-domain = { git = "https://github.com/omgitsyasir/lapis-core", tag = "v0.1.0-beta.7" }
 chrono = { version = "0.4", default-features = false, features = ["std", "serde"] }
-lapis-fs = { git = "https://github.com/omgitsyasir/lapis-core", tag = "v0.1.0-beta.6" }
+lapis-fs = { git = "https://github.com/omgitsyasir/lapis-core", tag = "v0.1.0-beta.7" }
 lapis-p2p = { git = "https://github.com/omgitsyasir/lapis-extensions-official", rev = "ae698f4bf3581143e28da94c8be0b8f1ab08966a" }
 zip = { version = "4.6", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 uuid = { version = "1", features = ["serde", "v4"] }
@@ -36,4 +36,4 @@ libc = "0.2"
 [dev-dependencies]
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 rusqlite = { version = "0.44", features = ["bundled"] }
-lapis-extpack = { git = "https://github.com/omgitsyasir/lapis-core", tag = "v0.1.0-beta.6" }
+lapis-extpack = { git = "https://github.com/omgitsyasir/lapis-core", tag = "v0.1.0-beta.7" }

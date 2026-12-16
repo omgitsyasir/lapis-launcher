@@ -6,25 +6,26 @@ mod details_map;
 mod details_media;
 pub mod emulator_binding;
 pub mod emulator_files;
-pub mod emulator_scan;
+pub mod emulator_targets;
 mod engine;
 mod events;
 pub mod extension_install;
 pub mod identity;
+pub mod identity_store;
+mod legacy_provider_key;
 pub mod library_edit;
 pub mod metadata_provider;
 pub mod open_path;
 mod overlay_rules;
 pub mod p2p;
 pub mod play_info;
-mod provider_config;
 pub mod uninstall_options;
 pub mod update_config;
 
 use commands::{
-    compat, details, editing, emulator, emulator_saves, extensions, game_record, installs, library,
-    metadata, p2p as p2p_commands, p2p_offers, play, processor, providers, saves, scripts, search,
-    transfers, uninstall, updates, user_details, versions,
+    compat, details, editing, emulator, emulator_saves, extension_config, extensions, game_record,
+    installs, library, metadata, p2p as p2p_commands, p2p_offers, play, processor, saves, scripts,
+    search, transfers, uninstall, updates, user_details, versions,
 };
 
 pub fn run() {
@@ -69,8 +70,8 @@ pub fn run() {
             editing::set_game_save_paths,
             metadata::refresh_metadata,
             metadata::cancel_metadata_refresh,
-            providers::steam_key_status,
-            providers::set_steam_key,
+            extension_config::extension_config,
+            extension_config::set_extension_config,
             commands::identity::get_identity,
             commands::identity::set_identity,
             commands::identity::regenerate_steam_id,
