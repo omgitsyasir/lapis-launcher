@@ -2,6 +2,7 @@
 // pending launch action. 'empty' mode has no remotes, only this device and nothing pending.
 
 import { PREVIEW_CONFLICT_INDEXES } from '../mock/cloud-sync.ts';
+import { GROUP_EXTENSION } from '../sync-group.ts';
 import { STORE_EXTENSION } from './mock-sync-schema.ts';
 import type { GameEntity } from '../types';
 import type {
@@ -58,6 +59,13 @@ function remotes(): RemoteDto[] {
         message: 'Sign in to continue.',
       },
       lastSyncAt: null,
+    },
+    {
+      // The device group ("My devices"): shown in the My devices header, not under clouds and folders.
+      remoteId: 'remote-devices', extensionId: GROUP_EXTENSION, name: 'My devices',
+      datasets: [...ALL_DATASETS], config: {}, secretsSet: [], secretStoreAvailable: true,
+      status: { state: 'degraded', code: 'remote.member-offline', message: 'Some devices are offline.' },
+      lastSyncAt: ago(2),
     },
   ];
 }

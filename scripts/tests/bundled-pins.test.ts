@@ -19,7 +19,7 @@ test('parsePins accepts the committed pin file', () => {
   const pins = parsePins(realFile);
   assert.deepEqual(
     pins.map((p) => p.id),
-    ['lapis-meta-steam', 'lapis-p2p', 'lapis-remote-store', 'lapis-emu-steam', 'lapis-hud'],
+    ['lapis-meta-steam', 'lapis-p2p', 'lapis-p2p-sync', 'lapis-remote-store', 'lapis-emu-steam', 'lapis-hud'],
   );
 });
 
@@ -60,4 +60,35 @@ test('parseSums handles text and binary forms, CRLF, blanks and uppercase', () =
 test('expectedHash throws for a missing asset; targetPath joins', () => {
   assert.throws(() => expectedHash(new Map(), 'x.zip'), /not listed/);
   assert.match(targetPath('out', 'lapis-hud'), /lapis-hud\.zip$/);
+});
+
+const SEMVER = '\\d+\\.\\d+\\.\\d+(?:-[0-9A-Za-z.-]+)?(?:\\+[0-9A-Za-z.-]+)?';
+const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** The version a tag carries for `id`: `<id>-v<semver>` or a plain `v<semver>`; else `null`. */
+const tagVersion = (tag: string, id: string): string | null => {
+  const match = new RegExp(`^(?:${escape(id)}-)?v(${SEMVER})$`).exec(tag);
+  return match ? (match[1] ?? null) : null;
+};
+
+test('every pin tag is <id>-v<semver> or a plain v<semver>', () => {
+  for (const { id, tag } of parsePins(realFile)) {
+    assert.notEqual(tagVersion(tag, id), null, `${id}: ${tag}`);
+  }
+  assert.equal(tagVersion('lapis-p2p-sync-v0.1.0-beta.1', 'lapis-p2p-sync'), '0.1.0-beta.1');
+  assert.equal(tagVersion('v0.2.0', 'lapis-hud'), '0.2.0');
+  assert.equal(tagVersion('other-v0.2.0', 'lapis-hud'), null);
+});
+
+test('no pin tag is matched by another pin id prefix followed by a version', () => {
+  const pins = parsePins(realFile);
+  for (const a of pins) {
+    for (const b of pins.filter((item) => item.id !== a.id)) {
+      // `lapis-p2p-` must not take `lapis-p2p-sync-v...`: what follows the prefix must not be a version.
+      const rest = b.tag.startsWith(`${a.id}-`) ? b.tag.slice(a.id.length + 1) : null;
+      const taken = rest !== null && new RegExp(`^v${SEMVER}$`).test(rest);
+      assert.equal(taken, false, `${a.id} would take ${b.tag}`);
+    }
+  }
+  assert.equal(tagVersion('lapis-p2p-sync-v0.1.0', 'lapis-p2p'), null);
 });

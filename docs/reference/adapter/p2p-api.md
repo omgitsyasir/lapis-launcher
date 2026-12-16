@@ -361,3 +361,15 @@ Peer-to-peer sharing through the `lapis-p2p` extension. Source: `src/lib/p2p-typ
 - **Live**: [`p2p_device_members`](../commands/p2p.md#p2p_device_members) with no args
 - **Mock**: Built from the linked devices.
 - **Notes**: None.
+
+### `p2pDeviceSyncRepair`
+
+- **Since**: `0.4.0`
+- **Signature**: `p2pDeviceSyncRepair(): Promise<SyncExtensionState>`
+- **Params**: none
+- **Result**: `"missing" | "ready"`.
+- **Errors**: Live: rejects with an `EngineError` (`{code, message}`).
+- **Events**: None.
+- **Live**: [`p2p_device_sync_repair`](../commands/p2p.md#p2p_device_sync_repair) with no args
+- **Mock**: Clears the mock's `daemon-not-configured` state of the device remote, so it reads `degraded` again.
+- **Notes**: None.

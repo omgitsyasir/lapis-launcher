@@ -130,7 +130,7 @@ Peer-to-peer (lapis-p2p extension): status, settings, pairing and friends. The "
 - **Errors**: `p2p.notADeviceCode` ("This is a friend code. To add a friend, use the Friends view.") for a code without the device marker, before the daemon is asked; `p2p.wrong-code`; `p2p.timeout`; `p2p.daemon-unavailable`; daemon RPC errors.
 - **Events**: `friendsChanged`
 - **Example**: `p2pDevicePairAccept: (codeOrUri, name) => invoke('p2p_device_pair_accept', { codeOrUri, name })`
-- **Notes**: Strips the marker, accepts through `v1.pair.accept`, then promotes the other device to `full` (`v1.peer.role {peer, role}`; `v1.peer.set` only renames) and keeps the daemon's remote name as its name. If the promotion fails the peer stays `restricted`, is remembered as unfinished and `promoted` is `false`. `syncExtension` is `"missing"` when `lapis-p2p-sync` is not installed (linking still works). The first successful link points that extension at the daemon (`daemon.controlAddress` through `set_extension_config`, only when it differs) and adds its remote "My devices" once.
+- **Notes**: Strips the marker, accepts through `v1.pair.accept`, then promotes the other device to `full` (`v1.peer.role {peer, role}`; `v1.peer.set` only renames) and keeps the daemon's remote name as its name. If the promotion fails the peer stays `restricted`, is remembered as unfinished and `promoted` is `false`. `syncExtension` is `"missing"` when `lapis-p2p-sync` is not installed (linking still works). The extension is pointed at the daemon (`daemon.controlAddress` through `set_extension_config`, only when it differs) whenever the daemon starts or reconnects and on every link, so a moved pipe or socket heals itself. The first successful link adds its remote "My devices" once (`maxInstances` is 1; `sync.notARemote` for a second add is taken as already present).
 
 ### `p2p_device_pair_cancel`
 
@@ -191,3 +191,13 @@ Peer-to-peer (lapis-p2p extension): status, settings, pairing and friends. The "
 - **Events**: none
 - **Example**: `p2pDeviceMembers: () => invoke('p2p_device_members')`
 - **Notes**: Calls `x.members` of the `lapis-p2p-sync` remote with the engine's `extension_call`, from Rust only: no generic extension call is a command. `[]` when the extension or its remote is absent. Maps engine device ids to daemon peers.
+
+### `p2p_device_sync_repair`
+
+- **Since**: `0.4.0`
+- **Params**: none
+- **Result**: `"missing" | "ready"`: whether `lapis-p2p-sync` is installed.
+- **Errors**: `p2p.daemon-unavailable` when the pairing service is not running.
+- **Events**: none
+- **Example**: `p2pDeviceSyncRepair: () => invoke('p2p_device_sync_repair')`
+- **Notes**: The "Repair" button of the device remote (status code `remote.daemon-not-configured`). Sets `daemon.controlAddress` of `lapis-p2p-sync` again from `daemon.json` (only when it differs; a no-op while the daemon is not running) and adds the remote "My devices" if it is missing. It is the same setup the daemon start and the first link run, so there is never a manual form.

@@ -131,7 +131,7 @@ export function createMockApi(mode: MockMode): LapisApi {
     empty,
   );
 
-  const sync = createMockSync({ games: () => games, emit, empty });
+  const { setGroupMood, ...sync } = createMockSync({ games: () => games, emit, empty });
 
   return afterLoad(ready, {
     ...createMockEdit({ games: () => games, game, emit }),
@@ -151,6 +151,21 @@ export function createMockApi(mode: MockMode): LapisApi {
     ...createMockAcquire({ overview, games: () => games, jobs: () => jobs, emit, move }),
     ...p2p.api,
     ...sync,
+    // The device group follows the pairing service: off is offline, a moved daemon needs "Repair".
+    p2pSetEnabled: async (enabled) => {
+      await p2p.api.p2pSetEnabled(enabled);
+      setGroupMood(enabled ? 'degraded' : 'offline');
+    },
+    p2pDevicePairAccept: async (codeOrUri, name) => {
+      const result = await p2p.api.p2pDevicePairAccept(codeOrUri, name);
+      if (name?.trim().toLowerCase().startsWith('moved')) setGroupMood('notConfigured');
+      return result;
+    },
+    p2pDeviceSyncRepair: async () => {
+      await p2p.api.p2pDeviceSyncRepair();
+      setGroupMood('degraded');
+      return 'ready';
+    },
     // The live command forgets the device in the engine too, with the id the sync extension gave.
     p2pDeviceRemove: async (deviceId, engineDeviceId) => {
       await p2p.api.p2pDeviceRemove(deviceId, engineDeviceId);

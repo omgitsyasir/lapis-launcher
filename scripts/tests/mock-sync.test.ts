@@ -16,14 +16,14 @@ function rig(empty = false) {
   return { api, events };
 }
 
-test('sample: three remotes, two devices, one conflict, nodes and a pending action', async () => {
+test('sample: four remotes (three of them clouds), two devices, one conflict, nodes and a pending action', async () => {
   const { api } = rig();
   const remotes = await api.remotes();
   assert.deepEqual(remotes.map((r) => [r.name, r.extensionId, r.status.state]), [
     ['Google Drive', 'lapis-remote-store', 'ok'], ['S3 bucket', 'lapis-remote-store', 'authRequired'],
-    ['OneDrive', 'lapis-remote-store', 'authRequired'],
+    ['OneDrive', 'lapis-remote-store', 'authRequired'], ['My devices', 'lapis-p2p-sync', 'degraded'],
   ]);
-  assert.deepEqual(remotes.map((r) => r.config.backend), ['gdrive', 's3', 'onedrive']);
+  assert.deepEqual(remotes.map((r) => r.config.backend), ['gdrive', 's3', 'onedrive', undefined]);
   assert.equal(remotes[0].datasets.length, 6);
   assert.equal(remotes[0].status.usedBytes, 1_200_000_000);
   assert.equal(remotes[0].status.quotaBytes, 15_000_000_000);
@@ -63,7 +63,7 @@ test('add_remote with a missing field is sync.invalidRemoteConfig with the paths
   assert.deepEqual(bad?.data?.paths, ['/bucket']);
   const nothing = await fail(api.addRemote('lapis-remote-store', {}));
   assert.deepEqual(nothing?.data?.paths, ['/backend']);
-  assert.equal((await api.remotes()).length, 3);
+  assert.equal((await api.remotes()).length, 4);
   assert.equal(events.length, 0);
   assert.equal(await code(api.addRemote('nope', {})), 'extension.notFound');
   const added = await api.addRemote('lapis-remote-store', { backend: 'fs', root: 'D:/Saves', encryption: 'none' }, 'Mine');
@@ -207,4 +207,17 @@ test('actions: accept and reject need a pending id; fetch_save makes blobs local
   assert.ok((await api.saveNodes('game-0')).every((n) => n.blobsLocal));
   assert.ok(events.some((e) => e.type === 'saveFetchProgress'));
   assert.equal(await code(api.fetchSave('game-0', 'nope')), 'saves.snapshotMissing');
+});
+
+test('the device group goes to each header state and syncs without a pass error', async () => {
+  const { api } = rig();
+  const group = async () => (await api.remotes()).find((r) => r.extensionId === 'lapis-p2p-sync');
+  api.setGroupMood('notConfigured');
+  assert.equal((await group())?.status.code, 'remote.daemon-not-configured');
+  api.setGroupMood('offline');
+  assert.equal((await group())?.status.state, 'offline');
+  api.setGroupMood('degraded');
+  assert.equal((await group())?.status.state, 'degraded');
+  const report = await api.syncNow();
+  assert.equal(report.remotes.find((r) => r.remoteId === 'remote-devices')?.state, 'synced');
 });

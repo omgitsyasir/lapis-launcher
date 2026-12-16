@@ -1,5 +1,6 @@
 import { api, toEngineError } from '../api';
 import type { DeviceMember, P2pDevice, P2pEvent } from '../p2p-types';
+import { isGroupRemote } from '../sync-group';
 import { joinDevices, overallState } from '../sync-logic';
 import type {
   Dataset, DeviceDto, OAuthProviders, RemoteDto, RemoteSchema, SyncStatus,
@@ -30,11 +31,14 @@ class SyncStore {
   syncing = $state<Record<string, true>>({});
   /** Remote ids waiting for the browser sign-in. */
   signingIn = $state<Record<string, true>>({});
-  /** Errors by place: `sync`, `device`, `devices`, `remotes`, `remote:<id>`, `link:<id>`. */
+  /** Errors by place: `sync`, `device`, `devices`, `group`, `remotes`, `remote:<id>`, `link:<id>`. */
   errors = $state<Record<string, EngineError>>({});
   pending = $state<Record<string, true>>({});
   #started = false;
 
+  /** The clouds and folders; the device group has its own place under My devices. */
+  cloudRemotes = $derived(this.remotes.filter((item) => !isGroupRemote(item)));
+  groupRemote = $derived(this.remotes.find(isGroupRemote) ?? null);
   thisDevice = $derived(this.devices.find((item) => item.isThisDevice) ?? null);
   rows = $derived(joinDevices(this.devices, this.paired, this.members));
   overall = $derived(
@@ -213,6 +217,13 @@ class SyncStore {
     this.#link(row, async () => {
       if (row.p2pDeviceId) await api.p2pDeviceRemove(row.p2pDeviceId, row.engineDeviceId ?? undefined);
       else if (row.engineDeviceId) await api.forgetDevice(row.engineDeviceId);
+    });
+
+  /** Points the sync extension at the daemon again ("Repair" on the device group). */
+  repairGroup = () =>
+    this.act('repair', 'group', async () => {
+      await api.p2pDeviceSyncRepair();
+      await this.readRemotes();
     });
 
   // Remotes

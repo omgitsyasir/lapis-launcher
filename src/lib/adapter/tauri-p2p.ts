@@ -25,6 +25,7 @@ export const tauriP2p: P2pApi = {
   p2pDeviceRemove: (deviceId, engineDeviceId) =>
     invoke('p2p_device_remove', { deviceId, engineDeviceId }),
   p2pDeviceMembers: () => invoke('p2p_device_members'),
+  p2pDeviceSyncRepair: () => invoke('p2p_device_sync_repair'),
   p2pOfferGame: (gameId, friendIds) => invoke('p2p_offer_game', { gameId, friendIds }),
   p2pOfferExtension: (extensionId, friendIds) =>
     invoke('p2p_offer_extension', { extensionId, friendIds }),

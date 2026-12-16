@@ -150,6 +150,8 @@ export interface P2pApi {
   p2pDeviceRemove(deviceId: string, engineDeviceId?: string): Promise<void>;
   /** The sync extension's member list, or `[]` when the extension or its remote is absent. */
   p2pDeviceMembers(): Promise<DeviceMember[]>;
+  /** Points the sync extension at the daemon again and adds its remote if missing ("Repair"). */
+  p2pDeviceSyncRepair(): Promise<SyncExtensionState>;
   p2pOfferGame(gameId: string, friendIds: string[]): Promise<void>;
   p2pOfferExtension(extensionId: string, friendIds: string[]): Promise<void>;
   p2pWithdraw(share: string, friendId?: string): Promise<void>;

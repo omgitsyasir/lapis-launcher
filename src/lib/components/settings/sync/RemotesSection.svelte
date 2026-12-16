@@ -51,7 +51,7 @@
 </script>
 
 <SettingsSection title="Cloud and folders" description="Where your devices leave changes for each other.">
-  {#each sync.remotes as remote (remote.remoteId)}
+  {#each sync.cloudRemotes as remote (remote.remoteId)}
     <RemoteRow
       {remote}
       {now}

@@ -24,6 +24,7 @@ fn expected(id: &str) -> Option<(&'static str, Option<Overlay>)> {
     Some(match id {
         "lapis-meta-steam" => ("metadata", None),
         "lapis-p2p" => ("acquisition", None),
+        "lapis-p2p-sync" => ("remote", None),
         "lapis-remote-store" => ("remote", None),
         "lapis-hud" => ("companion", None),
         "lapis-emu-steam" => (

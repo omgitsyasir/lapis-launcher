@@ -70,6 +70,11 @@ pub fn with_control_address(config: &Value, address: &str) -> Option<Value> {
     Some(Value::Object(root))
 }
 
+/// `maxInstances` is 1, so a second add is refused with `sync.notARemote`: the remote is there.
+fn is_already_added(code: &str) -> bool {
+    code == "sync.notARemote"
+}
+
 /// The address in `daemon.json`, which exists while the daemon runs.
 fn control_address(host: &P2pHost) -> Option<String> {
     let bytes = std::fs::read(daemon_file::path(&host.paths.ext_data)).ok()?;
@@ -122,11 +127,18 @@ impl P2pHost {
                     .add_remote(SYNC_EXTENSION, json!({}), Some(REMOTE_NAME.to_owned()))
                     .await;
                 if let Err(e) = added {
-                    eprintln!("[p2p] could not add the device remote: {}", e.message);
+                    if !is_already_added(e.code) {
+                        eprintln!("[p2p] could not add the device remote: {}", e.message);
+                    }
                 }
             }
         }
         state
+    }
+
+    /// Repair: sets the address again (when it differs) and adds the remote if it is missing.
+    pub async fn repair_sync(&self) -> SyncExtension {
+        self.link_sync().await
     }
 
     /// `x.members` of the device remote; `[]` when the extension or its remote is absent.
@@ -189,6 +201,12 @@ mod tests {
         assert_eq!(members[0].engine_device_id.as_deref(), Some("E-1"));
         assert_eq!(parse_members(&json!({"members": list.clone()})), members);
         assert!(parse_members(&json!({"x": 1})).is_empty());
+    }
+
+    #[test]
+    fn a_second_add_is_taken_as_already_present() {
+        assert!(is_already_added("sync.notARemote"));
+        assert!(!is_already_added("sync.other"));
     }
 
     #[test]

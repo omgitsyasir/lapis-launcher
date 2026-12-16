@@ -113,6 +113,7 @@ pub fn run() {
             p2p_devices::p2p_device_unlink,
             p2p_devices::p2p_device_remove,
             p2p_devices::p2p_device_members,
+            p2p_devices::p2p_device_sync_repair,
             p2p_offers::p2p_offer_game,
             p2p_offers::p2p_offer_extension,
             p2p_offers::p2p_withdraw,

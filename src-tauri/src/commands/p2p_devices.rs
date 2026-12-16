@@ -137,3 +137,11 @@ pub async fn p2p_device_members(
 ) -> Result<Vec<DeviceMember>, EngineError> {
     state.host()?.device_members().await
 }
+
+/// "Repair" on the device remote: points the sync extension at the daemon again.
+#[tauri::command]
+pub async fn p2p_device_sync_repair(
+    state: State<'_, P2pState>,
+) -> Result<SyncExtension, EngineError> {
+    Ok(state.host()?.repair_sync().await)
+}

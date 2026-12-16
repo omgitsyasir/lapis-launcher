@@ -22,6 +22,13 @@ Installers carry the official extensions as zips. A committed pin file names eac
 - `repo`: `owner/name` on GitHub.
 - `tag`: the release tag. Adding an extension is one more entry, no code change.
 
+## Tag prefixes
+
+Several extensions can share one repo, each tagged `<id>-v<semver>` (single-extension repos use a plain
+`v<semver>`). Core's resolver (`tag_version`) strips the id prefix and requires a semver right after it, so
+`lapis-p2p-` never takes `lapis-p2p-sync-v0.1.0-beta.1`: after `lapis-p2p-` comes `sync-v...`, not a version.
+`scripts/tests/bundled-pins.test.ts` checks every pin for this.
+
 ## Required release assets
 
 Each pinned release must publish `lapis-extension-windows.zip`, `lapis-extension-linux.zip` and
@@ -78,6 +85,7 @@ folder installs nothing and is not an error.
 | :-- | :-- | :-- |
 | `lapis-meta-steam` | `omgitsyasir/lapis-extensions-official` | `lapis-meta-steam-v0.6.0-beta.1` |
 | `lapis-p2p` | `omgitsyasir/lapis-extensions-official` | `lapis-p2p-v0.2.0-beta.1` |
+| `lapis-p2p-sync` | `omgitsyasir/lapis-extensions-official` | `lapis-p2p-sync-v0.1.0-beta.1` |
 | `lapis-remote-store` | `omgitsyasir/lapis-extensions-official` | `lapis-remote-store-v0.1.0-beta.1` |
 | `lapis-emu-steam` | `omgitsyasir/lapis-emu` | `v0.3.0-beta.2` |
 | `lapis-hud` | `omgitsyasir/lapis-hud` | `v0.2.0-beta.1` |

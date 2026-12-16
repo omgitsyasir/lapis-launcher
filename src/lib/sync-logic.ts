@@ -183,6 +183,8 @@ export interface DeviceRowData {
   /** Paired as one of yours but not finished. */
   linking: boolean;
   online: boolean;
+  /** What the sync extension reports for it, when it does. */
+  member: DeviceMember | null;
   lastSyncAt: string | null;
   /** Ids of the remotes its changes came through. */
   via: string[];
@@ -211,6 +213,7 @@ export function joinDevices(
       p2pDeviceId: link?.deviceId ?? null,
       linking: link?.linking ?? false,
       online: member?.online ?? (link ? isOnline(link.state) : false),
+      member: member ?? null,
       lastSyncAt: device.lastSyncAt,
       via: device.via,
     });
@@ -225,6 +228,7 @@ export function joinDevices(
       p2pDeviceId: link.deviceId,
       linking: link.linking,
       online: member?.online ?? isOnline(link.state),
+      member: member ?? null,
       lastSyncAt: null,
       via: [],
     });

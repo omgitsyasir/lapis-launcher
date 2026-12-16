@@ -5,6 +5,7 @@ import { THIS_DEVICE, seedSync, type MockSyncState } from './mock-sync-seed.ts';
 import {
   SECRET_KEYS, STORE_EXTENSION, STORE_SCHEMA, hasKeys, missingPaths, readyStatus, startStatus,
 } from './mock-sync-schema.ts';
+import { GROUP_EXTENSION, NOT_CONFIGURED } from '../sync-group.ts';
 import { PROVIDER_NAMES, isOpenableUrl } from '../sync-logic.ts';
 import type { EngineError, EngineEvent, GameEntity } from '../types';
 import type {
@@ -42,7 +43,12 @@ function splitSecrets(config: Record<string, unknown>, held: string[]): {
   return { config: rest, secretsSet: [...pointers].sort() };
 }
 
-export function createMockSync({ games, emit, empty }: Deps): SyncApi {
+/** What the device group remote can be put in, to show each header of the My devices section. */
+export type GroupMood = 'degraded' | 'offline' | 'notConfigured';
+
+export type MockSync = SyncApi & { setGroupMood: (mood: GroupMood) => void };
+
+export function createMockSync({ games, emit, empty }: Deps): MockSync {
   let state: MockSyncState | null = null;
   const current = () => (state ??= seedSync(games(), empty));
   const remote = (id: string): RemoteDto =>
@@ -62,6 +68,7 @@ export function createMockSync({ games, emit, empty }: Deps): SyncApi {
 
   function pass(item: RemoteDto): RemotePassReport {
     const base = { remoteId: item.remoteId, pulled: 0, pushed: 0, applied: 0, conflicts: [], missingBlobs: 0 };
+    if (item.extensionId === GROUP_EXTENSION) return { ...base, state: 'synced' };
     if (item.status.state === 'ok') {
       item.lastSyncAt = now();
       return { ...base, state: 'synced' };
@@ -113,7 +120,21 @@ export function createMockSync({ games, emit, empty }: Deps): SyncApi {
     }
   };
 
+  const MOODS: Record<GroupMood, RemoteDto['status']> = {
+    degraded: { state: 'degraded', code: 'remote.member-offline', message: 'Some devices are offline.' },
+    offline: { state: 'offline', code: 'remote.offline', message: 'The daemon cannot be reached.' },
+    notConfigured: {
+      state: 'error', action: 'editConfig', code: NOT_CONFIGURED, message: 'The control address is missing.',
+    },
+  };
+
   return {
+    setGroupMood: (mood) => {
+      const group = current().remotes.find((item) => item.extensionId === GROUP_EXTENSION);
+      if (!group) return;
+      group.status = { ...MOODS[mood] };
+      changed();
+    },
     syncStatus: async () => {
       const s = current();
       return {

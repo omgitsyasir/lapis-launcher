@@ -4,6 +4,7 @@
   import Smartphone from 'lucide-svelte/icons/smartphone';
   import Terminal from 'lucide-svelte/icons/terminal';
   import type { IconComponent } from '../../../icon';
+  import { memberText } from '../../../sync-group';
   import { lastSyncedText, osLabel, viaText, type DeviceRowData } from '../../../sync-logic';
   import type { RemoteDto } from '../../../sync-types';
   import type { EngineError } from '../../../types';
@@ -30,6 +31,7 @@
   const subtitle = $derived(
     [
       device.os ? osLabel(device.os) : null,
+      memberText(device.member, now),
       lastSyncedText(device.lastSyncAt, now),
       viaText(device.via, remotes),
     ]

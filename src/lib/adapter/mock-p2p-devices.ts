@@ -11,6 +11,7 @@ const PAIR_MS = 800;
 const CODE_MS = 5 * 60_000;
 const MARK = 'D-';
 const URI_MARK = 'kind=device';
+const MEMBER_STATES = ['ok', 'behind', 'offline', 'stuck'];
 
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
@@ -31,7 +32,7 @@ function unmark(input: string): string {
 export type MockDevices = Pick<
   P2pApi,
   | 'p2pDevicePairStart' | 'p2pDevicePairAccept' | 'p2pDevicePairCancel' | 'p2pDeviceFinishLinking'
-  | 'p2pDevices' | 'p2pDeviceUnlink' | 'p2pDeviceRemove' | 'p2pDeviceMembers'
+  | 'p2pDevices' | 'p2pDeviceUnlink' | 'p2pDeviceRemove' | 'p2pDeviceMembers' | 'p2pDeviceSyncRepair'
 > & {
   /** Test hook: the other device completes the pair for this session. `null` for an unknown session. */
   peerPaired: (sessionId: string) => P2pDevice | null;
@@ -166,10 +167,19 @@ export function createMockDevices(context: P2pContext, empty: boolean): MockDevi
       if (engineDeviceId) forgotten.push(engineDeviceId);
       changed();
     },
-    p2pDeviceMembers: async () => structuredClone(linked.map((item): DeviceMember => ({
-      deviceId: item.deviceId, name: item.name, role: item.role, online: item.state !== 'disconnected',
-      engineDeviceId: item.engineDeviceId, state: 'ok',
-    }))),
+    p2pDeviceSyncRepair: async () => {
+      requireRunning();
+      return 'ready';
+    },
+    // The first device is up to date; the ones paired after it show the other states in turn.
+    p2pDeviceMembers: async () => structuredClone(linked.map((item, at): DeviceMember => {
+      const state = MEMBER_STATES[at % MEMBER_STATES.length] ?? 'ok';
+      return {
+        deviceId: item.deviceId, name: item.name, role: item.role, online: state !== 'offline',
+        engineDeviceId: item.engineDeviceId, state,
+        lastPullAt: new Date(Date.now() - (state === 'stuck' ? 3 * 3_600_000 : 120_000)).toISOString(),
+      };
+    })),
     peerPaired: (sessionId) => {
       if (!sessions.delete(sessionId)) return null;
       const device = promote(newPeer(undefined));
