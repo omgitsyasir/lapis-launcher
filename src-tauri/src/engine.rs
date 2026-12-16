@@ -56,6 +56,7 @@ fn data_dir<R: Runtime>(app: &AppHandle<R>) -> Result<PathBuf, EngineError> {
         code: "internal",
         message: format!("no app data folder: {error}"),
         notices: Vec::new(),
+        data: None,
     })
 }
 

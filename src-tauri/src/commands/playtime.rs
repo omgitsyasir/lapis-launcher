@@ -13,9 +13,10 @@ pub async fn playtime_days(
     from: DateTime<Utc>,
     to: DateTime<Utc>,
     utc_offset_minutes: i32,
+    device_id: Option<String>,
 ) -> Result<Vec<PlaytimeDay>, EngineError> {
     state
         .engine()?
-        .playtime_days(from, to, utc_offset_minutes)
+        .playtime_days(from, to, utc_offset_minutes, device_id.as_deref())
         .await
 }

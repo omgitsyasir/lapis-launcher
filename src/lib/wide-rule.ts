@@ -1,10 +1,10 @@
 // Whether a rule takes in far more than one game's files. Mirrors lapis-engine's
-// refresh_wide.rs + wide_anchor.rs at v0.1.0-beta.8.
+// too_wide at v0.1.0-beta.9, whose canonical list is protocol/v1/fixtures/rules/too-wide.json.
 //
 // This is only an instant hint while typing. Core's own `rules.tooWide` error is the answer:
 // after Test or Save, show core's error (the live adapter returns it, the mock imitates it),
-// never this check's result. scripts/tests/wide-rule-drift.test.ts keeps TOO_WIDE_FOLDERS in
-// step with the core crate the app is built against.
+// never this check's result. scripts/tests/wide-rule-drift.test.ts runs this check over every
+// case of that fixture in the core crate the app is built against, and compares the lists.
 
 /** Folders that hold far more than one game's files, below whatever anchors a rule. */
 export const TOO_WIDE_FOLDERS: readonly string[] = [
@@ -17,14 +17,14 @@ export const TOO_WIDE_FOLDERS: readonly string[] = [
 const TOO_WIDE = new Set(TOO_WIDE_FOLDERS);
 
 /** Windows anchors (compared without case) and the folder below the profile they stand for. */
-const WINDOWS: Record<string, string> = {
+export const WINDOWS_ANCHORS: Readonly<Record<string, string>> = {
   USERPROFILE: '', APPDATA: 'appdata/roaming', LOCALAPPDATA: 'appdata/local',
   LOCALLOW: 'appdata/locallow', DOCUMENTS: 'documents', SAVEDGAMES: 'saved games',
   PUBLIC: 'public', PROGRAMDATA: 'programdata',
 };
 
 /** XDG base folders and the folder below the home folder they stand for. */
-const XDG: Record<string, string> = {
+export const XDG_ANCHORS: Readonly<Record<string, string>> = {
   XDG_DATA_HOME: '.local/share', XDG_CONFIG_HOME: '.config',
   XDG_STATE_HOME: '.local/state', XDG_CACHE_HOME: '.cache',
 };
@@ -39,14 +39,14 @@ const SEP = /[/\\]/;
 
 /** What an anchor (`%NAME%`, `~`, `$NAME` or `${NAME}`) stands for below the profile; `''` for
  *  the profile itself and for any anchor not known here. */
-function anchorFolder(anchor: string): string {
+export function anchorFolder(anchor: string): string {
   if (anchor.startsWith('%') && anchor.endsWith('%') && anchor.length >= 2) {
-    return WINDOWS[anchor.slice(1, -1).toUpperCase()] ?? '';
+    return WINDOWS_ANCHORS[anchor.slice(1, -1).toUpperCase()] ?? '';
   }
   if (!anchor.startsWith('$')) return '';
   let name = anchor.slice(1);
   if (name.startsWith('{') && name.endsWith('}')) name = name.slice(1, -1);
-  return Object.hasOwn(XDG, name) ? XDG[name] : '';
+  return Object.hasOwn(XDG_ANCHORS, name) ? XDG_ANCHORS[name] : '';
 }
 
 /** Whether Windows could read `segment` as the 8.3 form of another name. */

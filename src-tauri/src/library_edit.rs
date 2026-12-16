@@ -15,6 +15,7 @@ pub fn error(code: &'static str, message: &str) -> EngineError {
         code,
         message: message.to_owned(),
         notices: Vec::new(),
+        data: None,
     }
 }
 

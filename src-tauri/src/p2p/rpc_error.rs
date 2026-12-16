@@ -51,6 +51,7 @@ impl From<RpcError> for EngineError {
             code: error.code,
             message: error.message,
             notices: Vec::new(),
+            data: None,
         }
     }
 }

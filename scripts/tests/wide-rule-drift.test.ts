@@ -1,5 +1,6 @@
-// Keeps src/lib/wide-rule.ts in step with the lapis-engine crate the app is built against:
-// the too-wide folder list is read from the crate's own source and compared as a set.
+// Keeps src/lib/wide-rule.ts in step with the lapis-core tag the app is built against: core
+// ships its canonical too-wide list and judged cases as protocol/v1/fixtures/rules/too-wide.json
+// (since v0.1.0-beta.9). The fixture is read from the crate checkout found through cargo metadata.
 
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -7,11 +8,20 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { TOO_WIDE_FOLDERS } from '../../src/lib/wide-rule.ts';
+import {
+  TOO_WIDE_FOLDERS, WINDOWS_ANCHORS, anchorFolder, tooWideRule,
+} from '../../src/lib/wide-rule.ts';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const MANIFEST = join(ROOT, 'src-tauri', 'Cargo.toml');
 const LAYOUT = 'The core layout changed: ';
+
+interface Fixture {
+  folders: string[];
+  windowsAnchors: Record<string, string>;
+  unixAnchors: Record<string, string>;
+  cases: { path: string; workingDir?: string; include?: string[]; tooWide: boolean }[];
+}
 
 function metadata(): { packages: { name: string; manifest_path: string }[] } {
   const base = ['metadata', '--format-version', '1', '--manifest-path', MANIFEST];
@@ -24,33 +34,47 @@ function metadata(): { packages: { name: string; manifest_path: string }[] } {
   }
 }
 
-/** The string entries of `const TOO_WIDE: &[&str] = &[ ... ];`, or null when it is not there. */
-export function parseTooWide(source: string): string[] | null {
-  const found = /const\s+TOO_WIDE\s*:\s*&\[\s*&str\s*\]\s*=\s*&\[([\s\S]*?)\]\s*;/.exec(source);
-  if (!found) return null;
-  const body = found[1].replace(/\/\/[^\n]*/g, '');
-  return [...body.matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((match) => match[1]);
-}
-
-test('the const parser reads the entries and ignores comments', () => {
-  const source = 'const TOO_WIDE: &[&str] = &[\n    "",\n    "appdata", // roaming\n    "a/b",\n];';
-  assert.deepEqual(parseTooWide(source), ['', 'appdata', 'a/b']);
-  assert.equal(parseTooWide('const OTHER: &[&str] = &[];'), null);
-});
-
-test('wide-rule.ts lists the same folders as lapis-engine refresh_wide.rs', () => {
+/** The fixture of the pinned lapis-engine crate: its repository root holds `protocol/`. */
+function fixture(): Fixture {
   const engine = metadata().packages.find((pkg) => pkg.name === 'lapis-engine');
   assert.ok(engine, `${LAYOUT}no lapis-engine package in cargo metadata`);
-  const file = join(dirname(engine.manifest_path), 'src', 'refresh_wide.rs');
+  const file = join(dirname(engine.manifest_path), '..', '..', 'protocol', 'v1', 'fixtures', 'rules', 'too-wide.json');
   assert.ok(existsSync(file), `${LAYOUT}${file} is missing`);
-  const theirs = parseTooWide(readFileSync(file, 'utf8'));
-  assert.ok(theirs, `${LAYOUT}no \`const TOO_WIDE: &[&str]\` array in ${file}`);
+  return JSON.parse(readFileSync(file, 'utf8'));
+}
+
+const FIXTURE = fixture();
+const DRIFT = 'src/lib/wide-rule.ts drifted from core too-wide.json: ';
+
+test('wide-rule.ts lists the same folders as core', () => {
   const ours = new Set(TOO_WIDE_FOLDERS);
-  const missing = theirs.filter((folder) => !ours.has(folder));
-  const extra = [...ours].filter((folder) => !theirs.includes(folder));
   assert.deepEqual(
-    { missingFromWideRuleTs: missing, notInCore: extra },
+    {
+      missingFromWideRuleTs: FIXTURE.folders.filter((folder) => !ours.has(folder)),
+      notInCore: [...ours].filter((folder) => !FIXTURE.folders.includes(folder)),
+    },
     { missingFromWideRuleTs: [], notInCore: [] },
-    'src/lib/wide-rule.ts drifted from lapis-engine refresh_wide.rs: update TOO_WIDE_FOLDERS (and the anchor tables)',
+    `${DRIFT}update TOO_WIDE_FOLDERS`,
   );
+});
+
+test('wide-rule.ts maps the anchors as core does', () => {
+  assert.deepEqual({ ...WINDOWS_ANCHORS }, FIXTURE.windowsAnchors, `${DRIFT}update WINDOWS_ANCHORS`);
+  for (const [anchor, folder] of Object.entries(FIXTURE.windowsAnchors)) {
+    assert.equal(anchorFolder(`%${anchor.toLowerCase()}%`), folder, `${DRIFT}%${anchor}% (any case)`);
+  }
+  for (const [anchor, folder] of Object.entries(FIXTURE.unixAnchors)) {
+    assert.equal(anchorFolder(anchor), folder, `${DRIFT}${anchor}`);
+    if (anchor.startsWith('$')) {
+      assert.equal(anchorFolder(`\${${anchor.slice(1)}}`), folder, `${DRIFT}\${${anchor.slice(1)}}`);
+    }
+  }
+});
+
+test('wide-rule.ts judges every core case as the engine does', () => {
+  assert.ok(FIXTURE.cases.length > 0, `${LAYOUT}too-wide.json has no cases`);
+  const wrong = FIXTURE.cases
+    .filter((rule) => tooWideRule({ ...rule, include: rule.include ?? [] }) !== rule.tooWide)
+    .map((rule) => `${JSON.stringify(rule)}`);
+  assert.deepEqual(wrong, [], `${DRIFT}these cases are judged differently`);
 });
