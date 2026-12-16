@@ -19,6 +19,12 @@ impl Scratch {
         Ok(Self(dir))
     }
 
+    fn put_prefs(&self, text: &str) -> Result<(), Box<dyn Error>> {
+        std::fs::create_dir_all(launcher_dir(&self.0))?;
+        std::fs::write(prefs_file(&self.0), text)?;
+        Ok(())
+    }
+
     fn put_legacy(&self, text: &str) -> Result<(), Box<dyn Error>> {
         std::fs::create_dir_all(launcher_dir(&self.0))?;
         std::fs::write(legacy_file(&self.0), text)?;
@@ -59,7 +65,7 @@ async fn no_identity_makes_a_stored_default_that_stays() -> Test {
 }
 
 #[tokio::test]
-async fn a_saved_identity_round_trips_through_the_engine_and_the_prefs_file() -> Test {
+async fn a_saved_identity_round_trips_through_the_engine_with_a_bcp47_language() -> Test {
     let scratch = Scratch::new()?;
     let engine = open(&scratch).await?;
     let chosen = Identity {
@@ -72,7 +78,8 @@ async fn a_saved_identity_round_trips_through_the_engine_and_the_prefs_file() ->
     assert_eq!(load_or_create(&engine, &scratch.0).await?, chosen);
     let stored = engine.store_identity("steam").await?.ok_or("not stored")?;
     assert_eq!(stored.display_name.as_deref(), Some("Ada"));
-    assert!(prefs_file(&scratch.0).exists() && !legacy_file(&scratch.0).exists());
+    assert_eq!(engine.host_language().await?.as_deref(), Some("de"));
+    assert!(!prefs_file(&scratch.0).exists() && !legacy_file(&scratch.0).exists());
     Ok(())
 }
 
@@ -86,7 +93,7 @@ async fn the_old_file_moves_into_the_engine_and_is_deleted() -> Test {
     assert_eq!(identity.steam_id64, steam_id_from_account(9).to_string());
     assert_eq!(identity.language, "french");
     assert!(!legacy_file(&scratch.0).exists());
-    assert_eq!(read_language(&scratch.0).as_deref(), Some("french"));
+    assert_eq!(engine.host_language().await?.as_deref(), Some("fr"));
     let stored = engine.store_identity("steam").await?.ok_or("not stored")?;
     assert_eq!(stored.display_name.as_deref(), Some("Grace"));
     Ok(())
@@ -126,11 +133,68 @@ async fn a_bad_old_file_is_set_aside_and_a_default_made() -> Test {
 }
 
 #[tokio::test]
-async fn an_unknown_language_in_the_prefs_falls_back_to_english() -> Test {
+async fn an_unknown_language_in_the_prefs_falls_back_to_english_and_the_file_goes() -> Test {
     let scratch = Scratch::new()?;
-    std::fs::create_dir_all(launcher_dir(&scratch.0))?;
-    std::fs::write(prefs_file(&scratch.0), r#"{"language":"klingon"}"#)?;
+    scratch.put_prefs(r#"{"language":"klingon"}"#)?;
     let engine = open(&scratch).await?;
+    assert_eq!(
+        load_or_create(&engine, &scratch.0).await?.language,
+        "english"
+    );
+    assert_eq!(engine.host_language().await?, None);
+    assert!(!prefs_file(&scratch.0).exists());
+    Ok(())
+}
+
+#[tokio::test]
+async fn an_unreadable_prefs_file_is_deleted_and_the_language_is_english() -> Test {
+    let scratch = Scratch::new()?;
+    scratch.put_prefs("not json")?;
+    let engine = open(&scratch).await?;
+    assert_eq!(
+        load_or_create(&engine, &scratch.0).await?.language,
+        "english"
+    );
+    assert!(!prefs_file(&scratch.0).exists());
+    Ok(())
+}
+
+#[tokio::test]
+async fn the_old_prefs_language_moves_into_the_engine_once() -> Test {
+    let scratch = Scratch::new()?;
+    scratch.put_prefs(r#"{"language":"french"}"#)?;
+    let engine = open(&scratch).await?;
+    assert_eq!(
+        load_or_create(&engine, &scratch.0).await?.language,
+        "french"
+    );
+    assert_eq!(engine.host_language().await?.as_deref(), Some("fr"));
+    assert!(!prefs_file(&scratch.0).exists());
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_language_the_engine_has_wins_over_the_old_prefs_file() -> Test {
+    let scratch = Scratch::new()?;
+    scratch.put_prefs(r#"{"language":"french"}"#)?;
+    let engine = open(&scratch).await?;
+    engine.set_host_language("ja").await?;
+    assert_eq!(
+        load_or_create(&engine, &scratch.0).await?.language,
+        "japanese"
+    );
+    assert_eq!(engine.host_language().await?.as_deref(), Some("ja"));
+    assert!(!prefs_file(&scratch.0).exists());
+    Ok(())
+}
+
+#[tokio::test]
+async fn a_host_language_that_is_not_a_steam_one_reads_as_the_nearest_or_english() -> Test {
+    let scratch = Scratch::new()?;
+    let engine = open(&scratch).await?;
+    engine.set_host_language("es-MX").await?;
+    assert_eq!(load_or_create(&engine, &scratch.0).await?.language, "latam");
+    engine.set_host_language("xx").await?;
     assert_eq!(
         load_or_create(&engine, &scratch.0).await?.language,
         "english"

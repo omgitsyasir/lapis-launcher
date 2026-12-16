@@ -4,8 +4,9 @@
 import type { CompatApi } from '../compat-types';
 import {
   FOLDER_PROBE, GENERIC_PROBE, mockFeatures, PROBES, processorFixture, suggestionsFor,
-} from '../mock/compat-fixtures';
-import { SETUP_PROBES } from '../mock/setup-fixtures';
+} from '../mock/compat-fixtures.ts';
+import { ruleSuggestionsFor } from '../mock/rule-suggestions.ts';
+import { SETUP_PROBES } from '../mock/setup-fixtures.ts';
 import type { EngineError, EngineEvent, GameEntity } from '../types';
 
 function fail(code: string, message: string): never {
@@ -52,5 +53,6 @@ export function createMockCompat({ game, emit }: Host): CompatApi {
       return structuredClone(FOLDER_PROBE);
     },
     suggestSavePaths: async (gameId) => suggestionsFor(game(gameId).id),
+    suggestRules: async (gameId) => ruleSuggestionsFor(game(gameId)),
   };
 }

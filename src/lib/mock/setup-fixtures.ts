@@ -2,6 +2,7 @@
 // need setup, and fallbacks for the rest. Fixed data: no clock, no randomness.
 
 import type { CompatProbe, ExeCandidate, SaveSuggestions, SuggestedRule } from '../compat-types';
+import { probeSuggestions } from './rule-suggestions.ts';
 
 const PROBED_AT = '2026-01-01T00:00:00Z';
 
@@ -29,6 +30,7 @@ export const SETUP_PROBES: Record<string, CompatProbe> = {
     launchers: [],
     willUseEmu: true,
     probedAt: PROBED_AT,
+    ...probeSuggestions('Gravel and Ash', true),
   },
   'golden-relay': {
     exeCandidates: [
@@ -55,6 +57,7 @@ export const GENERIC_SETUP_PROBE: CompatProbe = {
   launchers: [],
   willUseEmu: false,
   probedAt: PROBED_AT,
+  ...probeSuggestions('Game', false),
 };
 
 const save = (path: string, resolved: string, exists: boolean, kind: 'save' | 'config' = 'save'): SuggestedRule => ({
@@ -70,8 +73,12 @@ const save = (path: string, resolved: string, exists: boolean, kind: 'save' | 'c
 export const SETUP_SUGGESTIONS: Record<string, SaveSuggestions> = {
   'gravel-and-ash': {
     source: { page: 'Gravel & Ash', matchedBy: 'steamAppId' },
+    manifest: { title: 'Gravel & Ash', matchedBy: 'storeId' },
     rules: [
-      save('{{p|localappdata}}/GravelAndAsh/Saves', 'C:/Users/preview/AppData/Local/GravelAndAsh/Saves', true),
+      {
+        ...save('{{p|localappdata}}/GravelAndAsh/Saves', 'C:/Users/preview/AppData/Local/GravelAndAsh/Saves', true),
+        provider: 'ludusavi',
+      },
       save('{{p|userprofile}}/Documents/Gravel and Ash/Campaign', 'C:/Users/preview/Documents/Gravel and Ash/Campaign', false),
       save('{{p|localappdata}}/GravelAndAsh/Config', 'C:/Users/preview/AppData/Local/GravelAndAsh/Config', true, 'config'),
       {

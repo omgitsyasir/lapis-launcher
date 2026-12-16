@@ -4,14 +4,13 @@
 import type {
   CompatProbe, EngineFeatures, ExeCandidate, SaveSuggestions, SteamworksProbe,
 } from '../compat-types';
+import { probeSuggestions } from './rule-suggestions.ts';
 import { GENERIC_SETUP_PROBE, SETUP_SUGGESTIONS, genericSuggestions } from './setup-fixtures.ts';
 import type { GameProcessor, ProcessorRecord, ProcessorStatus, ProcessorTool } from '../processor-types';
 
-/** None by default; `?features=achievementSources,configPaths` turns them on in the preview. */
-export function mockFeatures(search?: string): EngineFeatures {
-  const query = search ?? (typeof window === 'undefined' ? '' : window.location.search);
-  const on = new Set((new URLSearchParams(query).get('features') ?? '').split(','));
-  return { achievementSources: on.has('achievementSources'), configPaths: on.has('configPaths') };
+/** Achievement sources and config paths are always on (live reports true for both). */
+export function mockFeatures(): EngineFeatures {
+  return { achievementSources: true, configPaths: true };
 }
 
 export const PROBED_AT = '2026-01-01T00:00:00Z';
@@ -45,6 +44,7 @@ export const PROBES: Record<string, CompatProbe> = {
     ],
     steamworks: steamworks('1.57', [true, true, true, false]),
     willUseEmu: true,
+    ...probeSuggestions('Ember Vault', true),
   },
   'rosewire-arena': {
     ...NONE,

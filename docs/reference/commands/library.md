@@ -30,7 +30,7 @@ Games, and starting and stopping them (types: `src/lib/types.ts`).
 - **Errors**: errors from rebuilding an emulator binding (see `bind_emulator` codes, e.g. `extension.notUsable`, `emulator.protected`) and from the engine launch (e.g. `overlay.protectedTitle`, `game.suspendUnsupported`; others: TODO); plus `EngineError` (`{code, message, notices?}`, structured, not a plain String); `EngineState::engine()` fails with the engine's startup error if the engine did not open
 - **Events**: `gameStarted`, `gameStateChanged`, later `gameExited`; `processorStarted`/`processorFinished` if the processor runs
 - **Example**: ``invoke('launch_game', { request })``
-- **Notes**: Before launching, an existing emulator binding is rebuilt with the current identity, DLC and achievements (`emulator_binding::refresh`; no-op when none or when the data dir is unknown). A refresh failure aborts the launch.
+- **Notes**: Before launching, an existing emulator binding is brought up to date (`emulator_build::refresh`; no-op when none or when the data dir is unknown). A legacy pack's binding is rebuilt with the current identity, DLC and achievements. A pack that declares `overlay.prepare` is not rebuilt (the pack writes its own settings at launch): a binding with no extra files is left untouched, and one that still holds files from before is stored once without them. A refresh failure aborts the launch.
 
 ### `stop_game`
 

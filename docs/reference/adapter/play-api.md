@@ -11,7 +11,7 @@ Identity, emulator binding, suspend and resume, uninstall. Source: `src/lib/play
 - **Errors**: Live: rejects with an `EngineError` (`{code, message}`).
 - **Events**: None.
 - **Live**: [`get_identity`](../commands/identity.md#get_identity) with no args
-- **Mock**: In memory: `Player`, a random Steam ID, `english`, `generated: true`. Live, the engine keeps the name and id (`store_identity`) and `language` is in `launcher/emulator-prefs.json`; see [identity](../commands/identity.md).
+- **Mock**: In memory: `Player`, a random Steam ID, `english`, `generated: true`. Live, the engine keeps the name and id (`store_identity`) and the language (`host.language`, as a BCP 47 tag; the adapter still speaks Steam names); see [identity](../commands/identity.md).
 - **Notes**: None.
 
 ### `setIdentity`
@@ -47,20 +47,20 @@ Identity, emulator binding, suspend and resume, uninstall. Source: `src/lib/play
 - **Errors**: Live: rejects with an `EngineError` (`{code, message}`). Mock: `game.notFound`.
 - **Events**: None.
 - **Live**: [`emulator_status`](../commands/emulator.md#emulator_status) with `{ gameId }`
-- **Mock**: Candidates are Overlay extensions whose pack has the role `emulator` (the registry entry while it lists the pack, else the manifest stand-in in `mock/extension-configs.ts`, so the disabled `lapis-emu-epic` is still listed); each carries `emulates`, which decides the suggested app id; fixture roles (`denuvo`, `noDll`, `multiplayer`) decide blocking and scan errors. `binding.notes` is `[]` except the seeded protected fixture, which carries the "achievements did not fit" note.
+- **Mock**: Candidates are Overlay extensions whose pack has the role `emulator` (the registry entry while it lists the pack, else the manifest stand-in in `mock/extension-configs.ts`, so the disabled `lapis-emu-epic` is still listed); each carries `emulates`, which decides the suggested app id; fixture roles (`denuvo`, `noDll`, `multiplayer`) decide blocking and scan errors. `binding.notes` is `[]` except the seeded protected fixture, which carries the "achievements did not fit" note. Each candidate has `prepare`, taken like live from the registry entry's `prepare` (the mock's overlay entries carry `prepare` and `prepareOptional: false`; `prepare` is `false`, `true` with `?features=emuPrepare`, see `bindEmulator`), the manifest stand-in only for a pack the registry omits. `prepareOptional` is not surfaced.
 - **Notes**: None.
 
 ### `bindEmulator`
 
 - **Since**: `0.3.0`
-- **Signature**: `bindEmulator(gameId: string, extensionId: string, appId: string, confirmed: boolean): Promise<EmulatorStatus>`
-- **Params**: `gameId`; `extensionId`; `appId`: 1 to 10 digit Steam app id; `confirmed`.
+- **Signature**: `bindEmulator(gameId: string, extensionId: string, appId: string, confirmed: boolean, relink?: boolean): Promise<EmulatorStatus>`
+- **Params**: `gameId`; `extensionId`; `appId`: 1 to 10 digit Steam app id; `confirmed`; `relink` (default `false`): lets a prepare pack change the game's id to the typed one.
 - **Result**: The new status.
-- **Errors**: Live: rejects with an `EngineError` (`{code, message}`). Codes: emulator.notConfirmed. Mock: `emulator.notConfirmed`, `emulator.invalidAppId`, `emulator.notInstalled`, `emulator.protected`, `extension.notFound`, `extension.notOverlay`, `extension.notUsable`, `emulator.noTarget`.
+- **Errors**: Live: rejects with an `EngineError` (`{code, message}`). Codes: emulator.notConfirmed, emulator.appIdConflict. Mock: `emulator.notConfirmed`, `emulator.invalidAppId`, `emulator.notInstalled`, `emulator.protected`, `extension.notFound`, `extension.notOverlay`, `extension.notUsable`, `emulator.noTarget`, `emulator.appIdConflict`.
 - **Events**: None.
-- **Live**: [`bind_emulator`](../commands/emulator.md#bind_emulator) with `{ gameId, extensionId, appId, confirmed }`
+- **Live**: [`bind_emulator`](../commands/emulator.md#bind_emulator) with `{ gameId, extensionId, appId, confirmed, relink }`
 - **Mock**: Keeps the binding in memory; the file list is a fixed `bin/steam_settings/*`.
-- **Notes**: Refused unless `confirmed` is true.
+- **Notes**: Refused unless `confirmed` is true. On `emulator.appIdConflict` the game page offers two choices: `Use <typed>` (changes the game's id) rebinds with `relink: true`, `Use <existing>` rebinds with the game's own id and `relink: false`. After a successful bind the library store reads the game again.
 
 ### `clearEmulator`
 

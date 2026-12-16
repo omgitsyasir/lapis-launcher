@@ -13,8 +13,8 @@ The window never talks to the engine directly. It calls `api`, an object typed a
 
 ## Files
 
-- Live: `src/lib/adapter/tauri.ts` (core, registry and transfers, library edit, extensions, play, updates, search, user details, setup, scripts), `tauri-p2p.ts` (P2pApi), `tauri-compat.ts` (CompatApi, ProcessorApi, VersionApi).
-- Mock: `src/lib/adapter/mock.ts` composes `mock-edit.ts`, `mock-details.ts`, `mock-compat.ts`, `mock-processor.ts`, `mock-versions.ts`, `mock-setup.ts`, `mock-scripts.ts`, `mock-installs.ts`, `mock-extension-config.ts`, `mock-p2p.ts` (with `mock-p2p-offers.ts`), `mock-play.ts`, `mock-search.ts`, `mock-acquire.ts` (registry and enqueue; the registry is `src/lib/mock/registry.ts`) and `mock-updates.ts`.
+- Live: `src/lib/adapter/tauri.ts` (core, registry and transfers, library edit, extensions, play, updates, search, user details, setup, scripts), `tauri-p2p.ts` (P2pApi), `tauri-compat.ts` (CompatApi, ProcessorApi, VersionApi), `tauri-achievements.ts` (AchievementSourcesApi).
+- Mock: `src/lib/adapter/mock.ts` composes `mock-edit.ts`, `mock-details.ts`, `mock-compat.ts`, `mock-processor.ts`, `mock-versions.ts`, `mock-setup.ts`, `mock-scripts.ts`, `mock-installs.ts`, `mock-extension-config.ts`, `mock-p2p.ts` (with `mock-p2p-offers.ts`), `mock-play.ts` (with `mock-emulator.ts`), `mock-achievements.ts`, `mock-search.ts`, `mock-acquire.ts` (registry and enqueue; the registry is `src/lib/mock/registry.ts`) and `mock-updates.ts`.
 
 ## Interface docs
 
@@ -34,6 +34,8 @@ Each file documents every method of one interface, one `###` heading per method.
 - [compat-api.md](compat-api.md): `CompatApi`.
 - [version-api.md](version-api.md): `VersionApi`.
 - [processor-api.md](processor-api.md): `ProcessorApi`.
+- [achievement-sources-api.md](achievement-sources-api.md): `AchievementSourcesApi`.
+- [config-paths-api.md](config-paths-api.md): `ConfigPathsApi`.
 
 Rust command pages are linked as `../commands/<module>.md#<fn_name>`.
 

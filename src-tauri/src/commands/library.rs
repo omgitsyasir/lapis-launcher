@@ -5,7 +5,7 @@ use tauri::State;
 use uuid::Uuid;
 
 use crate::artwork_paths::absolutize;
-use crate::emulator_binding;
+use crate::emulator_build;
 use crate::engine::EngineState;
 
 #[tauri::command]
@@ -37,7 +37,7 @@ pub async fn launch_game(
     let engine = state.engine()?;
     // Identity, DLC and achievements may have changed since the emulator was bound.
     if let Some(dir) = state.data_dir() {
-        emulator_binding::refresh(engine, &dir, request.game_id).await?;
+        emulator_build::refresh(engine, &dir, request.game_id).await?;
     }
     engine.launch(request).await
 }

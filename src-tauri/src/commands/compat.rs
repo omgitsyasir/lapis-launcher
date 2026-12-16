@@ -1,6 +1,6 @@
 //! Game folder probing and save-path suggestions.
 
-use lapis_engine::{EngineError, GameProbe, ProbeTarget, SaveSuggestions};
+use lapis_engine::{EngineError, GameProbe, ProbeTarget, RuleSuggestions, SaveSuggestions};
 use tauri::State;
 use uuid::Uuid;
 
@@ -23,6 +23,16 @@ pub async fn suggest_save_paths(
     state.engine()?.suggest_save_paths(game_id).await
 }
 
+/// Save, achievement and config rule suggestions for a game. Never stores anything; a source
+/// that cannot be reached only adds a warning code.
+#[tauri::command]
+pub async fn suggest_rules(
+    state: State<'_, EngineState>,
+    game_id: Uuid,
+) -> Result<RuleSuggestions, EngineError> {
+    state.engine()?.suggestions(game_id).await
+}
+
 /// The stored probe of a game; `None` for an unknown game or one never probed.
 #[tauri::command]
 pub async fn game_probe(
@@ -35,3 +45,7 @@ pub async fn game_probe(
         .await?
         .and_then(|game| game.probe))
 }
+
+#[cfg(test)]
+#[path = "compat_tests.rs"]
+mod tests;

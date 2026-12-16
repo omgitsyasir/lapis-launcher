@@ -13,10 +13,15 @@
   let { suggestions, problem, picked = $bindable() }: Props = $props();
 
   let rows = $derived(suggestionRows(suggestions));
-  const source = (s: SaveSuggestions): string =>
-    s.source
-      ? `From PCGamingWiki: ${s.source.page} (matched by ${s.source.matchedBy === 'steamAppId' ? 'Steam app id' : 'title'})`
-      : 'No PCGamingWiki page found';
+  const matched = (by: 'steamAppId' | 'storeId' | 'title'): string =>
+    by === 'steamAppId' ? 'Steam app id' : by === 'storeId' ? 'Steam id' : 'title';
+  const PROVIDERS = { pcgamingwiki: 'PCGamingWiki', ludusavi: 'Ludusavi manifest' };
+  const sources = (s: SaveSuggestions): string[] => {
+    const lines: string[] = [];
+    if (s.source) lines.push(`From PCGamingWiki: ${s.source.page} (matched by ${matched(s.source.matchedBy)})`);
+    if (s.manifest) lines.push(`From the Ludusavi manifest: ${s.manifest.title} (matched by ${matched(s.manifest.matchedBy)})`);
+    return lines.length ? lines : ['No PCGamingWiki page or Ludusavi manifest entry found'];
+  };
 
   function toggle(index: number, on: boolean): void {
     picked = on ? [...picked.filter((item) => item !== index), index] : picked.filter((item) => item !== index);
@@ -28,7 +33,9 @@
   {#if problem}
     <p class="muted">Suggestions are unavailable: {problem}</p>
   {:else if suggestions}
-    <p class="muted small">{source(suggestions)}</p>
+    {#each sources(suggestions) as line (line)}
+      <p class="muted small">{line}</p>
+    {/each}
     {#each rows as row (row.index)}
       <label class="row">
         <input
@@ -39,7 +46,7 @@
         />
         <span class="body">
           <span class="mono path">{row.label}</span>
-          <span class="muted small">{row.kind} · {row.os}{row.reason ? ` · ${row.reason}` : ''}</span>
+          <span class="muted small">{row.kind} · {row.os} · {PROVIDERS[row.provider]}{row.reason ? ` · ${row.reason}` : ''}</span>
         </span>
         <Pill tone={row.exists ? 'installed' : 'warn'}>{row.exists ? 'Exists' : 'Not found'}</Pill>
       </label>

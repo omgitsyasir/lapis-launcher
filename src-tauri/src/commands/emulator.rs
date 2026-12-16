@@ -9,6 +9,7 @@ use crate::emulator_binding::{
     self, candidates, emulator_ids, known_game, overview_and_registry, same, targets_of,
     EmulatorCandidate,
 };
+use crate::emulator_build::PREPARE_NOTE;
 use crate::emulator_files::{app_id_from_canonical, app_id_of, binding_notes};
 use crate::emulator_targets::{probe_libraries, target_dirs};
 use crate::engine::EngineState;
@@ -51,13 +52,29 @@ async fn status(engine: &LapisEngine, game_id: Uuid) -> Result<EmulatorStatus, E
     let binding = match found {
         Some(b) => {
             // An achievements error must not fail the status.
-            let count = engine.achievements(game_id).await.map_or(0, |a| a.len());
-            Some(BindingView {
-                extension_id: b.extension_id.clone(),
-                app_id: app_id_of(b),
-                confirmed: b.confirmed,
-                files: b.extra_files.iter().map(|f| f.path.clone()).collect(),
-                notes: binding_notes(&b.extra_files, count),
+            let prepared = list.iter().find(|c| same(&c.id, &b.extension_id));
+            Some(match prepared.filter(|c| c.prepare) {
+                // Core lists no outputs for a prepare pack; the id is the game's own.
+                Some(c) => BindingView {
+                    extension_id: b.extension_id.clone(),
+                    app_id: app_id_of(b).or_else(|| {
+                        let namespace = c.emulates.as_deref()?;
+                        app_id_from_canonical(&game.canonical_id.to_string(), namespace)
+                    }),
+                    confirmed: b.confirmed,
+                    files: Vec::new(),
+                    notes: vec![PREPARE_NOTE.to_owned()],
+                },
+                None => {
+                    let count = engine.achievements(game_id).await.map_or(0, |a| a.len());
+                    BindingView {
+                        extension_id: b.extension_id.clone(),
+                        app_id: app_id_of(b),
+                        confirmed: b.confirmed,
+                        files: b.extra_files.iter().map(|f| f.path.clone()).collect(),
+                        notes: binding_notes(&b.extra_files, count),
+                    }
+                }
             })
         }
         None => None,
@@ -111,10 +128,21 @@ pub async fn bind_emulator(
     extension_id: String,
     app_id: String,
     confirmed: bool,
+    relink: Option<bool>,
 ) -> Result<EmulatorStatus, EngineError> {
     let engine = state.engine()?;
     let dir = data_dir(&state)?;
-    emulator_binding::bind(engine, &dir, game_id, &extension_id, &app_id, confirmed).await?;
+    let relink = relink.unwrap_or(false);
+    emulator_binding::bind(
+        engine,
+        &dir,
+        game_id,
+        &extension_id,
+        &app_id,
+        confirmed,
+        relink,
+    )
+    .await?;
     status(engine, game_id).await
 }
 

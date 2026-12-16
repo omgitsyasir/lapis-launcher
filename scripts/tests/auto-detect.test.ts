@@ -150,3 +150,39 @@ test('processor plans', () => {
 test('nothing to change', () => {
   assert.deepEqual(buildApplyPlan(base()).summary, ['Nothing to change']);
 });
+
+test('plan: config paths are null when unchanged or not given, set and summarised when changed', () => {
+  const rules = [{ path: '{InstallDir}/a.ini', snapshot: true }];
+  assert.equal(buildApplyPlan(base()).configPaths, null);
+  assert.equal(buildApplyPlan(base({ configPaths: rules, currentConfigPaths: rules })).configPaths, null);
+  const changed = buildApplyPlan(base({ configPaths: rules, currentConfigPaths: [] }));
+  assert.deepEqual(changed.configPaths, rules);
+  assert.ok(changed.summary.includes('Config paths: 1'));
+});
+
+test('plan: achievement sources are null when unchanged or not given, set and summarised when changed', () => {
+  const rules = [{ path: '{InstallDir}/a.ini', format: 'codex' }];
+  assert.equal(buildApplyPlan(base()).achievementSources, null);
+  assert.equal(
+    buildApplyPlan(base({ achievementSources: rules, currentAchievementSources: rules })).achievementSources,
+    null,
+  );
+  const changed = buildApplyPlan(base({ achievementSources: rules, currentAchievementSources: [] }));
+  assert.deepEqual(changed.achievementSources, rules);
+  assert.ok(changed.summary.includes('Achievement sources: 1'));
+});
+
+test('suggestionRows: provider defaults to PCGamingWiki; a too-wide rule starts unticked but stays selectable', () => {
+  const s: SaveSuggestions = {
+    source: null,
+    rules: [
+      suggested({ provider: 'ludusavi' }),
+      suggested(),
+      suggested({ rule: { path: '%DOCUMENTS%/My Games' }, resolvedPath: 'C:/Users/x/Documents/My Games' }),
+    ],
+  };
+  const rows = suggestionRows(s);
+  assert.deepEqual(rows.map((r) => r.provider), ['ludusavi', 'pcgamingwiki', 'pcgamingwiki']);
+  assert.deepEqual(rows.map((r) => [r.selectable, r.defaultOn]), [[true, true], [true, true], [true, false]]);
+  assert.match(rows[2]!.reason ?? '', /^Hint: %DOCUMENTS%\/My Games.*rules\.tooWide/);
+});

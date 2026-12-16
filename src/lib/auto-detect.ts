@@ -1,9 +1,14 @@
 // The rules behind the auto-detect review: what to pick by default and what Apply changes.
 // Pure (no api, no Svelte), so node --test can load it.
 
+import { sameSources } from './achievement-source-logic.ts';
+import type { AchievementSource } from './achievement-types';
+import { sameConfigPaths } from './config-path-logic.ts';
+import type { ConfigPathRule } from './config-path-types';
 import type { ExeCandidate, CompatProbe, SaveSuggestions, SuggestedRule } from './compat-types';
 import type { LaunchAction, SavePathRule } from './edit-types';
 import { parseArgs } from './launch-args.ts';
+import { tooWideRule } from './wide-rule.ts';
 import type { GameProcessor, GameProcessorConfig, ProcessorSettings } from './processor-types';
 
 export type ExeChoice =
@@ -20,6 +25,7 @@ export interface SuggestionRow {
   selectable: boolean;
   defaultOn: boolean;
   reason: string | null;
+  provider: 'pcgamingwiki' | 'ludusavi';
 }
 
 const flat = (path: string): string => path.replace(/\\/g, '/').toLowerCase();
@@ -45,6 +51,10 @@ export function defaultExeChoice(probe: CompatProbe | null, actions: LaunchActio
 
 export function suggestionRows(suggestions: SaveSuggestions | null): SuggestionRow[] {
   return (suggestions?.rules ?? []).map((rule, index) => {
+    const full = rule.skipped === null ? toSaveRule(rule) : null;
+    // A local hint only: core refuses a rule like this with `rules.tooWide` when it is sent.
+    const wide = full !== null && tooWideRule(full);
+    // So it starts unticked but stays selectable: core, not this copy, has the last word.
     const selectable = rule.rule !== null && rule.skipped === null;
     return {
       index,
@@ -53,8 +63,11 @@ export function suggestionRows(suggestions: SaveSuggestions | null): SuggestionR
       os: rule.os,
       exists: rule.exists,
       selectable,
-      defaultOn: selectable && rule.exists,
-      reason: rule.skipped,
+      defaultOn: selectable && rule.exists && !wide,
+      reason: wide && full
+        ? `Hint: ${full.path} looks too wide (core may refuse it as rules.tooWide)`
+        : rule.skipped,
+      provider: rule.provider ?? 'pcgamingwiki',
     };
   });
 }
@@ -109,12 +122,21 @@ export interface ApplyInput {
   currentProcessor: GameProcessor | undefined;
   /** For the summary line only. */
   tools?: { id: string; name: string }[];
+  /** The achievement sources the draft holds, and what the game has now. */
+  achievementSources?: AchievementSource[];
+  currentAchievementSources?: AchievementSource[];
+  /** The config path rules the draft holds, and what the game has now. */
+  configPaths?: ConfigPathRule[];
+  currentConfigPaths?: ConfigPathRule[];
 }
 
 export interface ApplyPlan {
   actions: LaunchAction[] | null;
   savePaths: SavePathRule[] | null;
   processor: GameProcessorConfig | null;
+  /** The rules to store; null when unchanged or not given. */
+  achievementSources: AchievementSource[] | null;
+  configPaths: ConfigPathRule[] | null;
   summary: string[];
 }
 
@@ -177,6 +199,11 @@ export function buildApplyPlan(input: ApplyInput): ApplyPlan {
   const actions = planActions(input);
   const savePaths = planSavePaths(input);
   const processor = planProcessor(input);
+  const given = input.achievementSources;
+  const achievementSources =
+    given && !sameSources(given, input.currentAchievementSources ?? []) ? given : null;
+  const wanted = input.configPaths;
+  const configPaths = wanted && !sameConfigPaths(wanted, input.currentConfigPaths ?? []) ? wanted : null;
   const summary: string[] = [];
   if (actions && input.exe && input.exe.kind !== 'keep') summary.push(`Play action: ${input.exe.path}`);
   if (savePaths) {
@@ -187,5 +214,10 @@ export function buildApplyPlan(input: ApplyInput): ApplyPlan {
     const name = input.tools?.find((tool) => tool.id === processor.toolId)?.name ?? processor.toolId;
     summary.push(`Executable Processor: ${processor.enabled ? `on (${name})` : 'off'}`);
   }
-  return { actions, savePaths, processor, summary: summary.length ? summary : ['Nothing to change'] };
+  if (achievementSources) summary.push(`Achievement sources: ${achievementSources.length}`);
+  if (configPaths) summary.push(`Config paths: ${configPaths.length}`);
+  return {
+    actions, savePaths, processor, achievementSources, configPaths,
+    summary: summary.length ? summary : ['Nothing to change'],
+  };
 }

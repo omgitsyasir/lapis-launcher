@@ -1,6 +1,8 @@
 //! Thin async wrappers over the engine, returning its own DTOs and errors.
 
+pub mod achievement_sources;
 pub mod compat;
+pub mod config_paths;
 pub mod details;
 pub mod editing;
 pub mod emulator;
@@ -29,6 +31,10 @@ pub mod versions;
 #[cfg(test)]
 #[path = "wire_tests.rs"]
 mod wire_tests;
+
+#[cfg(test)]
+#[path = "registry_wire_tests.rs"]
+mod registry_wire_tests;
 
 use lapis_engine::{EngineError, StartupReport};
 use serde::Serialize;
@@ -60,16 +66,16 @@ pub async fn get_engine_status(state: State<'_, EngineState>) -> Result<EngineSt
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EngineFeatures {
-    /// Flips to `true` when the pinned core gains `AchievementSource` (P3-core-01).
+    /// `true`: the pinned core has `AchievementSource` rules, formats and the dry run.
     achievement_sources: bool,
-    /// Flips to `true` when the pinned core gains `ConfigPathRule` (P3-core-03).
+    /// `true`: the pinned core has `ConfigPathRule`, `set_config_paths` and the dry run.
     config_paths: bool,
 }
 
 #[tauri::command]
 pub async fn engine_features() -> EngineFeatures {
     EngineFeatures {
-        achievement_sources: false,
-        config_paths: false,
+        achievement_sources: true,
+        config_paths: true,
     }
 }

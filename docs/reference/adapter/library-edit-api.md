@@ -44,11 +44,11 @@ Adding and editing games and metadata refresh. Source: `src/lib/edit-types.ts`; 
 - **Signature**: `setGameSavePaths(gameId: string, rules: SavePathRule[]): Promise<GameEntity>`
 - **Params**: `gameId`; `rules`.
 - **Result**: The updated game.
-- **Errors**: Live: rejects with an `EngineError` (`{code, message}`). Codes: game.running, library.invalidSavePath. Mock: `game.running`; `library.invalidSavePath` for an empty path or an include pattern containing a slash or `{Store`.
+- **Errors**: Live: rejects with an `EngineError` (`{code, message}`). Codes: game.running, library.invalidSavePath, rules.tooWide (checked before game.running; stored rules are not re-checked but are refused when sent again). Mock (`savePathRefusal`, in core's order): every rule is checked first (`library.invalidSavePath` for an empty path, a `..` segment, a store that is not a platform name, or an include pattern that is empty, has a slash or `{Store`), then the first too-wide rule fails `rules.tooWide` with core's wording, then `game.notFound`, then `game.running`.
 - **Events**: Mock: `gameChanged`.
 - **Live**: [`set_game_save_paths`](../commands/editing.md#set_game_save_paths) with `{ gameId, rules }`; result passed through withUrls (artwork paths become asset URLs via `convertFileSrc`)
 - **Mock**: Stores a clone of the rules.
-- **Notes**: None.
+- **Notes**: The Saves & launch tab and Edit Game > Install show a muted hint under a new or edited row that is too wide (local check, see [set_game_save_paths](../commands/editing.md#set_game_save_paths)); a stored row is not flagged on load; after core refuses a save with `rules.tooWide` its message replaces the hint on the first such row (and is not repeated below the list); when no row was hinted (the local copy and core disagree) the message shows below the list instead. Config path rows behave the same way after Test: the muted "Hint:" shows only until core answers for the rule as it stands.
 
 ### `refreshMetadata`
 

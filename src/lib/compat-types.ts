@@ -1,7 +1,10 @@
 // What a probe of a game's files finds (lapis-core beta.5: the GameProbe schema), and the
 // save-path suggestions. `null` from `probeGame` means "not probed yet".
 
+import type { AchievementSource } from './achievement-types';
+import type { ConfigPathRule } from './config-path-types';
 import type { ProcessorStatus } from './processor-types';
+import type { RuleSuggestion, RuleSuggestions, SuggestedSaveRule } from './suggestion-types';
 
 export type { ProcessorStatus } from './processor-types';
 
@@ -42,11 +45,24 @@ export interface CompatProbe {
   launchers: string[];
   willUseEmu: boolean;
   probedAt: string | null;
+  /** Beta.8 suggestions found by the probe. Optional: older stored probes and mock fixtures
+   *  may not have them. The wizard shows the achievement and config ones (the save step uses
+   *  `suggestSavePaths`, which already merges the same sources). */
+  suggestedSavePaths?: RuleSuggestion<SuggestedSaveRule>[];
+  suggestedAchievementSources?: RuleSuggestion<AchievementSource>[];
+  suggestedConfigPaths?: RuleSuggestion<ConfigPathRule>[];
+  suggestionWarnings?: string[];
 }
 
 export interface WikiSource {
   page: string;
-  matchedBy: 'steamAppId' | 'title';
+  matchedBy: 'steamAppId' | 'storeId' | 'title';
+}
+
+/** The Ludusavi manifest entry the suggestions came from. */
+export interface ManifestSource {
+  title: string;
+  matchedBy: 'steamAppId' | 'storeId' | 'title';
 }
 
 export interface SuggestedRule {
@@ -66,10 +82,13 @@ export interface SuggestedRule {
   resolvedPath: string | null;
   exists: boolean;
   skipped: string | null;
+  /** Which source suggested it; absent means PCGamingWiki. */
+  provider?: 'pcgamingwiki' | 'ludusavi';
 }
 
 export interface SaveSuggestions {
   source: WikiSource | null;
+  manifest?: ManifestSource | null;
   rules: SuggestedRule[];
 }
 
@@ -88,5 +107,8 @@ export interface CompatApi {
   /** Probes any folder. */
   probeFolder(path: string): Promise<CompatProbe>;
   suggestSavePaths(gameId: string): Promise<SaveSuggestions>;
+  /** Save, achievement and config rule suggestions for a game (`game.notFound` for an unknown
+   *  one). Never changes the game; a source that cannot be reached only adds a warning. */
+  suggestRules(gameId: string): Promise<RuleSuggestions>;
   processorStatus(gameId: string): Promise<ProcessorStatus | null>;
 }

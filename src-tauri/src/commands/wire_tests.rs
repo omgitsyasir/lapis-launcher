@@ -3,10 +3,11 @@
 use std::error::Error;
 
 use lapis_engine::{
-    BundledFailure, BundledReport, CandidateArtwork, CanonicalId, CapabilityDto, DlcEntry,
-    EmulatorSaveDir, EmulatorSaves, EngineEvent, ExtensionConfigDto, ExtensionSource,
-    GameCapabilities, GameProcessorConfig, Hook, InstalledVersionInput, LibraryCandidate,
-    OverlayRole, ProbeTarget, ProcessorTrigger, ScriptReport, ScriptShell, SearchCandidate,
+    AchievementFormatDto, AchievementSource, AchievementSourceTest, BundledFailure, BundledReport,
+    CandidateArtwork, CanonicalId, DlcEntry, EmulatorSaveDir, EmulatorSaves, EngineEvent,
+    ExtensionConfigDto, ExtensionSource, GameCapabilities, GameProcessorConfig, Hook,
+    InstalledVersionInput, LibraryCandidate, ProbeTarget, ProcessorTrigger, ScriptReport,
+    ScriptShell, SearchCandidate, SourceTestError,
 };
 use serde_json::{json, Value};
 use uuid::Uuid;
@@ -235,26 +236,39 @@ fn the_engine_status_lists_its_startup_notices() -> Test {
 }
 
 #[test]
-fn a_capability_names_its_overlay_role_only_for_overlays() -> Test {
-    let overlay = CapabilityDto {
-        extension_id: "e".to_owned(),
-        version: "1.0.0".to_owned(),
-        folder: "f".into(),
-        key: "overlay:x".to_owned(),
-        permissions: Vec::new(),
-        entry_points: Vec::new(),
-        role: Some(OverlayRole::Emulator),
-        emulates: Some("steam".to_owned()),
+fn achievement_sources_formats_and_dry_runs_use_the_names_the_window_reads() -> Test {
+    let rule: AchievementSource =
+        serde_json::from_value(json!({"path": "{InstallDir}/a.ini", "format": "codex"}))?;
+    assert_eq!(
+        serde_json::to_value(&rule)?,
+        json!({"path": "{InstallDir}/a.ini", "format": "codex"})
+    );
+    let format = AchievementFormatDto {
+        id: "gse".to_owned(),
+        display_name: "Goldberg".to_owned(),
+        default_paths: vec!["a".to_owned()],
     };
-    let value = serde_json::to_value(&overlay)?;
-    assert_eq!(value["role"], "emulator");
-    assert_eq!(value["emulates"], "steam");
-    let other = CapabilityDto {
-        role: None,
-        emulates: None,
-        ..overlay
+    let value = serde_json::to_value(format)?;
+    assert_eq!(value["displayName"], "Goldberg");
+    assert_eq!(value["defaultPaths"], json!(["a"]));
+    let mut test = AchievementSourceTest {
+        matched_files: vec!["C:/x.ini".into()],
+        parsed: 12,
+        unlocked: 3,
+        error: None,
     };
-    let value = serde_json::to_value(other)?;
-    assert!(value.get("role").is_none() && value.get("emulates").is_none());
+    let value = serde_json::to_value(&test)?;
+    assert_eq!(value["matchedFiles"], json!(["C:/x.ini"]));
+    assert_eq!(
+        (value["parsed"].clone(), value["unlocked"].clone()),
+        (12.into(), 3.into())
+    );
+    assert!(value.get("error").is_none());
+    test.error = Some(SourceTestError {
+        code: "achievements.sourceUnreadable".to_owned(),
+        message: "x".to_owned(),
+    });
+    let value = serde_json::to_value(&test)?;
+    assert_eq!(value["error"]["code"], "achievements.sourceUnreadable");
     Ok(())
 }

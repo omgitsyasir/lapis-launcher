@@ -31,18 +31,20 @@ export function mockTransfers(): TransferJob[] {
   }));
 }
 
-type SaveRow = [gameId: string, saveId: string, savedAt: string, note: string | null];
+type Category = SaveLineageEntry['categories'];
+type SaveRow = [gameId: string, saveId: string, savedAt: string, note: string | null, categories: Category];
 
+// `[]` is an older or remote entry: the panels fall back to the game's current rules.
 const saves: SaveRow[] = [
-  ['verdant-hollow', '9f3a1c7e', '2026-12-12T09:00:00Z', 'Before the thaw'],
-  ['ember-vault', 'c04b82d1', '2026-12-09T20:14:00Z', 'Changed outside Lapis'],
-  ['tidewake', '51e9aa04', '2026-12-01T22:03:00Z', null],
-  ['neon-courier', '7b2d6f90', '2026-11-14T14:18:00Z', null],
+  ['verdant-hollow', '9f3a1c7e', '2026-12-12T09:00:00Z', 'Before the thaw', ['save', 'config']],
+  ['ember-vault', 'c04b82d1', '2026-12-09T20:14:00Z', 'Changed outside Lapis', ['save']],
+  ['tidewake', '51e9aa04', '2026-12-01T22:03:00Z', null, []],
+  ['neon-courier', '7b2d6f90', '2026-11-14T14:18:00Z', null, ['save', 'emulator']],
 ];
 
 export function mockSaves(): SaveLineageEntry[] {
-  return saves.map(([gameId, saveId, savedAt, note]) => ({
-    gameId, saveId, savedAt, note,
+  return saves.map(([gameId, saveId, savedAt, note, categories]) => ({
+    gameId, saveId, savedAt, note, categories,
     provider: 'local',
     parentSaveId: null,
     deviceId: 'preview',

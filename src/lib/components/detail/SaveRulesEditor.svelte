@@ -4,6 +4,7 @@
   import type { SavePathRule } from '../../edit-types';
   import type { GameView } from '../../game';
   import type { EngineError } from '../../types';
+  import { ruleProblem } from '../../save-rule-logic';
   import Button from '../ui/Button.svelte';
   import Card from '../ui/Card.svelte';
   import SaveRuleRow from './SaveRuleRow.svelte';
@@ -18,11 +19,41 @@
   let busy = $state(false);
   let blocked = $derived(game.state === 'Running' || game.state === 'Suspended' || busy);
 
+  // Stored rules are never checked on load: core keeps them and refuses one only when it is
+  // sent again. A row is hinted only when it is new or edited, or after core refused a save.
+  const keyOf = (rule: SavePathRule): string => JSON.stringify(rule);
+  let loadedKeys = $state.raw(new Set<string>());
+  let refused = $state<EngineError | null>(null);
+  let seeded = false;
+
   $effect(() => {
-    if (embedded) return;
+    if (embedded) {
+      // The dialog's draft is the loaded state, remembered once.
+      if (!seeded) {
+        seeded = true;
+        loadedKeys = new Set(value.map(keyOf));
+      }
+      return;
+    }
     void game.id;
     void api.getGame(game.id).then((found) => {
-      value = structuredClone(found?.savePaths ?? []);
+      const stored = structuredClone(found?.savePaths ?? []);
+      loadedKeys = new Set(stored.map(keyOf));
+      value = stored;
+    });
+  });
+
+  /** The local hint for a row (core's own refusal replaces it on the first such row). */
+  let problems = $derived.by(() => {
+    let shown = false;
+    return value.map((rule) => {
+      const found = rule.path.trim() === '' ? null : ruleProblem(rule);
+      if (!found || (!refused && loadedKeys.has(keyOf(rule)))) return null;
+      if (refused && !shown && found.code === 'rules.tooWide') {
+        shown = true;
+        return { text: `${refused.message} (${refused.code})`, core: true };
+      }
+      return { text: `${found.message} (${found.code})`, core: false };
     });
   });
 
@@ -37,12 +68,15 @@
   async function save(): Promise<void> {
     busy = true;
     error = null;
+    refused = null;
     saved = false;
     try {
       await api.setGameSavePaths(game.id, $state.snapshot(value));
       saved = true;
+      loadedKeys = new Set(value.map(keyOf));
     } catch (caught) {
       error = toEngineError(caught);
+      if (error.code === 'rules.tooWide') refused = error;
     }
     busy = false;
   }
@@ -59,12 +93,14 @@
   </p>
   <ul>
     {#each value as _, index (index)}
-      <SaveRuleRow bind:rule={value[index]} {index} onremove={() => value.splice(index, 1)} />
+      <SaveRuleRow bind:rule={value[index]} {index} problem={problems[index]} onremove={() => value.splice(index, 1)} />
     {:else}
       <li class="muted">No rules. Saves are not backed up for this game.</li>
     {/each}
   </ul>
-  {#if error}
+  <!-- Core's refusal shows once: on the row it belongs to, else here (a rule the local hint
+       did not flag, when the two disagree). -->
+  {#if error && !problems.some((problem) => problem?.core)}
     <p class="error" role="alert">{error.message} ({error.code})</p>
   {/if}
   {#if !embedded}

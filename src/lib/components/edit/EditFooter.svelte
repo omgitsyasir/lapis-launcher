@@ -1,10 +1,13 @@
 <script lang="ts">
   import Download from 'lucide-svelte/icons/download';
+  import Lightbulb from 'lucide-svelte/icons/lightbulb';
   import { isLinkedToSteam } from '../../metadata-match';
   import { libraryEdit } from '../../stores/library-edit.svelte';
+  import type { RuleDraft } from '../../suggestion-logic';
   import Button from '../ui/Button.svelte';
   import MetadataDownloadDialog from './MetadataDownloadDialog.svelte';
   import SteamMatchDialog from './SteamMatchDialog.svelte';
+  import SuggestionsDialog from './SuggestionsDialog.svelte';
 
   type Props = {
     gameId: string;
@@ -17,10 +20,15 @@
     onsave: () => void;
     oncancel: () => void;
     ondownloaded: () => void;
+    /** The draft's rules; the Suggestions dialog adds to them. */
+    rules: RuleDraft;
   };
 
-  let { gameId, canonicalId, title, dirty, saving, problem = null, onsave, oncancel, ondownloaded }: Props = $props();
+  let {
+    gameId, canonicalId, title, dirty, saving, problem = null, onsave, oncancel, ondownloaded, rules,
+  }: Props = $props();
 
+  let suggestions = $state<{ show: () => void }>();
   let metadata = $state<{ show: () => void }>();
   let steamMatch = $state<{ show: () => void }>();
 
@@ -37,6 +45,7 @@
     >
       Download Metadata…
     </Button>
+    <Button icon={Lightbulb} onclick={() => suggestions?.show()}>Suggestions…</Button>
     <span class="note muted" role="status">
       {#if progress.status === 'running'}
         Downloading metadata…
@@ -55,6 +64,7 @@
     <Button onclick={oncancel}>Cancel</Button>
   </div>
 </footer>
+<SuggestionsDialog bind:this={suggestions} {gameId} {rules} />
 {#if isSteam}
   <MetadataDownloadDialog bind:this={metadata} {gameId} ondone={ondownloaded} />
 {:else}

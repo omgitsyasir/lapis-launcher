@@ -51,11 +51,14 @@
     {/each}
   </ul>
   <h3>Files added</h3>
+  {#if candidate.prepare}
+    <p class="muted">None from the launcher. The emulator writes its settings at launch.</p>
+  {/if}
   <ul class="mono">
     {#each candidate.adds as path (path)}
       <li>{path}</li>
     {/each}
-    {#each targets as dir (dir)}
+    {#each candidate.prepare ? [] : targets as dir (dir)}
       {#each ['steam_appid.txt', 'configs.user.ini', 'configs.app.ini'] as name (name)}
         <li>{inFolder(dir, `steam_settings/${name}`)}</li>
       {/each}

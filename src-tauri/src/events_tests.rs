@@ -163,6 +163,7 @@ fn suspend_and_unlock_events_pass_at_once_with_camel_case_fields() {
         game_id,
         api_name: "ACH_ONE".to_owned(),
         unlocked_at: unlocked_at.unwrap_or_default(),
+        source: None,
     };
     assert_eq!(
         throttle.push(unlocked.clone()),
@@ -209,4 +210,20 @@ fn processor_events_pass_unchanged() {
         throttle.push(finished.clone()),
         std::slice::from_ref(&finished)
     );
+}
+
+#[test]
+fn an_unlock_names_its_file_source_and_omits_it_when_there_is_none() {
+    let game_id = Uuid::new_v4();
+    let unlocked_at = serde_json::from_value(json!("2026-01-02T03:04:05Z")).unwrap_or_default();
+    let event = |source: Option<&str>| EngineEvent::AchievementUnlocked {
+        game_id,
+        api_name: "ACH_ONE".to_owned(),
+        unlocked_at,
+        source: source.map(str::to_owned),
+    };
+    let with = serde_json::to_value(event(Some("file:gse"))).unwrap_or_default();
+    assert_eq!(with["source"], "file:gse");
+    let without = serde_json::to_value(event(None)).unwrap_or_default();
+    assert!(without.get("source").is_none());
 }

@@ -43,6 +43,8 @@ fn capability(id: &str) -> CapabilityDto {
         entry_points: Vec::new(),
         role: None,
         emulates: None,
+        prepare: None,
+        prepare_optional: None,
     }
 }
 

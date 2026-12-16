@@ -243,3 +243,30 @@ test('tabForError', () => {
   assert.equal(tabForError("tags[0] can't be used: x"), 'general');
   assert.equal(tabForError("title can't be used: x"), 'general');
 });
+
+test('config paths: the draft starts from the game; a path or snapshot change dirties it', () => {
+  const rules = [{ path: '{InstallDir}/a.ini', snapshot: false }];
+  const original = draftFrom(game({ configPaths: rules }));
+  assert.deepEqual(original.configPaths, rules);
+  assert.deepEqual(draftFrom(game()).configPaths, []);
+  assert.deepEqual(dirtyParts(structuredClone(original), original), []);
+  const edited = structuredClone(original);
+  edited.configPaths[0].snapshot = true;
+  assert.deepEqual(dirtyParts(edited, original), ['configPaths']);
+  edited.configPaths[0].snapshot = false;
+  edited.configPaths[0].path = '{InstallDir}/b.ini';
+  assert.deepEqual(dirtyParts(edited, original), ['configPaths']);
+});
+
+test('achievement sources: the draft starts from the game and dirties only when they change', () => {
+  const rules = [{ path: '{InstallDir}/a.ini', format: 'codex' }];
+  const original = draftFrom(game({ achievementSources: rules }));
+  assert.deepEqual(original.achievementSources, rules);
+  assert.deepEqual(draftFrom(game()).achievementSources, []);
+  assert.deepEqual(dirtyParts(structuredClone(original), original), []);
+  const edited = structuredClone(original);
+  edited.achievementSources[0].format = 'gse';
+  assert.deepEqual(dirtyParts(edited, original), ['achievementSources']);
+  edited.achievementSources = [];
+  assert.deepEqual(dirtyParts(edited, original), ['achievementSources']);
+});

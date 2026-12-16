@@ -1,9 +1,16 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import {
+  createMockEmulator, PREPARE_NOTE, relinkDecision,
+} from '../../src/lib/adapter/mock-emulator.ts';
 import { createMockProcessor } from '../../src/lib/adapter/mock-processor.ts';
 import { createMockVersions, seedVersions } from '../../src/lib/adapter/mock-versions.ts';
+import { mockEmuPrepare } from '../../src/lib/mock/extension-configs.ts';
+import { mockExtensions } from '../../src/lib/mock/extensions.ts';
+import { mockRegistry } from '../../src/lib/mock/registry.ts';
 import { mockFeatures, processorFixture, suggestionsFor } from '../../src/lib/mock/compat-fixtures.ts';
-import type { EngineEvent, GameEntity } from '../../src/lib/types.ts';
+import type { PlayInfo } from '../../src/lib/play-types.ts';
+import type { EngineEvent, ExtensionsOverview, GameEntity } from '../../src/lib/types.ts';
 
 const base = (id: string, installDir: string | null = `C:\\Games\\${id}`): GameEntity =>
   ({ id, state: 'Installed', installDir, title: id, capabilities: {} }) as GameEntity;
@@ -176,17 +183,93 @@ test('processor: a rerun follows the output pattern', async () => {
   assert.equal(done.message, 'the tool left the executable as it was');
 });
 
-test('engine features: none by default, the URL param turns them on', async () => {
-  assert.deepEqual(mockFeatures(''), { achievementSources: false, configPaths: false });
-  assert.deepEqual(mockFeatures('?features=configPaths'), { achievementSources: false, configPaths: true });
-  assert.deepEqual(mockFeatures('?features=achievementSources,configPaths'), {
-    achievementSources: true, configPaths: true,
-  });
-  assert.deepEqual(mockFeatures('?mock=sample'), { achievementSources: false, configPaths: false });
+test('engine features: achievement sources and config paths are always on', async () => {
+  assert.deepEqual(mockFeatures(), { achievementSources: true, configPaths: true });
 });
 
 test('save suggestions: a freshly added game gets the generic rows', async () => {
   const suggested = suggestionsFor('brand-new');
   assert.ok(suggested.rules.length >= 2);
   assert.ok(suggested.rules.some((rule) => rule.exists && rule.rule !== null));
+});
+
+function emulatorHost(canonicalId: string) {
+  const game = {
+    id: 'g', canonicalId, state: 'Installed', installDir: 'C:/G', title: 'G', capabilities: {},
+  } as GameEntity;
+  const events: EngineEvent[] = [];
+  const overview = {
+    errors: [],
+    extensions: [{
+      id: 'lapis-emu-steam', version: '1.0.0', kind: 'Overlay', displayName: 'Steam emulator',
+      enabled: true, isExecutable: true, folder: 'f', sourceKey: 'bundled', source: 'bundled',
+      installedAt: '2026-01-01T00:00:00Z', provides: ['overlay:steam'], permissions: [], problem: null,
+    }],
+  } as unknown as ExtensionsOverview;
+  const emulator = createMockEmulator({
+    overview, game: () => game, emit: (event) => void events.push(event), role: () => 'plain',
+    info: () => ({ overlayBlocked: [] }) as unknown as PlayInfo,
+    relink: (target, to) => { target.canonicalId = to; },
+  });
+  return { game, events, emulator };
+}
+
+test('emulator: a legacy pack binds with files, a prepare pack with none and a note', () => {
+  const legacy = emulatorHost('steam:480');
+  assert.equal(mockEmuPrepare(''), false);
+  const bound = legacy.emulator.bind('g', 'lapis-emu-steam', '480', true, false);
+  assert.ok((bound.binding?.files.length ?? 0) > 0);
+  assert.equal(bound.candidates[0]?.prepare, false);
+  assert.equal(mockEmuPrepare('?features=emuPrepare'), true);
+  assert.equal(mockEmuPrepare('?features=a,emuPrepare'), true);
+});
+
+test('emulator: a prepare pack relinks a local game, refuses another steam id, relinks on request', () => {
+  const originalSearch = globalThis.window;
+  (globalThis as { window?: unknown }).window = { location: { search: '?features=emuPrepare' } };
+  try {
+    const local = emulatorHost('local:abc');
+    const bound = local.emulator.bind('g', 'lapis-emu-steam', '480', true, false);
+    assert.deepEqual(bound.binding?.files, []);
+    assert.deepEqual(bound.binding?.notes, [PREPARE_NOTE]);
+    assert.equal(local.game.canonicalId, 'steam:480');
+    assert.deepEqual(local.events, [{ type: 'gameChanged', gameId: 'g' }]);
+
+    const other = emulatorHost('steam:220');
+    assert.throws(
+      () => other.emulator.bind('g', 'lapis-emu-steam', '480', true, false),
+      (error: { code: string; message: string }) =>
+        error.code === 'emulator.appIdConflict' && error.message.includes('steam:220'),
+    );
+    assert.equal(other.game.canonicalId, 'steam:220');
+    other.emulator.bind('g', 'lapis-emu-steam', '480', true, true);
+    assert.equal(other.game.canonicalId, 'steam:480');
+    assert.throws(
+      () => other.emulator.bind('g', 'lapis-emu-steam', 'x', true, true),
+      (error: { code: string }) => error.code === 'emulator.invalidAppId',
+    );
+  } finally {
+    (globalThis as { window?: unknown }).window = originalSearch;
+  }
+});
+
+test('emulator: the relink decision covers keep, relink, conflict', () => {
+  assert.deepEqual(relinkDecision('steam:480', 'steam', '480', false), { kind: 'keep' });
+  assert.deepEqual(relinkDecision('local:a', 'steam', '480', false), { kind: 'relink', canonicalId: 'steam:480' });
+  assert.deepEqual(relinkDecision('steam:220', 'steam', '480', false), { kind: 'conflict', existing: '220' });
+  assert.deepEqual(relinkDecision('steam:220', 'steam', '480', true), { kind: 'relink', canonicalId: 'steam:480' });
+});
+
+test('mock registry: overlay entries carry prepare and prepareOptional, others carry none', () => {
+  const registry = mockRegistry(mockExtensions());
+  assert.ok(registry.overlay.length > 0);
+  for (const entry of registry.overlay) {
+    assert.equal(typeof entry.prepare, 'boolean', entry.key);
+    assert.equal(entry.prepareOptional, false, entry.key);
+  }
+  for (const entry of [...registry.metadata, ...registry.acquisition, ...registry.companion]) {
+    assert.equal('prepare' in entry, false, entry.key);
+  }
+  assert.equal(registry.overlay.find((entry) => entry.extensionId === 'lapis-emu-steam')?.prepare, false);
+  assert.equal(registry.overlay.find((entry) => entry.extensionId === 'lapis-emu-steam')?.role, 'emulator');
 });

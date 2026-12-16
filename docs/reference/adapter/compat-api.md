@@ -10,8 +10,8 @@ Compatibility probe and save-path suggestions. Source: `src/lib/compat-types.ts`
 - **Result**: `{ achievementSources: boolean; configPaths: boolean }`: which optional engine capabilities the pinned core has.
 - **Errors**: None in practice.
 - **Events**: None.
-- **Live**: [`engine_features`](../commands/engine.md#engine_features). Both flags are `false` on core `v0.1.0-beta.5`.
-- **Mock**: Both `false` unless the page URL has `?features=achievementSources,configPaths` (any subset); this URL switch exists only in the preview.
+- **Live**: [`engine_features`](../commands/engine.md#engine_features). Both are `true` on the pinned core v0.1.0-beta.8 (`achievementSources` since core `a10df95`, `configPaths` since core's `ConfigPathRule`).
+- **Mock**: Both flags are always `true` (as live).
 - **Notes**: The Add-game wizard gates on these flags, never on a version string.
 
 ### `probeGame`
@@ -25,6 +25,18 @@ Compatibility probe and save-path suggestions. Source: `src/lib/compat-types.ts`
 - **Live**: [`game_probe`](../commands/compat.md#game_probe) with `{ gameId }`.
 - **Mock**: Returns the game's `probe` field (seeded for sample games); `null` for an unknown game instead of rejecting.
 - **Notes**: None.
+
+### `suggestRules`
+
+- **Since**: `0.4.0`
+- **Signature**: `suggestRules(gameId: string): Promise<RuleSuggestions>`
+- **Params**: `gameId`.
+- **Result**: `{ savePaths, achievementSources, configPaths, warnings }` (`src/lib/suggestion-types.ts`); each list holds `{ rule, reason }`.
+- **Errors**: Live: rejects with an `EngineError` (`{code, message}`). Codes: game.notFound. Mock: `game.notFound`.
+- **Events**: None.
+- **Live**: [`suggest_rules`](../commands/compat.md#suggest_rules) with `{ gameId }`.
+- **Mock**: Deterministic fixtures by game: every game gets a config suggestion `{InstallDir}/cfg/settings.ini` and an achievement source `{InstallDir}/steam_settings/saves/*/achievements.json` (format `gse`); steam-linked games also get a config suggestion with the reason "from the Steam store page" (what core's stored describe hints give) and a save rule `%APPDATA%/<title without spaces>/saves` ("Ludusavi manifest"). The game `tidewake`, or any game with `?features=suggestWarn`, gets the warning `wiki.unavailable`. As in core, a suggestion equal to a rule the game already holds is left out. Never changes the game.
+- **Notes**: Edit Game's Suggestions… dialog and the wizard's Achievement sources and Config files steps use it; the wizard falls back to the probe's `suggested*` lists (CompatProbe, optional) only if the call fails. `CompatProbe` also gained the optional `suggestedSavePaths`, `suggestedAchievementSources`, `suggestedConfigPaths` and `suggestionWarnings`; the mock's fixtures carry the achievement and config lists. `SaveSuggestions` gained `manifest` and `SuggestedRule.provider` (`suggestSavePaths`).
 
 ### `rescanGame`
 

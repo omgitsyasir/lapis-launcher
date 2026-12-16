@@ -7,7 +7,8 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use lapis_engine::{EngineError, GameEntity, GameMetadata, GameState, LapisEngine, LaunchAction};
-use lapis_launcher_lib::emulator_binding::{bind, candidates, clear, refresh};
+use lapis_launcher_lib::emulator_binding::{bind, candidates, clear};
+use lapis_launcher_lib::emulator_build::refresh;
 use lapis_launcher_lib::emulator_files::app_id_of;
 use lapis_launcher_lib::emulator_targets::{probe_libraries, target_dirs};
 use lapis_launcher_lib::identity::account_of;
@@ -93,12 +94,12 @@ async fn an_emulator_binds_writes_its_files_and_clears() -> Test {
         let data = bed.data();
         install_emulator(&bed.engine, &bed.scratch, true).await?;
 
-        let unconfirmed = bind(&bed.engine, &data, game.id, EMU_ID, "480", false).await;
+        let unconfirmed = bind(&bed.engine, &data, game.id, EMU_ID, "480", false, false).await;
         assert_eq!(code(unconfirmed)?, "emulator.notConfirmed");
-        let bad = bind(&bed.engine, &data, game.id, EMU_ID, "abc", true).await;
+        let bad = bind(&bed.engine, &data, game.id, EMU_ID, "abc", true, false).await;
         assert_eq!(code(bad)?, "emulator.invalidAppId");
 
-        bind(&bed.engine, &data, game.id, EMU_ID, "480", true).await?;
+        bind(&bed.engine, &data, game.id, EMU_ID, "480", true, false).await?;
         let stored = bed.engine.game_overlays(game.id).await?;
         assert_eq!(stored.len(), 1);
         assert!(stored[0].confirmed);
@@ -152,14 +153,14 @@ async fn an_unusable_emulator_or_a_game_without_the_library_is_refused() -> Test
         let with_dll = bed.game("dll", &["steam_api64.dll"]).await?;
         let data = bed.data();
         install_emulator(&bed.engine, &bed.scratch, false).await?;
-        let disabled = bind(&bed.engine, &data, with_dll.id, EMU_ID, "480", true).await;
+        let disabled = bind(&bed.engine, &data, with_dll.id, EMU_ID, "480", true, false).await;
         assert_eq!(code(disabled)?, "extension.notUsable");
-        let missing = bind(&bed.engine, &data, with_dll.id, "nope", "480", true).await;
+        let missing = bind(&bed.engine, &data, with_dll.id, "nope", "480", true, false).await;
         assert_eq!(code(missing)?, "extension.notFound");
 
         bed.engine.set_enabled(EMU_ID, true).await?;
         std::fs::remove_file(bed.scratch.0.join("games/dll/steam_api64.dll"))?;
-        let none = bind(&bed.engine, &data, with_dll.id, EMU_ID, "480", true).await;
+        let none = bind(&bed.engine, &data, with_dll.id, EMU_ID, "480", true, false).await;
         assert_eq!(code(none)?, "emulator.noTarget");
         assert!(bed.engine.game_overlays(with_dll.id).await?.is_empty());
         Ok(())
@@ -176,7 +177,16 @@ async fn a_title_with_invasive_drm_is_refused() -> Test {
             .game_with("drm", &["steam_api64.dll"], Some("Denuvo"))
             .await?;
         install_emulator(&bed.engine, &bed.scratch, true).await?;
-        let refused = bind(&bed.engine, &bed.data(), game.id, EMU_ID, "480", true).await;
+        let refused = bind(
+            &bed.engine,
+            &bed.data(),
+            game.id,
+            EMU_ID,
+            "480",
+            true,
+            false,
+        )
+        .await;
         assert_eq!(code(refused)?, "emulator.protected");
         assert!(bed.engine.game_overlays(game.id).await?.is_empty());
         Ok(())

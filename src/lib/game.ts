@@ -1,3 +1,4 @@
+import type { ConfigPathRule } from './config-path-types';
 import type { SetupStatus } from './install-types';
 import type { InstallOrigin } from './play-types';
 import { effectiveOf } from './effective';
@@ -51,6 +52,8 @@ export interface GameView {
   versionCheck: VersionCheck | null;
   /** The executable of the primary action, else of the first action that has one. */
   primaryExe: string | null;
+  /** Config files the engine tracks; the Saves panel shows what snapshots cover. */
+  configPaths: ConfigPathRule[];
 }
 
 export { loadable, userLoadable };
@@ -116,5 +119,6 @@ export function toGameView(game: GameEntity): GameView {
     availableVersion: game.availableVersion ?? null,
     versionCheck: game.versionCheck ?? null,
     primaryExe: primaryExeOf(game.actions ?? []),
+    configPaths: game.configPaths ?? [],
   };
 }

@@ -2,10 +2,10 @@
 // resume, uninstall, and what a launch does to a bound game. It keeps the Rust rules.
 
 import { fixtureRole } from '../mock/games';
-import { mockRegistry, overlayDeclaration } from '../mock/registry';
 import type { GameDetails } from '../media-types';
+import { createMockEmulator } from './mock-emulator';
 import type {
-  EmulatorCandidate, EmulatorStatus, Identity, PlayApi, PlayInfo, UninstallChoice,
+  Identity, PlayApi, PlayInfo, UninstallChoice,
   UninstallItem, UninstallKept, UninstallPlan,
 } from '../play-types';
 import type {
@@ -19,13 +19,6 @@ const fail = (code: string, message: string): never => {
 const STEAM_BASE = 76561197960265728n;
 const LANGUAGES = ['english', 'german', 'french', 'spanish', 'japanese', 'russian', 'schinese'];
 const ACHIEVEMENT_MS = 3000;
-
-interface Binding {
-  extensionId: string;
-  appId: string;
-  files: string[];
-  notes?: string[];
-}
 
 export interface Host {
   games: () => GameEntity[];
@@ -53,55 +46,9 @@ export function createMockPlay(host: Host): MockPlay {
   let identity: Identity = {
     accountName: 'Player', steamId64: newSteamId(), language: 'english', generated: true,
   };
-  const bindings = new Map<string, Binding>();
   const timers = new Map<string, ReturnType<typeof setTimeout>>();
   const role = (id: string) => fixtureRole(host.games().findIndex((item) => item.id === id));
   const live = (state: GameState) => state === 'Running' || state === 'Suspended';
-
-  // The protected fixture arrives bound, so a launch can show the protected-title refusal.
-  const seeded = new Set<string>();
-  function seed(id: string): void {
-    if (seeded.has(id)) return;
-    seeded.add(id);
-    if (role(id) === 'denuvo') {
-      // Also shows the "achievements did not fit" note the live status gives such a binding.
-      bindings.set(id, {
-        extensionId: 'lapis-emu-steam',
-        appId: '1245620',
-        files: files(['bin']),
-        notes: [
-          "5000 achievements are too many for the emulator's 256 KiB file limit; unlocks are still reported, but names and descriptions are not.",
-        ],
-      });
-    }
-  }
-
-  const files = (dirs: string[]) =>
-    dirs.flatMap((dir) =>
-      ['steam_appid.txt', 'configs.user.ini', 'configs.app.ini'].map(
-        (name) => `${dir ? `${dir}/` : ''}steam_settings/${name}`,
-      ),
-    );
-
-  // As in Rust: the registry's role decides, a pack it omits is judged by its manifest.
-  const emulators = () => {
-    const registry = mockRegistry(overview);
-    return overview.extensions
-      .map((item) => ({ item, declared: overlayDeclaration(item, registry) }))
-      .filter(({ item, declared }) => item.kind === 'Overlay' && declared.role === 'emulator');
-  };
-
-  function candidates(): EmulatorCandidate[] {
-    return emulators().map(({ item, declared }) => ({
-      id: item.id, displayName: item.displayName, version: item.version, enabled: item.enabled,
-      problem: item.problem,
-      usable: item.enabled && item.problem === null,
-      replaces: ['steam_api64.dll', 'steam_api.dll'],
-      adds: ['bin/lapis-emu-steam.NOTICE.txt'],
-      rulesReadable: true,
-      emulates: declared.emulates,
-    }));
-  }
 
   function info(id: string): PlayInfo {
     const target = game(id);
@@ -117,57 +64,25 @@ export function createMockPlay(host: Host): MockPlay {
     };
   }
 
-  function status(id: string): EmulatorStatus {
-    seed(id);
-    const target = game(id);
-    const bound = bindings.get(id);
-    const noDll = role(id) === 'noDll';
-    const list = candidates();
-    const pick = list.find((item) => item.usable) ?? list[0];
-    const namespace = pick?.emulates ?? null;
-    const appId = namespace === null
-      ? null
-      : new RegExp(`^${namespace}:(\\d+)$`).exec(target.canonicalId)?.[1] ?? null;
-    return {
-      binding: bound
-        ? {
-            extensionId: bound.extensionId, appId: bound.appId, confirmed: true,
-            files: bound.files, notes: bound.notes ?? [],
-          }
-        : null,
-      candidates: list,
-      suggestedAppId: appId,
-      info: info(id),
-      targets: noDll || !target.installDir ? null : ['bin'],
-      scanError: noDll || !target.installDir
-        ? { code: target.installDir ? 'emulator.noTarget' : 'emulator.notInstalled',
-            message: 'This game has no Steam API library for the emulator to replace.' }
-        : null,
-    };
+  // Like core's relink_game: the uuid and everything keyed by the game (metadata too) stay.
+  function relink(target: GameEntity, to: string): void {
+    if (host.games().some((item) => item.id !== target.id && item.canonicalId === to)) {
+      fail('game.idInUse', 'Another game in the library already has that id.');
+    }
+    const details = host.details();
+    const kept = details.get(target.canonicalId);
+    if (kept) {
+      details.delete(target.canonicalId);
+      details.set(to, { ...kept, canonicalId: to });
+    }
+    target.canonicalId = to;
   }
 
-  function bind(id: string, extensionId: string, appId: string, confirmed: boolean): EmulatorStatus {
-    if (!confirmed) fail('emulator.notConfirmed', 'Confirm what the emulator will change first.');
-    const target = game(id);
-    if (!/^(?!0+$)\d{1,10}$/.test(appId.trim())) fail('emulator.invalidAppId', 'A Steam app id is 1 to 10 digits.');
-    if (!target.installDir) fail('emulator.notInstalled', 'Install the game before binding an emulator.');
-    if (info(id).overlayBlocked.length) {
-      fail('emulator.protected', `This game's protection rules out an emulator (${info(id).overlayBlocked.join('; ')}).`);
-    }
-    const pack = overview.extensions.find((item) => item.id === extensionId) ??
-      fail('extension.notFound', 'That extension is not installed.');
-    if (!emulators().some(({ item }) => item.id === pack.id)) fail('extension.notOverlay', 'That extension is not an emulator.');
-    if (!candidates().find((item) => item.id === extensionId)?.usable) {
-      fail('extension.notUsable', pack.problem ?? 'Enable this emulator in Extensions first.');
-    }
-    if (role(id) === 'noDll') fail('emulator.noTarget', 'This game has no Steam API library for the emulator to replace.');
-    seeded.add(id);
-    bindings.set(id, { extensionId, appId: appId.trim(), files: files(['bin']) });
-    return status(id);
-  }
+  const emulator = createMockEmulator({ overview, game, emit, role, info, relink });
+  const { bindings } = emulator;
 
   function onLaunch(id: string): void {
-    seed(id);
+    emulator.seed(id);
     const target = game(id);
     const bound = bindings.get(id);
     if (bound) {
@@ -261,13 +176,10 @@ export function createMockPlay(host: Host): MockPlay {
       identity = { ...identity, steamId64: newSteamId(), generated: false };
       return { ...identity };
     },
-    emulatorStatus: async (id) => status(id),
-    bindEmulator: async (id, extensionId, appId, confirmed) => bind(id, extensionId, appId, confirmed),
-    clearEmulator: async (id) => {
-      seeded.add(id);
-      bindings.delete(id);
-      return status(id);
-    },
+    emulatorStatus: async (id) => emulator.status(id),
+    bindEmulator: async (id, extensionId, appId, confirmed, relink) =>
+      emulator.bind(id, extensionId, appId, confirmed, relink ?? false),
+    clearEmulator: async (id) => emulator.clear(id),
     playInfo: async (id) => info(id),
     suspendGame: async (id) => suspend(id, 'Suspended'),
     resumeGame: async (id) => suspend(id, 'Running'),
