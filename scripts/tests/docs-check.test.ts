@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import {
   apiMethods,
   commandNames,
@@ -74,6 +75,6 @@ test('diffNames reports missing, stale and duplicate entries', () => {
 });
 
 test('the repository docs match the code surface', () => {
-  const { diffs } = runCheck(new URL('../..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'));
+  const { diffs } = runCheck(fileURLToPath(new URL('../..', import.meta.url)));
   for (const [kind, d] of Object.entries(diffs)) assert.deepEqual(d, { missing: [], stale: [], duplicate: [] }, kind);
 });

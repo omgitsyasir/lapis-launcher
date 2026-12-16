@@ -3,10 +3,11 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import { fixManifest, type Asset } from './fix-latest-json.ts';
 
-const here = (name: string): string => new URL(name, import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
+const here = (name: string): string => fileURLToPath(new URL(name, import.meta.url));
 const draft = (): { version: string; platforms: Record<string, { url: string; signature: string }> } =>
   JSON.parse(readFileSync(here('fixtures/latest.draft.json'), 'utf8'));
 const assets: Asset[] = [

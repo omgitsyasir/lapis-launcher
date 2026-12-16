@@ -5,7 +5,7 @@ changes, override it locally with a Cargo `[patch]`.
 
 ## Enable
 
-1. Check out `lapis-core` next to the launcher (`F:/Projects/lapis-core`, sibling of `lapis-launcher`).
+1. Check out `lapis-core` next to the launcher (for example `E:\Projects\Lapis Gaming\lapis-core`, a sibling of `lapis-launcher`).
 2. `cp src-tauri/.cargo/config.toml.example src-tauri/.cargo/config.toml`. It is gitignored; never commit it.
    Paths are relative to the directory holding `.cargo/` (`src-tauri/`), hence `../../lapis-core/crates/<crate>`.
 3. Build as usual (`just dev`, `cargo check --manifest-path src-tauri/Cargo.toml`).
@@ -16,7 +16,7 @@ well, so the whole tree uses one local copy.
 ## Verify
 
 `cargo tree -i lapis-engine --manifest-path src-tauri/Cargo.toml` should show a path source
-(`F:\Projects\lapis-core\crates\lapis-engine`), not the git tag.
+(for example `E:\Projects\Lapis Gaming\lapis-core\crates\lapis-engine`), not the git tag.
 
 ## Disable
 
