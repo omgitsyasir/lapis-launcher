@@ -125,7 +125,7 @@ export interface SaveLineageEntry {
   label: string | null;
   sizeBytes: number | null;
   /** Set aside because a restore was about to replace it. */
-  conflict: boolean;
+  conflict: boolean; categories: ('save' | 'config' | 'emulator')[]; // [] = older or remote entry
 }
 
 export type LaunchNotice =

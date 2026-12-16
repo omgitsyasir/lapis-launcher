@@ -81,6 +81,17 @@ fn bundled_dir<R: Runtime>(app: &AppHandle<R>) -> Option<PathBuf> {
     })
 }
 
+/// The engine's config for this app. The Ludusavi manifest is matched against canonical
+/// `steam:` ids (core never interprets a namespace, the app opts in); only lapis-meta-steam
+/// is a bundled metadata provider, so no other namespace is listed. URL and max age stay
+/// at the defaults.
+pub(crate) fn engine_config(dir: PathBuf, bundled: Option<PathBuf>) -> EngineConfig {
+    let mut config = EngineConfig::new(dir);
+    config.bundled_extensions_dir = bundled;
+    config.save_manifest.id_namespaces = vec!["steam".into()];
+    config
+}
+
 async fn open<R: Runtime>(app: AppHandle<R>) -> EngineState {
     let mut media_root = None;
     let mut opened_dir = None;
@@ -90,8 +101,7 @@ async fn open<R: Runtime>(app: AppHandle<R>) -> EngineState {
             // The key an older launcher left in extension-data/<id>/config.json; moved into
             // the engine's config (or keychain) once it is open.
             legacy_key = read_legacy(&dir);
-            let mut config = EngineConfig::new(dir.clone());
-            config.bundled_extensions_dir = bundled_dir(&app);
+            let config = engine_config(dir.clone(), bundled_dir(&app));
             let opened = LapisEngine::open(config).await;
             if let Ok((engine, _)) = &opened {
                 let root = engine.media_root();
@@ -154,3 +164,7 @@ pub fn stop<R: Runtime>(app: &AppHandle<R>) {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "engine_tests.rs"]
+mod tests;

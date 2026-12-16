@@ -19,7 +19,8 @@ pub struct PackRules {
     /// The canonical-id namespace the pack stands in for, if it declares one.
     pub emulates: Option<String>,
     /// The pack stages its own files before each launch (`overlay.prepare`); the launcher
-    /// then writes none for it. False when the manifest does not say, or cannot be read.
+    /// then writes none for it. The fallback for a pack the registry omits (disabled): the
+    /// registry's `CapabilityDto.prepare` wins for a listed one. False when the manifest does not say, or cannot be read.
     pub prepare: bool,
     /// False when the manifest was missing or not understood; the lists are then empty.
     pub readable: bool,

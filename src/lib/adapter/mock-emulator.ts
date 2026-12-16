@@ -19,12 +19,6 @@ export interface Binding {
   notes?: string[];
 }
 
-/** `?features=emuPrepare` makes the preview's emulator a pack that stages its own files. */
-export function mockEmuPrepare(search?: string): boolean {
-  const query = search ?? (typeof window === 'undefined' ? '' : window.location.search);
-  return (new URLSearchParams(query).get('features') ?? '').split(',').includes('emuPrepare');
-}
-
 export type RelinkDecision =
   | { kind: 'keep' }
   | { kind: 'relink'; canonicalId: string }
@@ -96,7 +90,6 @@ export function createMockEmulator(deps: EmulatorDeps): MockEmulator {
   };
 
   function candidates(): EmulatorCandidate[] {
-    const prepare = mockEmuPrepare();
     return emulators().map(({ item, declared }) => ({
       id: item.id, displayName: item.displayName, version: item.version, enabled: item.enabled,
       problem: item.problem,
@@ -105,7 +98,7 @@ export function createMockEmulator(deps: EmulatorDeps): MockEmulator {
       adds: ['bin/lapis-emu-steam.NOTICE.txt'],
       rulesReadable: true,
       emulates: declared.emulates,
-      prepare,
+      prepare: declared.prepare,
     }));
   }
 

@@ -204,6 +204,7 @@
         {dirty}
         {saving}
         problem={listIssue}
+        rules={draft ?? {}}
         onsave={() => void save()}
         oncancel={requestClose}
         ondownloaded={() => void reread()}

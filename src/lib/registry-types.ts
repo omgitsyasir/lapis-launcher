@@ -16,6 +16,10 @@ export interface CapabilityDto {
   role?: 'emulator' | 'patch' | 'mod';
   /** The canonical-id namespace an overlay pack stands in for, if it declares one. */
   emulates?: string;
+  /** The pack stages its own settings at launch (lapis-engine beta.8; overlay entries only). */
+  prepare?: boolean;
+  /** The pack can also run without the prepare step (overlay entries only; not surfaced). */
+  prepareOptional?: boolean;
 }
 
 /** Two extensions claimed one key. */

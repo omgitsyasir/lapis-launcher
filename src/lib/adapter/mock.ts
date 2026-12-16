@@ -80,8 +80,11 @@ export function createMockApi(mode: MockMode): LapisApi {
   function record(gameId: string, note: string | null): string {
     const saveId = newSaveId();
     const at = now();
+    // Emulator saves are not modelled in the mock; 'config' when a snapshot:true path is set.
+    const snapshotted = game(gameId).configPaths?.some((rule) => rule.snapshot) ?? false;
     saves.unshift({
       gameId, saveId, note, label: null, sizeBytes: 14_200_000, conflict: false,
+      categories: snapshotted ? ['save', 'config'] : ['save'],
       provider: 'local', parentSaveId: null, deviceId: 'preview', savedAt: at, recordedAt: at,
     });
     return saveId;

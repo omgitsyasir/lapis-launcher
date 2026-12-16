@@ -13,6 +13,7 @@ export const tauriCompat: CompatApi & ProcessorApi & VersionApi = {
     invoke<CompatProbe>('probe_game_folder', { target: { gameId } }),
   probeFolder: (path) => invoke<CompatProbe>('probe_game_folder', { target: { path } }),
   suggestSavePaths: (gameId) => invoke('suggest_save_paths', { gameId }),
+  suggestRules: (gameId) => invoke('suggest_rules', { gameId }),
   processorStatus: (gameId) => invoke<ProcessorStatus | null>('processor_status', { gameId }),
   processorSettings: () => invoke('processor_settings'),
   setProcessorSettings: (settings) => invoke('set_processor_settings', { settings }),

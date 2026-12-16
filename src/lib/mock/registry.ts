@@ -3,7 +3,7 @@
 
 import type { CapabilityDto, RegistryDto } from '../registry-types';
 import type { ExtensionsOverview, InstalledExtension } from '../types';
-import { MOCK_OVERLAY_ROLES, type OverlayRole } from './extension-configs.ts';
+import { MOCK_OVERLAY_ROLES, mockEmuPrepare, type OverlayRole } from './extension-configs.ts';
 
 type Bucket = Exclude<keyof RegistryDto, 'conflicts'>;
 
@@ -31,7 +31,13 @@ function capability(item: InstalledExtension, key: string, bucket: Bucket): Capa
   };
   if (bucket !== 'overlay') return base;
   const declared = MOCK_OVERLAY_ROLES[item.id];
-  return { ...base, role: declared?.role ?? 'patch', ...(declared?.emulates ? { emulates: declared.emulates } : {}) };
+  return {
+    ...base,
+    role: declared?.role ?? 'patch',
+    ...(declared?.emulates ? { emulates: declared.emulates } : {}),
+    prepare: declared?.role === 'emulator' && mockEmuPrepare(),
+    prepareOptional: false,
+  };
 }
 
 /** What an overlay pack is: the registry's entry while it lists one, else (a disabled pack the
@@ -39,11 +45,17 @@ function capability(item: InstalledExtension, key: string, bucket: Bucket): Capa
 export function overlayDeclaration(
   item: InstalledExtension,
   registry: RegistryDto,
-): { role: OverlayRole; emulates: string | null } {
+): { role: OverlayRole; emulates: string | null; prepare: boolean } {
   const listed = registry.overlay.find((entry) => entry.extensionId === item.id);
-  if (listed) return { role: listed.role ?? 'patch', emulates: listed.emulates ?? null };
+  if (listed) {
+    return { role: listed.role ?? 'patch', emulates: listed.emulates ?? null, prepare: listed.prepare ?? false };
+  }
   const declared = MOCK_OVERLAY_ROLES[item.id];
-  return { role: declared?.role ?? 'patch', emulates: declared?.emulates ?? null };
+  return {
+    role: declared?.role ?? 'patch',
+    emulates: declared?.emulates ?? null,
+    prepare: declared?.role === 'emulator' && mockEmuPrepare(),
+  };
 }
 
 export function mockRegistry(overview: ExtensionsOverview): RegistryDto {

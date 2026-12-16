@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { lineageNote, snapshotCoverage } from '../../src/lib/snapshot-coverage.ts';
+import { categoryLabel, entryCategories, lineageNote, snapshotCoverage } from '../../src/lib/snapshot-coverage.ts';
+import { mockSaves } from '../../src/lib/mock/activity.ts';
 
 const kinds = (items: { kind: string }[]) => items.map((item) => item.kind);
 
@@ -20,4 +21,22 @@ test('lineage note: newly covered is reworded, others pass through', () => {
   assert.equal(lineageNote('newly covered'), 'New files covered (baseline, not a change)');
   assert.equal(lineageNote('restored'), 'restored');
   assert.equal(lineageNote(null), null);
+});
+
+test('category labels and per-entry categories with the per-game fallback', () => {
+  assert.deepEqual((['save', 'config', 'emulator'] as const).map(categoryLabel), ['Saves', 'Config', 'Emulator saves']);
+  const fallback = snapshotCoverage({}, false);
+  const own = entryCategories({ categories: ['save', 'emulator'] }, fallback);
+  assert.equal(own.inferred, false);
+  assert.deepEqual(own.items, [{ kind: 'saves', label: 'Saves' }, { kind: 'emulator', label: 'Emulator saves' }]);
+  const none = entryCategories({ categories: [] }, fallback);
+  assert.deepEqual([none.inferred, none.items], [true, fallback]);
+  assert.equal(entryCategories({} as { categories: [] }, fallback).inferred, true);
+});
+
+test('mock saves carry categories, one of them empty to show the fallback', () => {
+  const found = mockSaves().map((entry) => entry.categories);
+  assert.ok(found.some((c) => c.length === 1 && c[0] === 'save'));
+  assert.ok(found.some((c) => c.join() === 'save,config'));
+  assert.ok(found.some((c) => c.length === 0));
 });

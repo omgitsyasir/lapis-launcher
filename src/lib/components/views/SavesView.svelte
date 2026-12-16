@@ -1,12 +1,18 @@
 <script lang="ts">
   import { formatDate, shortId } from '../../format';
+  import { lineageNote, snapshotCoverage } from '../../snapshot-coverage';
+  import { emulator } from '../../stores/emulator.svelte';
   import { library } from '../../stores/library.svelte';
   import { entryKey, saves } from '../../stores/saves.svelte';
   import { ui } from '../../stores/ui.svelte';
+  import SnapshotCategories from '../detail/SnapshotCategories.svelte';
   import Button from '../ui/Button.svelte';
   import Card from '../ui/Card.svelte';
   import Pill from '../ui/Pill.svelte';
   import ReadError from '../shell/ReadError.svelte';
+
+  const fallback = (gameId: string) =>
+    snapshotCoverage(library.find(gameId) ?? {}, emulator.status.get(gameId)?.binding != null);
 </script>
 
 <h1>Saves & Profiles</h1>
@@ -18,9 +24,10 @@
         <div class="text">
           <h2>{library.title(save.gameId)}</h2>
           {#if save.note}
-            <p>{save.note}</p>
+            <p>{lineageNote(save.note)}</p>
           {/if}
           <p class="mono muted">{shortId(save.saveId)} · {formatDate(save.savedAt)} · {save.provider}</p>
+          <SnapshotCategories entry={save} fallback={fallback(save.gameId)} />
         </div>
         {#if saves.hasConflict(save)}
           <Pill tone="warn">Save conflict</Pill>

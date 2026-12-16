@@ -4,6 +4,7 @@ import type {
   AddGameInput, LaunchAction, LibraryEditApi, RefreshResult, SavePathRule,
 } from '../edit-types';
 import type { EngineError, EngineEvent, GameEntity } from '../types';
+import { savePathRefusal } from '../save-rule-logic.ts';
 import { withEffective } from './mock-details';
 
 const fail = (code: string, message: string): never => {
@@ -56,12 +57,9 @@ export function createMockEdit({ games, game, emit }: Host): LibraryEditApi {
   }
 
   function checkRules(rules: SavePathRule[]): void {
-    for (const rule of rules) {
-      if (!rule.path.trim()) fail('library.invalidSavePath', 'Every rule needs a path.');
-      if (rule.include.some((item) => !item || /[/\\]|\{Store/.test(item))) {
-        fail('library.invalidSavePath', 'Include patterns name files; they cannot contain / or \\.');
-      }
-    }
+    // As core: every rule is checked, then the first too-wide one is refused.
+    const refusal = savePathRefusal(rules);
+    if (refusal !== null) fail(refusal.code, refusal.message);
   }
 
   function changed(target: GameEntity): GameEntity {
@@ -105,9 +103,9 @@ export function createMockEdit({ games, game, emit }: Host): LibraryEditApi {
       return changed(target);
     },
     setGameSavePaths: async (gameId, rules) => {
+      checkRules(rules);
       const target = game(gameId);
       if (target.state === 'Running') fail('game.running', 'Close the game first.');
-      checkRules(rules);
       target.savePaths = structuredClone(rules);
       return changed(target);
     },

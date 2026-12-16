@@ -3,6 +3,7 @@
 // achievement_rules.rs and refresh_wide.rs.
 
 import type { AchievementFormat, AchievementSource } from './achievement-types';
+import { tooWideRule } from './wide-rule.ts';
 
 export const MAX_SOURCES = 32;
 const MAX_PATTERN_CHARS = 1024;
@@ -11,13 +12,6 @@ export interface SourceProblem {
   code: 'achievements.unknownFormat' | 'rules.invalidPattern' | 'rules.tooWide';
   message: string;
 }
-
-/** Folders that hold far more than one game's saves, below whatever anchors a path. */
-const TOO_WIDE = new Set([
-  '', 'appdata', 'appdata/roaming', 'appdata/local', 'appdata/locallow', 'documents',
-  'documents/my games', 'saved games', 'desktop', 'downloads', 'pictures', 'videos', 'music',
-  'movies', '.config', '.local', '.local/share',
-]);
 
 const parts = (path: string) => path.split(/[/\\]/);
 const wild = (segment: string) => /[*?]/.test(segment);
@@ -48,43 +42,24 @@ export function patternProblem(path: string, subject = 'achievement'): string | 
   return null;
 }
 
-function shortName(segment: string): boolean {
-  const stem = segment.replace(/[. ]+$/, '').split('.')[0];
-  const at = stem.lastIndexOf('~');
-  return at > 0 && /^\d+$/.test(stem.slice(at + 1)) && [...stem].length <= 8;
-}
-
-/** Whether the pattern reads a folder that holds far more than one game's files. With
- *  `starNameIsFolder` a file name made only of `*` counts as the whole folder (config paths). */
-export function tooWide(path: string, { starNameIsFolder = false } = {}): boolean {
+/** The folder a file pattern reads, as a rule: the fixed segments before the first wildcard
+ *  segment that is not the last, with the file name as the include otherwise. Mirrors
+ *  lapis-domain's pattern_folder_rule. */
+export function patternFolderRule(path: string): { path: string; include: string[] } {
   const segments = parts(path);
   const last = segments.length - 1;
   const firstWild = segments.findIndex(wild);
-  const folderEnd = firstWild >= 0 && firstWild < last ? firstWild : last;
-  const hasInclude = !(firstWild >= 0 && firstWild < last) && !(starNameIsFolder && /^\*+$/.test(segments[last]));
-  const folder = segments.slice(0, folderEnd).join('/');
-  if (parts(folder).some(shortName)) return true;
-  let below: string;
-  let install = false;
-  if (folder.toLowerCase().startsWith('{installdir}')) {
-    below = folder.slice('{InstallDir}'.length);
-    install = true;
-  } else if (folder.startsWith('%') && folder.indexOf('%', 1) > 0) {
-    below = folder.slice(folder.indexOf('%', 1) + 1);
-  } else if (/^[~$]/.test(folder)) {
-    const cut = folder.search(/[/\\]/);
-    below = cut < 0 ? '' : folder.slice(cut);
-  } else {
-    below = folder;
-    install = true;
-  }
-  const names = below.split(/[/\\]/).map((s) => s.replace(/[. ]+$/, '').toLowerCase()).filter(Boolean);
-  if (!install && names.length > 0 && (names[0] === 'onedrive' || names[0].startsWith('onedrive - '))) {
-    names.shift();
-  }
-  const joined = names.join('/');
-  if (install && joined === '') return !hasInclude;
-  return TOO_WIDE.has(joined);
+  if (firstWild >= 0 && firstWild < last) return { path: segments.slice(0, firstWild).join('/'), include: [] };
+  return { path: segments.slice(0, last).join('/'), include: [segments[last]] };
+}
+
+/** A local hint whether the pattern reads a folder that holds far more than one game's files
+ *  (core's `rules.tooWide` is the answer). With `starNameIsFolder` a file name made only of
+ *  `*` counts as the whole folder (config paths). */
+export function tooWide(path: string, { starNameIsFolder = false } = {}): boolean {
+  const rule = patternFolderRule(path);
+  if (starNameIsFolder) rule.include = rule.include.filter((name) => !/^\*+$/.test(name));
+  return tooWideRule(rule);
 }
 
 /** The first problem the engine would report for these rules, in its order. */

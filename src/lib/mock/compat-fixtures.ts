@@ -4,6 +4,7 @@
 import type {
   CompatProbe, EngineFeatures, ExeCandidate, SaveSuggestions, SteamworksProbe,
 } from '../compat-types';
+import { probeSuggestions } from './rule-suggestions.ts';
 import { GENERIC_SETUP_PROBE, SETUP_SUGGESTIONS, genericSuggestions } from './setup-fixtures.ts';
 import type { GameProcessor, ProcessorRecord, ProcessorStatus, ProcessorTool } from '../processor-types';
 
@@ -43,6 +44,7 @@ export const PROBES: Record<string, CompatProbe> = {
     ],
     steamworks: steamworks('1.57', [true, true, true, false]),
     willUseEmu: true,
+    ...probeSuggestions('Ember Vault', true),
   },
   'rosewire-arena': {
     ...NONE,

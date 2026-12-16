@@ -32,6 +32,10 @@ pub mod versions;
 #[path = "wire_tests.rs"]
 mod wire_tests;
 
+#[cfg(test)]
+#[path = "registry_wire_tests.rs"]
+mod registry_wire_tests;
+
 use lapis_engine::{EngineError, StartupReport};
 use serde::Serialize;
 use tauri::State;

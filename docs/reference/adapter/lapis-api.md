@@ -175,11 +175,11 @@ Members declared directly on `LapisApi` in `src/lib/types.ts`; the other members
 - **Since**: `0.3.0`
 - **Signature**: `saveHistory(gameId: string, limit: number): Promise<SaveLineageEntry[]>`
 - **Params**: `gameId`; `limit`.
-- **Result**: One game's entries, newest first. A `note` of `newly covered` marks the first snapshot after the covered files grew (a baseline, not a change); the launcher shows it as "New files covered (baseline, not a change)". Entries carry no categories, so the Saves panel's "Snapshots include" row is derived from the game's `configPaths` and its emulator binding.
+- **Result**: One game's entries, newest first. A `note` of `newly covered` marks the first snapshot after the covered files grew (a baseline, not a change); the launcher shows it as "New files covered (baseline, not a change)". Each entry has `categories` (`('save' | 'config' | 'emulator')[]`, since core v0.1.0-beta.8; `[]` for older or remote entries). The Saves panel, the drawer's Saves tab and Saves & Profiles show them as pills; for `[]` they show the per-game coverage (the game's `configPaths` and emulator binding) with a muted "from current rules".
 - **Errors**: Live: rejects with an `EngineError` (`{code, message}`).
 - **Events**: None.
 - **Live**: [`save_history`](../commands/saves.md#save_history) with `{ gameId, limit }`
-- **Mock**: Filters the in-memory history.
+- **Mock**: Filters the in-memory history. Fixtures cover `['save']`, `['save','config']`, `['save','emulator']` and `[]`; a recorded snapshot is `['save']` plus `'config'` when the game has a `snapshot: true` config path (emulator saves are not modelled).
 - **Notes**: None.
 
 ### `listSaves`

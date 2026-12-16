@@ -16,7 +16,7 @@ Listing extensions and the registry, and the enable toggle (types: `src/lib/type
 
 - **Since**: `0.4.0`
 - **Params**: none
-- **Result**: `RegistryDto` (`src/lib/registry-types.ts`): `acquisition`, `overlay`, `manifestSource`, `discover`, `saveSync`, `preset`, `metadata`, `companion` (each a list of `CapabilityDto { extensionId, version, folder, key, permissions, entryPoints }`) and `conflicts`
+- **Result**: `RegistryDto` (`src/lib/registry-types.ts`): `acquisition`, `overlay`, `manifestSource`, `discover`, `saveSync`, `preset`, `metadata`, `companion` (each a list of `CapabilityDto { extensionId, version, folder, key, permissions, entryPoints }`; overlay entries only also `role`, `emulates`, `prepare` and `prepareOptional`, since core v0.1.0-beta.8) and `conflicts`
 - **Errors**: `EngineError` (`{code, message, notices?}`, structured, not a plain String); `EngineState::engine()` fails with the engine's startup error if the engine did not open
 - **Events**: none (re-read on `extensionsChanged`)
 - **Example**: ``invoke('extension_registry')``

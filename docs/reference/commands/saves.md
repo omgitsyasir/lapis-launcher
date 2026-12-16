@@ -30,7 +30,7 @@ Save snapshots and their history. TS types in `src/lib/types.ts`. All fail with 
 - **Errors**: engine errors.
 - **Events**: none
 - **Example**: `saveHistory: (gameId, limit) => invoke('save_history', { gameId, limit })`
-- **Notes**: Read-only. An entry noted `newly covered` is the first snapshot after the covered files grew (a new `snapshot: true` config path, see [config_paths](config_paths.md)); the window words it "New files covered (baseline, not a change)". Entries carry no per-file categories, so the window derives what snapshots cover from `configPaths` and the emulator binding.
+- **Notes**: Read-only. An entry noted `newly covered` is the first snapshot after the covered files grew (a new `snapshot: true` config path, see [config_paths](config_paths.md)); the window words it "New files covered (baseline, not a change)". Since core v0.1.0-beta.8 each `SaveLineageEntry` carries `categories` (`save`, `config`, `emulator`, ordered; `[]` for remote or older entries); the window shows them as pills per entry. For an entry with `[]` it falls back to what the game's `configPaths` and emulator binding cover now, marked "from current rules".
 
 ### `list_saves`
 

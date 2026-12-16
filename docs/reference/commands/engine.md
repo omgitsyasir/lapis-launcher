@@ -16,11 +16,15 @@ Engine connection status, defined in `src-tauri/src/commands/mod.rs`.
 
 - **Since**: `0.4.0`
 - **Params**: none
-- **Result**: `EngineFeatures` (`src/lib/compat-types.ts`): `{ achievementSources: boolean; configPaths: boolean }`. Both are `true` on the pinned core (`ba6d296`).
+- **Result**: `EngineFeatures` (`src/lib/compat-types.ts`): `{ achievementSources: boolean; configPaths: boolean }`. Both are `true` on the pinned core v0.1.0-beta.8.
 - **Errors**: none (the command cannot fail).
 - **Events**: none
 - **Example**: `engineFeatures: () => invoke('engine_features')`
-- **Notes**: Static; no engine call is made. `achievementSources` became `true` with core `AchievementSource` rules (see [achievement_sources](achievement_sources.md)); `configPaths` became `true` with core `ConfigPathRule`, `set_config_paths` and the dry run (see [config_paths](config_paths.md)). The Add-game wizard shows its Achievement sources and Config files steps only for flags that are `true`.
+- **Notes**: Static; no engine call is made. Decision (kept on purpose): the flags gate UI for a pinned core that lacks a feature; retiring them would touch the wizard, EditGameDialog and the mock's switches for no behaviour change, and the command stays a cheap gate for the next core feature, so no new flag was added for beta.8. `achievementSources` became `true` with core `AchievementSource` rules (see [achievement_sources](achievement_sources.md)); `configPaths` became `true` with core `ConfigPathRule`, `set_config_paths` and the dry run (see [config_paths](config_paths.md)). The Add-game wizard shows its Achievement sources and Config files steps only for flags that are `true`.
+
+### Engine configuration
+
+Not a command: `engine_config` (`src-tauri/src/engine.rs`) builds the `EngineConfig` the engine opens with: the data folder and the bundled extensions folder, and `EngineConfig.save_manifest.id_namespaces = ["steam"]`. Core never interprets a canonical-id namespace; listing `steam` lets it match `steam:<id>` games against the Ludusavi manifest's Steam ids (otherwise only by title). Only `lapis-meta-steam` is a bundled metadata provider, so no other namespace is listed. The manifest URL and its 7-day refresh stay at core's defaults.
 
 ### Legacy Steam Web API key
 

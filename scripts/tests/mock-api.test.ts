@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  createMockEmulator, mockEmuPrepare, PREPARE_NOTE, relinkDecision,
+  createMockEmulator, PREPARE_NOTE, relinkDecision,
 } from '../../src/lib/adapter/mock-emulator.ts';
 import { createMockProcessor } from '../../src/lib/adapter/mock-processor.ts';
 import { createMockVersions, seedVersions } from '../../src/lib/adapter/mock-versions.ts';
+import { mockEmuPrepare } from '../../src/lib/mock/extension-configs.ts';
+import { mockExtensions } from '../../src/lib/mock/extensions.ts';
+import { mockRegistry } from '../../src/lib/mock/registry.ts';
 import { mockFeatures, processorFixture, suggestionsFor } from '../../src/lib/mock/compat-fixtures.ts';
 import type { PlayInfo } from '../../src/lib/play-types.ts';
 import type { EngineEvent, ExtensionsOverview, GameEntity } from '../../src/lib/types.ts';
@@ -255,4 +258,18 @@ test('emulator: the relink decision covers keep, relink, conflict', () => {
   assert.deepEqual(relinkDecision('local:a', 'steam', '480', false), { kind: 'relink', canonicalId: 'steam:480' });
   assert.deepEqual(relinkDecision('steam:220', 'steam', '480', false), { kind: 'conflict', existing: '220' });
   assert.deepEqual(relinkDecision('steam:220', 'steam', '480', true), { kind: 'relink', canonicalId: 'steam:480' });
+});
+
+test('mock registry: overlay entries carry prepare and prepareOptional, others carry none', () => {
+  const registry = mockRegistry(mockExtensions());
+  assert.ok(registry.overlay.length > 0);
+  for (const entry of registry.overlay) {
+    assert.equal(typeof entry.prepare, 'boolean', entry.key);
+    assert.equal(entry.prepareOptional, false, entry.key);
+  }
+  for (const entry of [...registry.metadata, ...registry.acquisition, ...registry.companion]) {
+    assert.equal('prepare' in entry, false, entry.key);
+  }
+  assert.equal(registry.overlay.find((entry) => entry.extensionId === 'lapis-emu-steam')?.prepare, false);
+  assert.equal(registry.overlay.find((entry) => entry.extensionId === 'lapis-emu-steam')?.role, 'emulator');
 });

@@ -114,3 +114,10 @@ test('mock: the dry run is deterministic', async () => {
   assert.deepEqual(await api.testConfigPath('g', rule('%APPDATA%/Game/config.json')), none);
   assert.deepEqual(events, []);
 });
+
+test('beta.8 anchors: %DOCUMENTS%/My Games/*.ini is too wide, a game folder in it is not', () => {
+  assert.equal(problem('%DOCUMENTS%/My Games/*.ini')?.code, 'rules.tooWide');
+  assert.equal(problem('%PROGRAMDATA%/*.ini')?.code, 'rules.tooWide');
+  assert.equal(problem('%DOCUMENTS%/My Games/Foo/*.ini'), null);
+  assert.equal(problem('%DOCUMENTS%/My Games/Foo/settings.ini'), null);
+});

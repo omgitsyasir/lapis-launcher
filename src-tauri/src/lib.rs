@@ -126,6 +126,7 @@ pub fn run() {
             user_details::open_media_folder,
             compat::probe_game_folder,
             compat::suggest_save_paths,
+            compat::suggest_rules,
             compat::game_probe,
             commands::playtime::playtime_days,
             processor::processor_settings,

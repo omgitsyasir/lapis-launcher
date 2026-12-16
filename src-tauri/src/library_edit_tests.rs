@@ -178,3 +178,27 @@ async fn refresh_without_a_provider_and_cancel_with_nothing_running() -> Test {
     engine.shutdown().await;
     outcome
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_rule_taking_in_far_more_than_one_game_is_too_wide() -> Test {
+    let scratch = Scratch::new()?;
+    let engine = open(&scratch).await?;
+    let outcome = async {
+        let dir = scratch.game_dir()?;
+        let added = add_local(&engine, input("Demo", &dir, None)).await?;
+        for wide in ["%APPDATA%", "%DOCUMENTS%/My Games"] {
+            let rule = SavePathRule::file(wide, vec![Os::Windows]);
+            assert_eq!(
+                code(set_save_paths(&engine, added.id, vec![rule]).await)?,
+                "rules.tooWide"
+            );
+        }
+        let narrow = SavePathRule::file("%APPDATA%/SomeGame", vec![Os::Windows]);
+        let set = set_save_paths(&engine, added.id, vec![narrow.clone()]).await?;
+        assert_eq!(set.save_paths, vec![narrow]);
+        Ok::<(), Box<dyn Error>>(())
+    }
+    .await;
+    engine.shutdown().await;
+    outcome
+}

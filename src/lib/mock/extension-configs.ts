@@ -47,3 +47,9 @@ export const MOCK_OVERLAY_ROLES: Record<string, { role: OverlayRole; emulates?: 
   'lapis-emu-steam': { role: 'emulator', emulates: 'steam' },
   'lapis-emu-epic': { role: 'emulator', emulates: 'epic' },
 };
+
+/** `?features=emuPrepare` makes the preview's emulator a pack that stages its own files. */
+export function mockEmuPrepare(search?: string): boolean {
+  const query = search ?? (typeof window === 'undefined' ? '' : window.location.search);
+  return (new URLSearchParams(query).get('features') ?? '').split(',').includes('emuPrepare');
+}

@@ -47,7 +47,7 @@ Identity, emulator binding, suspend and resume, uninstall. Source: `src/lib/play
 - **Errors**: Live: rejects with an `EngineError` (`{code, message}`). Mock: `game.notFound`.
 - **Events**: None.
 - **Live**: [`emulator_status`](../commands/emulator.md#emulator_status) with `{ gameId }`
-- **Mock**: Candidates are Overlay extensions whose pack has the role `emulator` (the registry entry while it lists the pack, else the manifest stand-in in `mock/extension-configs.ts`, so the disabled `lapis-emu-epic` is still listed); each carries `emulates`, which decides the suggested app id; fixture roles (`denuvo`, `noDll`, `multiplayer`) decide blocking and scan errors. `binding.notes` is `[]` except the seeded protected fixture, which carries the "achievements did not fit" note. Each candidate has `prepare` (`false`; `true` with `?features=emuPrepare`, see `bindEmulator`).
+- **Mock**: Candidates are Overlay extensions whose pack has the role `emulator` (the registry entry while it lists the pack, else the manifest stand-in in `mock/extension-configs.ts`, so the disabled `lapis-emu-epic` is still listed); each carries `emulates`, which decides the suggested app id; fixture roles (`denuvo`, `noDll`, `multiplayer`) decide blocking and scan errors. `binding.notes` is `[]` except the seeded protected fixture, which carries the "achievements did not fit" note. Each candidate has `prepare`, taken like live from the registry entry's `prepare` (the mock's overlay entries carry `prepare` and `prepareOptional: false`; `prepare` is `false`, `true` with `?features=emuPrepare`, see `bindEmulator`), the manifest stand-in only for a pack the registry omits. `prepareOptional` is not surfaced.
 - **Notes**: None.
 
 ### `bindEmulator`

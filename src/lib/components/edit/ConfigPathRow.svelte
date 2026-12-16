@@ -21,11 +21,17 @@
   let result = $state<ConfigPathTest | null>(null);
   let error = $state<EngineError | null>(null);
   let problem = $derived(rule.path.trim() === '' ? null : configPathProblem([rule]));
+  // Core's answer to Test holds for the rule as it was tested; until then, or after an edit,
+  // the local check is only a hint.
+  let tested = $state('');
+  let key = $derived(`${rule.path}\u0000${rule.snapshot}`);
+  let answered = $derived((result !== null || error !== null) && tested === key);
 
   async function test(): Promise<void> {
     busy = true;
     error = null;
     result = null;
+    tested = key;
     try {
       result = await api.testConfigPath(gameId, $state.snapshot(rule));
     } catch (caught) {
@@ -56,13 +62,13 @@
     </Button>
     <Button variant="ghost" size="sm" icon={X} aria-label="Remove config path {index + 1}" onclick={onremove} />
   </div>
-  {#if problem}
-    <p class="muted">{problem.message}</p>
+  {#if problem && !answered}
+    <p class="muted">Hint: {problem.message}</p>
   {/if}
-  {#if result}
+  {#if result && answered}
     <ConfigTestResult {result} />
   {/if}
-  {#if error}
+  {#if error && answered}
     <p class="error" role="alert">{error.message} ({error.code})</p>
   {/if}
 </li>

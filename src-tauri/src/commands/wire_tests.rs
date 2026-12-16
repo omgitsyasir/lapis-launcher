@@ -4,10 +4,10 @@ use std::error::Error;
 
 use lapis_engine::{
     AchievementFormatDto, AchievementSource, AchievementSourceTest, BundledFailure, BundledReport,
-    CandidateArtwork, CanonicalId, CapabilityDto, DlcEntry, EmulatorSaveDir, EmulatorSaves,
-    EngineEvent, ExtensionConfigDto, ExtensionSource, GameCapabilities, GameProcessorConfig, Hook,
-    InstalledVersionInput, LibraryCandidate, OverlayRole, ProbeTarget, ProcessorTrigger,
-    ScriptReport, ScriptShell, SearchCandidate, SourceTestError,
+    CandidateArtwork, CanonicalId, DlcEntry, EmulatorSaveDir, EmulatorSaves, EngineEvent,
+    ExtensionConfigDto, ExtensionSource, GameCapabilities, GameProcessorConfig, Hook,
+    InstalledVersionInput, LibraryCandidate, ProbeTarget, ProcessorTrigger, ScriptReport,
+    ScriptShell, SearchCandidate, SourceTestError,
 };
 use serde_json::{json, Value};
 use uuid::Uuid;
@@ -232,31 +232,6 @@ fn the_engine_status_lists_its_startup_notices() -> Test {
     };
     let value = serde_json::to_value(status)?;
     assert_eq!(value["notices"][0], "hello");
-    Ok(())
-}
-
-#[test]
-fn a_capability_names_its_overlay_role_only_for_overlays() -> Test {
-    let overlay = CapabilityDto {
-        extension_id: "e".to_owned(),
-        version: "1.0.0".to_owned(),
-        folder: "f".into(),
-        key: "overlay:x".to_owned(),
-        permissions: Vec::new(),
-        entry_points: Vec::new(),
-        role: Some(OverlayRole::Emulator),
-        emulates: Some("steam".to_owned()),
-    };
-    let value = serde_json::to_value(&overlay)?;
-    assert_eq!(value["role"], "emulator");
-    assert_eq!(value["emulates"], "steam");
-    let other = CapabilityDto {
-        role: None,
-        emulates: None,
-        ..overlay
-    };
-    let value = serde_json::to_value(other)?;
-    assert!(value.get("role").is_none() && value.get("emulates").is_none());
     Ok(())
 }
 

@@ -99,3 +99,14 @@ test('mock: the dry run is deterministic', async () => {
   assert.equal(broken.error?.code, 'achievements.sourceUnreadable');
   assert.equal(broken.matchedFiles.length, 1);
 });
+
+test('beta.8 anchors: the folder an anchor stands for decides, and the new shared folders', () => {
+  for (const path of ['%DOCUMENTS%/My Games/*.json', '%PROGRAMDATA%/*/achievements.json', '%PUBLIC%/Documents/*/a.json',
+    '$XDG_CACHE_HOME/*/a.json', '%USERPROFILE%/.cache/*/a.json']) {
+    assert.equal(sourceProblem([rule(path)], IDS)?.code, 'rules.tooWide', path);
+  }
+  for (const path of ['%DOCUMENTS%/My Games/Foo/a.json', '%PROGRAMDATA%/Foo/achievements.json',
+    '%PUBLIC%/Documents/Steam/CODEX/a.json']) {
+    assert.equal(sourceProblem([rule(path)], IDS), null, path);
+  }
+});

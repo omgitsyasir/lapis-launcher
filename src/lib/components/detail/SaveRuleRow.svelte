@@ -4,9 +4,11 @@
   import Button from '../ui/Button.svelte';
   import Toggle from '../ui/Toggle.svelte';
 
-  type Props = { rule: SavePathRule; index: number; onremove: () => void };
+  /** `core`: core's own refusal; otherwise the local hint shown while typing. */
+  type RowProblem = { text: string; core: boolean };
+  type Props = { rule: SavePathRule; index: number; problem?: RowProblem | null; onremove: () => void };
 
-  let { rule = $bindable(), index, onremove }: Props = $props();
+  let { rule = $bindable(), index, problem = null, onremove }: Props = $props();
 
   const OSES: Os[] = ['windows', 'linux', 'macos'];
 
@@ -52,6 +54,11 @@
     {/each}
     <Button variant="ghost" size="sm" icon={X} aria-label="Remove rule {index + 1}" onclick={onremove} />
   </div>
+  {#if problem}
+    <p class={problem.core ? 'refused' : 'muted'} role={problem.core ? 'alert' : undefined}>
+      {problem.core ? problem.text : `Hint: ${problem.text}`}
+    </p>
+  {/if}
 </li>
 
 <style>
@@ -67,6 +74,11 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 0.5rem 0.875rem;
+  }
+
+  .refused {
+    color: var(--status-error);
+    overflow-wrap: anywhere;
   }
 
   label,

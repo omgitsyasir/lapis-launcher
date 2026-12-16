@@ -8,6 +8,7 @@ import type { ConfigPathRule } from './config-path-types';
 import type { ExeCandidate, CompatProbe, SaveSuggestions, SuggestedRule } from './compat-types';
 import type { LaunchAction, SavePathRule } from './edit-types';
 import { parseArgs } from './launch-args.ts';
+import { tooWideRule } from './wide-rule.ts';
 import type { GameProcessor, GameProcessorConfig, ProcessorSettings } from './processor-types';
 
 export type ExeChoice =
@@ -24,6 +25,7 @@ export interface SuggestionRow {
   selectable: boolean;
   defaultOn: boolean;
   reason: string | null;
+  provider: 'pcgamingwiki' | 'ludusavi';
 }
 
 const flat = (path: string): string => path.replace(/\\/g, '/').toLowerCase();
@@ -49,6 +51,10 @@ export function defaultExeChoice(probe: CompatProbe | null, actions: LaunchActio
 
 export function suggestionRows(suggestions: SaveSuggestions | null): SuggestionRow[] {
   return (suggestions?.rules ?? []).map((rule, index) => {
+    const full = rule.skipped === null ? toSaveRule(rule) : null;
+    // A local hint only: core refuses a rule like this with `rules.tooWide` when it is sent.
+    const wide = full !== null && tooWideRule(full);
+    // So it starts unticked but stays selectable: core, not this copy, has the last word.
     const selectable = rule.rule !== null && rule.skipped === null;
     return {
       index,
@@ -57,8 +63,11 @@ export function suggestionRows(suggestions: SaveSuggestions | null): SuggestionR
       os: rule.os,
       exists: rule.exists,
       selectable,
-      defaultOn: selectable && rule.exists,
-      reason: rule.skipped,
+      defaultOn: selectable && rule.exists && !wide,
+      reason: wide && full
+        ? `Hint: ${full.path} looks too wide (core may refuse it as rules.tooWide)`
+        : rule.skipped,
+      provider: rule.provider ?? 'pcgamingwiki',
     };
   });
 }

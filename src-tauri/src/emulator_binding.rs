@@ -37,7 +37,8 @@ pub struct EmulatorCandidate {
     pub rules_readable: bool,
     /// The canonical-id namespace the pack stands in for (`steam`); app ids come from it.
     pub emulates: Option<String>,
-    /// The pack stages its own settings at launch; its binding carries no files.
+    /// The pack stages its own settings at launch; its binding carries no files. From the
+    /// registry's capability (`prepare`); `prepareOptional` is not surfaced.
     pub prepare: bool,
 }
 
@@ -71,6 +72,11 @@ pub(crate) fn candidate(
         Some(entry) => entry.emulates.clone(),
         None => rules.emulates.clone(),
     };
+    // An overlay entry always carries `prepare`; absent means not an overlay pack.
+    let prepare = match listed(extension, registry) {
+        Some(entry) => entry.prepare.unwrap_or(false),
+        None => rules.prepare,
+    };
     let usable = extension.enabled && extension.problem.is_none();
     EmulatorCandidate {
         id: extension.id.clone(),
@@ -83,7 +89,7 @@ pub(crate) fn candidate(
         adds: rules.adds,
         rules_readable: rules.readable,
         emulates,
-        prepare: rules.prepare,
+        prepare,
     }
 }
 

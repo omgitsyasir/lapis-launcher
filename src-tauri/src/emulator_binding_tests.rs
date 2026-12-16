@@ -43,7 +43,15 @@ fn listing(id: &str, key: &str, role: OverlayRole, emulates: Option<&str>) -> Ca
         entry_points: Vec::new(),
         role: Some(role),
         emulates: emulates.map(str::to_owned),
+        prepare: Some(false),
+        prepare_optional: Some(false),
     }
+}
+
+/// The same listing, saying whether the pack needs the prepare step.
+fn preparing(mut entry: CapabilityDto, prepare: bool) -> CapabilityDto {
+    entry.prepare = Some(prepare);
+    entry
 }
 
 fn registry(entries: Vec<CapabilityDto>) -> RegistryDto {
@@ -154,20 +162,27 @@ fn merging_replaces_emulators_and_keeps_the_rest_in_order() {
 }
 
 #[test]
-fn a_candidate_reports_whether_its_pack_declares_prepare() -> Result<(), Box<dyn Error>> {
-    let prepared = Pack::new(r#"{"role":"emulator","emulates":"steam","prepare":true}"#)?;
-    let legacy = Pack::new(r#"{"role":"emulator","emulates":"steam"}"#)?;
-    let listed_pack = extension("listed", ExtensionKind::Overlay, &prepared.folder(), true);
-    let omitted = extension("omitted", ExtensionKind::Overlay, &legacy.folder(), true);
-    let reg = registry(vec![listing(
-        "listed",
-        "overlay:steam",
-        OverlayRole::Emulator,
-        Some("steam"),
-    )]);
-    let found = candidates(&overview(vec![listed_pack, omitted]), &reg);
-    assert_eq!(found.len(), 2);
-    assert!(found[0].prepare);
-    assert!(!found[1].prepare);
+fn a_candidate_takes_prepare_from_the_registry_and_the_manifest_only_without_an_entry(
+) -> Result<(), Box<dyn Error>> {
+    let silent = Pack::new(r#"{"role":"emulator","emulates":"steam"}"#)?;
+    let declared = Pack::new(r#"{"role":"emulator","emulates":"steam","prepare":true}"#)?;
+    let yes = extension("yes", ExtensionKind::Overlay, &silent.folder(), true);
+    let no = extension("no", ExtensionKind::Overlay, &declared.folder(), true);
+    let off = extension("off", ExtensionKind::Overlay, &declared.folder(), false);
+    let entry = |id: &str, prepare: bool| {
+        preparing(
+            listing(id, "overlay:steam", OverlayRole::Emulator, Some("steam")),
+            prepare,
+        )
+    };
+    let reg = registry(vec![entry("yes", true), entry("no", false)]);
+    let found = candidates(&overview(vec![yes, no, off]), &reg);
+    assert_eq!(found.len(), 3);
+    assert!(
+        found[0].prepare,
+        "registry true wins over a silent manifest"
+    );
+    assert!(!found[1].prepare, "registry false wins over the manifest");
+    assert!(found[2].prepare, "no entry: the manifest's value");
     Ok(())
 }

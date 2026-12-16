@@ -171,3 +171,18 @@ test('plan: achievement sources are null when unchanged or not given, set and su
   assert.deepEqual(changed.achievementSources, rules);
   assert.ok(changed.summary.includes('Achievement sources: 1'));
 });
+
+test('suggestionRows: provider defaults to PCGamingWiki; a too-wide rule starts unticked but stays selectable', () => {
+  const s: SaveSuggestions = {
+    source: null,
+    rules: [
+      suggested({ provider: 'ludusavi' }),
+      suggested(),
+      suggested({ rule: { path: '%DOCUMENTS%/My Games' }, resolvedPath: 'C:/Users/x/Documents/My Games' }),
+    ],
+  };
+  const rows = suggestionRows(s);
+  assert.deepEqual(rows.map((r) => r.provider), ['ludusavi', 'pcgamingwiki', 'pcgamingwiki']);
+  assert.deepEqual(rows.map((r) => [r.selectable, r.defaultOn]), [[true, true], [true, true], [true, false]]);
+  assert.match(rows[2]!.reason ?? '', /^Hint: %DOCUMENTS%\/My Games.*rules\.tooWide/);
+});
