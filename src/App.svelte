@@ -20,11 +20,10 @@
   import { ui } from './lib/stores/ui.svelte';
   import { theme } from './lib/theme/theme.svelte';
 
-  // The open game wins; otherwise whatever is running tints the shell.
+  // Only the open game's art colours the window; elsewhere it fades back to the preset.
   let artwork = $derived.by(() => {
-    if (!theme.settings.adaptArtwork) return null;
-    const selected = ui.view.kind === 'game' ? library.find(ui.view.id) : undefined;
-    const game = selected ?? library.running;
+    if (!theme.settings.adaptArtwork || ui.view.kind !== 'game') return null;
+    const game = library.find(ui.view.id);
     return game?.cover ?? game?.header ?? null;
   });
 
@@ -48,6 +47,7 @@
   }}
 />
 
+<div class="art" aria-hidden="true"></div>
 <div class="app">
   <LeftRail />
   <div class="center">
@@ -91,7 +91,18 @@
 <SetupHost />
 
 <style>
+  /* Full window, under the rail and content, over the canvas. */
+  .art {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    background: var(--art-layer) no-repeat;
+  }
+
   .app {
+    position: relative;
+    z-index: 1;
     display: flex;
     height: 100%;
   }

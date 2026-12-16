@@ -1,5 +1,5 @@
 import { api, toEngineError } from '../api';
-import { extractSeed } from './extract-color';
+import { extractPalette } from './extract-color';
 import { fromHost, hasAppearance, toHostChanges } from './host-sync';
 import { defaultSettings, loadSettings, saveSettings, type ThemeSettings } from './persist';
 import { presetsOf, type PresetId, type Seed } from './presets';
@@ -11,11 +11,20 @@ function nearestHue(from: number, to: number): number {
 }
 
 /** Why "Match my other devices" is not on: core cannot store host settings yet. */
+/** The two main hues of the open game's art. */
+export interface ArtworkPalette {
+  primary: Seed;
+  secondary: Seed;
+}
+
+/** Hue offset used when the art has only one hue. */
+const SECOND_HUE_SHIFT = 50;
+
 export type SyncNote = 'needs-core' | 'failed' | null;
 
 class ThemeStore {
   settings = $state<ThemeSettings>(loadSettings());
-  artworkSeed = $state<Seed | null>(null);
+  artworkPalette = $state<ArtworkPalette | null>(null);
   syncNote = $state<SyncNote>(null);
   systemDark = $state(systemPrefersDark());
   /** Reserved for Matugen / pywal / wallust palettes. */
@@ -24,6 +33,8 @@ class ThemeStore {
   #request = 0;
   #seedHue: number | null = null;
   #accentHue: number | null = null;
+  #artHue1: number | null = null;
+  #artHue2: number | null = null;
   #pushed = '';
   /** While the first read of the host store is out, local changes must not overwrite it. */
   #pulling = false;
@@ -56,8 +67,12 @@ class ThemeStore {
   /** Sample a cover, or clear the artwork tint with `null`. Stale loads are ignored. */
   async setArtwork(url: string | null): Promise<void> {
     const request = ++this.#request;
-    const seed = url ? await extractSeed(url) : null;
-    if (request === this.#request) this.artworkSeed = seed;
+    const found = url ? await extractPalette(url) : null;
+    if (request !== this.#request) return;
+    this.artworkPalette = found && {
+      primary: found.primary,
+      secondary: found.secondary ?? { h: (found.primary.h + SECOND_HUE_SHIFT) % 360, c: found.primary.c },
+    };
   }
 
   /** Next theme of the scheme in force. */
@@ -120,7 +135,8 @@ class ThemeStore {
   apply(): void {
     const s = this.settings;
     const preset = this.preset;
-    const art = s.adaptArtwork ? this.artworkSeed : null;
+    const palette = s.adaptArtwork ? this.artworkPalette : null;
+    const art = palette?.primary ?? null;
     const seed = preset.neutralSurfaces ? preset.seed : (art ?? preset.seed);
     const accent = s.accentOverride ?? art ?? preset.accent;
     this.#seedHue = nearestHue(this.#seedHue ?? seed.h, seed.h);
@@ -138,6 +154,16 @@ class ThemeStore {
       '--font-ui': `var(--font-${s.fontUi})`,
       '--font-heading': `var(--font-${s.fontHeading})`,
     };
+    if (palette) {
+      this.#artHue1 = nearestHue(this.#artHue1 ?? palette.primary.h, palette.primary.h);
+      this.#artHue2 = nearestHue(this.#artHue2 ?? palette.secondary.h, palette.secondary.h);
+      properties['--art-h1'] = String(this.#artHue1);
+      properties['--art-c1'] = String(palette.primary.c);
+      properties['--art-h2'] = String(this.#artHue2);
+      properties['--art-c2'] = String(palette.secondary.c);
+    }
+    // 0 fades the layer out (the hues stay, so it fades rather than jumps); reduced motion makes it instant.
+    properties['--art-on'] = palette ? '1' : '0';
     for (const [name, value] of Object.entries(properties)) root.style.setProperty(name, value);
     // Neutral-surface presets keep a fixed preset-coloured glow; artwork tints only the accent.
     if (preset.neutralSurfaces) {

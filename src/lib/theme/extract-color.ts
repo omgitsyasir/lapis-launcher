@@ -4,7 +4,7 @@ const SIZE = 48;
 const BUCKETS = 24;
 /** Share of pixels that must be colorful before artwork is allowed to tint. */
 const MIN_VIVID = 0.04;
-const cache = new Map<string, Promise<Seed | null>>();
+const cache = new Map<string, Promise<Seed[]>>();
 
 function toLinear(channel: number): number {
   const v = channel / 255;
@@ -27,8 +27,18 @@ function toOklch(r: number, g: number, b: number): { l: number; c: number; h: nu
   };
 }
 
-/** Chroma-weighted dominant hue of RGBA pixel data, or null for greyscale art. */
-export function dominantSeed(data: Uint8ClampedArray): Seed | null {
+/** Smallest angle between two hues, in degrees. */
+function hueGap(a: number, b: number): number {
+  const d = Math.abs(a - b) % 360;
+  return d > 180 ? 360 - d : d;
+}
+
+/** A second hue must be this far from the first, and carry this share of its weight. */
+const MIN_GAP = 45;
+const MIN_SECOND = 0.2;
+
+/** Up to two vivid, clearly different hues of RGBA pixel data, strongest first; empty for greyscale art. */
+export function dominantSeeds(data: Uint8ClampedArray): Seed[] {
   const buckets = Array.from({ length: BUCKETS }, () => ({ weight: 0, x: 0, y: 0, c2: 0 }));
   let vivid = 0;
   for (let i = 0; i < data.length; i += 4) {
@@ -43,16 +53,31 @@ export function dominantSeed(data: Uint8ClampedArray): Seed | null {
     bucket.y += Math.sin((hue * Math.PI) / 180) * c;
     bucket.c2 += c * c;
   }
-  if (vivid < (data.length / 4) * MIN_VIVID) return null;
-  const best = buckets.reduce((a, b) => (b.weight > a.weight ? b : a));
-  const hue = (Math.atan2(best.y, best.x) * 180) / Math.PI;
-  return {
-    h: Math.round((hue + 360) % 360),
-    c: Math.round(Math.min(0.18, best.c2 / best.weight) * 1000) / 1000,
-  };
+  if (vivid < (data.length / 4) * MIN_VIVID) return [];
+  const seeds = buckets
+    .filter((bucket) => bucket.weight > 0)
+    .sort((a, b) => b.weight - a.weight)
+    .map((bucket) => ({
+      weight: bucket.weight,
+      h: Math.round((((Math.atan2(bucket.y, bucket.x) * 180) / Math.PI) + 360) % 360),
+      c: Math.round(Math.min(0.18, bucket.c2 / bucket.weight) * 1000) / 1000,
+    }));
+  const first = seeds[0];
+  if (!first) return [];
+  const result: Seed[] = [{ h: first.h, c: first.c }];
+  const second = seeds.find(
+    (seed) => seed.weight >= first.weight * MIN_SECOND && hueGap(seed.h, first.h) >= MIN_GAP,
+  );
+  if (second) result.push({ h: second.h, c: second.c });
+  return result;
 }
 
-function read(url: string): Promise<Seed | null> {
+/** Chroma-weighted dominant hue of RGBA pixel data, or null for greyscale art. */
+export function dominantSeed(data: Uint8ClampedArray): Seed | null {
+  return dominantSeeds(data)[0] ?? null;
+}
+
+function read(url: string): Promise<Seed[]> {
   return new Promise((resolve) => {
     const image = new Image();
     image.onload = () => {
@@ -61,26 +86,36 @@ function read(url: string): Promise<Seed | null> {
         canvas.width = SIZE;
         canvas.height = SIZE;
         const context = canvas.getContext('2d', { willReadFrequently: true });
-        if (!context) return resolve(null);
+        if (!context) return resolve([]);
         context.drawImage(image, 0, 0, SIZE, SIZE);
-        resolve(dominantSeed(context.getImageData(0, 0, SIZE, SIZE).data));
+        resolve(dominantSeeds(context.getImageData(0, 0, SIZE, SIZE).data));
       } catch {
-        resolve(null);
+        resolve([]);
       }
     };
-    image.onerror = () => resolve(null);
+    image.onerror = () => resolve([]);
     // Without this the canvas is tainted by asset-protocol images and cannot be read.
     if (!url.startsWith('data:')) image.crossOrigin = 'anonymous';
     image.src = url;
   });
 }
 
-/** Cached by URL; never rejects. */
-export function extractSeed(url: string): Promise<Seed | null> {
+function seedsOf(url: string): Promise<Seed[]> {
   let result = cache.get(url);
   if (!result) {
     result = read(url);
     cache.set(url, result);
   }
   return result;
+}
+
+/** The art's two main hues, cached by URL; never rejects. `secondary` is null for one-hue art. */
+export async function extractPalette(url: string): Promise<{ primary: Seed; secondary: Seed | null } | null> {
+  const [primary, secondary] = await seedsOf(url);
+  return primary ? { primary, secondary: secondary ?? null } : null;
+}
+
+/** Cached by URL; never rejects. */
+export async function extractSeed(url: string): Promise<Seed | null> {
+  return (await seedsOf(url))[0] ?? null;
 }

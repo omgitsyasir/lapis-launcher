@@ -19,6 +19,7 @@
   --l-accent: 0.7;
   --l-accent-fg: 0.14;
   --ambient-mix: 41%;
+  --art-mix: 55%;
 }
 
 [data-theme='lapis'],
@@ -40,6 +41,7 @@
   --l-accent: 0.71;
   --l-accent-fg: 0.16;
   --ambient-mix: 14%;
+  --art-mix: 45%;
 }
 
 [data-theme='amoled'] {
@@ -51,6 +53,7 @@
   --l-active: 0.27;
   --l-border: 0.27;
   --ambient-mix: 0%;
+  --art-mix: 40%;
 }
 
 [data-theme='catppuccin'] {
@@ -71,6 +74,7 @@
   --l-accent: 0.77;
   --l-accent-fg: 0.2;
   --ambient-mix: 0%;
+  --art-mix: 45%;
 }
 
 [data-theme='tokyo-night'] {
@@ -91,6 +95,7 @@
   --l-accent: 0.74;
   --l-accent-fg: 0.17;
   --ambient-mix: 0%;
+  --art-mix: 45%;
 }
 
 [data-theme='breeze'] {
@@ -112,6 +117,8 @@
   --l-accent-fg: 0.98;
   --l-tone: 0.5;
   --ambient-mix: 0%;
+  --art-mix: 30%;
+  --l-art: 0.8;
 }
 
 /* Light member of the Lapis family: pale surfaces on the Lapis seed. */
@@ -134,4 +141,6 @@
   --l-accent-fg: 0.98;
   --l-tone: 0.5;
   --ambient-mix: 0%;
+  --art-mix: 30%;
+  --l-art: 0.8;
 }

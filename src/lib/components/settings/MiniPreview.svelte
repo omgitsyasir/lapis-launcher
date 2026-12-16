@@ -97,7 +97,9 @@
     gap: 0.625rem;
     min-width: 0;
     padding: 0.75rem;
-    background: var(--ambient-layer) no-repeat;
+    background:
+      var(--art-layer) no-repeat,
+      var(--ambient-layer) no-repeat;
   }
 
   .banner {
