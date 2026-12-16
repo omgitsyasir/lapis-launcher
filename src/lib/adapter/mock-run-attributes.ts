@@ -24,7 +24,11 @@ export function createMockRunAttributes(host: {
 }): MockRunAttributes {
   const runs = new Map<string, { runId: string; attributes: Map<string, string> }>();
   const live = (gameId: string) => {
-    host.game(gameId);
+    const { state } = host.game(gameId);
+    // A game the sample library seeds as running has a run with no attributes.
+    if (!runs.has(gameId) && (state === 'Running' || state === 'Suspended')) {
+      runs.set(gameId, { runId: crypto.randomUUID(), attributes: new Map() });
+    }
     return runs.get(gameId) ?? fail('game.notRunning', 'The game is not running.');
   };
   const wire = (attributes: Map<string, string>) => Object.fromEntries(attributes);

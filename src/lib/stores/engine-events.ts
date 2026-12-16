@@ -16,6 +16,7 @@ import { saveNodes } from './save-nodes.svelte';
 import { saves } from './saves.svelte';
 import { sessions } from './sessions.svelte';
 import { storage } from './storage.svelte';
+import { runPrivacy } from './run-privacy.svelte';
 import { sync } from './sync.svelte';
 import { transfers } from './transfers.svelte';
 import { theme } from '../theme/theme.svelte';
@@ -155,6 +156,7 @@ function apply(event: EngineEvent): void {
       storage.measured(event.usage);
       break;
     case 'runAttributesChanged':
+      runPrivacy.changed(event.gameId, event.attributes);
       break;
     case 'extensionsChanged':
       extensionConfig.clear();

@@ -12,6 +12,7 @@
   import HeaderStats from './HeaderStats.svelte';
   import MainAction from './MainAction.svelte';
   import PendingActionsNotice from './PendingActionsNotice.svelte';
+  import PlayPrivatelyToggle from './PlayPrivatelyToggle.svelte';
   import RefreshStatus from './RefreshStatus.svelte';
   import RunControls from './RunControls.svelte';
   import SendToFriend from './SendToFriend.svelte';
@@ -35,6 +36,7 @@
 <div class="status">
   <StatusChips {game} {onresolve} />
 </div>
+<PlayPrivatelyToggle {game} />
 <AcquireDialog bind:this={acquire} {game} />
 <RefreshStatus {game} />
 {#if game.stateDetail}
