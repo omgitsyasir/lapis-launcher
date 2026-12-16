@@ -28,6 +28,8 @@ export function createMockAchievements({ game, emit }: Host): AchievementSources
   };
 
   return {
+    // Core allows this while the game runs (the watcher rereads the rules on every poll), unlike
+    // set_config_paths: no running check here.
     setAchievementSources: async (gameId, rules) => {
       check(rules);
       const target = game(gameId);

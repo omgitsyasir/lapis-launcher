@@ -6,7 +6,6 @@ mod details_map;
 mod details_media;
 pub mod emulator_binding;
 pub mod emulator_build;
-pub mod emulator_files;
 pub mod emulator_targets;
 mod engine;
 mod events;

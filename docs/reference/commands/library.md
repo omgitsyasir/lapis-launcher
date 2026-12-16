@@ -27,10 +27,10 @@ Games, and starting and stopping them (types: `src/lib/types.ts`).
 - **Since**: `0.3.0`
 - **Params**: `request`: `LaunchRequestDto`, `request` (`LaunchRequest`: `{ gameId, action?, ... }`)
 - **Result**: `LaunchResult` (`types.ts`; carries `notices`)
-- **Errors**: errors from rebuilding an emulator binding (see `bind_emulator` codes, e.g. `extension.notUsable`, `emulator.protected`) and from the engine launch (e.g. `overlay.protectedTitle`, `game.suspendUnsupported`; others: TODO); plus `EngineError` (`{code, message, notices?}`, structured, not a plain String); `EngineState::engine()` fails with the engine's startup error if the engine did not open
+- **Errors**: `emulator.packageTooOld` (the game is bound to an emulator pack that does not declare `overlay.prepare`), errors from the engine launch (e.g. `overlay.protectedTitle`, `game.suspendUnsupported`; others: TODO); plus `EngineError` (`{code, message, notices?}`, structured, not a plain String); `EngineState::engine()` fails with the engine's startup error if the engine did not open
 - **Events**: `gameStarted`, `gameStateChanged`, later `gameExited`; `processorStarted`/`processorFinished` if the processor runs
 - **Example**: ``invoke('launch_game', { request })``
-- **Notes**: Before launching, an existing emulator binding is brought up to date (`emulator_build::refresh`; no-op when none or when the data dir is unknown). A legacy pack's binding is rebuilt with the current identity, DLC and achievements. A pack that declares `overlay.prepare` is not rebuilt (the pack writes its own settings at launch): a binding with no extra files is left untouched, and one that still holds files from before is stored once without them. A refresh failure aborts the launch.
+- **Notes**: Before launching, an existing emulator binding is looked at once (`emulator_build::refresh`; no-op when none). The check exists only for bindings made before packs prepared their own settings: a prepare pack's binding that still holds files is stored once without them (a binding with none is left untouched), and a binding to a pack that does not declare `overlay.prepare` fails the launch with `emulator.packageTooOld` (nothing is rewritten; the player updates the pack or clears the emulator). The launcher generates no emulator files. A refresh failure aborts the launch.
 
 ### `stop_game`
 

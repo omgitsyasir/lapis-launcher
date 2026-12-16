@@ -4,7 +4,7 @@
   import type { SavePathRule } from '../../edit-types';
   import type { GameView } from '../../game';
   import type { EngineError } from '../../types';
-  import { ruleProblem } from '../../save-rule-logic';
+  import { firstWidePath, refusalRow, ruleProblem } from '../../save-rule-logic';
   import Button from '../ui/Button.svelte';
   import Card from '../ui/Card.svelte';
   import SaveRuleRow from './SaveRuleRow.svelte';
@@ -23,7 +23,9 @@
   // sent again. A row is hinted only when it is new or edited, or after core refused a save.
   const keyOf = (rule: SavePathRule): string => JSON.stringify(rule);
   let loadedKeys = $state.raw(new Set<string>());
-  let refused = $state<EngineError | null>(null);
+  // Core's too-wide refusal and the path it was about; it follows that row only while the path
+  // is unchanged.
+  let refused = $state<{ error: EngineError; path: string | null } | null>(null);
   let seeded = false;
 
   $effect(() => {
@@ -44,18 +46,17 @@
   });
 
   /** The local hint for a row (core's own refusal replaces it on the first such row). */
-  let problems = $derived.by(() => {
-    let shown = false;
-    return value.map((rule) => {
+  let coreRow = $derived(refused ? refusalRow(value, refused.path) : -1);
+  let problems = $derived(
+    value.map((rule, index) => {
       const found = rule.path.trim() === '' ? null : ruleProblem(rule);
       if (!found || (!refused && loadedKeys.has(keyOf(rule)))) return null;
-      if (refused && !shown && found.code === 'rules.tooWide') {
-        shown = true;
-        return { text: `${refused.message} (${refused.code})`, core: true };
+      if (refused && index === coreRow && found.code === 'rules.tooWide') {
+        return { text: `${refused.error.message} (${refused.error.code})`, core: true };
       }
       return { text: `${found.message} (${found.code})`, core: false };
-    });
-  });
+    }),
+  );
 
   function add(): void {
     saved = false;
@@ -76,7 +77,7 @@
       loadedKeys = new Set(value.map(keyOf));
     } catch (caught) {
       error = toEngineError(caught);
-      if (error.code === 'rules.tooWide') refused = error;
+      if (error.code === 'rules.tooWide') refused = { error, path: firstWidePath(value) };
     }
     busy = false;
   }
@@ -99,8 +100,8 @@
     {/each}
   </ul>
   <!-- Core's refusal shows once: on the row it belongs to, else here (a rule the local hint
-       did not flag, when the two disagree). -->
-  {#if error && !problems.some((problem) => problem?.core)}
+       did not flag, when the two disagree). Once that row's path changed it shows nowhere. -->
+  {#if error && !problems.some((problem) => problem?.core) && !(refused && refused.path !== null)}
     <p class="error" role="alert">{error.message} ({error.code})</p>
   {/if}
   {#if !embedded}

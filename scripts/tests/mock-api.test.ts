@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  createMockEmulator, PREPARE_NOTE, relinkDecision,
+  createMockEmulator, PREPARE_NOTE, relinkDecision, TOO_OLD,
 } from '../../src/lib/adapter/mock-emulator.ts';
 import { createMockProcessor } from '../../src/lib/adapter/mock-processor.ts';
 import { createMockVersions, seedVersions } from '../../src/lib/adapter/mock-versions.ts';
@@ -193,7 +193,8 @@ test('save suggestions: a freshly added game gets the generic rows', async () =>
   assert.ok(suggested.rules.some((rule) => rule.exists && rule.rule !== null));
 });
 
-function emulatorHost(canonicalId: string) {
+/** A host with one enabled emulator pack, `lapis-emu-steam` unless `packId` says otherwise. */
+function emulatorHost(canonicalId: string, packId = 'lapis-emu-steam') {
   const game = {
     id: 'g', canonicalId, state: 'Installed', installDir: 'C:/G', title: 'G', capabilities: {},
   } as GameEntity;
@@ -201,7 +202,7 @@ function emulatorHost(canonicalId: string) {
   const overview = {
     errors: [],
     extensions: [{
-      id: 'lapis-emu-steam', version: '1.0.0', kind: 'Overlay', displayName: 'Steam emulator',
+      id: packId, version: '1.0.0', kind: 'Overlay', displayName: 'Steam emulator',
       enabled: true, isExecutable: true, folder: 'f', sourceKey: 'bundled', source: 'bundled',
       installedAt: '2026-01-01T00:00:00Z', provides: ['overlay:steam'], permissions: [], problem: null,
     }],
@@ -214,43 +215,60 @@ function emulatorHost(canonicalId: string) {
   return { game, events, emulator };
 }
 
-test('emulator: a legacy pack binds with files, a prepare pack with none and a note', () => {
-  const legacy = emulatorHost('steam:480');
-  assert.equal(mockEmuPrepare(''), false);
-  const bound = legacy.emulator.bind('g', 'lapis-emu-steam', '480', true, false);
-  assert.ok((bound.binding?.files.length ?? 0) > 0);
-  assert.equal(bound.candidates[0]?.prepare, false);
-  assert.equal(mockEmuPrepare('?features=emuPrepare'), true);
-  assert.equal(mockEmuPrepare('?features=a,emuPrepare'), true);
+test('emulator: a prepare pack binds with no files and a note; the Epic stand-in is too old', () => {
+  const host = emulatorHost('steam:480');
+  assert.equal(mockEmuPrepare('lapis-emu-steam'), true);
+  assert.equal(mockEmuPrepare('lapis-emu-epic'), false);
+  assert.equal(mockEmuPrepare('lapis-hud'), false);
+  const bound = host.emulator.bind('g', 'lapis-emu-steam', '480', true, false);
+  assert.deepEqual(bound.binding?.files, []);
+  assert.deepEqual(bound.binding?.notes, [PREPARE_NOTE]);
+  assert.equal(bound.candidates[0]?.prepare, true);
+});
+
+test('emulator: a pack that does not prepare is unusable with the update message and is refused', () => {
+  const host = emulatorHost('steam:480', 'lapis-emu-epic');
+  const status = host.emulator.status('g');
+  assert.equal(status.candidates[0]?.usable, false);
+  assert.equal(status.candidates[0]?.problem, TOO_OLD);
+  assert.throws(
+    () => host.emulator.bind('g', 'lapis-emu-epic', '480', true, false),
+    (error: { code: string; message: string }) =>
+      error.code === 'emulator.packageTooOld' && error.message === TOO_OLD,
+  );
+  assert.equal(host.emulator.status('g').binding, null);
 });
 
 test('emulator: a prepare pack relinks a local game, refuses another steam id, relinks on request', () => {
-  const originalSearch = globalThis.window;
-  (globalThis as { window?: unknown }).window = { location: { search: '?features=emuPrepare' } };
-  try {
-    const local = emulatorHost('local:abc');
-    const bound = local.emulator.bind('g', 'lapis-emu-steam', '480', true, false);
-    assert.deepEqual(bound.binding?.files, []);
-    assert.deepEqual(bound.binding?.notes, [PREPARE_NOTE]);
-    assert.equal(local.game.canonicalId, 'steam:480');
-    assert.deepEqual(local.events, [{ type: 'gameChanged', gameId: 'g' }]);
+  const local = emulatorHost('local:abc');
+  const bound = local.emulator.bind('g', 'lapis-emu-steam', '480', true, false);
+  assert.deepEqual(bound.binding?.files, []);
+  assert.equal(local.game.canonicalId, 'steam:480');
+  assert.deepEqual(local.events, [{ type: 'gameChanged', gameId: 'g' }]);
 
-    const other = emulatorHost('steam:220');
+  const other = emulatorHost('steam:220');
+  assert.throws(
+    () => other.emulator.bind('g', 'lapis-emu-steam', '480', true, false),
+    (error: { code: string; message: string }) =>
+      error.code === 'emulator.appIdConflict' && error.message.includes('steam:220'),
+  );
+  assert.equal(other.game.canonicalId, 'steam:220');
+  other.emulator.bind('g', 'lapis-emu-steam', '480', true, true);
+  assert.equal(other.game.canonicalId, 'steam:480');
+});
+
+test('emulator: a bad app id is game.invalidId and the game is not relinked', () => {
+  const local = emulatorHost('local:abc');
+  for (const typed of ['abc', '0', '12345678901', '']) {
     assert.throws(
-      () => other.emulator.bind('g', 'lapis-emu-steam', '480', true, false),
+      () => local.emulator.bind('g', 'lapis-emu-steam', typed, true, true),
       (error: { code: string; message: string }) =>
-        error.code === 'emulator.appIdConflict' && error.message.includes('steam:220'),
+        error.code === 'game.invalidId' && error.message === 'A Steam app id is 1 to 10 digits.',
+      typed,
     );
-    assert.equal(other.game.canonicalId, 'steam:220');
-    other.emulator.bind('g', 'lapis-emu-steam', '480', true, true);
-    assert.equal(other.game.canonicalId, 'steam:480');
-    assert.throws(
-      () => other.emulator.bind('g', 'lapis-emu-steam', 'x', true, true),
-      (error: { code: string }) => error.code === 'emulator.invalidAppId',
-    );
-  } finally {
-    (globalThis as { window?: unknown }).window = originalSearch;
   }
+  assert.equal(local.game.canonicalId, 'local:abc');
+  assert.deepEqual(local.events, []);
 });
 
 test('emulator: the relink decision covers keep, relink, conflict', () => {
@@ -270,6 +288,6 @@ test('mock registry: overlay entries carry prepare and prepareOptional, others c
   for (const entry of [...registry.metadata, ...registry.acquisition, ...registry.companion]) {
     assert.equal('prepare' in entry, false, entry.key);
   }
-  assert.equal(registry.overlay.find((entry) => entry.extensionId === 'lapis-emu-steam')?.prepare, false);
+  assert.equal(registry.overlay.find((entry) => entry.extensionId === 'lapis-emu-steam')?.prepare, true);
   assert.equal(registry.overlay.find((entry) => entry.extensionId === 'lapis-emu-steam')?.role, 'emulator');
 });

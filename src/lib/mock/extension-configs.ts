@@ -42,14 +42,16 @@ export const MOCK_CONFIG_SCHEMAS: Record<string, ConfigSchema> = {
   },
 };
 
-/** Manifest stand-ins of the overlay packs: what a pack the registry omits (disabled) still says. */
-export const MOCK_OVERLAY_ROLES: Record<string, { role: OverlayRole; emulates?: string }> = {
+/** Manifest stand-ins of the overlay packs: what a pack the registry omits (disabled) still says.
+ *  An emulator stages its own settings (`prepare`) unless it says `prepare: false`: the Epic one
+ *  stands for an older release the launcher refuses with `emulator.packageTooOld`. */
+export const MOCK_OVERLAY_ROLES: Record<string, { role: OverlayRole; emulates?: string; prepare?: boolean }> = {
   'lapis-emu-steam': { role: 'emulator', emulates: 'steam' },
-  'lapis-emu-epic': { role: 'emulator', emulates: 'epic' },
+  'lapis-emu-epic': { role: 'emulator', emulates: 'epic', prepare: false },
 };
 
-/** `?features=emuPrepare` makes the preview's emulator a pack that stages its own files. */
-export function mockEmuPrepare(search?: string): boolean {
-  const query = search ?? (typeof window === 'undefined' ? '' : window.location.search);
-  return (new URLSearchParams(query).get('features') ?? '').split(',').includes('emuPrepare');
+/** Whether the mock pack declares `overlay.prepare`: emulators do, unless the stand-in says not. */
+export function mockEmuPrepare(id: string): boolean {
+  const declared = MOCK_OVERLAY_ROLES[id];
+  return declared?.role === 'emulator' && declared.prepare !== false;
 }

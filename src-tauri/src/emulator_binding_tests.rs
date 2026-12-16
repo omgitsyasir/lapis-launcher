@@ -136,6 +136,14 @@ fn candidates_take_emulates_from_the_registry_and_usable_from_the_extension() {
         OverlayRole::Emulator,
         Some("steam"),
     )]);
+    let reg = RegistryDto {
+        overlay: reg
+            .overlay
+            .into_iter()
+            .map(|e| preparing(e, true))
+            .collect(),
+        ..reg
+    };
     let list = candidates(
         &overview(vec![
             extension("emu", ExtensionKind::Overlay, "no/such/folder", true),
@@ -185,4 +193,63 @@ fn a_candidate_takes_prepare_from_the_registry_and_the_manifest_only_without_an_
     assert!(!found[1].prepare, "registry false wins over the manifest");
     assert!(found[2].prepare, "no entry: the manifest's value");
     Ok(())
+}
+
+#[test]
+fn app_ids_are_read_from_the_canonical_id_and_checked() {
+    assert_eq!(
+        app_id_from_canonical("steam:123", "steam").as_deref(),
+        Some("123")
+    );
+    assert_eq!(
+        app_id_from_canonical("epic:123", "epic").as_deref(),
+        Some("123")
+    );
+    assert_eq!(app_id_from_canonical("epic:123", "steam"), None);
+    assert_eq!(app_id_from_canonical("local:abc", "steam"), None);
+    for bad in ["", "0", "000", "12345678901", "12a", "-1", "abc"] {
+        assert!(!valid_app_id(bad), "{bad}");
+        assert_eq!(
+            check_app_id(bad).err().map(|e| e.code),
+            Some("game.invalidId")
+        );
+    }
+    assert!(valid_app_id("480") && valid_app_id("1234567890"));
+    assert!(check_app_id("480").is_ok());
+}
+
+#[test]
+fn a_pack_that_does_not_prepare_is_not_usable_and_says_why() {
+    let reg = registry(vec![listing(
+        "old",
+        "overlay:steam",
+        OverlayRole::Emulator,
+        Some("steam"),
+    )]);
+    let old = extension("old", ExtensionKind::Overlay, "no/such/folder", true);
+    let list = candidates(&overview(vec![old.clone()]), &reg);
+    assert!(!list[0].usable && !list[0].prepare);
+    assert_eq!(
+        list[0].problem.as_deref(),
+        Some(package_too_old().message.as_str())
+    );
+    let refused = not_usable(&old, &list[0]);
+    assert_eq!(refused.code, "emulator.packageTooOld");
+}
+
+#[test]
+fn a_broken_or_disabled_pack_keeps_its_own_reason() {
+    let reg = registry(vec![preparing(
+        listing("emu", "overlay:steam", OverlayRole::Emulator, Some("steam")),
+        true,
+    )]);
+    let mut broken = extension("emu", ExtensionKind::Overlay, "no/such/folder", true);
+    broken.problem = Some("Bad manifest.".to_owned());
+    let list = candidates(&overview(vec![broken.clone()]), &reg);
+    assert_eq!(list[0].problem.as_deref(), Some("Bad manifest."));
+    assert_eq!(not_usable(&broken, &list[0]).code, "extension.notUsable");
+    let off = extension("emu", ExtensionKind::Overlay, "no/such/folder", false);
+    let list = candidates(&overview(vec![off.clone()]), &reg);
+    assert!(!list[0].usable && list[0].problem.is_none());
+    assert_eq!(not_usable(&off, &list[0]).code, "extension.notUsable");
 }

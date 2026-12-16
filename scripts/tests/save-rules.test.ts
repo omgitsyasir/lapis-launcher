@@ -3,7 +3,9 @@ import { test } from 'node:test';
 import { suggestionRows } from '../../src/lib/auto-detect.ts';
 import type { SaveSuggestions } from '../../src/lib/compat-types.ts';
 import type { SavePathRule } from '../../src/lib/edit-types.ts';
-import { ruleProblem, savePathProblem, savePathRefusal } from '../../src/lib/save-rule-logic.ts';
+import {
+  firstWidePath, refusalRow, ruleProblem, savePathProblem, savePathRefusal,
+} from '../../src/lib/save-rule-logic.ts';
 import { tooWideRule } from '../../src/lib/wide-rule.ts';
 
 const rule = (path: string, include: string[] = [], workingDir: string | null = null): SavePathRule => ({
@@ -84,4 +86,19 @@ test('savePathRefusal is what the mock answers: core codes, core wording for too
   });
   assert.equal(savePathRefusal([rule('%APPDATA%'), rule('')])?.code, 'library.invalidSavePath');
   assert.equal(savePathRefusal([rule('')])?.message, 'Every rule needs a path.');
+});
+
+test('refusalRow: core\'s refusal follows its row only while that row keeps the refused path', () => {
+  const rules = [rule('%APPDATA%/G'), rule('%APPDATA%'), rule('%DOCUMENTS%/My Games')];
+  assert.equal(firstWidePath(rules), '%APPDATA%');
+  assert.equal(refusalRow(rules, '%APPDATA%'), 1);
+  // The row's path changed: it no longer shows core's message for the old path.
+  rules[1] = rule('%APPDATA%/Other');
+  assert.equal(refusalRow(rules, '%APPDATA%'), -1);
+  // Another row is still too wide, but core refused a different path.
+  assert.equal(firstWidePath(rules), '%DOCUMENTS%/My Games');
+  assert.equal(refusalRow(rules, '%DOCUMENTS%/My Games'), 2);
+  assert.equal(refusalRow([], '%APPDATA%'), -1);
+  assert.equal(refusalRow(rules, null), -1);
+  assert.equal(firstWidePath([rule('%APPDATA%/G')]), null);
 });

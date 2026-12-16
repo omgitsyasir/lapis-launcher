@@ -1,6 +1,7 @@
 // The emulator half of the mock engine: candidates, status and bind. It keeps the Rust rules
-// (src-tauri/src/emulator_build.rs): a pack that declares `prepare` gets a binding without
-// files and may relink the game's canonical id to the app id the player typed.
+// (src-tauri/src/emulator_build.rs): only a pack that declares `prepare` can be bound; its
+// binding has no files and may relink the game's canonical id to the app id the player typed.
+// An older pack is refused with `emulator.packageTooOld`, a bad app id with `game.invalidId`.
 
 import { mockRegistry, overlayDeclaration } from '../mock/registry.ts';
 import type { EmulatorCandidate, EmulatorStatus, PlayInfo } from '../play-types';
@@ -11,6 +12,11 @@ const fail = (code: string, message: string): never => {
 };
 
 export const PREPARE_NOTE = 'The emulator writes its settings at launch.';
+export const TOO_OLD =
+  'This emulator package is too old: update it to a version that prepares its own settings.';
+
+/** Core's relink would accept `steam:abc`, so the launcher checks the typed id first. */
+export const validAppId = (id: string): boolean => /^(?!0+$)\d{1,10}$/.test(id);
 
 export interface Binding {
   extensionId: string;
@@ -52,13 +58,6 @@ export interface MockEmulator {
   clear: (id: string) => EmulatorStatus;
 }
 
-const files = (dirs: string[]) =>
-  dirs.flatMap((dir) =>
-    ['steam_appid.txt', 'configs.user.ini', 'configs.app.ini'].map(
-      (name) => `${dir ? `${dir}/` : ''}steam_settings/${name}`,
-    ),
-  );
-
 export function createMockEmulator(deps: EmulatorDeps): MockEmulator {
   const { overview, game, emit, role, info } = deps;
   const bindings = new Map<string, Binding>();
@@ -69,14 +68,11 @@ export function createMockEmulator(deps: EmulatorDeps): MockEmulator {
     if (seeded.has(id)) return;
     seeded.add(id);
     if (role(id) === 'denuvo') {
-      // Also shows the "achievements did not fit" note the live status gives such a binding.
       bindings.set(id, {
         extensionId: 'lapis-emu-steam',
         appId: '1245620',
-        files: files(['bin']),
-        notes: [
-          "5000 achievements are too many for the emulator's 256 KiB file limit; unlocks are still reported, but names and descriptions are not.",
-        ],
+        files: [],
+        notes: [PREPARE_NOTE],
       });
     }
   }
@@ -89,11 +85,14 @@ export function createMockEmulator(deps: EmulatorDeps): MockEmulator {
       .filter(({ item, declared }) => item.kind === 'Overlay' && declared.role === 'emulator');
   };
 
+  // As in Rust: a pack that does not prepare is unusable, whatever else is wrong with it.
+  const problemOf = (problem: string | null, prepare: boolean) => problem ?? (prepare ? null : TOO_OLD);
+
   function candidates(): EmulatorCandidate[] {
     return emulators().map(({ item, declared }) => ({
       id: item.id, displayName: item.displayName, version: item.version, enabled: item.enabled,
-      problem: item.problem,
-      usable: item.enabled && item.problem === null,
+      problem: problemOf(item.problem, declared.prepare),
+      usable: item.enabled && problemOf(item.problem, declared.prepare) === null,
       replaces: ['steam_api64.dll', 'steam_api.dll'],
       adds: ['bin/lapis-emu-steam.NOTICE.txt'],
       rulesReadable: true,
@@ -135,8 +134,9 @@ export function createMockEmulator(deps: EmulatorDeps): MockEmulator {
     id: string, extensionId: string, appId: string, confirmed: boolean, relink: boolean,
   ): EmulatorStatus {
     if (!confirmed) fail('emulator.notConfirmed', 'Confirm what the emulator will change first.');
-    const target = game(id);
     const typed = appId.trim();
+    if (!validAppId(typed)) fail('game.invalidId', 'A Steam app id is 1 to 10 digits.');
+    const target = game(id);
     if (!target.installDir) fail('emulator.notInstalled', 'Install the game before binding an emulator.');
     if (info(id).overlayBlocked.length) {
       fail('emulator.protected', `This game's protection rules out an emulator (${info(id).overlayBlocked.join('; ')}).`);
@@ -144,15 +144,14 @@ export function createMockEmulator(deps: EmulatorDeps): MockEmulator {
     const pack = overview.extensions.find((item) => item.id === extensionId) ??
       fail('extension.notFound', 'That extension is not installed.');
     if (!emulators().some(({ item }) => item.id === pack.id)) fail('extension.notOverlay', 'That extension is not an emulator.');
-    const chosen = candidates().find((item) => item.id === extensionId);
-    if (!chosen?.usable) fail('extension.notUsable', pack.problem ?? 'Enable this emulator in Extensions first.');
-    if (role(id) === 'noDll') fail('emulator.noTarget', 'This game has no Steam API library for the emulator to replace.');
-    if (!/^(?!0+$)\d{1,10}$/.test(typed)) fail('emulator.invalidAppId', 'A Steam app id is 1 to 10 digits.');
-    seeded.add(id);
-    if (!chosen?.prepare) {
-      bindings.set(id, { extensionId, appId: typed, files: files(['bin']) });
-      return status(id);
+    const chosen = candidates().find((item) => item.id === extensionId) ??
+      fail('extension.notOverlay', 'That extension is not an emulator.');
+    if (!chosen.usable) {
+      if (pack.enabled && pack.problem === null && !chosen.prepare) fail('emulator.packageTooOld', TOO_OLD);
+      fail('extension.notUsable', pack.problem ?? 'Enable this emulator in Extensions first.');
     }
+    if (role(id) === 'noDll') fail('emulator.noTarget', 'This game has no Steam API library for the emulator to replace.');
+    seeded.add(id);
     const namespace = chosen.emulates;
     const decision: RelinkDecision = namespace === null
       ? { kind: 'keep' }

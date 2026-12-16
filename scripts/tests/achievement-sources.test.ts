@@ -11,8 +11,8 @@ import type { EngineEvent, GameEntity } from '../../src/lib/types.ts';
 const IDS = ACHIEVEMENT_FORMATS.map((format) => format.id);
 const rule = (path: string, format = 'gse'): AchievementSource => ({ path, format });
 
-function host() {
-  const games = [{ id: 'g', title: 'G' } as GameEntity];
+function host(state = 'Installed') {
+  const games = [{ id: 'g', title: 'G', state } as GameEntity];
   const events: EngineEvent[] = [];
   const api = createMockAchievements({
     game: (id) => {
@@ -109,4 +109,15 @@ test('beta.8 anchors: the folder an anchor stands for decides, and the new share
     '%PUBLIC%/Documents/Steam/CODEX/a.json']) {
     assert.equal(sourceProblem([rule(path)], IDS), null, path);
   }
+});
+
+test('setAchievementSources is allowed while the game runs, as in core (the watcher rereads them)', async () => {
+  for (const state of ['Running', 'Suspended']) {
+    const { api, games, events } = host(state);
+    const stored = await api.setAchievementSources('g', [rule('{InstallDir}/a.json')]);
+    assert.deepEqual(stored.achievementSources, [rule('{InstallDir}/a.json')]);
+    assert.deepEqual(games[0]?.achievementSources, [rule('{InstallDir}/a.json')]);
+    assert.deepEqual(events, [{ type: 'gameChanged', gameId: 'g' }]);
+  }
+  assert.equal(await code(host('Running').api.setAchievementSources('g', [rule('x')])), 'rules.invalidPattern');
 });

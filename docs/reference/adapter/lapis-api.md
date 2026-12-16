@@ -273,7 +273,7 @@ Members declared directly on `LapisApi` in `src/lib/types.ts`; the other members
 - **Params**: `handler`: receives each `EngineEvent`.
 - **Result**: An unsubscribe function.
 - **Errors**: Does not reject in practice.
-- **Events**: Subscribes to every `EngineEvent` (union in `src/lib/types.ts`).
+- **Events**: Subscribes to every `EngineEvent` (union in `src/lib/engine-event-types.ts`).
 - **Live**: No command; `listen('engine-event')` from `@tauri-apps/api/event`, passing the payload to `handler`.
 - **Mock**: Handlers live in a `Set`; events are cloned and delivered one macrotask after the call that caused them.
 - **Notes**: The mock emits only a subset of the events the live engine can send.

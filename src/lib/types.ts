@@ -3,12 +3,19 @@
 import type { ArtworkImage, ArtworkScreenshot, ArtworkTrailer } from './artwork-types';
 import type { CompatApi, CompatProbe } from './compat-types';
 import type { GameDetails } from './media-types';
-import type { GameProcessor, ProcessorApi, ProcessorRecord, ProcessorTrigger } from './processor-types';
+import type { GameProcessor, ProcessorApi } from './processor-types';
+import type { EngineEvent } from './engine-event-types';
+import type { SaveLineageEntry } from './save-types';
 import type { LaunchAction, LibraryEditApi, SavePathRule } from './edit-types';
-import type { ExtensionConfigApi, ExtensionInstallApi } from './extension-types'; import type { AchievementSource, AchievementSourcesApi } from './achievement-types'; import type { ConfigPathRule, ConfigPathsApi } from './config-path-types';
-import type { GameSetupApi, SetupStatus } from './install-types'; import type { P2pApi } from './p2p-types';
-import type { ScriptsApi, GameScripts } from './script-types'; import type { SearchApi } from './search-types';
-import type { RegistryApi } from './registry-types'; import type { UpdateApi } from './update-types';
+import type { ExtensionConfigApi, ExtensionInstallApi } from './extension-types';
+import type { AchievementSource, AchievementSourcesApi } from './achievement-types';
+import type { ConfigPathRule, ConfigPathsApi } from './config-path-types';
+import type { GameSetupApi, SetupStatus } from './install-types';
+import type { P2pApi } from './p2p-types';
+import type { ScriptsApi, GameScripts } from './script-types';
+import type { SearchApi } from './search-types';
+import type { RegistryApi } from './registry-types';
+import type { UpdateApi } from './update-types';
 import type { DlcEntry, GameVersion, VersionApi, VersionCheck } from './version-types';
 import type { EffectiveDetails, UserDetails, UserDetailsApi } from './user-types';
 import type { GameOverlay, InstallOrigin, PlayApi, Protection } from './play-types';
@@ -29,6 +36,8 @@ export type ExtensionKind =
 export type ExtensionSource = 'bundled' | 'github' | 'file' | 'folder';
 
 export type { ArtworkImage } from './artwork-types';
+export type { ConflictReason, Diagnostic, EngineEvent, ExitSummary } from './engine-event-types';
+export type { SaveLineageEntry } from './save-types';
 export type {
   DepotRef, DlcEntry, GameVersion, InstalledVersionInput, PreUpdateSnapshot, VersionCheck,
 } from './version-types';
@@ -81,15 +90,21 @@ export interface GameEntity {
   /** The only names a `LaunchRequest` may carry. The preview's games have none. */
   actions?: LaunchAction[];
   savePaths?: SavePathRule[];
-  achievementSources?: AchievementSource[]; configPaths?: ConfigPathRule[];
+  achievementSources?: AchievementSource[];
+  configPaths?: ConfigPathRule[];
   playtime: { devices: Record<string, DevicePlaytime> };
   /** The player's overrides and what is shown. */
   user?: UserDetails;
   effective?: EffectiveDetails;
   scripts?: GameScripts;
   capabilities: {
-    canPlay: boolean; canUninstall: boolean; canConfigureOverlay: boolean; canShareP2P?: boolean; setup: SetupStatus;
-    canRescan?: boolean; canVerify?: boolean;
+    canPlay: boolean;
+    canUninstall: boolean;
+    canConfigureOverlay: boolean;
+    canShareP2P?: boolean;
+    setup: SetupStatus;
+    canRescan?: boolean;
+    canVerify?: boolean;
   };
 }
 
@@ -99,7 +114,9 @@ export interface TransferJob {
   state: TransferState;
   gameId: string | null;
   title: string;
-  driverKey: string; sourceLabel: string | null; destination: string | null;
+  driverKey: string;
+  sourceLabel: string | null;
+  destination: string | null;
   steps: { name: string; state: TransferState; progress: number | null }[];
   bytesDone: number;
   bytesTotal: number | null;
@@ -110,22 +127,6 @@ export interface TransferJob {
   attempt: number;
   createdAt: string;
   updatedAt: string;
-}
-
-export interface SaveLineageEntry {
-  gameId: string;
-  provider: string;
-  saveId: string;
-  parentSaveId: string | null;
-  deviceId: string | null;
-  savedAt: string;
-  recordedAt: string;
-  note: string | null;
-  /** What the player calls it. */
-  label: string | null;
-  sizeBytes: number | null;
-  /** Set aside because a restore was about to replace it. */
-  conflict: boolean; categories: ('save' | 'config' | 'emulator')[]; // [] = older or remote entry
 }
 
 export type LaunchNotice =
@@ -162,52 +163,6 @@ export interface SnapshotResult {
 }
 
 export interface RestoreResult { diverged: boolean; preserved: string | null }
-
-export interface ExitSummary {
-  exitCode: number | null;
-  playedSeconds: number;
-  saveId: string | null;
-  notices: LaunchNotice[];
-  errors: string[];
-  detached: boolean;
-}
-
-export interface Diagnostic {
-  id: number;
-  runId: string;
-  time: string;
-  level: 'info' | 'warning' | 'error';
-  source: 'engine' | 'recovery' | 'extension' | 'launch' | 'transfer';
-  code: string;
-  message: string;
-  game: string | null;
-}
-
-export type ConflictReason = 'conflictCopy' | 'changedOutside' | 'diverged';
-
-export type EngineEvent =
-  | { type: 'extensionConfigChanged'; id: string }
-  | { type: 'transferChanged'; job: TransferJob }
-  | { type: 'transferRemoved'; id: string }
-  | { type: 'gameStarted'; gameId: string; sessionId: string | null; pid: number | null }
-  | { type: 'gameExited'; gameId: string; summary: ExitSummary }
-  | { type: 'gameStateChanged'; gameId: string; state: GameState | null }
-  | { type: 'gameChanged'; gameId: string }
-  | { type: 'gameSuspended'; gameId: string }
-  | { type: 'gameResumed'; gameId: string }
-  | { type: 'achievementUnlocked'; gameId: string; apiName: string; unlockedAt: string; source?: string }
-  | {
-      type: 'richPresence';
-      gameId: string;
-      platform: string;
-      status: string | null;
-      fields: Record<string, string>;
-    }
-  | { type: 'processorStarted'; gameId: string; toolId: string; trigger: ProcessorTrigger }
-  | { type: 'processorFinished'; gameId: string; record: ProcessorRecord }
-  | { type: 'diagnostic'; diagnostic: Diagnostic }
-  | { type: 'saveConflict'; gameId: string; reason: ConflictReason; saveId: string | null }
-  | { type: 'extensionsChanged' | 'connectivityChanged' | 'resync' | 'shutDown' };
 
 export interface InstalledExtension {
   id: string;

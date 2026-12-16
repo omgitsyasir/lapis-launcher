@@ -111,6 +111,6 @@ test('mock overlay roles: the registry lists enabled packs with their role, disa
   assert.deepEqual([steam?.role, steam?.emulates], ['emulator', 'steam']);
   assert.equal(registry.overlay.some((entry) => entry.extensionId === 'lapis-emu-epic'), false);
   assert.deepEqual(overlayDeclaration(find('lapis-emu-epic'), registry), { role: 'emulator', emulates: 'epic', prepare: false });
-  assert.deepEqual(overlayDeclaration(find('lapis-emu-steam'), registry), { role: 'emulator', emulates: 'steam', prepare: false });
-  assert.deepEqual([steam?.prepare, steam?.prepareOptional], [false, false]);
+  assert.deepEqual(overlayDeclaration(find('lapis-emu-steam'), registry), { role: 'emulator', emulates: 'steam', prepare: true });
+  assert.deepEqual([steam?.prepare, steam?.prepareOptional], [true, false]);
 });

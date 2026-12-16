@@ -35,22 +35,17 @@ fn a_prepare_binding_with_stale_files_is_stripped_once() {
 }
 
 #[test]
-fn a_legacy_binding_is_rebuilt_from_its_app_id_or_kept() {
+fn a_binding_of_a_pack_that_does_not_prepare_is_too_old_whatever_it_holds() {
     let with_id = bound(vec![file("steam_settings/steam_appid.txt", "480\n")]);
-    assert_eq!(
-        refresh_step(&with_id, false),
-        RefreshStep::Rebuild("480".to_owned())
-    );
-    assert_eq!(refresh_step(&bound(Vec::new()), false), RefreshStep::Keep);
+    assert_eq!(refresh_step(&with_id, false), RefreshStep::TooOld);
+    assert_eq!(refresh_step(&bound(Vec::new()), false), RefreshStep::TooOld);
 }
 
 #[test]
-fn a_prepare_bind_has_no_files_and_checks_the_app_id() {
+fn a_prepare_bind_has_no_files_and_names_no_files() {
     let built = prepared("emu", Some("steam"), "steam:480", "480", false);
     let built = built.map_err(|e| e.code);
     assert!(matches!(&built, Ok(b) if b.binding.extra_files.is_empty() && b.relink_to.is_none()));
-    let invalid = prepared("emu", Some("steam"), "steam:480", "12ab", false);
-    assert_eq!(invalid.err().map(|e| e.code), Some("emulator.invalidAppId"));
 }
 
 #[test]

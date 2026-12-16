@@ -9,7 +9,8 @@
 //!   renamed to `identity.json.bad` and not read again.
 //! - `<data>/launcher/emulator-prefs.json` (`{"language": "french"}`, the language before core
 //!   had `host.language`): a known language moves into `host.language` when that is unset.
-//!   The file is deleted whatever it held. Nothing writes it any more.
+//!   The file is deleted whatever it held (left alone if it cannot be). Nothing writes it any
+//!   more.
 
 use std::path::{Path, PathBuf};
 
@@ -88,7 +89,8 @@ async fn migrate(engine: &LapisEngine, data_dir: &Path) -> Result<(), EngineErro
     std::fs::remove_file(&path).map_err(io)
 }
 
-/// Moves the old `emulator-prefs.json` language into `host.language`, then deletes the file.
+/// Moves the old `emulator-prefs.json` language into `host.language`, then deletes the file;
+/// a file that cannot be deleted is left alone.
 async fn migrate_prefs(engine: &LapisEngine, data_dir: &Path) -> Result<(), EngineError> {
     let path = prefs_file(data_dir);
     let bytes = match std::fs::read(&path) {
@@ -103,7 +105,9 @@ async fn migrate_prefs(engine: &LapisEngine, data_dir: &Path) -> Result<(), Engi
     if let Some(prefs) = known {
         adopt_language(engine, &prefs.language).await?;
     }
-    std::fs::remove_file(&path).map_err(io)
+    // A leftover that cannot be removed (a folder, no access) must not stop the identity.
+    let _ = std::fs::remove_file(&path);
+    Ok(())
 }
 
 /// The engine's language as a Steam name; `english` when unset or not one Steam has.

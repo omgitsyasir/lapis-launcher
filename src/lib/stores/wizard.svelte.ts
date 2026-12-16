@@ -46,7 +46,6 @@ export class Wizard {
   processor = $state<{ enabled: boolean; toolId: string | null }>({ enabled: false, toolId: null });
   achievementSources = $state<AchievementSource[]>([]);
   configPaths = $state<ConfigPathRule[]>([]);
-
   probe = $state<CompatProbe | null>(null);
   probeProblem = $state<string | null>(null);
   suggestions = $state<SaveSuggestions | null>(null);

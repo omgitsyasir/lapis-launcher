@@ -1,13 +1,11 @@
 //! Binding a storefront emulator pack to a game: which installed packs can be one, building the
-//! overlay binding with its generated settings, and keeping it current.
+//! overlay binding, and keeping it current.
 //!
 //! An "emulator" is an installed extension of kind Overlay whose pack has the role `emulator`.
 //! The role is the registry's (`overlay[]` entry of the extension); a pack the registry does
 //! not list (disabled, or with a problem) is judged by its manifest. The key's name means
 //! nothing. The engine applies the pack at launch; this module only decides what extra files
 //! go with it and where.
-
-use std::path::Path;
 
 use lapis_engine::{
     EngineError, ExtensionKind, ExtensionsOverview, GameEntity, InstalledExtension, LapisEngine,
@@ -19,6 +17,10 @@ use uuid::Uuid;
 use crate::emulator_build::build;
 use crate::library_edit::error;
 use crate::overlay_rules::read_overlay_rules;
+
+/// Why a pack that does not prepare its own settings cannot be bound or launched.
+const TOO_OLD: &str =
+    "This emulator package is too old: update it to a version that prepares its own settings.";
 
 const FALLBACK_TARGETS: [&str; 3] = ["steam_api64.dll", "steam_api.dll", "libsteam_api.so"];
 
@@ -38,7 +40,8 @@ pub struct EmulatorCandidate {
     /// The canonical-id namespace the pack stands in for (`steam`); app ids come from it.
     pub emulates: Option<String>,
     /// The pack stages its own settings at launch; its binding carries no files. From the
-    /// registry's capability (`prepare`); `prepareOptional` is not surfaced.
+    /// registry's capability (`prepare`); `prepareOptional` is not surfaced. A pack without it
+    /// is too old to bind (`usable` is false, `problem` says so).
     pub prepare: bool,
 }
 
@@ -77,13 +80,17 @@ pub(crate) fn candidate(
         Some(entry) => entry.prepare.unwrap_or(false),
         None => rules.prepare,
     };
-    let usable = extension.enabled && extension.problem.is_none();
+    let problem = extension
+        .problem
+        .clone()
+        .or_else(|| (!prepare).then(|| TOO_OLD.to_owned()));
+    let usable = extension.enabled && problem.is_none();
     EmulatorCandidate {
         id: extension.id.clone(),
         display_name: extension.display_name.clone(),
         version: extension.version.clone(),
         enabled: extension.enabled,
-        problem: extension.problem.clone(),
+        problem,
         usable,
         replaces: rules.replace_targets,
         adds: rules.adds,
@@ -155,7 +162,38 @@ pub(crate) async fn known_game(engine: &LapisEngine, id: Uuid) -> Result<GameEnt
         .ok_or_else(|| error("game.notFound", "No such game."))
 }
 
-pub(crate) fn not_usable(extension: &InstalledExtension) -> EngineError {
+pub(crate) fn package_too_old() -> EngineError {
+    error("emulator.packageTooOld", TOO_OLD)
+}
+
+/// `123` of `<namespace>:123`; another namespace has no app id.
+pub fn app_id_from_canonical(canonical: &str, namespace: &str) -> Option<String> {
+    let id = canonical.strip_prefix(namespace)?.strip_prefix(':')?;
+    valid_app_id(id).then(|| id.to_owned())
+}
+
+/// 1 to 10 digits, not all zeros.
+pub fn valid_app_id(id: &str) -> bool {
+    (1..=10).contains(&id.len())
+        && id.bytes().all(|b| b.is_ascii_digit())
+        && id.bytes().any(|b| b != b'0')
+}
+
+/// Core's relink would accept `steam:abc`, so the typed id is checked here, before any relink.
+pub fn check_app_id(id: &str) -> Result<(), EngineError> {
+    if valid_app_id(id) {
+        return Ok(());
+    }
+    Err(error("game.invalidId", "A Steam app id is 1 to 10 digits."))
+}
+
+pub(crate) fn not_usable(
+    extension: &InstalledExtension,
+    candidate: &EmulatorCandidate,
+) -> EngineError {
+    if extension.enabled && extension.problem.is_none() && !candidate.prepare {
+        return package_too_old();
+    }
     let message = extension
         .problem
         .clone()
@@ -163,11 +201,10 @@ pub(crate) fn not_usable(extension: &InstalledExtension) -> EngineError {
     error("extension.notUsable", &message)
 }
 
-/// Stores the emulator binding for the game, replacing any other emulator's. A prepare pack
-/// may first relink the game so its canonical id carries the chosen app id.
+/// Stores the emulator binding for the game, replacing any other emulator's. The game may
+/// first be relinked so its canonical id carries the chosen app id.
 pub async fn bind(
     engine: &LapisEngine,
-    data_dir: &Path,
     game_id: Uuid,
     extension_id: &str,
     app_id: &str,
@@ -180,7 +217,9 @@ pub async fn bind(
             "Confirm what the emulator will change first.",
         ));
     }
-    let built = build(engine, data_dir, game_id, extension_id, app_id, relink).await?;
+    let app_id = app_id.trim();
+    check_app_id(app_id)?;
+    let built = build(engine, game_id, extension_id, app_id, relink).await?;
     // Checked first; the game changes only when the binding is certain to follow.
     if let Some(to) = built.relink_to {
         engine.relink_game(game_id, to).await?;

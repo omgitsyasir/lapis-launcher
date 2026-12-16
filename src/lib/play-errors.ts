@@ -17,7 +17,7 @@ const TEXT: Record<string, string> = {
   'extension.notOverlay': 'That extension is not an emulator.',
   'emulator.noTarget': 'This game has no Steam API library for the emulator to replace.',
   'emulator.tooManyTargets': 'This game has too many folders with a Steam API library to bind safely.',
-  'emulator.invalidAppId': 'A Steam app id is 1 to 10 digits.',
+  'emulator.packageTooOld': 'This emulator package is too old: update it to a version that prepares its own settings.',
   'emulator.notInstalled': 'Install the game before binding an emulator.',
   'emulator.protected': 'This game is protected by invasive DRM or kernel anti-cheat; an emulator is never used.',
   'emulator.notConfirmed': 'Confirm what the emulator will change first.',

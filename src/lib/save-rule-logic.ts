@@ -48,3 +48,16 @@ export function savePathRefusal(rules: SavePathRule[]): { code: string; message:
   const wide = rules.find((rule) => tooWideRule(rule));
   return { code: problem.code, message: `'${wide?.path ?? ''}' takes in far more than one game's files` };
 }
+
+/** The path of the first too-wide rule: the one core's `rules.tooWide` refusal names. */
+export const firstWidePath = (rules: SavePathRule[]): string | null =>
+  rules.find((rule) => tooWideRule(rule))?.path ?? null;
+
+/** The row core's refusal still belongs to: the first too-wide rule, only while its path is the
+ *  one core refused. -1 once that row's path changed (or the row is gone), so a row never shows
+ *  core's message for an earlier path. */
+export function refusalRow(rules: SavePathRule[], refusedPath: string | null): number {
+  if (refusedPath === null) return -1;
+  const index = rules.findIndex((rule) => tooWideRule(rule));
+  return index >= 0 && rules[index]?.path === refusedPath ? index : -1;
+}

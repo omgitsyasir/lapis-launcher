@@ -12,7 +12,7 @@ Achievement source rules, formats and the dry run. Source: `src/lib/achievement-
 - **Events**: `gameChanged`.
 - **Live**: [`set_achievement_sources`](../commands/achievement_sources.md#set_achievement_sources) with `{ gameId, rules }`; the result goes through `withUrls`.
 - **Mock**: Makes the engine's checks in the engine's order (`sourceProblem`): unknown format; blank, no anchor, wildcard in the anchor, `.`, `..`, `**` or empty segment, trailing separator, over 1024 characters or over 32 rules are `rules.invalidPattern`; an anchor with only a shared folder before the first wildcard is `rules.tooWide` (anchor-aware since core v0.1.0-beta.8, e.g. `%PROGRAMDATA%/*/achievements.json`; `src/lib/wide-rule.ts`, kept in step with core by `scripts/tests/wide-rule-drift.test.ts`). Stores the rules on the game and emits `gameChanged`.
-- **Notes**: Replaces the whole list; allowed while the game runs.
+- **Notes**: Replaces the whole list. Allowed while the game runs, as in core v0.1.0-beta.8 (`set_achievement_sources` has no running check: the watcher reads the rules afresh on every poll); the mock makes no such check either, unlike `setConfigPaths`, which answers `game.running`.
 
 ### `achievementFormats`
 
