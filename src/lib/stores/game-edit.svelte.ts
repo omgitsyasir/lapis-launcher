@@ -18,6 +18,7 @@ export const PART_LABELS: Record<Part, string> = {
   saveRules: 'Save rules',
   scripts: 'Scripts',
   achievementSources: 'Achievement sources',
+  configPaths: 'Config paths',
 };
 
 class GameEditStore {
@@ -41,6 +42,7 @@ class GameEditStore {
       saveRules: () => api.setGameSavePaths(gameId, draft.savePaths),
       scripts: () => api.setGameScripts(gameId, scriptsFromDraft(draft.scripts)),
       achievementSources: () => api.setAchievementSources(gameId, draft.achievementSources),
+      configPaths: () => api.setConfigPaths(gameId, draft.configPaths),
     };
     const name = library.title(gameId);
     const results: PartResult[] = [];

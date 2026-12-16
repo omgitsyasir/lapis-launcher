@@ -16,11 +16,11 @@ Engine connection status, defined in `src-tauri/src/commands/mod.rs`.
 
 - **Since**: `0.4.0`
 - **Params**: none
-- **Result**: `EngineFeatures` (`src/lib/compat-types.ts`): `{ achievementSources: boolean; configPaths: boolean }`. `achievementSources` is `true` on the pinned core (`a10df95`), `configPaths` `false`.
+- **Result**: `EngineFeatures` (`src/lib/compat-types.ts`): `{ achievementSources: boolean; configPaths: boolean }`. Both are `true` on the pinned core (`ba6d296`).
 - **Errors**: none (the command cannot fail).
 - **Events**: none
 - **Example**: `engineFeatures: () => invoke('engine_features')`
-- **Notes**: Static; no engine call is made. `achievementSources` became `true` with core `AchievementSource` rules (see [achievement_sources](achievement_sources.md)); `configPaths` flips to `true` when the pinned core gains `ConfigPathRule` (P3-core-03). The Add-game wizard shows its Achievement sources and Config files steps only for flags that are `true`.
+- **Notes**: Static; no engine call is made. `achievementSources` became `true` with core `AchievementSource` rules (see [achievement_sources](achievement_sources.md)); `configPaths` became `true` with core `ConfigPathRule`, `set_config_paths` and the dry run (see [config_paths](config_paths.md)). The Add-game wizard shows its Achievement sources and Config files steps only for flags that are `true`.
 
 ### Legacy Steam Web API key
 

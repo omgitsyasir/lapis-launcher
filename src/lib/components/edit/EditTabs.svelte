@@ -1,4 +1,5 @@
 <script lang="ts">
+  import FileCog from 'lucide-svelte/icons/file-cog';
   import HardDrive from 'lucide-svelte/icons/hard-drive';
   import Image from 'lucide-svelte/icons/image';
   import Info from 'lucide-svelte/icons/info';
@@ -10,7 +11,7 @@
   import type { IconComponent } from '../../icon';
   import Button from '../ui/Button.svelte';
 
-  type Props = { selected: EditTab; onselect: (tab: EditTab) => void; achievements?: boolean };
+  type Props = { selected: EditTab; onselect: (tab: EditTab) => void; achievements?: boolean; configs?: boolean };
 
   const TABS: { id: EditTab; label: string; icon: IconComponent }[] = [
     { id: 'general', label: 'General', icon: Info },
@@ -20,11 +21,14 @@
     { id: 'install', label: 'Installation & Launch', icon: HardDrive },
     { id: 'scripts', label: 'Scripts', icon: ScrollText },
     { id: 'achievements', label: 'Achievements', icon: Trophy },
+    { id: 'configs', label: 'Config', icon: FileCog },
   ];
 
-  let { selected, onselect, achievements = false }: Props = $props();
-  /** The achievements tab shows only when the engine can keep achievement sources. */
-  let shown = $derived(TABS.filter((tab) => tab.id !== 'achievements' || achievements));
+  let { selected, onselect, achievements = false, configs = false }: Props = $props();
+  /** The achievements and config tabs show only when the engine can keep those rules. */
+  let shown = $derived(
+    TABS.filter((tab) => (tab.id !== 'achievements' || achievements) && (tab.id !== 'configs' || configs)),
+  );
   let list = $state<HTMLElement>();
 
   function onkeydown(event: KeyboardEvent): void {

@@ -2,6 +2,7 @@
 
 pub mod achievement_sources;
 pub mod compat;
+pub mod config_paths;
 pub mod details;
 pub mod editing;
 pub mod emulator;
@@ -63,7 +64,7 @@ pub async fn get_engine_status(state: State<'_, EngineState>) -> Result<EngineSt
 pub struct EngineFeatures {
     /// `true`: the pinned core has `AchievementSource` rules, formats and the dry run.
     achievement_sources: bool,
-    /// Flips to `true` when the pinned core gains `ConfigPathRule` (P3-core-03).
+    /// `true`: the pinned core has `ConfigPathRule`, `set_config_paths` and the dry run.
     config_paths: bool,
 }
 
@@ -71,6 +72,6 @@ pub struct EngineFeatures {
 pub async fn engine_features() -> EngineFeatures {
     EngineFeatures {
         achievement_sources: true,
-        config_paths: false,
+        config_paths: true,
     }
 }

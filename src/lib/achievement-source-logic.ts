@@ -31,11 +31,11 @@ function isAnchor(first: string): boolean {
 }
 
 /** Why a pattern is not acceptable, or null. */
-export function patternProblem(path: string): string | null {
+export function patternProblem(path: string, subject = 'achievement'): string | null {
   if (path.trim() === '') return 'it is blank';
   if ([...path].length > MAX_PATTERN_CHARS) return 'it is longer than 1024 characters';
   if (path.includes('\0')) return 'it holds a NUL character';
-  if (path.includes('{Store')) return "store variables can't name achievement files";
+  if (path.includes('{Store')) return `store variables can't name ${subject} files`;
   const [first, ...rest] = parts(path);
   if (wild(first)) return 'its first segment has a wildcard';
   if (!isAnchor(first)) return "it doesn't start at {InstallDir}, a variable, ~, a drive or /";
@@ -54,13 +54,14 @@ function shortName(segment: string): boolean {
   return at > 0 && /^\d+$/.test(stem.slice(at + 1)) && [...stem].length <= 8;
 }
 
-/** Whether the pattern reads a folder that holds far more than one game's files. */
-export function tooWide(path: string): boolean {
+/** Whether the pattern reads a folder that holds far more than one game's files. With
+ *  `starNameIsFolder` a file name made only of `*` counts as the whole folder (config paths). */
+export function tooWide(path: string, { starNameIsFolder = false } = {}): boolean {
   const segments = parts(path);
   const last = segments.length - 1;
   const firstWild = segments.findIndex(wild);
   const folderEnd = firstWild >= 0 && firstWild < last ? firstWild : last;
-  const hasInclude = !(firstWild >= 0 && firstWild < last);
+  const hasInclude = !(firstWild >= 0 && firstWild < last) && !(starNameIsFolder && /^\*+$/.test(segments[last]));
   const folder = segments.slice(0, folderEnd).join('/');
   if (parts(folder).some(shortName)) return true;
   let below: string;

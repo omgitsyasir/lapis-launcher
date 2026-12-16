@@ -35,6 +35,7 @@ Each file documents every method of one interface, one `###` heading per method.
 - [version-api.md](version-api.md): `VersionApi`.
 - [processor-api.md](processor-api.md): `ProcessorApi`.
 - [achievement-sources-api.md](achievement-sources-api.md): `AchievementSourcesApi`.
+- [config-paths-api.md](config-paths-api.md): `ConfigPathsApi`.
 
 Rust command pages are linked as `../commands/<module>.md#<fn_name>`.
 

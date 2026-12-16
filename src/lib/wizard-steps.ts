@@ -22,6 +22,9 @@ export const STEP_LABELS: Record<StepId, string> = {
   review: 'Review',
 };
 
+/** What the engine can do until it has said otherwise. */
+export const NO_FEATURES: EngineFeatures = { achievementSources: false, configPaths: false };
+
 export interface StepContext {
   hasInstallDir: boolean;
   features: EngineFeatures;

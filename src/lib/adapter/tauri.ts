@@ -5,6 +5,7 @@ import { mapAssets, type GameDetails } from '../media-types';
 import { open } from '@tauri-apps/plugin-dialog';
 import { tauriAchievements } from './tauri-achievements';
 import { tauriCompat } from './tauri-compat';
+import { tauriConfigPaths } from './tauri-config-paths';
 import { tauriP2p } from './tauri-p2p';
 import type { EngineEvent, GameEntity, LapisApi } from '../types';
 import { playtimeByDay, playtimeWindow, type PlaytimeDayWire } from '../playtime-map';
@@ -14,6 +15,7 @@ export const tauriApi: LapisApi = {
   ...tauriP2p,
   ...tauriCompat,
   ...tauriAchievements,
+  ...tauriConfigPaths,
   status: () => invoke('get_engine_status'),
   listGames: async () => (await invoke<GameEntity[]>('list_games')).map(withUrls),
   getGame: async (id) => {

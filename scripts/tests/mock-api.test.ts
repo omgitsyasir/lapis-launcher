@@ -180,10 +180,8 @@ test('processor: a rerun follows the output pattern', async () => {
   assert.equal(done.message, 'the tool left the executable as it was');
 });
 
-test('engine features: achievement sources are always on, the URL param turns on config paths', async () => {
-  assert.deepEqual(mockFeatures(''), { achievementSources: true, configPaths: false });
-  assert.deepEqual(mockFeatures('?features=configPaths'), { achievementSources: true, configPaths: true });
-  assert.deepEqual(mockFeatures('?mock=sample'), { achievementSources: true, configPaths: false });
+test('engine features: achievement sources and config paths are always on', async () => {
+  assert.deepEqual(mockFeatures(), { achievementSources: true, configPaths: true });
 });
 
 test('save suggestions: a freshly added game gets the generic rows', async () => {

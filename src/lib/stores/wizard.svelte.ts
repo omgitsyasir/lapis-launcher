@@ -5,13 +5,14 @@ import {
 } from '../auto-detect';
 import type { AchievementSource } from '../achievement-types';
 import type { CompatProbe, EngineFeatures, SaveSuggestions } from '../compat-types';
+import type { ConfigPathRule } from '../config-path-types';
 import { pickBlock } from '../metadata-match';
 import type { ProcessorSettings } from '../processor-types';
 import type { Candidate } from '../search-types';
 import { parseStoreId } from '../setup-logic';
 import type { GameEntity } from '../types';
 import {
-  canAdvance, nextStep, prevStep, visibleSteps, type Advance, type StepId,
+  canAdvance, NO_FEATURES, nextStep, prevStep, visibleSteps, type Advance, type StepId,
   type WizardMode,
 } from '../wizard-steps';
 import { activity } from './activity.svelte';
@@ -23,8 +24,6 @@ import { loadSuggestions, message, scanFolder, writePlan } from './wizard-io';
 import { ui } from './ui.svelte';
 
 type Busy = 'loading' | 'detecting' | 'searching' | 'adding' | 'applying';
-
-const NO_FEATURES: EngineFeatures = { achievementSources: false, configPaths: false };
 
 /** One run of the add / set-up wizard: its draft, the api calls behind each step, and Apply. */
 export class Wizard {
@@ -46,6 +45,7 @@ export class Wizard {
   picked = $state<number[]>([]);
   processor = $state<{ enabled: boolean; toolId: string | null }>({ enabled: false, toolId: null });
   achievementSources = $state<AchievementSource[]>([]);
+  configPaths = $state<ConfigPathRule[]>([]);
 
   probe = $state<CompatProbe | null>(null);
   probeProblem = $state<string | null>(null);
@@ -84,6 +84,8 @@ export class Wizard {
       currentProcessor: this.game?.processor, tools: this.options.tools,
       achievementSources: $state.snapshot(this.achievementSources),
       currentAchievementSources: this.game?.achievementSources ?? [],
+      configPaths: $state.snapshot(this.configPaths),
+      currentConfigPaths: this.game?.configPaths ?? [],
     });
   }
 
@@ -113,6 +115,7 @@ export class Wizard {
         this.title = this.game.title;
         this.installDir = this.game.installDir ?? '';
         this.achievementSources = structuredClone(this.game.achievementSources ?? []);
+        this.configPaths = structuredClone(this.game.configPaths ?? []);
         this.hadDir = this.game.installDir !== null;
       }
       this.step = this.steps[0] ?? 'detect';
@@ -252,6 +255,7 @@ export class Wizard {
     this.gameId = result.id;
     this.game = result;
     this.achievementSources = structuredClone(result.achievementSources ?? []);
+    this.configPaths = structuredClone(result.configPaths ?? []);
     setupFlow.adopt(result.id);
     await this.#loadSuggestions(result.id);
     this.busy = null;

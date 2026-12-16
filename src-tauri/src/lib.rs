@@ -25,9 +25,10 @@ pub mod uninstall_options;
 pub mod update_config;
 
 use commands::{
-    achievement_sources, compat, details, editing, emulator, emulator_saves, extension_config,
-    extensions, game_record, installs, library, metadata, p2p as p2p_commands, p2p_offers, play,
-    processor, saves, scripts, search, transfers, uninstall, updates, user_details, versions,
+    achievement_sources, compat, config_paths, details, editing, emulator, emulator_saves,
+    extension_config, extensions, game_record, installs, library, metadata, p2p as p2p_commands,
+    p2p_offers, play, processor, saves, scripts, search, transfers, uninstall, updates,
+    user_details, versions,
 };
 
 pub fn run() {
@@ -73,6 +74,8 @@ pub fn run() {
             achievement_sources::set_achievement_sources,
             achievement_sources::achievement_formats,
             achievement_sources::test_achievement_source,
+            config_paths::set_config_paths,
+            config_paths::test_config_path,
             metadata::refresh_metadata,
             metadata::cancel_metadata_refresh,
             extension_config::extension_config,

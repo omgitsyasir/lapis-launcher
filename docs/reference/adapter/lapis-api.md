@@ -175,7 +175,7 @@ Members declared directly on `LapisApi` in `src/lib/types.ts`; the other members
 - **Since**: `0.3.0`
 - **Signature**: `saveHistory(gameId: string, limit: number): Promise<SaveLineageEntry[]>`
 - **Params**: `gameId`; `limit`.
-- **Result**: One game's entries, newest first.
+- **Result**: One game's entries, newest first. A `note` of `newly covered` marks the first snapshot after the covered files grew (a baseline, not a change); the launcher shows it as "New files covered (baseline, not a change)". Entries carry no categories, so the Saves panel's "Snapshots include" row is derived from the game's `configPaths` and its emulator binding.
 - **Errors**: Live: rejects with an `EngineError` (`{code, message}`).
 - **Events**: None.
 - **Live**: [`save_history`](../commands/saves.md#save_history) with `{ gameId, limit }`

@@ -3,6 +3,8 @@
 
 import { sameSources } from './achievement-source-logic.ts';
 import type { AchievementSource } from './achievement-types';
+import { sameConfigPaths } from './config-path-logic.ts';
+import type { ConfigPathRule } from './config-path-types';
 import { effectiveOf } from './effective.ts';
 import { listInputs, listsFrom, type ListsDraft } from './media-edit.ts';
 import type { LaunchAction, SavePathRule } from './edit-types';
@@ -18,8 +20,8 @@ export type MediaDraft =
   | { kind: 'url'; url: string };
 
 export type DraftDetails = Omit<UserDetails, MediaKey>;
-export type Part = 'title' | 'details' | 'actions' | 'saveRules' | 'scripts' | 'achievementSources';
-export type EditTab = 'general' | 'advanced' | 'media' | 'links' | 'install' | 'scripts' | 'achievements';
+export type Part = 'title' | 'details' | 'actions' | 'saveRules' | 'scripts' | 'achievementSources' | 'configPaths';
+export type EditTab = 'general' | 'advanced' | 'media' | 'links' | 'install' | 'scripts' | 'achievements' | 'configs';
 
 export interface EditDraft {
   title: string;
@@ -31,6 +33,7 @@ export interface EditDraft {
   savePaths: SavePathRule[];
   scripts: ScriptsDraft;
   achievementSources: AchievementSource[];
+  configPaths: ConfigPathRule[];
 }
 
 export const MEDIA_SLOTS: MediaSlot[] = ['icon', 'cover', 'background', 'logo'];
@@ -53,6 +56,7 @@ export function draftFrom(game: GameEntity): EditDraft {
     savePaths: structuredClone(game.savePaths ?? []),
     scripts: scriptsDraftFrom(game.scripts),
     achievementSources: structuredClone(game.achievementSources ?? []),
+    configPaths: structuredClone(game.configPaths ?? []),
   };
 }
 
@@ -96,6 +100,7 @@ export function dirtyParts(draft: EditDraft, original: EditDraft): Part[] {
   if (!sameSources(draft.achievementSources, original.achievementSources)) {
     parts.push('achievementSources');
   }
+  if (!sameConfigPaths(draft.configPaths, original.configPaths)) parts.push('configPaths');
   return parts;
 }
 

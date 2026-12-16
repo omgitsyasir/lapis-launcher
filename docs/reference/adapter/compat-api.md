@@ -10,8 +10,8 @@ Compatibility probe and save-path suggestions. Source: `src/lib/compat-types.ts`
 - **Result**: `{ achievementSources: boolean; configPaths: boolean }`: which optional engine capabilities the pinned core has.
 - **Errors**: None in practice.
 - **Events**: None.
-- **Live**: [`engine_features`](../commands/engine.md#engine_features). `achievementSources` is `true` on core `a10df95` and later, `configPaths` `false`.
-- **Mock**: `achievementSources` is always `true` (as live); `configPaths` is `false` unless the page URL has `?features=configPaths`; this URL switch exists only in the preview.
+- **Live**: [`engine_features`](../commands/engine.md#engine_features). `achievementSources` is `true` on core `a10df95` and later, `configPaths` `true` on `ba6d296` and later.
+- **Mock**: Both flags are always `true` (as live).
 - **Notes**: The Add-game wizard gates on these flags, never on a version string.
 
 ### `probeGame`

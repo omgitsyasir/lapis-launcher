@@ -2,17 +2,21 @@
   import Save from 'lucide-svelte/icons/save';
   import { formatBytes, formatDate, shortId } from '../../format';
   import type { GameView } from '../../game';
+  import { lineageNote } from '../../snapshot-coverage';
+  import { emulator } from '../../stores/emulator.svelte';
   import { library } from '../../stores/library.svelte';
   import { entryKey, saves } from '../../stores/saves.svelte';
   import Button from '../ui/Button.svelte';
   import Card from '../ui/Card.svelte';
   import Pill from '../ui/Pill.svelte';
   import ReadError from '../shell/ReadError.svelte';
+  import SnapshotCoverage from './SnapshotCoverage.svelte';
 
   let { game }: { game: GameView } = $props();
 
   let entries = $derived(saves.of(game.id));
   let latest = $derived(entries[0]);
+  let hasEmulatorSaves = $derived(emulator.status.get(game.id)?.binding != null);
   let blocked = $derived(
     game.state === 'Running' || game.state === 'Suspended' || library.pending.has(game.id),
   );
@@ -32,6 +36,7 @@
       Snapshot now
     </Button>
   </div>
+  <SnapshotCoverage {game} {hasEmulatorSaves} />
   {#if latest}
     <p class="muted">
       Last snapshot {formatDate(latest.savedAt)}{latest.sizeBytes === null ? '' : `, ${formatBytes(latest.sizeBytes)}`}{latest.label ? `, “${latest.label}”` : ''}
@@ -45,7 +50,7 @@
         <div class="row">
           <div class="text">
             <p class="mono">{shortId(entry.saveId)} · {formatDate(entry.savedAt)}</p>
-            <p class="muted">{entry.note ?? entry.provider}</p>
+            <p class="muted">{lineageNote(entry.note) ?? entry.provider}</p>
           </div>
           {#if saves.hasConflict(entry)}
             <Pill tone="warn">Conflict</Pill>

@@ -4,10 +4,10 @@
   import { Wizard } from '../../stores/wizard.svelte';
   import StepAchievements from './StepAchievements.svelte';
   import StepAdd from './StepAdd.svelte';
+  import StepConfigs from './StepConfigs.svelte';
   import StepDetect from './StepDetect.svelte';
   import StepFolder from './StepFolder.svelte';
   import StepMatch from './StepMatch.svelte';
-  import StepPending from './StepPending.svelte';
   import StepPlay from './StepPlay.svelte';
   import StepReview from './StepReview.svelte';
   import StepSaves from './StepSaves.svelte';
@@ -60,7 +60,7 @@
     {:else if wiz.step === 'achievements'}
       <StepAchievements {wiz} />
     {:else if wiz.step === 'configs'}
-      <StepPending kind="configs" />
+      <StepConfigs {wiz} />
     {:else}
       <StepReview {wiz} />
     {/if}

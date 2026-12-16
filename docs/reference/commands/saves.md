@@ -30,7 +30,7 @@ Save snapshots and their history. TS types in `src/lib/types.ts`. All fail with 
 - **Errors**: engine errors.
 - **Events**: none
 - **Example**: `saveHistory: (gameId, limit) => invoke('save_history', { gameId, limit })`
-- **Notes**: Read-only.
+- **Notes**: Read-only. An entry noted `newly covered` is the first snapshot after the covered files grew (a new `snapshot: true` config path, see [config_paths](config_paths.md)); the window words it "New files covered (baseline, not a change)". Entries carry no per-file categories, so the window derives what snapshots cover from `configPaths` and the emulator binding.
 
 ### `list_saves`
 

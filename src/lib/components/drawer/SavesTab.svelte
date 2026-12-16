@@ -1,5 +1,6 @@
 <script lang="ts">
   import { formatDate, shortId } from '../../format';
+  import { lineageNote } from '../../snapshot-coverage';
   import { library } from '../../stores/library.svelte';
   import { entryKey, saves } from '../../stores/saves.svelte';
   import Card from '../ui/Card.svelte';
@@ -13,7 +14,7 @@
     <Card as="li">
       <h3>{library.title(save.gameId)}</h3>
       {#if save.note}
-        <p>{save.note}</p>
+        <p>{lineageNote(save.note)}</p>
       {/if}
       <p class="mono muted">{shortId(save.saveId)} · {formatDate(save.savedAt)} · {save.provider}</p>
       {#if saves.hasConflict(save)}

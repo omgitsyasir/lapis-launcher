@@ -3,6 +3,8 @@
 
 import { sameSources } from './achievement-source-logic.ts';
 import type { AchievementSource } from './achievement-types';
+import { sameConfigPaths } from './config-path-logic.ts';
+import type { ConfigPathRule } from './config-path-types';
 import type { ExeCandidate, CompatProbe, SaveSuggestions, SuggestedRule } from './compat-types';
 import type { LaunchAction, SavePathRule } from './edit-types';
 import { parseArgs } from './launch-args.ts';
@@ -114,6 +116,9 @@ export interface ApplyInput {
   /** The achievement sources the draft holds, and what the game has now. */
   achievementSources?: AchievementSource[];
   currentAchievementSources?: AchievementSource[];
+  /** The config path rules the draft holds, and what the game has now. */
+  configPaths?: ConfigPathRule[];
+  currentConfigPaths?: ConfigPathRule[];
 }
 
 export interface ApplyPlan {
@@ -122,6 +127,7 @@ export interface ApplyPlan {
   processor: GameProcessorConfig | null;
   /** The rules to store; null when unchanged or not given. */
   achievementSources: AchievementSource[] | null;
+  configPaths: ConfigPathRule[] | null;
   summary: string[];
 }
 
@@ -187,6 +193,8 @@ export function buildApplyPlan(input: ApplyInput): ApplyPlan {
   const given = input.achievementSources;
   const achievementSources =
     given && !sameSources(given, input.currentAchievementSources ?? []) ? given : null;
+  const wanted = input.configPaths;
+  const configPaths = wanted && !sameConfigPaths(wanted, input.currentConfigPaths ?? []) ? wanted : null;
   const summary: string[] = [];
   if (actions && input.exe && input.exe.kind !== 'keep') summary.push(`Play action: ${input.exe.path}`);
   if (savePaths) {
@@ -198,8 +206,9 @@ export function buildApplyPlan(input: ApplyInput): ApplyPlan {
     summary.push(`Executable Processor: ${processor.enabled ? `on (${name})` : 'off'}`);
   }
   if (achievementSources) summary.push(`Achievement sources: ${achievementSources.length}`);
+  if (configPaths) summary.push(`Config paths: ${configPaths.length}`);
   return {
-    actions, savePaths, processor, achievementSources,
+    actions, savePaths, processor, achievementSources, configPaths,
     summary: summary.length ? summary : ['Nothing to change'],
   };
 }

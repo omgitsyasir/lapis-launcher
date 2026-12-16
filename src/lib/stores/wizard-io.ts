@@ -53,6 +53,8 @@ export async function writePlan(
     if (plan.savePaths) done.push('save locations');
     if (plan.achievementSources) await api.setAchievementSources(gameId, plan.achievementSources);
     if (plan.achievementSources) done.push('achievement sources');
+    if (plan.configPaths) await api.setConfigPaths(gameId, plan.configPaths);
+    if (plan.configPaths) done.push('config paths');
     if (plan.processor) await api.setGameProcessor(gameId, plan.processor);
   } catch (caught) {
     const already = done.length ? ` Already applied: ${done.join(', ')}.` : '';

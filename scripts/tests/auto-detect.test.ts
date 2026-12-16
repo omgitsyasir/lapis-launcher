@@ -151,6 +151,15 @@ test('nothing to change', () => {
   assert.deepEqual(buildApplyPlan(base()).summary, ['Nothing to change']);
 });
 
+test('plan: config paths are null when unchanged or not given, set and summarised when changed', () => {
+  const rules = [{ path: '{InstallDir}/a.ini', snapshot: true }];
+  assert.equal(buildApplyPlan(base()).configPaths, null);
+  assert.equal(buildApplyPlan(base({ configPaths: rules, currentConfigPaths: rules })).configPaths, null);
+  const changed = buildApplyPlan(base({ configPaths: rules, currentConfigPaths: [] }));
+  assert.deepEqual(changed.configPaths, rules);
+  assert.ok(changed.summary.includes('Config paths: 1'));
+});
+
 test('plan: achievement sources are null when unchanged or not given, set and summarised when changed', () => {
   const rules = [{ path: '{InstallDir}/a.ini', format: 'codex' }];
   assert.equal(buildApplyPlan(base()).achievementSources, null);
