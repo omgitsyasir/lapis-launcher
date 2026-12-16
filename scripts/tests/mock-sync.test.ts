@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createMockSync } from '../../src/lib/adapter/mock-sync.ts';
+import { SIGN_IN_MS, createMockSync } from '../../src/lib/adapter/mock-sync.ts';
 import type { EngineEvent, GameEntity } from '../../src/lib/types.ts';
 
 const code = (promise: Promise<unknown>) =>
@@ -16,19 +16,22 @@ function rig(empty = false) {
   return { api, events };
 }
 
-test('sample: two remotes, three devices, one conflict, nodes and a pending action', async () => {
+test('sample: three remotes, two devices, one conflict, nodes and a pending action', async () => {
   const { api } = rig();
   const remotes = await api.remotes();
   assert.deepEqual(remotes.map((r) => [r.name, r.extensionId, r.status.state]), [
-    ['Google Drive', 'lapis-remote-store', 'ok'], ['S3 bucket', 'lapis-remote-s3', 'authRequired'],
+    ['Google Drive', 'lapis-remote-store', 'ok'], ['S3 bucket', 'lapis-remote-store', 'authRequired'],
+    ['OneDrive', 'lapis-remote-store', 'authRequired'],
   ]);
+  assert.deepEqual(remotes.map((r) => r.config.backend), ['gdrive', 's3', 'onedrive']);
   assert.equal(remotes[0].datasets.length, 6);
   assert.equal(remotes[0].status.usedBytes, 1_200_000_000);
   assert.equal(remotes[0].status.quotaBytes, 15_000_000_000);
   assert.deepEqual(remotes[1].datasets, ['saves']);
-  assert.equal(remotes[1].status.action, 'authorize');
+  assert.equal(remotes[1].status.action, 'editConfig');
+  assert.equal(remotes[2].status.action, 'authorize');
   const devices = await api.devices();
-  assert.deepEqual(devices.map((d) => [d.name, d.isThisDevice]), [['Desktop', true], ['Steam Deck', false], ['Laptop', false]]);
+  assert.deepEqual(devices.map((d) => [d.name, d.isThisDevice]), [['Desktop', true], ['Steam Deck', false]]);
   const conflicts = await api.listConflicts();
   assert.deepEqual(conflicts.map((c) => c.gameId), ['game-3']);
   assert.equal((await api.listConflicts('game-0')).length, 0);
@@ -55,14 +58,17 @@ test('empty: no remotes, only this device, nothing pending', async () => {
 
 test('add_remote with a missing field is sync.invalidRemoteConfig with the paths, nothing added', async () => {
   const { api, events } = rig();
-  const bad = await fail(api.addRemote('lapis-remote-s3', { bucket: 'b' }));
+  const bad = await fail(api.addRemote('lapis-remote-store', { backend: 's3', region: 'r' }));
   assert.equal(bad?.code, 'sync.invalidRemoteConfig');
-  assert.deepEqual(bad?.data?.paths, ['/region']);
-  assert.equal((await api.remotes()).length, 2);
+  assert.deepEqual(bad?.data?.paths, ['/bucket']);
+  const nothing = await fail(api.addRemote('lapis-remote-store', {}));
+  assert.deepEqual(nothing?.data?.paths, ['/backend']);
+  assert.equal((await api.remotes()).length, 3);
   assert.equal(events.length, 0);
   assert.equal(await code(api.addRemote('nope', {})), 'extension.notFound');
-  const added = await api.addRemote('lapis-remote-s3', { bucket: 'b', region: 'r' }, 'Mine');
+  const added = await api.addRemote('lapis-remote-store', { backend: 'fs', root: 'D:/Saves', encryption: 'none' }, 'Mine');
   assert.equal(added.name, 'Mine');
+  assert.equal(added.status.state, 'ok');
   assert.ok(events.some((e) => e.type === 'remotesChanged'));
 });
 
@@ -72,7 +78,7 @@ test('remote_call allows five methods, refuses the rest and unknown remotes', as
     assert.equal(await code(api.remoteCall('lapis-remote-store', 'remote-gdrive', method as 'status')), 'extension.callNotAllowed');
   }
   assert.equal(await code(api.remoteCall('lapis-remote-store', 'nope', 'status')), 'sync.remoteNotFound');
-  assert.equal(await code(api.remoteCall('lapis-remote-s3', 'remote-gdrive', 'status')), 'sync.remoteNotFound');
+  assert.equal(await code(api.remoteCall('lapis-other', 'remote-gdrive', 'status')), 'sync.remoteNotFound');
   const status = await api.remoteCall('lapis-remote-store', 'remote-gdrive', 'status') as { state: string };
   assert.equal(status.state, 'ok');
 });
@@ -80,11 +86,11 @@ test('remote_call allows five methods, refuses the rest and unknown remotes', as
 test('unlock with the wrong passphrase is sync.remoteFailed with remote.wrong-passphrase', async () => {
   const { api } = rig();
   await api.remoteCall('lapis-remote-store', 'remote-gdrive', 'lock');
-  const bad = await fail(api.remoteCall('lapis-remote-store', 'remote-gdrive', 'unlock', { passphrase: 'wrong' }));
+  const bad = await fail(api.remoteCall('lapis-remote-store', 'remote-gdrive', 'unlock', { passphrase: 'wrong', create: false }));
   assert.equal(bad?.code, 'sync.remoteFailed');
   assert.equal(bad?.data?.code, 'remote.wrong-passphrase');
   assert.equal((await api.remotes())[0].status.state, 'locked');
-  await api.remoteCall('lapis-remote-store', 'remote-gdrive', 'unlock', { passphrase: 'right' });
+  await api.remoteCall('lapis-remote-store', 'remote-gdrive', 'unlock', { passphrase: 'right', create: false });
   assert.equal((await api.remotes())[0].status.state, 'ok');
 });
 
@@ -103,25 +109,92 @@ test('resolve_conflict removes the conflict and emits conflictResolved', async (
 test('forget_device refuses this device, forgets another and emits devicesChanged', async () => {
   const { api, events } = rig();
   assert.equal(await code(api.forgetDevice('dev-desktop')), 'sync.thisDevice');
-  await api.forgetDevice('dev-laptop');
-  await api.forgetDevice('dev-laptop');
-  assert.equal((await api.devices()).length, 2);
+  await api.forgetDevice('dev-deck');
+  await api.forgetDevice('dev-deck');
+  assert.equal((await api.devices()).length, 1);
   assert.equal(events.filter((e) => e.type === 'devicesChanged').length, 1);
   await api.setDeviceName('Desktop');
   assert.equal(events.filter((e) => e.type === 'devicesChanged').length, 1);
   assert.equal(await code(api.setDeviceName('  ')), 'sync.invalidDeviceName');
 });
 
-test('authorize moves the S3 remote from authRequired to ok', async () => {
+test('authorize returns a sign-in address and connects the remote when the sign-in finishes', async () => {
   const { api, events } = rig();
-  assert.equal((await api.remotes())[1].status.state, 'authRequired');
-  assert.equal(await code(api.syncNow('remote-s3')), 'sync.remoteFailed');
-  await api.remoteCall('lapis-remote-s3', 'remote-s3', 'authorize');
-  assert.equal((await api.remotes())[1].status.state, 'ok');
+  assert.equal((await api.remotes())[2].status.state, 'authRequired');
+  assert.equal(await code(api.syncNow('remote-onedrive')), 'sync.remoteFailed');
+  const answer = await api.remoteCall('lapis-remote-store', 'remote-onedrive', 'authorize') as { authUrl: string };
+  assert.ok(answer.authUrl.startsWith('https://'));
+  assert.equal((await api.remotes())[2].status.state, 'authRequired');
+  await new Promise((done) => setTimeout(done, SIGN_IN_MS + 100));
+  assert.equal((await api.remotes())[2].status.state, 'ok');
   assert.ok(events.some((e) => e.type === 'remotesChanged'));
-  const report = await api.syncNow('remote-s3');
+  const report = await api.syncNow('remote-onedrive');
   assert.equal(report.remotes[0].state, 'synced');
   assert.ok(events.some((e) => e.type === 'syncStateChanged' && e.state === 'synced'));
+});
+
+test('an encrypted remote asks for a passphrase after sign-in; none skips it', async () => {
+  const { api } = rig();
+  const added = await api.addRemote('lapis-remote-store', { backend: 'dropbox' });
+  assert.equal(added.status.action, 'authorize');
+  await api.remoteCall('lapis-remote-store', added.remoteId, 'authorize');
+  await new Promise((done) => setTimeout(done, SIGN_IN_MS + 100));
+  const waiting = (await api.remotes()).find((r) => r.remoteId === added.remoteId);
+  assert.deepEqual([waiting?.status.state, waiting?.status.action], ['locked', 'create']);
+  assert.equal(await code(api.remoteCall('lapis-remote-store', added.remoteId, 'unlock', { passphrase: '', create: true })), 'sync.remoteFailed');
+  // Waiting for its first passphrase, "wrong" is just a passphrase: create sets it.
+  await api.remoteCall('lapis-remote-store', added.remoteId, 'unlock', { passphrase: 'wrong', create: true });
+  assert.equal((await api.remotes()).find((r) => r.remoteId === added.remoteId)?.status.state, 'ok');
+  const plain = await api.addRemote('lapis-remote-store', { backend: 'fs', root: 'D:/x', encryption: 'none' });
+  assert.equal(plain.status.state, 'ok');
+  const sealed = await api.addRemote('lapis-remote-store', { backend: 'fs', root: 'D:/y' });
+  assert.deepEqual([sealed.status.state, sealed.status.action], ['locked', 'create']);
+});
+
+test('create is refused once a passphrase is set; unlock never creates', async () => {
+  const { api } = rig();
+  const again = await fail(api.remoteCall('lapis-remote-store', 'remote-gdrive', 'unlock', { passphrase: 'x', create: true }));
+  assert.equal(again?.data?.code, 'remote.passphrase-exists');
+  await api.remoteCall('lapis-remote-store', 'remote-gdrive', 'lock');
+  const created = await fail(api.remoteCall('lapis-remote-store', 'remote-gdrive', 'unlock', { passphrase: 'x', create: true }));
+  assert.equal(created?.data?.code, 'remote.passphrase-exists');
+});
+
+test('openExternalUrl takes https addresses only', async () => {
+  const { api } = rig();
+  await api.openExternalUrl('https://example.com/a?b=c');
+  for (const url of ['http://example.com', 'file:///x', 'https://', 'https://a b', 'https://a"b', 'javascript:1', '']) {
+    assert.equal(await code(api.openExternalUrl(url)), 'url.invalid', url);
+  }
+});
+
+test('S3 without keys asks for Edit settings; both keys move it to ok and stay out of the config', async () => {
+  const { api } = rig();
+  const before = (await api.remotes())[1];
+  assert.equal(before.status.action, 'editConfig');
+  assert.deepEqual(before.secretsSet, []);
+  const keys = { ...before.config, accessKeyId: 'AKIA', secretAccessKey: 'shh' };
+  const after = await api.updateRemote('remote-s3', keys);
+  assert.equal(after.status.state, 'ok');
+  assert.deepEqual(after.secretsSet, ['/secretAccessKey']);
+  assert.equal('secretAccessKey' in after.config, false);
+  const kept = await api.updateRemote('remote-s3', { ...after.config, region: 'us-east-1' });
+  assert.deepEqual(kept.secretsSet, ['/secretAccessKey']);
+});
+
+test('only the first key does not fix an S3 remote; a new client id asks to sign in again', async () => {
+  const { api } = rig();
+  const half = await api.updateRemote('remote-s3', { backend: 's3', bucket: 'b', accessKeyId: 'AKIA' });
+  assert.equal(half.status.action, 'editConfig');
+  const drive = await api.updateRemote('remote-gdrive', { backend: 'gdrive', clientId: 'mine' });
+  assert.equal(drive.status.action, 'authorize');
+});
+
+test('remote_schema is the store manifest\'s; an unknown extension is not found', async () => {
+  const { api } = rig();
+  const schema = await api.remoteSchema('lapis-remote-store');
+  assert.deepEqual(schema.instanceSchema.properties?.backend?.enum, ['s3', 'gdrive', 'onedrive', 'dropbox', 'webdav', 'fs']);
+  assert.equal(await code(api.remoteSchema('nope')), 'extension.notFound');
 });
 
 test('actions: accept and reject need a pending id; fetch_save makes blobs local', async () => {

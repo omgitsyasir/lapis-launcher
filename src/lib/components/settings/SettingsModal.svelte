@@ -25,6 +25,7 @@
   import SavesPanel from './SavesPanel.svelte';
   import ScriptsPanel from './ScriptsPanel.svelte';
   import StoragePanel from './StoragePanel.svelte';
+  import SyncPanel from './SyncPanel.svelte';
   import SettingsNav from './SettingsNav.svelte';
   import { SECTIONS } from './settings-sections';
 
@@ -131,6 +132,8 @@
                 <ProcessorPanel />
               {:else if current === 'scripts'}
                 <ScriptsPanel />
+              {:else if current === 'sync'}
+                <SyncPanel />
               {:else if current === 'p2p'}
                 <P2pPanel />
               {:else if current === 'saves'}

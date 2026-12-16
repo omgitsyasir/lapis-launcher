@@ -29,4 +29,6 @@ export const tauriSync: SyncApi = {
   remoteCall: (extensionId, remoteId, method, params) =>
     invoke('remote_call', { extensionId, remoteId, method, params: params ?? {} }),
   oauthProviders: () => invoke('oauth_providers'),
+  remoteSchema: (extensionId) => invoke('remote_schema', { extensionId }),
+  openExternalUrl: (url) => invoke('open_external_url', { url }),
 };

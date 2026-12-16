@@ -347,7 +347,7 @@ Peer-to-peer sharing through the `lapis-p2p` extension. Source: `src/lib/p2p-typ
 - **Errors**: Live: rejects with an `EngineError` (`{code, message}`). Codes: `p2p.notADevicePair` for a plain friend or unknown id.
 - **Events**: Mock: `friendsChanged`.
 - **Live**: [`p2p_device_remove`](../commands/p2p.md#p2p_device_remove) with the same params
-- **Mock**: Drops the device; does not touch the sync mock's device list.
+- **Mock**: Drops the device. `adapter/mock.ts` then also forgets `engineDeviceId` in the sync mock, as the live command does in the engine.
 - **Notes**: None.
 
 ### `p2pDeviceMembers`

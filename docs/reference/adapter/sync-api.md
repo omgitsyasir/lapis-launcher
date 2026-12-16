@@ -2,7 +2,7 @@
 
 Sync, remotes and devices (core v0.1.0-beta.9). Source: `src/lib/sync-types.ts`; live: `adapter/tauri-sync.ts`; mock: `adapter/mock-sync.ts` (starting state in `mock-sync-seed.ts`). Commands are in [sync](../commands/sync.md). Events arrive on `subscribe` (`syncStateChanged`, `conflictDetected`, `conflictResolved`, `remotesChanged`, `devicesChanged`, `saveFetchProgress`, `extensionNotification`, `extensionProcessChanged`).
 
-The mock is stateful and in memory. `sample` (and `auto`) has two remotes (Google Drive of `lapis-remote-store`, `ok`, 1.2 GB of 15 GB, all six datasets; an S3 remote, `authRequired`, `saves` only), three devices (Desktop, which is this one, Steam Deck seen 2 h ago, Laptop seen 6 days ago), one save conflict on the library game at index 3 (`PREVIEW_CONFLICT_INDEXES`), save nodes for the first game across two devices (one not local) and one pending launch action on the first game from Steam Deck. `empty` has no remotes, only this device and nothing pending. Mock errors use the engine's codes.
+The mock is stateful and in memory. `sample` (and `auto`) has three remotes, all of `lapis-remote-store` with `config.backend` (Google Drive, `ok`, encrypted, 1.2 GB of 15 GB, all six datasets; an S3 bucket, `saves` only, `authRequired` with action `editConfig` because it has no keys; OneDrive, no encryption, `authRequired` with action `authorize`), two devices (Desktop, which is this one, and Steam Deck seen 2 h ago), one save conflict on the library game at index 3 (`PREVIEW_CONFLICT_INDEXES`), save nodes for the first game across two devices (one not local) and one pending launch action on the first game from Steam Deck. `empty` has no remotes, only this device and nothing pending. Mock errors use the engine's codes.
 
 ### `syncStatus`
 
@@ -169,7 +169,7 @@ The mock is stateful and in memory. `sample` (and `auto`) has two remotes (Googl
 - **Errors**: none
 - **Events**: none
 - **Live**: [`remotes`](../commands/sync.md#remotes)
-- **Mock**: Two remotes in `sample`, none in `empty`.
+- **Mock**: Three remotes in `sample`, none in `empty`.
 - **Notes**: `config` has no secrets; `secretsSet` lists the pointers of the secrets in the keychain, never their values. `status` is memory only.
 
 ### `addRemote`
@@ -181,7 +181,7 @@ The mock is stateful and in memory. `sample` (and `auto`) has two remotes (Googl
 - **Errors**: `extension.notFound`, `sync.notARemote`, `sync.invalidRemoteConfig` (`data.paths`), `extension.secretStoreUnavailable`, `extension.notRunning`
 - **Events**: `remotesChanged`, `extensionProcessChanged`
 - **Live**: [`add_remote`](../commands/sync.md#add_remote)
-- **Mock**: Knows `lapis-remote-store` (needs `provider`) and `lapis-remote-s3` (needs `bucket`, `region`); a missing field is `sync.invalidRemoteConfig` with `data.paths`; unknown extensions are `extension.notFound`.
+- **Mock**: Knows `lapis-remote-store` only. `config.backend` must be one of the schema's; `s3` needs `bucket`, `webdav` `endpoint`, `fs` `root`; a missing one is `sync.invalidRemoteConfig` with `data.paths` (`/backend` for no or an unknown backend); unknown extensions are `extension.notFound`. Secret fields (`secretAccessKey`, `password`, `clientSecret`) are kept out of `config` and listed in `secretsSet`. The first status: `authRequired` with action `authorize` for `gdrive`, `onedrive` and `dropbox`; `authRequired` with action `editConfig` for `s3` without `accessKeyId` and `secretAccessKey`, or `webdav` without `username` and `password`; otherwise `ok`, or `locked` with action `create` (a passphrase is still to be set) unless `encryption` is `none`.
 - **Notes**: Checks `config` against the extension's schema, keeps secrets in the keychain and starts the extension's process. A status of `authRequired` or `locked` is a normal result.
 
 ### `updateRemote`
@@ -193,7 +193,7 @@ The mock is stateful and in memory. `sample` (and `auto`) has two remotes (Googl
 - **Errors**: `sync.remoteNotFound`, `sync.invalidRemoteConfig`, `extension.secretStoreUnavailable`
 - **Events**: `remotesChanged`
 - **Live**: [`update_remote`](../commands/sync.md#update_remote)
-- **Mock**: Same checks as `addRemote`.
+- **Mock**: Same checks as `addRemote`. Both S3 keys (or both WebDAV login fields) move an `editConfig` remote on; a changed `clientId` makes the remote `authRequired` again.
 - **Notes**: Replaces the config. A secret field set to a string sets it, `null` clears it, an absent field keeps it.
 
 ### `renameRemote`
@@ -253,8 +253,32 @@ The mock is stateful and in memory. `sample` (and `auto`) has two remotes (Googl
 - **Errors**: `extension.callNotAllowed` (a method outside the allow-list, or params that are not an object; the engine is not reached), `sync.remoteNotFound`, `extension.callFailed`, `extension.callTimeout`, `extension.notRunning`
 - **Events**: none; a refresh may emit `remotesChanged` and `syncStateChanged`
 - **Live**: [`remote_call`](../commands/sync.md#remote_call)
-- **Mock**: Same allow-list (`extension.callNotAllowed`). `authorize` moves `authRequired` to `ok`; `unlock` with passphrase `wrong` is `sync.remoteFailed` with `data.code` `remote.wrong-passphrase`; `lock` makes the remote `locked`.
-- **Notes**: Calls `engine.extension_call` with `params.remoteId` set. **Only `authorize`, `test`, `unlock`, `lock` and `status` are allowed**; every other method is refused here with `extension.callNotAllowed`, and the generic `extension_call` is not a command. Params and results can hold passphrases and tokens, so they are never logged.
+- **Mock**: Same allow-list (`extension.callNotAllowed`). `authorize` answers `{ authUrl }` and, 1.5 s later (the browser sign-in), moves `authRequired` on (to `ok`, or `locked` with action `create` for an encrypted remote) and emits `remotesChanged`; `unlock` with passphrase `wrong` is `sync.remoteFailed` with `data.code` `remote.wrong-passphrase`, an empty one is `remote.passphrase-needed`; with `create: true` a remote waiting for its first passphrase (action `create`) takes any non-empty one and moves to `ok`, and one that already has a passphrase answers `remote.passphrase-exists`; `lock` makes an encrypted remote `locked`.
+- **Notes**: The page sends `unlock` as `{ passphrase, create }`: `create: true` when `status.action` is `create` (set the first passphrase), `create: false` when it is `unlock` (P4-core-06). Calls `engine.extension_call` with `params.remoteId` set. **Only `authorize`, `test`, `unlock`, `lock` and `status` are allowed**; every other method is refused here with `extension.callNotAllowed`, and the generic `extension_call` is not a command. Params and results can hold passphrases and tokens, so they are never logged.
+
+### `remoteSchema`
+
+- **Since**: `0.4.0`
+- **Signature**: `remoteSchema(extensionId: string): Promise<RemoteSchema>`
+- **Params**: `extension_id`: `String`, `extensionId`
+- **Result**: `{ instanceSchema, datasets?, maxInstances? }`
+- **Errors**: `extension.notFound`, `extension.notRemote`, `extension.invalidManifest`
+- **Events**: none
+- **Live**: [`remote_schema`](../commands/sync.md#remote_schema)
+- **Mock**: The `lapis-remote-store` 0.1.0-beta.1 schema (`backend` choice of `s3`, `gdrive`, `onedrive`, `dropbox`, `webdav`, `fs`; `encryption`; the S3, WebDAV and OAuth client fields); any other id is `extension.notFound`.
+- **Notes**: What the form for "Add cloud or folder" is built from. Which fields belong to which backend is the launcher's own knowledge (`remote-form-logic.ts`), since the schema is flat.
+
+### `openExternalUrl`
+
+- **Since**: `0.4.0`
+- **Signature**: `openExternalUrl(url: string): Promise<void>`
+- **Params**: `url`: `String`
+- **Result**: Resolves once the browser was started.
+- **Errors**: `url.invalid`, `url.openFailed`
+- **Events**: none
+- **Live**: [`open_external_url`](../commands/sync.md#open_external_url)
+- **Mock**: Checks the address the same way (`isOpenableUrl` in `sync-logic.ts`), then calls `window.open`.
+- **Notes**: Used to open the `authUrl` that `remoteCall(..., 'authorize')` returns.
 
 ### `oauthProviders`
 

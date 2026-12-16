@@ -19,7 +19,7 @@ test('parsePins accepts the committed pin file', () => {
   const pins = parsePins(realFile);
   assert.deepEqual(
     pins.map((p) => p.id),
-    ['lapis-meta-steam', 'lapis-p2p', 'lapis-emu-steam', 'lapis-hud'],
+    ['lapis-meta-steam', 'lapis-p2p', 'lapis-remote-store', 'lapis-emu-steam', 'lapis-hud'],
   );
 });
 

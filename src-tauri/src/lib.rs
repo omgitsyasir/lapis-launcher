@@ -17,9 +17,11 @@ mod legacy_provider_key;
 pub mod library_edit;
 pub mod metadata_provider;
 pub mod open_path;
+mod open_url;
 mod overlay_rules;
 pub mod p2p;
 pub mod play_info;
+mod remote_schema;
 pub mod steam_language;
 pub mod uninstall_options;
 pub mod update_config;
@@ -178,6 +180,8 @@ pub fn run() {
             sync_remotes::extension_processes,
             sync_remotes::remote_call,
             sync_remotes::oauth_providers,
+            sync_remotes::remote_schema,
+            sync_remotes::open_external_url,
         ])
         .build(tauri::generate_context!());
     match built {

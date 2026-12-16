@@ -2,6 +2,7 @@
 // SyncApi the window calls. Secrets never appear here: `secretsSet` holds pointers only.
 
 import type { LaunchAction } from './edit-types';
+import type { ConfigSchema } from './extension-types';
 import type { GameEntity } from './types';
 
 export type Dataset =
@@ -155,6 +156,16 @@ export interface OAuthProviders {
   dropbox: boolean;
 }
 
+/** What a `Remote` extension's manifest says about its instances (its `remote` section). */
+export interface RemoteSchema {
+  /** What one instance is configured with: the config-schema subset the settings form reads. */
+  instanceSchema: ConfigSchema;
+  /** The datasets it can carry; absent for all of them. */
+  datasets?: Dataset[];
+  /** The most instances; absent for no limit. */
+  maxInstances?: number;
+}
+
 /** `GameEntity.sync`, derived by the engine. */
 export interface GameSync {
   state: 'notSynced' | 'synced' | 'pending' | 'syncing' | 'conflict';
@@ -191,4 +202,8 @@ export interface SyncApi {
   /** Calls `authorize`, `test`, `unlock`, `lock` or `status` of one remote; the answer is the sidecar's. */
   remoteCall(extensionId: string, remoteId: string, method: RemoteMethod, params?: Record<string, unknown>): Promise<unknown>;
   oauthProviders(): Promise<OAuthProviders>;
+  /** The instance schema of an installed `Remote` extension, read from its manifest. */
+  remoteSchema(extensionId: string): Promise<RemoteSchema>;
+  /** Opens an `https://` address in the system browser; anything else is `url.invalid`. */
+  openExternalUrl(url: string): Promise<void>;
 }

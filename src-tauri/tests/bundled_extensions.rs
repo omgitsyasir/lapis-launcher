@@ -24,6 +24,7 @@ fn expected(id: &str) -> Option<(&'static str, Option<Overlay>)> {
     Some(match id {
         "lapis-meta-steam" => ("metadata", None),
         "lapis-p2p" => ("acquisition", None),
+        "lapis-remote-store" => ("remote", None),
         "lapis-hud" => ("companion", None),
         "lapis-emu-steam" => (
             "overlay",
@@ -43,6 +44,7 @@ fn slot<'a>(registry: &'a RegistryDto, name: &str) -> &'a [CapabilityDto] {
         "acquisition" => &registry.acquisition,
         "companion" => &registry.companion,
         "overlay" => &registry.overlay,
+        "remote" => &registry.remote,
         _ => &[],
     }
 }

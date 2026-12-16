@@ -8,6 +8,8 @@ use tauri::State;
 
 use crate::engine::EngineState;
 use crate::host_params::{providers_from, OauthProviders};
+use crate::open_url;
+use crate::remote_schema::{self, RemoteSchemaDto};
 
 /// The only methods of a remote the window may call.
 pub(crate) const REMOTE_METHODS: [&str; 5] = ["authorize", "test", "unlock", "lock", "status"];
@@ -152,6 +154,32 @@ pub async fn remote_call(
 #[tauri::command]
 pub async fn oauth_providers() -> OauthProviders {
     providers_from(crate::host_params::build_env)
+}
+
+/// The instance schema of an installed `Remote` extension, read from its manifest. Read-only.
+#[tauri::command]
+pub async fn remote_schema(
+    state: State<'_, EngineState>,
+    extension_id: String,
+) -> Result<RemoteSchemaDto, EngineError> {
+    let overview = state.engine()?.extensions().await?;
+    let extension = overview
+        .extensions
+        .iter()
+        .find(|e| e.id == extension_id)
+        .ok_or_else(|| EngineError {
+            code: "extension.notFound",
+            message: "that extension is not installed".to_owned(),
+            notices: Vec::new(),
+            data: None,
+        })?;
+    remote_schema::read(extension)
+}
+
+/// Opens an `https://` address (a sign-in page) in the system browser. Anything else is `url.invalid`.
+#[tauri::command]
+pub async fn open_external_url(url: String) -> Result<(), EngineError> {
+    open_url::open_url(&url)
 }
 
 #[cfg(test)]

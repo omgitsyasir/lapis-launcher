@@ -131,6 +131,8 @@ export function createMockApi(mode: MockMode): LapisApi {
     empty,
   );
 
+  const sync = createMockSync({ games: () => games, emit, empty });
+
   return afterLoad(ready, {
     ...createMockEdit({ games: () => games, game, emit }),
     ...createMockAchievements({ game, emit }),
@@ -148,7 +150,12 @@ export function createMockApi(mode: MockMode): LapisApi {
     ...createMockStorage({ games: () => games, saves: () => saves }),
     ...createMockAcquire({ overview, games: () => games, jobs: () => jobs, emit, move }),
     ...p2p.api,
-    ...createMockSync({ games: () => games, emit, empty }),
+    ...sync,
+    // The live command forgets the device in the engine too, with the id the sync extension gave.
+    p2pDeviceRemove: async (deviceId, engineDeviceId) => {
+      await p2p.api.p2pDeviceRemove(deviceId, engineDeviceId);
+      if (engineDeviceId) await sync.forgetDevice(engineDeviceId);
+    },
     ...play.api,
     ...createMockSearch({ games: () => games, emit, overview }),
     ...mockUpdates,

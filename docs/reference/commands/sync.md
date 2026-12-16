@@ -1,6 +1,6 @@
 # sync commands
 
-Syncing, remotes and devices (core v0.1.0-beta.9). Thin wrappers on the engine in `src-tauri/src/commands/sync.rs` (status, passes, conflicts, devices, save nodes, launch actions) and `sync_remotes.rs` (remotes, extension processes, `remote_call`, `oauth_providers`). DTOs pass through as core serializes them (camelCase); types are in `src/lib/sync-types.ts`. Every error is an `EngineError { code, message, data? }`, and `EngineState::engine()` fails with the engine's startup error if the engine did not open. No UI uses these yet.
+Syncing, remotes and devices (core v0.1.0-beta.9). Thin wrappers on the engine in `src-tauri/src/commands/sync.rs` (status, passes, conflicts, devices, save nodes, launch actions) and `sync_remotes.rs` (remotes, extension processes, `remote_call`, `oauth_providers`, `remote_schema`, `open_external_url`). DTOs pass through as core serializes them (camelCase); types are in `src/lib/sync-types.ts`. Every error is an `EngineError { code, message, data? }`, and `EngineState::engine()` fails with the engine's startup error if the engine did not open. The Settings page Devices & sync uses them (`SyncPanel`, `stores/sync.svelte.ts`).
 
 ### `sync_status`
 
@@ -221,6 +221,26 @@ Syncing, remotes and devices (core v0.1.0-beta.9). Thin wrappers on the engine i
 - **Events**: none
 - **Example**: `oauthProviders: () => invoke('oauth_providers')`
 - **Notes**: Which providers this build has a client id for. **Booleans only, never the ids or secrets.** The window uses it to choose a Sign in button or the Advanced client-id field. See Host params.
+
+### `remote_schema`
+
+- **Since**: `0.4.0`
+- **Params**: `extension_id`: `String`, `extensionId`
+- **Result**: `{ instanceSchema, datasets?, maxInstances? }`: the `remote` section of the extension's manifest. `instanceSchema` is core's config-schema subset; `datasets` and `maxInstances` are left out when the manifest names none.
+- **Errors**: `extension.notFound` (not installed), `extension.notRemote` (its kind is not `Remote`), `extension.invalidManifest` (the manifest cannot be read)
+- **Events**: none
+- **Example**: `remoteSchema: (extensionId) => invoke('remote_schema', { extensionId })`
+- **Notes**: Read-only. The engine's extension list does not carry the manifest, so this reads `lapis-extension.json` from the folder the engine lists for the extension (`src-tauri/src/remote_schema.rs`, at most 1 MiB). The window uses it for the "Add cloud or folder" form; the engine checks every config against the same schema again.
+
+### `open_external_url`
+
+- **Since**: `0.4.0`
+- **Params**: `url`: `String`
+- **Result**: nothing; the browser is started and not waited for
+- **Errors**: `url.invalid` (not `https://`, longer than 4096 bytes, or holding whitespace, quotes or control characters; nothing is started), `url.openFailed` (the OS opener could not start)
+- **Events**: none
+- **Example**: `openExternalUrl: (url) => invoke('open_external_url', { url })`
+- **Notes**: Opens a sign-in address in the system browser, because `window.open` in the Tauri webview does not. Started with no shell: `explorer <url>` on Windows, `open` on macOS, `xdg-open` on Linux, the address as one argument (`src-tauri/src/open_url.rs`, modelled on `open_path.rs`). The validation is a pure function with tests.
 
 ## Host params
 

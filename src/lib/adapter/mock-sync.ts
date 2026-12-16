@@ -1,7 +1,11 @@
 // The mock's sync, remotes and devices: stateful, in memory, with the engine's error codes
 // and the events the engine sends for each change.
 
-import { S3_EXTENSION, STORE_EXTENSION, THIS_DEVICE, seedSync, type MockSyncState } from './mock-sync-seed.ts';
+import { THIS_DEVICE, seedSync, type MockSyncState } from './mock-sync-seed.ts';
+import {
+  SECRET_KEYS, STORE_EXTENSION, STORE_SCHEMA, hasKeys, missingPaths, readyStatus, startStatus,
+} from './mock-sync-schema.ts';
+import { PROVIDER_NAMES, isOpenableUrl } from '../sync-logic.ts';
 import type { EngineError, EngineEvent, GameEntity } from '../types';
 import type {
   Dataset, ExtensionProcess, RemoteDto, RemoteMethod, RemotePassReport, SyncApi,
@@ -11,11 +15,8 @@ type Deps = { games: () => GameEntity[]; emit: (event: EngineEvent) => void; emp
 
 const ALL: Dataset[] = ['library', 'playtime', 'achievements', 'history', 'configProfiles', 'saves'];
 const ALLOWED: readonly string[] = ['authorize', 'test', 'unlock', 'lock', 'status'];
-/** What each remote extension carries and needs; the mock's stand-in for `instanceSchema`. */
-const KINDS: Record<string, { name: string; datasets: Dataset[]; required: string[] }> = {
-  [STORE_EXTENSION]: { name: 'Remote store', datasets: ALL, required: ['provider'] },
-  [S3_EXTENSION]: { name: 'S3 bucket', datasets: ['saves'], required: ['bucket', 'region'] },
-};
+/** How long the mock's browser sign-in takes before the remote is connected. */
+export const SIGN_IN_MS = 1500;
 
 const now = () => new Date().toISOString();
 
@@ -26,11 +27,19 @@ const fail = (code: string, message: string, data?: unknown): never => {
 const invalid = (paths: string[], message: string): never =>
   fail('sync.invalidRemoteConfig', message, { paths });
 
-function missing(extensionId: string, config: Record<string, unknown>): string[] {
-  const value = (key: string) => config[key];
-  return (KINDS[extensionId]?.required ?? [])
-    .filter((key) => typeof value(key) !== 'string' || (value(key) as string).trim() === '')
-    .map((key) => `/${key}`);
+/** Moves the secrets of a typed config into the pointers the keychain would hold. */
+function splitSecrets(config: Record<string, unknown>, held: string[]): {
+  config: Record<string, unknown>; secretsSet: string[];
+} {
+  const rest = structuredClone(config);
+  const pointers = new Set(held);
+  for (const key of SECRET_KEYS) {
+    if (!(key in rest)) continue;
+    if (typeof rest[key] === 'string' && rest[key] !== '') pointers.add(`/${key}`);
+    else pointers.delete(`/${key}`);
+    delete rest[key];
+  }
+  return { config: rest, secretsSet: [...pointers].sort() };
 }
 
 export function createMockSync({ games, emit, empty }: Deps): SyncApi {
@@ -46,8 +55,8 @@ export function createMockSync({ games, emit, empty }: Deps): SyncApi {
   const processEvent = (id: string, running: boolean) =>
     emit({ type: 'extensionProcessChanged', id, state: running ? 'running' : 'stopped', restarts: 0 });
 
-  function checkConfig(extensionId: string, config: Record<string, unknown>): void {
-    const paths = missing(extensionId, config);
+  function checkConfig(config: Record<string, unknown>): void {
+    const paths = missingPaths(config);
     if (paths.length > 0) invalid(paths, `The config is missing ${paths.join(', ')}.`);
   }
 
@@ -64,18 +73,36 @@ export function createMockSync({ games, emit, empty }: Deps): SyncApi {
 
   const call = (item: RemoteDto, method: RemoteMethod, params: Record<string, unknown>): unknown => {
     switch (method) {
-      case 'authorize':
-        if (item.status.state === 'authRequired') item.status = { state: 'ok' };
-        changed();
-        return {};
-      case 'unlock':
-        if (params.passphrase === 'wrong') {
+      case 'authorize': {
+        if (item.status.state !== 'authRequired') return {};
+        // The browser sign-in finishes on its own; the engine says so with remotesChanged.
+        setTimeout(() => {
+          if (!current().remotes.includes(item) || item.status.state !== 'authRequired') return;
+          item.status = readyStatus(item.config);
+          changed();
+        }, SIGN_IN_MS);
+        return { authUrl: 'https://example.com/' };
+      }
+      case 'unlock': {
+        // `create: true` sets the first passphrase; `create: false` checks the one that is set.
+        const passphrase = params.passphrase;
+        if (typeof passphrase !== 'string' || passphrase === '') {
+          fail('sync.remoteFailed', 'A passphrase is needed.', { code: 'remote.passphrase-needed' });
+        }
+        if (params.create === true && item.status.action !== 'create') {
+          fail('sync.remoteFailed', 'A passphrase is already set.', { code: 'remote.passphrase-exists' });
+        }
+        if (params.create !== true && passphrase === 'wrong') {
           fail('sync.remoteFailed', 'The passphrase is wrong.', { code: 'remote.wrong-passphrase' });
         }
         if (item.status.state === 'locked') item.status = { state: 'ok' };
         changed();
         return {};
+      }
       case 'lock':
+        if (item.config.encryption === 'none') {
+          fail('sync.remoteFailed', 'This remote is not encrypted.', { code: 'remote.not-encrypted' });
+        }
         item.status = { state: 'locked', action: 'unlock', code: 'remote.locked' };
         changed();
         return {};
@@ -151,17 +178,16 @@ export function createMockSync({ games, emit, empty }: Deps): SyncApi {
     rejectActions: async (gameId, ids) => decide(gameId, ids),
     remotes: async () => structuredClone(current().remotes),
     addRemote: async (extensionId, config, name) => {
-      const kind = KINDS[extensionId] ?? fail('extension.notFound', 'No such extension.');
-      checkConfig(extensionId, config);
+      if (extensionId !== STORE_EXTENSION) fail('extension.notFound', 'No such extension.');
+      checkConfig(config);
       const s = current();
       const first = !s.remotes.some((item) => item.extensionId === extensionId);
+      const stored = splitSecrets(config, []);
       const added: RemoteDto = {
         remoteId: `remote-${Math.random().toString(16).slice(2, 10)}`, extensionId,
-        name: name?.trim() || kind.name, datasets: [...kind.datasets], config: structuredClone(config),
-        secretsSet: [], secretStoreAvailable: true, lastSyncAt: null,
-        status: extensionId === STORE_EXTENSION
-          ? { state: 'authRequired', action: 'authorize', code: 'remote.auth-required' }
-          : { state: 'ok' },
+        name: name?.trim() || PROVIDER_NAMES[stored.config.backend as keyof typeof PROVIDER_NAMES],
+        datasets: [...ALL], config: stored.config, secretsSet: stored.secretsSet,
+        secretStoreAvailable: true, lastSyncAt: null, status: startStatus(stored.config, stored.secretsSet),
       };
       s.remotes.push(added);
       changed();
@@ -170,8 +196,15 @@ export function createMockSync({ games, emit, empty }: Deps): SyncApi {
     },
     updateRemote: async (remoteId, config) => {
       const item = remote(remoteId);
-      checkConfig(item.extensionId, config);
-      item.config = structuredClone(config);
+      checkConfig(config);
+      const stored = splitSecrets(config, item.secretsSet);
+      const reauth = (stored.config.clientId ?? '') !== (item.config.clientId ?? '');
+      item.config = stored.config;
+      item.secretsSet = stored.secretsSet;
+      if (reauth) item.status = startStatus(item.config, item.secretsSet);
+      else if (item.status.action === 'editConfig' && hasKeys(item.config, item.secretsSet)) {
+        item.status = readyStatus(item.config);
+      }
       changed();
       return structuredClone(item);
     },
@@ -187,9 +220,8 @@ export function createMockSync({ games, emit, empty }: Deps): SyncApi {
     },
     setRemoteDatasets: async (remoteId, datasets) => {
       const item = remote(remoteId);
-      const carried = KINDS[item.extensionId]?.datasets ?? ALL;
       const chosen = ALL.filter((dataset) => datasets.includes(dataset));
-      if (chosen.length === 0 || chosen.some((dataset) => !carried.includes(dataset))) {
+      if (chosen.length === 0) {
         invalid(['/datasets'], 'Pick datasets the remote carries.');
       }
       item.datasets = chosen;
@@ -215,6 +247,15 @@ export function createMockSync({ games, emit, empty }: Deps): SyncApi {
       return call(item, method, params ?? {});
     },
     oauthProviders: async () => ({ gdrive: true, onedrive: false, dropbox: true }),
+    openExternalUrl: async (url) => {
+      if (!isOpenableUrl(url)) fail('url.invalid', 'That is not a web address Lapis can open.');
+      // The preview has no system browser to hand over to.
+      globalThis.open?.(url, '_blank', 'noopener,noreferrer');
+    },
+    remoteSchema: async (extensionId) => {
+      if (extensionId !== STORE_EXTENSION) fail('extension.notFound', 'That extension is not installed.');
+      return structuredClone(STORE_SCHEMA);
+    },
   };
 
   function decide(gameId: string, ids: string[]): void {

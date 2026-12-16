@@ -2,14 +2,13 @@
 // pending launch action. 'empty' mode has no remotes, only this device and nothing pending.
 
 import { PREVIEW_CONFLICT_INDEXES } from '../mock/cloud-sync.ts';
+import { STORE_EXTENSION } from './mock-sync-schema.ts';
 import type { GameEntity } from '../types';
 import type {
   DeviceDto, PendingAction, RemoteDto, SaveNode, SyncConflict,
 } from '../sync-types';
 
 export const THIS_DEVICE = 'dev-desktop';
-export const STORE_EXTENSION = 'lapis-remote-store';
-export const S3_EXTENSION = 'lapis-remote-s3';
 
 const MINUTE = 60_000;
 const ago = (minutes: number) => new Date(Date.now() - minutes * MINUTE).toISOString();
@@ -27,18 +26,33 @@ const thisDevice = (): DeviceDto => ({
   lastSeenAt: ago(0), lastSyncAt: ago(4), via: [],
 });
 
+const ALL_DATASETS: RemoteDto['datasets'] = [
+  'library', 'playtime', 'achievements', 'history', 'configProfiles', 'saves',
+];
+
+/** Drive works (encrypted); S3 lacks its keys (edit settings); OneDrive needs a browser sign-in. */
 function remotes(): RemoteDto[] {
   return [
     {
       remoteId: 'remote-gdrive', extensionId: STORE_EXTENSION, name: 'Google Drive',
-      datasets: ['library', 'playtime', 'achievements', 'history', 'configProfiles', 'saves'],
-      config: { provider: 'gdrive' }, secretsSet: ['/token'], secretStoreAvailable: true,
+      datasets: [...ALL_DATASETS], config: { backend: 'gdrive' }, secretsSet: [], secretStoreAvailable: true,
       status: { state: 'ok', usedBytes: 1_200_000_000, quotaBytes: 15_000_000_000 },
       lastSyncAt: ago(4),
     },
     {
-      remoteId: 'remote-s3', extensionId: S3_EXTENSION, name: 'S3 bucket', datasets: ['saves'],
-      config: { bucket: 'lapis-saves', region: 'eu-west-1' }, secretsSet: [], secretStoreAvailable: true,
+      remoteId: 'remote-s3', extensionId: STORE_EXTENSION, name: 'S3 bucket', datasets: ['saves'],
+      config: { backend: 's3', bucket: 'lapis-saves', region: 'eu-west-1', encryption: 'none' },
+      secretsSet: [], secretStoreAvailable: true,
+      status: {
+        state: 'authRequired', action: 'editConfig', code: 'remote.missing-keys',
+        message: 'This storage needs its keys.',
+      },
+      lastSyncAt: null,
+    },
+    {
+      remoteId: 'remote-onedrive', extensionId: STORE_EXTENSION, name: 'OneDrive',
+      datasets: [...ALL_DATASETS], config: { backend: 'onedrive', encryption: 'none' }, secretsSet: [],
+      secretStoreAvailable: true,
       status: {
         state: 'authRequired', action: 'authorize', code: 'remote.auth-required',
         message: 'Sign in to continue.',
@@ -54,10 +68,6 @@ function devices(): DeviceDto[] {
     {
       deviceId: 'dev-deck', name: 'Steam Deck', os: 'linux', isThisDevice: false,
       lastSeenAt: ago(120), lastSyncAt: ago(120), via: ['remote-gdrive'],
-    },
-    {
-      deviceId: 'dev-laptop', name: 'Laptop', os: 'macos', isThisDevice: false,
-      lastSeenAt: ago(6 * 24 * 60), lastSyncAt: ago(6 * 24 * 60), via: ['remote-gdrive'],
     },
   ];
 }
