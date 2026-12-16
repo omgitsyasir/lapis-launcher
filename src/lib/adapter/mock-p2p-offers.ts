@@ -4,7 +4,7 @@ import type {
   IncomingOffer, OutgoingOffer, OutgoingFriend, P2pApi,
 } from '../p2p-types';
 import type { GameEntity, TransferJob } from '../types';
-import { failP2p, type P2pContext } from './mock-p2p';
+import { failP2p, type P2pContext } from './mock-p2p.ts';
 
 const SEND_MS = 900;
 const RECEIVE_MS = 1000;

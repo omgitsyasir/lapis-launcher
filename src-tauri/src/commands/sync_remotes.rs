@@ -22,6 +22,28 @@ pub(crate) fn check_remote_method(method: &str) -> Result<(), EngineError> {
     ))
 }
 
+/// Refuses a call unless remote `remote_id` exists and is served by `extension_id`, so the
+/// window cannot reach another extension through a remote id that is not its own. Each item
+/// is a remote's id and the id of the extension that serves it.
+pub(crate) fn check_remote_owner<'a>(
+    remotes: impl IntoIterator<Item = (&'a str, &'a str)>,
+    extension_id: &str,
+    remote_id: &str,
+) -> Result<(), EngineError> {
+    if remotes
+        .into_iter()
+        .any(|(remote, extension)| remote == remote_id && extension == extension_id)
+    {
+        return Ok(());
+    }
+    Err(EngineError {
+        code: "sync.remoteNotFound",
+        message: "that sync remote does not exist for this extension".to_owned(),
+        notices: Vec::new(),
+        data: None,
+    })
+}
+
 fn not_allowed(message: &str) -> EngineError {
     EngineError {
         code: "extension.callNotAllowed",
@@ -117,10 +139,13 @@ pub async fn remote_call(
 ) -> Result<Value, EngineError> {
     check_remote_method(&method)?;
     let params = with_remote_id(params, &remote_id)?;
-    state
-        .engine()?
-        .extension_call(&extension_id, &method, params)
-        .await
+    let engine = state.engine()?;
+    let remotes = engine.remotes().await?;
+    let pairs = remotes
+        .iter()
+        .map(|r| (r.remote_id.as_str(), r.extension_id.as_str()));
+    check_remote_owner(pairs, &extension_id, &remote_id)?;
+    engine.extension_call(&extension_id, &method, params).await
 }
 
 /// Which OAuth providers this build has a client id for. Booleans only, never the ids.

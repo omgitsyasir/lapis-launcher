@@ -1,6 +1,6 @@
 # P2pApi
 
-Peer-to-peer sharing through the `lapis-p2p` extension. Source: `src/lib/p2p-types.ts`; live: `tauri-p2p.ts`; mock: `mock-p2p.ts` and `mock-p2p-offers.ts`. Events arrive on a separate stream (`subscribeP2p`, Tauri event `p2p-event`). Mock state starts `unavailable` and follows the extension's enabled switch: `starting`, then `running` after 1 s.
+Peer-to-peer sharing through the `lapis-p2p` extension. Source: `src/lib/p2p-types.ts`; live: `tauri-p2p.ts`; mock: `mock-p2p.ts`, `mock-p2p-offers.ts` and `mock-p2p-devices.ts`. Events arrive on a separate stream (`subscribeP2p`, Tauri event `p2p-event`). Mock state starts `unavailable` and follows the extension's enabled switch: `starting`, then `running` after 1 s.
 
 ### `p2pStatus`
 
@@ -103,7 +103,7 @@ Peer-to-peer sharing through the `lapis-p2p` extension. Source: `src/lib/p2p-typ
 - **Since**: `0.3.0`
 - **Signature**: `p2pFriends(): Promise<Friend[]>`
 - **Params**: none
-- **Result**: The friends.
+- **Result**: The friends: `restricted` peers only (the user's own devices are `p2pDevices`).
 - **Errors**: Live: rejects with an `EngineError` (`{code, message}`). Mock: `p2p.daemon-unavailable` unless the service is running (mock; live behaviour TODO).
 - **Events**: None.
 - **Live**: [`p2p_friends`](../commands/p2p.md#p2p_friends) with no args
@@ -264,4 +264,100 @@ Peer-to-peer sharing through the `lapis-p2p` extension. Source: `src/lib/p2p-typ
 - **Events**: Subscribes to `P2pEvent`: `statusChanged`, `friendsChanged`, `pairing`, `incomingChanged`, `outgoingChanged`, `extensionProgress`.
 - **Live**: No command; `listen('p2p-event')`.
 - **Mock**: Handlers in a `Set`; events cloned and delivered after one macrotask.
+- **Notes**: None.
+
+### `p2pDevicePairStart`
+
+- **Since**: `0.4.0`
+- **Signature**: `p2pDevicePairStart(mode: PairMode): Promise<PairingInfo>`
+- **Params**: `mode`: `code` or `invite`.
+- **Result**: Pairing info; the code is `D-K7Q2-9XPM`, the link ends `&kind=device`.
+- **Errors**: Live: rejects with an `EngineError` (`{code, message}`). Mock: `p2p.daemon-unavailable` unless the service is running.
+- **Events**: None.
+- **Live**: [`p2p_device_pair_start`](../commands/p2p.md#p2p_device_pair_start) with the same params
+- **Mock**: Keeps device sessions apart from friend sessions.
+- **Notes**: None.
+
+### `p2pDevicePairAccept`
+
+- **Since**: `0.4.0`
+- **Signature**: `p2pDevicePairAccept(codeOrUri: string, name?: string): Promise<DeviceLinkResult>`
+- **Params**: `codeOrUri`; `name`: optional device name.
+- **Result**: `{ device, promoted, syncExtension }`.
+- **Errors**: Live: rejects with an `EngineError` (`{code, message}`). Codes: `p2p.notADeviceCode`, `p2p.wrong-code`. Mock: the same.
+- **Events**: Mock: `pairing`, `friendsChanged`.
+- **Live**: [`p2p_device_pair_accept`](../commands/p2p.md#p2p_device_pair_accept) with the same params
+- **Mock**: Waits 800 ms, then adds a `full` device. A name starting `fail` leaves the device `restricted` and unfinished (`promoted: false`).
+- **Notes**: None.
+
+### `p2pDevicePairCancel`
+
+- **Since**: `0.4.0`
+- **Signature**: `p2pDevicePairCancel(sessionId: string): Promise<void>`
+- **Params**: `sessionId`.
+- **Result**: Resolves when cancelled.
+- **Errors**: Live: rejects with an `EngineError` (`{code, message}`).
+- **Events**: None.
+- **Live**: [`p2p_device_pair_cancel`](../commands/p2p.md#p2p_device_pair_cancel) with the same params
+- **Mock**: Forgets the device session.
+- **Notes**: None.
+
+### `p2pDeviceFinishLinking`
+
+- **Since**: `0.4.0`
+- **Signature**: `p2pDeviceFinishLinking(deviceId: string): Promise<DeviceLinkResult>`
+- **Params**: `deviceId`.
+- **Result**: The promoted device.
+- **Errors**: Live: rejects with an `EngineError` (`{code, message}`). Codes: `p2p.notADevicePair` for any id not listed as `linking`.
+- **Events**: Mock: `friendsChanged`.
+- **Live**: [`p2p_device_finish_linking`](../commands/p2p.md#p2p_device_finish_linking) with the same params
+- **Mock**: Moves the unfinished device from the friends to the devices.
+- **Notes**: None.
+
+### `p2pDevices`
+
+- **Since**: `0.4.0`
+- **Signature**: `p2pDevices(): Promise<P2pDevice[]>`
+- **Params**: none
+- **Result**: The devices: `full` or `admin` peers, then `linking` ones.
+- **Errors**: Live: rejects with an `EngineError` (`{code, message}`).
+- **Events**: None.
+- **Live**: [`p2p_devices`](../commands/p2p.md#p2p_devices) with no args
+- **Mock**: Sample mode: "Steam Deck" (linked, engine id `dev-deck`) and an unfinished "Laptop". Empty in `empty` mode.
+- **Notes**: None.
+
+### `p2pDeviceUnlink`
+
+- **Since**: `0.4.0`
+- **Signature**: `p2pDeviceUnlink(deviceId: string): Promise<void>`
+- **Params**: `deviceId`.
+- **Result**: Resolves when demoted.
+- **Errors**: Live: rejects with an `EngineError` (`{code, message}`). Codes: `p2p.not-friend`.
+- **Events**: Mock: `friendsChanged`.
+- **Live**: [`p2p_device_unlink`](../commands/p2p.md#p2p_device_unlink) with the same params
+- **Mock**: Moves the device to the friends as `restricted`.
+- **Notes**: None.
+
+### `p2pDeviceRemove`
+
+- **Since**: `0.4.0`
+- **Signature**: `p2pDeviceRemove(deviceId: string, engineDeviceId?: string): Promise<void>`
+- **Params**: `deviceId`; `engineDeviceId`: the engine's id for it, to forget it there too.
+- **Result**: Resolves when removed.
+- **Errors**: Live: rejects with an `EngineError` (`{code, message}`). Codes: `p2p.notADevicePair` for a plain friend or unknown id.
+- **Events**: Mock: `friendsChanged`.
+- **Live**: [`p2p_device_remove`](../commands/p2p.md#p2p_device_remove) with the same params
+- **Mock**: Drops the device; does not touch the sync mock's device list.
+- **Notes**: None.
+
+### `p2pDeviceMembers`
+
+- **Since**: `0.4.0`
+- **Signature**: `p2pDeviceMembers(): Promise<DeviceMember[]>`
+- **Params**: none
+- **Result**: The sync extension's member list, `[]` when it is absent.
+- **Errors**: Live: rejects with an `EngineError` (`{code, message}`).
+- **Events**: None.
+- **Live**: [`p2p_device_members`](../commands/p2p.md#p2p_device_members) with no args
+- **Mock**: Built from the linked devices.
 - **Notes**: None.

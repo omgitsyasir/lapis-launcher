@@ -6,6 +6,7 @@ use tauri::State;
 use crate::extension_install::ensure_enableable;
 use crate::library_edit::error;
 use crate::p2p::checks::EXTENSION_ID;
+use crate::p2p::device_pairing;
 use crate::p2p::pairing::{self, Friend, PairingInfo};
 use crate::p2p::supervisor_types::{State as Run, Status};
 use crate::p2p::{P2pState, P2pStatus};
@@ -80,7 +81,11 @@ pub async fn p2p_pair_accept(
     code_or_uri: String,
     name: Option<String>,
 ) -> Result<Friend, EngineError> {
-    pairing::accept(&*state.host()?.link()?, &code_or_uri, name.as_deref()).await
+    let host = state.host()?;
+    let store = host.device_store();
+    let link = host.link()?;
+    let now = device_pairing::now();
+    device_pairing::accept_friend(&*link, &store, &code_or_uri, name.as_deref(), now).await
 }
 
 #[tauri::command]

@@ -55,6 +55,8 @@ impl P2pHost {
     pub async fn remove_friend(&self, device_id: &str) -> Result<(), EngineError> {
         let link = self.link()?;
         super::pairing::remove(&*link, device_id).await?;
+        let now = super::device_pairing::now();
+        super::device_pairing::forget_peer(&self.device_store(), device_id, now);
         let _turn = self.shares.lock().await;
         let mut list = read_shares(&*link).await?;
         shares::remove_friend_everywhere(&mut list, device_id);

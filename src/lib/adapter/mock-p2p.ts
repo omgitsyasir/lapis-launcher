@@ -3,12 +3,13 @@
 
 import {
   MOCK_DEVICE_ID, MOCK_DEVICE_NAME, MOCK_INVITE, MOCK_PAIR_CODE, mockFriends, mockIncoming,
-} from '../mock/p2p';
+} from '../mock/p2p.ts';
 import type { Friend, P2pApi, P2pEvent, P2pState, P2pStatus, PairingInfo } from '../p2p-types';
 import type {
   EngineError, EngineEvent, ExtensionsOverview, GameEntity, InstalledExtension, TransferJob,
 } from '../types';
-import { createMockOffers } from './mock-p2p-offers';
+import { createMockDevices, isDeviceCode } from './mock-p2p-devices.ts';
+import { createMockOffers } from './mock-p2p-offers.ts';
 
 const START_MS = 1000;
 const PAIR_MS = 800;
@@ -36,7 +37,16 @@ export const failP2p = (code: string, message: string): never => {
 };
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
-export function createMockP2p(host: P2pHost, empty: boolean): { api: P2pApi; sync: () => void } {
+export function createMockP2p(
+  host: P2pHost,
+  empty: boolean,
+): {
+  api: P2pApi;
+  sync: () => void;
+  peerPaired: (sessionId: string) => Friend | null;
+  /** Engine device ids that device removals asked to forget. */
+  forgotten: () => string[];
+} {
   const handlers = new Set<(event: P2pEvent) => void>();
   const sessions = new Map<string, PairingInfo>();
   let state: P2pState = 'unavailable';
@@ -99,9 +109,12 @@ export function createMockP2p(host: P2pHost, empty: boolean): { api: P2pApi; syn
 
   const context: P2pContext = { host, friends, emitP2p, requireRunning };
   const { forgetFriend, ...offerApi } = createMockOffers(context, empty ? [] : mockIncoming());
+  const { peerPaired: devicePaired, forgetFriend: forgetDevice, forgotten, ...deviceApi } =
+    createMockDevices(context, empty);
 
   const api: P2pApi = {
     ...offerApi,
+    ...deviceApi,
     p2pStatus: async () => {
       sync();
       return status();
@@ -138,6 +151,9 @@ export function createMockP2p(host: P2pHost, empty: boolean): { api: P2pApi; syn
     },
     p2pPairAccept: async (codeOrUri, name) => {
       requireRunning();
+      if (isDeviceCode(codeOrUri)) {
+        failP2p('p2p.deviceCode', 'This code links your own device; open Settings > Devices.');
+      }
       await wait(PAIR_MS);
       if (codeOrUri.trim().toLowerCase().startsWith('wrong') || !codeOrUri.trim()) {
         return failP2p('p2p.wrong-code', 'That code did not match.');
@@ -174,6 +190,7 @@ export function createMockP2p(host: P2pHost, empty: boolean): { api: P2pApi; syn
       if (at < 0) failP2p('p2p.not-friend', 'That device is not one of your friends.');
       friends.splice(at, 1);
       forgetFriend(deviceId);
+      forgetDevice(deviceId);
       emitP2p({ type: 'friendsChanged' });
     },
     subscribeP2p: async (handler) => {
@@ -181,5 +198,18 @@ export function createMockP2p(host: P2pHost, empty: boolean): { api: P2pApi; syn
       return () => void handlers.delete(handler);
     },
   };
-  return { api, sync };
+  /** Test hook: the other device completes the pair for this session. A friend session adds a
+   *  `restricted` friend and never promotes; only a device session adds a `full` device. */
+  const peerPaired = (sessionId: string): Friend | null => {
+    if (!sessions.delete(sessionId)) return devicePaired(sessionId);
+    paired += 1;
+    const friend: Friend = {
+      deviceId: `MOCK-FRIEND-PAIRED-${paired}`, name: `Friend ${paired}`, role: 'restricted',
+      state: 'connected-wan', transport: 'quic', rttMillis: 38,
+    };
+    friends.push(friend);
+    emitP2p({ type: 'friendsChanged' });
+    return structuredClone(friend);
+  };
+  return { api, sync, peerPaired, forgotten };
 }

@@ -4,6 +4,11 @@
 mod baseline;
 pub mod checks;
 pub mod daemon_file;
+mod device_code;
+pub mod device_pairing;
+pub mod device_pairing_store;
+mod device_peers;
+pub mod device_sync;
 mod diskspace;
 pub mod host;
 pub mod inbox;
@@ -35,9 +40,13 @@ pub mod transport;
 mod watch;
 
 #[cfg(test)]
+mod device_pairing_fakes;
+#[cfg(test)]
 mod offer_deliver_tests;
 #[cfg(test)]
 mod offer_tests;
+#[cfg(test)]
+mod role_guard_tests;
 #[cfg(test)]
 mod supervisor_fakes;
 

@@ -1,5 +1,5 @@
-//! Pairing and the friends list, as thin calls on the control connection. The launcher never
-//! sets or raises a role.
+//! Pairing and the friends list, as thin calls on the control connection. Nothing here sets or
+//! raises a role: only `device_pairing.rs` does.
 
 use lapis_engine::EngineError;
 use serde::Serialize;
@@ -71,7 +71,7 @@ pub fn clean_name(name: &str) -> Result<String, EngineError> {
     }
 }
 
-fn device(id: &str) -> Result<&str, EngineError> {
+pub(super) fn device(id: &str) -> Result<&str, EngineError> {
     if valid_id(id) {
         Ok(id)
     } else {
@@ -79,12 +79,20 @@ fn device(id: &str) -> Result<&str, EngineError> {
     }
 }
 
-pub async fn friends(link: &dyn Link) -> Result<Vec<Friend>, EngineError> {
+/// Every paired peer, whatever its role.
+pub async fn all_peers(link: &dyn Link) -> Result<Vec<Friend>, EngineError> {
     let all = link.call("v1.peers.list", json!({}), CALL_TIMEOUT).await?;
     Ok(all
         .as_array()
         .map(|a| a.iter().filter_map(friend_from).collect())
         .unwrap_or_default())
+}
+
+/// Friends are the `restricted` peers; the user's own devices are listed by `device_pairing`.
+pub async fn friends(link: &dyn Link) -> Result<Vec<Friend>, EngineError> {
+    let mut all = all_peers(link).await?;
+    all.retain(|peer| peer.role == "restricted");
+    Ok(all)
 }
 
 pub async fn start(link: &dyn Link, mode: &str) -> Result<PairingInfo, EngineError> {
@@ -108,6 +116,9 @@ pub async fn accept(
     code_or_uri: &str,
     name: Option<&str>,
 ) -> Result<Friend, EngineError> {
+    if super::device_code::is_device_code(code_or_uri) {
+        return Err(super::device_code::device_code());
+    }
     let mut params = json!({"code": code_or_uri.trim()});
     if let Some(name) = name.map(str::trim).filter(|n| !n.is_empty()) {
         params["name"] = json!(clean_name(name)?);

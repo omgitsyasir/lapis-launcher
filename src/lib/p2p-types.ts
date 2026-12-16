@@ -37,6 +37,38 @@ export interface PairingInfo {
   expiresAt: string;
 }
 
+/**
+ * One of the user's own devices: a peer with role `full` or `admin`, or one that paired as a
+ * device but was not promoted yet (`linking`, role still `restricted`).
+ */
+export interface P2pDevice extends Friend {
+  linking: boolean;
+}
+
+/** `missing`: the `lapis-p2p-sync` extension is not installed, so linking works but nothing syncs yet. */
+export type SyncExtensionState = 'missing' | 'ready';
+
+export interface DeviceLinkResult {
+  device: Friend;
+  /** `false`: paired but not promoted; the device is listed as `linking` until it is finished. */
+  promoted: boolean;
+  syncExtension: SyncExtensionState;
+}
+
+/** What the sync extension reports for one device (`x.members`); everything but the id may be absent. */
+export interface DeviceMember {
+  deviceId: string;
+  name?: string | null;
+  role?: FriendRole | null;
+  online?: boolean | null;
+  /** The engine's id for the device, to join with `devices()` and call `forgetDevice`. */
+  engineDeviceId?: string | null;
+  lastPullAt?: string | null;
+  headSeq?: number | null;
+  /** ok | behind | offline | stuck */
+  state?: string | null;
+}
+
 export type OfferKind = 'game' | 'extension';
 
 export interface OutgoingFriend {
@@ -100,9 +132,24 @@ export interface P2pApi {
   p2pPairStart(mode: PairMode): Promise<PairingInfo>;
   p2pPairAccept(codeOrUri: string, name?: string): Promise<Friend>;
   p2pPairCancel(sessionId: string): Promise<void>;
+  /** Restricted peers only; the user's own devices are `p2pDevices`. */
   p2pFriends(): Promise<Friend[]>;
   p2pRenameFriend(deviceId: string, name: string): Promise<void>;
   p2pRemoveFriend(deviceId: string): Promise<void>;
+  /** The code (`D-...`) or link carries a device marker; only the device flow takes it. */
+  p2pDevicePairStart(mode: PairMode): Promise<PairingInfo>;
+  /** Refuses a friend code (`p2p.notADeviceCode`). Grants the other device role `full`. */
+  p2pDevicePairAccept(codeOrUri: string, name?: string): Promise<DeviceLinkResult>;
+  p2pDevicePairCancel(sessionId: string): Promise<void>;
+  /** Retries the promotion; only for a device listed as `linking` (`p2p.notADevicePair` otherwise). */
+  p2pDeviceFinishLinking(deviceId: string): Promise<DeviceLinkResult>;
+  p2pDevices(): Promise<P2pDevice[]>;
+  /** Stops syncing but stays friends: the peer goes back to `restricted`. */
+  p2pDeviceUnlink(deviceId: string): Promise<void>;
+  /** Unpairs the peer, then (with the engine id from `p2pDeviceMembers`) forgets the device in the engine. */
+  p2pDeviceRemove(deviceId: string, engineDeviceId?: string): Promise<void>;
+  /** The sync extension's member list, or `[]` when the extension or its remote is absent. */
+  p2pDeviceMembers(): Promise<DeviceMember[]>;
   p2pOfferGame(gameId: string, friendIds: string[]): Promise<void>;
   p2pOfferExtension(extensionId: string, friendIds: string[]): Promise<void>;
   p2pWithdraw(share: string, friendId?: string): Promise<void>;

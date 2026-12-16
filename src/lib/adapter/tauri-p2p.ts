@@ -16,6 +16,15 @@ export const tauriP2p: P2pApi = {
   p2pFriends: () => invoke('p2p_friends'),
   p2pRenameFriend: (deviceId, name) => invoke('p2p_rename_friend', { deviceId, name }),
   p2pRemoveFriend: (deviceId) => invoke('p2p_remove_friend', { deviceId }),
+  p2pDevicePairStart: (mode) => invoke('p2p_device_pair_start', { mode }),
+  p2pDevicePairAccept: (codeOrUri, name) => invoke('p2p_device_pair_accept', { codeOrUri, name }),
+  p2pDevicePairCancel: (sessionId) => invoke('p2p_device_pair_cancel', { sessionId }),
+  p2pDeviceFinishLinking: (deviceId) => invoke('p2p_device_finish_linking', { deviceId }),
+  p2pDevices: () => invoke('p2p_devices'),
+  p2pDeviceUnlink: (deviceId) => invoke('p2p_device_unlink', { deviceId }),
+  p2pDeviceRemove: (deviceId, engineDeviceId) =>
+    invoke('p2p_device_remove', { deviceId, engineDeviceId }),
+  p2pDeviceMembers: () => invoke('p2p_device_members'),
   p2pOfferGame: (gameId, friendIds) => invoke('p2p_offer_game', { gameId, friendIds }),
   p2pOfferExtension: (extensionId, friendIds) =>
     invoke('p2p_offer_extension', { extensionId, friendIds }),

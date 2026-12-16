@@ -27,8 +27,8 @@ pub mod update_config;
 use commands::{
     achievement_sources, compat, config_paths, details, editing, emulator, emulator_saves,
     extension_config, extensions, game_record, installs, library, metadata, p2p as p2p_commands,
-    p2p_offers, play, processor, saves, scripts, search, sync, sync_remotes, transfers, uninstall,
-    updates, user_details, versions,
+    p2p_devices, p2p_offers, play, processor, saves, scripts, search, sync, sync_remotes,
+    transfers, uninstall, updates, user_details, versions,
 };
 
 pub fn run() {
@@ -103,6 +103,14 @@ pub fn run() {
             p2p_commands::p2p_friends,
             p2p_commands::p2p_rename_friend,
             p2p_commands::p2p_remove_friend,
+            p2p_devices::p2p_device_pair_start,
+            p2p_devices::p2p_device_pair_accept,
+            p2p_devices::p2p_device_pair_cancel,
+            p2p_devices::p2p_device_finish_linking,
+            p2p_devices::p2p_devices,
+            p2p_devices::p2p_device_unlink,
+            p2p_devices::p2p_device_remove,
+            p2p_devices::p2p_device_members,
             p2p_offers::p2p_offer_game,
             p2p_offers::p2p_offer_extension,
             p2p_offers::p2p_withdraw,

@@ -196,7 +196,7 @@ The launcher has two Tauri event channels, both Rust to window. No other `emit(`
 
 - **Since**: `0.3.0`
 - **Payload**: `ok: boolean`, `message: string`
-- **Emitted by**: `watch.rs` `on_daemon_event`: `pair.succeeded` (`ok: true`, "Paired with <name>." or "Paired.") and `pair.failed` (`ok: false`, the daemon's `reason`).
+- **Emitted by**: `watch.rs` `on_daemon_event`: `pair.succeeded` (`ok: true`, "Paired with <name>." or "Paired."; for a session started as a device pair, "Linked <name>. It now syncs with this device." or "Paired with <name>, but linking is not finished.") and `pair.failed` (`ok: false`, the daemon's `reason`).
 - **Consumed by**: `p2p.svelte.ts` -> sets `pairNotice`, clears `pairing` on success, adds an activity entry.
 - **Notes**: Mock: `mock-p2p.ts` (pair accept, success only).
 

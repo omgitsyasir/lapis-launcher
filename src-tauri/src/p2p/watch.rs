@@ -89,15 +89,18 @@ impl P2pHost {
             }
             "pair.succeeded" => {
                 let name = text(&data, "name");
-                let message = if name.is_empty() {
+                let paired = if name.is_empty() {
                     "Paired.".to_owned()
                 } else {
                     format!("Paired with {name}.")
                 };
+                // Only a session started as a device pair is ever promoted.
+                let message = self.on_device_paired(link, &data).await.unwrap_or(paired);
                 self.emit(P2pEvent::Pairing { ok: true, message });
                 self.emit(P2pEvent::FriendsChanged);
             }
             "pair.failed" => {
+                self.on_device_pair_failed(&data);
                 self.emit(P2pEvent::Pairing {
                     ok: false,
                     message: text(&data, "reason").to_owned(),
@@ -138,6 +141,7 @@ async fn status_loop(host: P2pHost) {
 
 async fn daemon_loop(host: P2pHost, link: Arc<dyn Link>, mut events: mpsc::Receiver<Value>) {
     host.resync(&*link).await;
+    host.ensure_sync_config().await;
     host.sweep().await;
     let mut last_progress = Instant::now();
     while let Some(event) = events.recv().await {

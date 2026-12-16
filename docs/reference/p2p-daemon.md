@@ -46,3 +46,15 @@ launcher never lists, moves, installs or rejects them:
   `extension-data/lapis-p2p/p2p/lapis/inbox/<offerId>`: accept approves each card with that explicit
   `directory`, so they do not use `transfer.directory`.
 - Outgoing lists come only from the launcher's own share records, so sidecar sends never appear there.
+
+## Roles and sync membership
+
+The sync group is "the peers of this daemon with role `full` or `admin`" (the `lapis-p2p-sync` Remote reads them from `v1.peers.list`). So a role is a share of the user's saves, achievements, playtime and library, and the launcher hands it out with care:
+
+- Only the "Add my device" flow grants `full`. `src-tauri/src/p2p/device_pairing.rs` is the only module that names the daemon's role method, `v1.peer.role {peer, role}`; roles never go through `v1.peer.set`, which takes only names and similar fields and refuses a `role`. `role_guard_tests.rs` reads the sources of `p2p/` and `commands/` and fails if any other file contains `"v1.peer.role"`, or if any `v1.peer.set` call carries a `"role"` key.
+- It grants `full` in two cases: the acceptor, right after a device code was accepted, and the inviter, on `pair.succeeded` for a session recorded as a device pair (`launcher/p2p/device-pairing.json`). It may also demote to `restricted` (unlink). The module cannot send `admin`; an existing `admin` counts as a member.
+- Friends stay `restricted`. A device code is `D-<daemon code>` (a link carries `kind=device`): the friend flow refuses it (`p2p.deviceCode`) and the device flow refuses a code without it (`p2p.notADeviceCode`). The daemon invite is unchanged.
+- A failed promotion leaves the peer `restricted` and lists it as unfinished; only `p2p_device_finish_linking` retries it, and only for a listed id.
+- Forgetting a device is: `x.members` maps the engine device id to the daemon peer (`p2p_device_members`), then `v1.peers.remove`, then the engine's `forget_device` (`p2p_device_remove`).
+- `inbox::is_own_sync_traffic` accepts `lapis-sync-*` offers from `full` or `admin` peers; `p2p_friends` lists only `restricted` ones.
+- Sync setup: when the daemon runs and `lapis-p2p-sync` is installed, its `daemon.controlAddress` is set to the daemon's control address through `set_extension_config` (only when it differs); the first successful link adds its remote "My devices" once.
