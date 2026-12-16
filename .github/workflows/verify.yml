@@ -43,6 +43,12 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
+      # The bundled-extensions test installs the pinned zips; with CI set it fails without them.
+      - name: Fetch bundled extensions
+        run: node scripts/release/fetch-extensions.ts
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
       # `just` runs recipes with sh on Linux; scripts/dev.ps1 needs pwsh, preinstalled on runners.
       - run: just verify
         shell: pwsh

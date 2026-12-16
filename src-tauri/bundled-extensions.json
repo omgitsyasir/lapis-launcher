@@ -3,7 +3,7 @@
   "extensions": [
     { "id": "lapis-meta-steam", "repo": "omgitsyasir/lapis-extensions-official", "tag": "lapis-meta-steam-v0.6.0-beta.1" },
     { "id": "lapis-p2p", "repo": "omgitsyasir/lapis-extensions-official", "tag": "lapis-p2p-v0.2.0-beta.1" },
-    { "id": "lapis-emu-steam", "repo": "omgitsyasir/lapis-emu", "tag": "v0.3.0-beta.1" },
+    { "id": "lapis-emu-steam", "repo": "omgitsyasir/lapis-emu", "tag": "v0.3.0-beta.2" },
     { "id": "lapis-hud", "repo": "omgitsyasir/lapis-hud", "tag": "v0.2.0-beta.1" }
   ]
 }
