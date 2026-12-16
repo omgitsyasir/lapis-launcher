@@ -11,7 +11,7 @@
   import EmptyState from '../patterns/EmptyState.svelte';
   import Notice from '../patterns/Notice.svelte';
 
-  /** Restricted peers only; a device still being linked belongs to My devices. */
+  /** Restricted peers only (so no role pill); a device still being linked belongs to My devices. */
   let friends = $derived(onlyFriends(p2p.friends, sync.paired));
   let renaming = $state<string | null>(null);
   let draft = $state('');
@@ -48,7 +48,6 @@
             {:else}
               <h3>{friend.name}</h3>
             {/if}
-            <Pill>{friend.role}</Pill>
             <Pill tone={isOnline(friend.state) ? 'installed' : 'neutral'}>{connectionLabel(friend.state)}</Pill>
             <span class="mono muted">
               {friend.transport ?? ''}{friend.rttMillis === null ? '' : ` ${friend.rttMillis} ms`}

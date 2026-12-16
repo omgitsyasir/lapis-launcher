@@ -70,6 +70,7 @@
         label={detail}
         progress={share ?? undefined}
         fillKey={share === null ? undefined : `usage-${remote.remoteId}`}
+        bare
       />
     </div>
     <div class="side">
@@ -114,6 +115,10 @@
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-3);
+    padding: 0.6875rem var(--space-3);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-base);
+    background: var(--bg-elevated);
   }
 
   .tile {
@@ -127,7 +132,7 @@
     align-items: center;
     justify-content: flex-end;
     gap: var(--space-2);
-    min-width: 17rem;
+    min-width: 0;
     margin-left: auto;
   }
 

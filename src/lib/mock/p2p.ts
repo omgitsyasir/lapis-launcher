@@ -2,7 +2,7 @@ import type { Friend, IncomingOffer } from '../p2p-types';
 import type { ExtensionsOverview, InstalledExtension } from '../types';
 
 export const MOCK_DEVICE_ID = 'MOCK-DEVICE-AAAA';
-export const MOCK_DEVICE_NAME = 'This PC';
+export const MOCK_DEVICE_NAME = 'Desktop';
 export const MOCK_PAIR_CODE = 'K7Q2-9XPM';
 export const MOCK_INVITE = 'lapis://pair?v=1&id=mock';
 

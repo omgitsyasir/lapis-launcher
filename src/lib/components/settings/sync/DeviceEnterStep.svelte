@@ -5,11 +5,13 @@
   import ProblemRow from '../../patterns/ProblemRow.svelte';
   import Button from '../../ui/Button.svelte';
 
-  let { onlinked }: { onlinked: (result: DeviceLinkResult) => void } = $props();
+  let {
+    onlinked,
+    confirming = $bindable(false),
+  }: { onlinked: (result: DeviceLinkResult) => void; confirming?: boolean } = $props();
 
   let entry = $state('');
   let name = $state('');
-  let confirming = $state(false);
   let busy = $state(false);
   let error = $state<EngineError | null>(null);
 

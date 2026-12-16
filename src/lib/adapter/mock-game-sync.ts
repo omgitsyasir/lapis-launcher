@@ -13,7 +13,7 @@ export const CONFLICT_INDEX = 4;
 
 /** The library place whose record sync merged with another: it can be split apart again. */
 export const ALIAS_INDEX = 1;
-export const ALIAS_ID = 'alias-saffron-deck';
+export const ALIAS_ID = 'alias-steam-deck';
 
 function sampleSync(index: number): GameSync {
   switch (index) {

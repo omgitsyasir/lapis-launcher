@@ -1,7 +1,8 @@
 <script lang="ts">
   import type { GameView } from '../../game';
-  import { shortId } from '../../format';
+  import { aliasLabels, capitalize } from '../../alias-label';
   import { splitAlias } from '../../stores/split-alias.svelte';
+  import { sync } from '../../stores/sync.svelte';
   import Dialog from '../patterns/Dialog.svelte';
   import Notice from '../patterns/Notice.svelte';
   import Button from '../ui/Button.svelte';
@@ -13,9 +14,12 @@
   let picked = $state<string | null>(null);
   let alias = $derived(picked && game.aliases.includes(picked) ? picked : (game.aliases[0] ?? null));
 
+  let labels = $derived(aliasLabels(game.aliases, sync.devices.map((device) => device.name)));
+
   export function show(): void {
     picked = null;
     splitAlias.error = null;
+    if (sync.devices.length === 0) void sync.readDevices();
     dialog?.show();
   }
 
@@ -38,12 +42,12 @@
       {#each game.aliases as id (id)}
         <label>
           <input type="radio" name="alias-{game.id}" value={id} checked={alias === id} onchange={() => (picked = id)} />
-          Record <span class="mono">{shortId(id)}</span>
+          {capitalize(labels[id] ?? 'the other record')}
         </label>
       {/each}
     </fieldset>
   {:else if alias}
-    <p>Record <span class="mono">{shortId(alias)}</span> is shown apart again.</p>
+    <p>{capitalize(labels[alias] ?? 'the other record')} is shown apart again.</p>
   {/if}
   {#if splitAlias.error}
     <Notice tone="error" error={splitAlias.error} />

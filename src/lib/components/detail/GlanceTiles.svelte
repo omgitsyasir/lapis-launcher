@@ -1,5 +1,6 @@
 <script lang="ts">
   import BadgeCheck from 'lucide-svelte/icons/badge-check';
+  import CircleAlert from 'lucide-svelte/icons/circle-alert';
   import Cloud from 'lucide-svelte/icons/cloud';
   import Gamepad2 from 'lucide-svelte/icons/gamepad-2';
   import MessageSquare from 'lucide-svelte/icons/message-square';
@@ -27,7 +28,7 @@
   <div class="tiles">
     {#each tiles as tile (tile.key)}
       <IconTile
-        icon={ICONS[tile.key]}
+        icon={tile.alert ? CircleAlert : ICONS[tile.key]}
         tone={tile.tone}
         value={tile.value}
         label={tile.label}

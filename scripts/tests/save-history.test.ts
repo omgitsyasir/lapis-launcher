@@ -44,7 +44,7 @@ test('chips: Current, Conflict and the device a save is only on', () => {
   const remote = chipsOf(node({ deviceId: 'dev-deck', deviceName: 'Steam Deck', blobsLocal: false }), 'dev-desktop');
   assert.deepEqual(remote.map((c) => c.text), ['On Steam Deck only']);
   const own = chipsOf(node({ blobsLocal: false }), 'dev-desktop');
-  assert.equal(own[0]?.text, 'On another device only');
+  assert.equal(own[0]?.text, 'Not on this device');
 });
 
 test('a node view names the device, reads the label before the reason, and flags a fetch', () => {

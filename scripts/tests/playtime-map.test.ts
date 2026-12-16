@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { dayTotals, deviceChoices, playtimeByDay, playtimeWindow } from '../../src/lib/playtime-map.ts';
+import { dayTotals, deviceChoices, playtimeByDay, playtimeWindow, validDevice } from '../../src/lib/playtime-map.ts';
 import { mockPlaytime } from '../../src/lib/mock/stats.ts';
 
 const row = (date: string, seconds: number, gameId = 'a') => ({ date, gameId, seconds });
@@ -49,6 +49,16 @@ test('the device picker needs two devices, offers All devices first, and marks t
   assert.deepEqual(deviceChoices(two), [
     { id: null, label: 'All devices' }, { id: 'a', label: 'Desktop (this device)' }, { id: 'b', label: 'Steam Deck' },
   ]);
+});
+
+test('a picked device that left the list falls back to All devices', () => {
+  const two = [
+    { deviceId: 'a', name: 'Desktop', isThisDevice: true }, { deviceId: 'b', name: 'Steam Deck', isThisDevice: false },
+  ];
+  assert.equal(validDevice('b', two), 'b');
+  assert.equal(validDevice('b', two.slice(0, 1)), null);
+  assert.equal(validDevice('zz', two), null);
+  assert.equal(validDevice(null, two), null);
 });
 
 test('the mock splits the year between the two devices, and an unknown device has none', () => {

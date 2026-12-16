@@ -6,6 +6,7 @@
   import RefreshCw from 'lucide-svelte/icons/refresh-cw';
   import PanelRight from 'lucide-svelte/icons/panel-right';
   import { relativeTime } from '../../cloud-status';
+  import { clock } from '../../stores/clock.svelte';
   import { library } from '../../stores/library.svelte';
   import { sync } from '../../stores/sync.svelte';
   import { ui } from '../../stores/ui.svelte';
@@ -19,7 +20,7 @@
       : sync.busy
         ? 'Syncing…'
         : sync.lastSyncAt
-          ? `Sync now. Last synced ${relativeTime(sync.lastSyncAt, Date.now())}`
+          ? `Sync now. Last synced ${relativeTime(sync.lastSyncAt, clock.now)}`
           : 'Sync now. Not synced yet',
   );
 

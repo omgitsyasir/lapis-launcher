@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { formatPlaytime } from '../../format';
-  import { dayTotals } from '../../playtime-map';
+  import { dayTotals, validDevice } from '../../playtime-map';
   import { library } from '../../stores/library.svelte';
   import { sync } from '../../stores/sync.svelte';
   import type { PlaytimeDay } from '../../types';
@@ -21,6 +21,12 @@
   let active = $derived(totals.active);
 
   onMount(() => void sync.start());
+
+  // A device that left the list no longer has a picker entry: back to every device.
+  $effect(() => {
+    const kept = validDevice(device, sync.devices);
+    if (kept !== device) device = kept;
+  });
 
   // Reads the chosen device's days; an answer that arrives after another choice is dropped.
   $effect(() => {
@@ -66,9 +72,7 @@
   {/if}
   <Card>
     <h2>By game</h2>
-    {#if device !== null}
-      <p class="muted note">Lifetime playtime of every device.</p>
-    {/if}
+    <p class="muted note">Lifetime playtime across all devices.</p>
     <ul>
       {#each played as game (game.id)}
         <li>

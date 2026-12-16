@@ -18,6 +18,8 @@ export interface GlanceTile {
   label: string;
   /** 0..1, only for achievements with a known progress. */
   progress?: number;
+  /** Needs attention: the tile shows a warning icon. */
+  alert?: boolean;
 }
 
 const CONTROLLER = { full: 'Full support', partial: 'Partial support' } as const;
@@ -55,7 +57,13 @@ export function glanceTiles({ details, cloud, probe, now = Date.now() }: TileInp
       });
     }
   }
-  tiles.push({ key: 'cloud', tone: 'green', value: cloudTileValue(cloud, now), label: 'Cloud saves' });
+  tiles.push({
+    key: 'cloud',
+    tone: cloud.kind === 'conflict' ? 'amber' : cloud.kind === 'syncing' ? 'blue' : 'green',
+    value: cloudTileValue(cloud, now),
+    label: 'Cloud saves',
+    ...(cloud.kind === 'conflict' ? { alert: true } : {}),
+  });
   if (details?.controllerSupport) {
     tiles.push({ key: 'controller', tone: 'blue', value: CONTROLLER[details.controllerSupport], label: 'Controller' });
   }
