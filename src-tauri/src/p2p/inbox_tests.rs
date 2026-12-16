@@ -16,6 +16,8 @@ fn own_device_sync_traffic_needs_the_prefix_and_the_full_role() {
     let name = "lapis-sync-DEV1-42.json";
     assert!(is_own_sync_traffic(name, Some("full")));
     assert!(is_own_sync_traffic("lapis-sync-", Some("full")));
+    assert!(is_own_sync_traffic(name, Some("admin")));
+    assert!(!is_own_sync_traffic(name, Some("Admin")));
     assert!(!is_own_sync_traffic(name, Some("restricted")));
     assert!(!is_own_sync_traffic(name, Some("other")));
     assert!(!is_own_sync_traffic(name, None));

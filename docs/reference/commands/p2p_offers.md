@@ -50,7 +50,7 @@ Peer-to-peer offers: what this device sends and what it is offered. TS types in 
 - **Errors**: `p2p.daemon-unavailable` only (no host).
 - **Events**: none (changes arrive as `incomingChanged`)
 - **Example**: `p2pIncoming: () => invoke('p2p_incoming')`
-- **Notes**: Offers that arrived from friends; `state` is one of `pending | receiving | ready | installing | done | invalid | failed`. `lapis-sync-*` offers from own devices (peer role `full`) are never listed; a `lapis-sync-*` offer from any other peer is auto-rejected like any non-card name.
+- **Notes**: Offers that arrived from friends; `state` is one of `pending | receiving | ready | installing | done | invalid | failed`. `lapis-sync-*` offers from own devices (peer role `full` or `admin`) are never listed; a `lapis-sync-*` offer from any other peer is auto-rejected like any non-card name.
 
 ### `p2p_accept`
 

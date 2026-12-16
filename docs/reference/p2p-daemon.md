@@ -36,10 +36,10 @@ The sidecar scans `transferDirectory` for `lapis-sync-*` files that own devices 
 launcher never lists, moves, installs or rejects them:
 
 - `incoming.rs` `on_offered` returns early when `inbox::is_own_sync_traffic(name, role)` holds: the
-  offer name starts with `lapis-sync-` (case-sensitive) AND the sender's `v1.peers.list` role is `full`.
-  The launcher never grants `full` to friends. No reject, list entry, `incomingChanged` event,
+  offer name starts with `lapis-sync-` (case-sensitive) AND the sender's `v1.peers.list` role is `full`
+  or `admin` (both are device-group members). The launcher never grants either to friends. No reject, list entry, `incomingChanged` event,
   persistence or folder is produced.
-- A `lapis-sync-*` offer from a non-`full` peer is auto-rejected like any non-card name.
+- A `lapis-sync-*` offer from any other peer (e.g. `restricted`) is auto-rejected like any non-card name.
 - Approving sync offers is the sidecar's job; the prefix is a stopgap until the daemon has a transfer
   tag or app channel.
 - Friend game and extension cards still land in

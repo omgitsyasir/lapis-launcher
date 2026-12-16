@@ -112,10 +112,11 @@ pub fn should_auto_reject(
 pub const SYNC_PREFIX: &str = "lapis-sync-";
 
 /// Sync traffic from one of this user's own devices: the name starts with [`SYNC_PREFIX`] and
-/// the sender's daemon role is `full` (from `v1.peers.list`; the launcher never grants `full`
-/// to friends). The prefix is a stopgap until the daemon has a transfer tag or app channel.
+/// the sender's daemon role is `full` or `admin` (from `v1.peers.list`; the device-group Remote
+/// counts both as members, and the launcher never grants either to friends). The prefix is a
+/// stopgap until the daemon has a transfer tag or app channel.
 pub fn is_own_sync_traffic(name: &str, peer_role: Option<&str>) -> bool {
-    name.starts_with(SYNC_PREFIX) && peer_role == Some("full")
+    name.starts_with(SYNC_PREFIX) && matches!(peer_role, Some("full" | "admin"))
 }
 
 /// The one regular file in `dir`, which must hold nothing else: no links, no folders.
