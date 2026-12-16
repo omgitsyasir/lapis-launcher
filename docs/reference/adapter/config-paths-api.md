@@ -12,7 +12,7 @@ Config path rules and the dry run. Source: `src/lib/config-path-types.ts`; live:
 - **Events**: `gameChanged`.
 - **Live**: [`set_config_paths`](../commands/config_paths.md#set_config_paths) with `{ gameId, rules }`; the result goes through `withUrls`.
 - **Mock**: Makes the engine's checks in the engine's order (`configPathProblem`): more than 32 rules, then per rule the pattern (a store variable says `store variables can't name config files`), a wildcard in a folder segment of a snapshotted rule, width (anchor-aware since core v0.1.0-beta.8, e.g. `%DOCUMENTS%/My Games/*.ini`; a file name of only `*` counts as the whole folder; `src/lib/wide-rule.ts`) and a duplicate path; then `game.notFound`, then `game.running` (`Running` or `Suspended`, message `Close the game first.`). Stores the rules on the game and emits `gameChanged`. The mock has no restore-pending state, so `saves.restorePending` never occurs.
-- **Notes**: Replaces the whole list. The Edit Game dialog saves it as the part `Config paths`; the wizard's Apply writes it after the achievement sources.
+- **Notes**: Replaces the whole list. The Edit Game dialog saves it as the part `Config files`; the wizard's Apply writes it after the achievement sources.
 
 ### `testConfigPath`
 

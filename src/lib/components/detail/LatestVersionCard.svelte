@@ -42,7 +42,7 @@
     </Button>
     {#if game.installDir}
       <Button size="sm" variant="ghost" disabled={busy} onclick={() => void versions.backup(game.id)}>
-        Back up saves before updating
+        Take a snapshot of saves before updating
       </Button>
     {/if}
     {#if canUpdate}

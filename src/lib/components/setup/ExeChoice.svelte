@@ -4,6 +4,9 @@
   import type { ExeCandidate } from '../../compat-types';
   import { formatBytes } from '../../format';
   import { relativeToInstall } from '../../setup-logic';
+  import type { EngineError } from '../../types';
+  import EmptyState from '../patterns/EmptyState.svelte';
+  import Notice from '../patterns/Notice.svelte';
   import Button from '../ui/Button.svelte';
   import Pill from '../ui/Pill.svelte';
   import ArgPreview from './ArgPreview.svelte';
@@ -26,7 +29,7 @@
   }: Props = $props();
 
   let other = $state<string | null>(null);
-  let error = $state<string | null>(null);
+  let error = $state<EngineError | null>(null);
   let keeping = $derived(choice?.kind === 'keep');
 
   async function chooseOther(): Promise<void> {
@@ -37,8 +40,7 @@
       other = relativeToInstall(installDir, picked);
       choice = { kind: 'other', path: other };
     } catch (caught) {
-      const failed = toEngineError(caught);
-      error = `${failed.message} (${failed.code})`;
+      error = toEngineError(caught);
     }
   }
 
@@ -65,11 +67,11 @@
       <span class="body">
         <span class="line">
           <span class="mono path">{item.path}</span>
-          <span class="muted mono">score {item.score}</span>
+          <span class="hint mono">score {item.score}</span>
           {#if i === 0}<Pill tone="accent">Recommended</Pill>{/if}
         </span>
-        {#if item.reasons.length}<span class="muted small">{item.reasons.join(' · ')}</span>{/if}
-        <span class="muted small">{details(item)}</span>
+        {#if item.reasons.length}<span class="hint">{item.reasons.join(' · ')}</span>{/if}
+        <span class="hint">{details(item)}</span>
       </span>
     </label>
   {/each}
@@ -80,10 +82,10 @@
     </label>
   {/if}
   {#if candidates.length === 0}
-    <p class="muted">{problem ?? 'No executables found'}</p>
+    <EmptyState text={problem ?? 'No executables found.'} />
   {/if}
   <Button size="sm" onclick={() => void chooseOther()}>Choose another…</Button>
-  {#if error}<p class="error" role="alert">{error}</p>{/if}
+  {#if error}<Notice tone="error" {error} />{/if}
   <div class="fields">
     <label>
       Name
@@ -100,22 +102,25 @@
 <style>
   fieldset {
     display: grid;
-    gap: 0.5rem;
+    gap: var(--space-2);
     margin: 0;
-    padding: 0.75rem;
+    padding: var(--space-3);
     border: 1px solid var(--border-subtle);
     border-radius: var(--radius-base);
   }
 
   legend {
-    padding: 0 0.25rem;
+    padding: 0 var(--space-1);
+    font-family: var(--font-heading);
+    font-size: 0.9375rem;
     font-weight: 600;
+    line-height: 1.2;
   }
 
   .option {
     display: flex;
     align-items: flex-start;
-    gap: 0.5rem;
+    gap: var(--space-2);
   }
 
   .body {
@@ -128,36 +133,26 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.5rem;
+    gap: var(--space-2);
   }
 
   .path {
     overflow-wrap: anywhere;
   }
 
-  .small {
-    font-size: 0.8125rem;
-  }
-
   .fields {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
-    gap: 0.5rem;
+    gap: var(--space-2);
   }
 
   .fields label {
     display: grid;
-    gap: 0.25rem;
-    font-size: 0.8125rem;
+    gap: var(--space-1);
+    font-size: var(--text-sm);
   }
 
   input[type='radio'] {
-    margin-top: 0.25rem;
-    accent-color: var(--accent);
-  }
-
-  .error {
-    color: var(--status-error);
-    overflow-wrap: anywhere;
+    margin-top: var(--space-1);
   }
 </style>

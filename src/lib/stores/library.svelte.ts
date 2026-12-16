@@ -1,6 +1,7 @@
 import { SvelteMap } from 'svelte/reactivity';
 import { api, isPreviewData, toEngineError } from '../api';
 import { toGameView, type GameView } from '../game';
+import { launchRequest } from '../launch-request';
 import { noticeText } from '../status';
 import type { EngineError, GameEntity, PlaytimeDay } from '../types';
 import { activity } from './activity.svelte';
@@ -116,9 +117,10 @@ class LibraryStore {
     }
   }
 
-  launch(id: string, action?: string): Promise<void> {
+  /** `attributes` are run key/values for services, such as `{ private: 'true' }`; sent only when set. */
+  launch(id: string, action?: string, attributes?: Record<string, string>): Promise<void> {
     return this.act(id, 'launching', async () => {
-      const result = await api.launchGame({ gameId: id, action });
+      const result = await api.launchGame(launchRequest(id, action, attributes));
       return result.notices.map(noticeText);
     });
   }

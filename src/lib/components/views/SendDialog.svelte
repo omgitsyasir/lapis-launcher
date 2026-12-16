@@ -4,6 +4,7 @@
   import { p2pOffers } from '../../stores/p2p-offers.svelte';
   import type { EngineError } from '../../types';
   import Button from '../ui/Button.svelte';
+  import Notice from '../patterns/Notice.svelte';
 
   type Target = { kind: 'game' | 'extension'; id: string; title: string };
 
@@ -57,7 +58,7 @@
       <p class="muted" role="status">Checking files…</p>
     {/if}
     {#if error}
-      <p class="error" role="alert">{p2pErrorText(error)}</p>
+      <Notice tone="error">{p2pErrorText(error)}</Notice>
     {/if}
     <div class="actions">
       <Button variant="ghost" onclick={() => dialog?.close()}>Cancel</Button>
@@ -70,7 +71,7 @@
   dialog {
     width: min(26rem, 100vw - 2rem);
     margin: auto;
-    padding: 1.25rem;
+    padding: var(--space-5);
     background: var(--bg-elevated);
     color: var(--text-primary);
     border: 1px solid var(--border-subtle);
@@ -84,33 +85,28 @@
 
   form {
     display: grid;
-    gap: 0.875rem;
+    gap: var(--space-3);
   }
 
   fieldset {
     display: grid;
-    gap: 0.5rem;
+    gap: var(--space-2);
     border: 0;
   }
 
   label {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
+    gap: var(--space-2);
   }
 
   input[type='checkbox'] {
     accent-color: var(--accent);
   }
 
-  .error {
-    color: var(--status-error);
-    overflow-wrap: anywhere;
-  }
-
   .actions {
     display: flex;
     justify-content: flex-end;
-    gap: 0.5rem;
+    gap: var(--space-2);
   }
 </style>

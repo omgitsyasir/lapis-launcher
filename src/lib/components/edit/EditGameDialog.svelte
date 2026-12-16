@@ -5,12 +5,16 @@
     dirtyParts, draftFrom, keepMedia, tabForError, type EditDraft, type EditTab, type Part,
   } from '../../edit-logic';
   import { listProblems } from '../../media-edit';
+  import { discord } from '../../stores/discord.svelte';
   import { gameEdit, PART_LABELS, type PartResult } from '../../stores/game-edit.svelte';
   import type { EngineError, GameEntity } from '../../types';
   import Button from '../ui/Button.svelte';
   import AchievementSourcesTab from './AchievementSourcesTab.svelte';
   import AdvancedTab from './AdvancedTab.svelte';
   import ConfigPathsTab from './ConfigPathsTab.svelte';
+  import DiscordGameTab from '../discord/DiscordGameTab.svelte';
+  import EmptyState from '../patterns/EmptyState.svelte';
+  import Notice from '../patterns/Notice.svelte';
   import EditFooter from './EditFooter.svelte';
   import EditMediaTab from './EditMediaTab.svelte';
   import EditTabs from './EditTabs.svelte';
@@ -34,6 +38,7 @@
   let confirming = $state(false);
   let achievements = $state(false);
   let configs = $state(false);
+  let discordError = $state<EngineError | null>(null);
   let opener: HTMLElement | null = null;
 
   let dirty = $derived(draft && original ? dirtyParts($state.snapshot(draft), $state.snapshot(original)).length > 0 : false);
@@ -68,6 +73,23 @@
     }
   }
 
+  // The Discord overrides load once the feature is available, even when the registry
+  // arrives after the dialog opened.
+  let discordTried = false;
+  $effect(() => {
+    if (discord.available && draft && original && !discordTried) void loadDiscord();
+  });
+
+  async function loadDiscord(): Promise<void> {
+    discordTried = true;
+    const stored = await discord.forEdit(id);
+    discordError = stored.error;
+    if (stored.overrides && draft && original) {
+      original.discord = $state.snapshot(stored.overrides);
+      draft.discord = $state.snapshot(stored.overrides);
+    }
+  }
+
   function requestClose(): void {
     if (dirty) confirming = true;
     else gameEdit.close();
@@ -82,7 +104,9 @@
           ? 'achievements'
           : result.part === 'configPaths'
             ? 'configs'
-            : tabForError(result.error?.message ?? '');
+            : result.part === 'discord'
+              ? 'discord'
+              : tabForError(result.error?.message ?? '');
 
   /** Parts that saved become the new baseline, shown as the engine now holds them. */
   function rebase(fresh: EditDraft, parts: Part[]): void {
@@ -112,6 +136,7 @@
         original.configPaths = structuredClone(fresh.configPaths);
         draft.configPaths = structuredClone(fresh.configPaths);
       }
+      if (part === 'discord') original.discord = structuredClone($state.snapshot(draft.discord));
       if (part === 'scripts') {
         original.scripts = structuredClone(fresh.scripts);
         draft.scripts = structuredClone(fresh.scripts);
@@ -154,7 +179,7 @@
   }}
 >
   <div class="frame">
-    <EditTabs selected={tab} onselect={(next) => (tab = next)} {achievements} {configs} />
+    <EditTabs selected={tab} onselect={(next) => (tab = next)} {achievements} {configs} discord={discord.available} />
     <div class="panel" id="edit-panel" role="tabpanel" aria-labelledby="edit-tab-{tab}">
       {#if draft && game}
         {#if tab === 'general'}
@@ -175,13 +200,15 @@
             running={game.state === 'Running' || game.state === 'Suspended'}
             bind:rules={draft.configPaths}
           />
+        {:else if tab === 'discord'}
+          <DiscordGameTab gameId={game.id} bind:overrides={draft.discord} error={discordError} />
         {:else if tab === 'install'}
           <InstallTab bind:draft {game} onapplied={() => void reread(['actions', 'saveRules'])} />
         {/if}
       {:else if loadError}
-        <p class="error" role="alert">{loadError.message} ({loadError.code})</p>
+        <Notice tone="error" error={loadError} />
       {:else}
-        <p class="muted">Loading…</p>
+        <EmptyState status text="Loading…" />
       {/if}
     </div>
     {#if failed.length}
@@ -237,26 +264,22 @@
   .frame {
     display: flex;
     flex-direction: column;
-    gap: 0.75rem;
+    gap: var(--space-3);
     height: 100%;
-    padding: 1rem 1.25rem;
+    padding: var(--space-4) var(--space-5);
   }
 
   .panel {
     flex: 1;
     min-height: 0;
-    padding: 0.25rem 0.25rem 0.25rem 0;
+    padding: var(--space-1) var(--space-1) var(--space-1) 0;
     overflow-y: auto;
   }
 
   .failed {
     display: grid;
-    gap: 0.25rem;
+    gap: var(--space-1);
     color: var(--status-error);
     overflow-wrap: anywhere;
-  }
-
-  .error {
-    color: var(--status-error);
   }
 </style>

@@ -2,6 +2,7 @@
   import { friendly, hasFriendly } from '../../play-errors';
   import type { Wizard } from '../../stores/wizard.svelte';
   import MatchResults from '../edit/MatchResults.svelte';
+  import EmptyState from '../patterns/EmptyState.svelte';
   import Button from '../ui/Button.svelte';
 
   let { wiz }: { wiz: Wizard } = $props();
@@ -9,7 +10,7 @@
   let manual = $state('');
 </script>
 
-<p class="muted">
+<p class="hint">
   Link the game to a Steam entry so its details can be downloaded. You can skip this and add it as a local game.
 </p>
 <form onsubmit={(event) => { event.preventDefault(); void wiz.search(); }}>
@@ -17,10 +18,10 @@
   <Button type="submit" disabled={wiz.busy !== null || !wiz.title.trim()}>Search</Button>
 </form>
 {#if wiz.busy === 'searching'}
-  <p class="muted" role="status">Searching…</p>
+  <EmptyState status text="Searching…" />
 {/if}
 {#if wiz.searchProblem}
-  <p class="muted">Search is unavailable: {wiz.searchProblem}</p>
+  <p class="hint">Search is unavailable: {wiz.searchProblem}</p>
 {/if}
 {#if wiz.results}
   <MatchResults
@@ -34,18 +35,18 @@
     type="text" class="mono" placeholder="steam:1740300" value={manual}
     oninput={(event) => { manual = event.currentTarget.value; wiz.setId(manual); }}
   />
-  {#if wiz.idProblem}<small class="muted">{wiz.idProblem}</small>{/if}
+  {#if wiz.idProblem}<span class="hint">{wiz.idProblem}</span>{/if}
 </label>
 {#if wiz.canonicalId}
   <p>Linking to <span class="mono">{wiz.canonicalId}</span></p>
 {:else}
-  <p class="muted">No link: the game is added as a local game.</p>
+  <EmptyState text="No link: the game is added as a local game." />
 {/if}
 
 <style>
   form {
     display: flex;
-    gap: 0.5rem;
+    gap: var(--space-2);
   }
 
   form input {
@@ -54,6 +55,6 @@
 
   label {
     display: grid;
-    gap: 0.375rem;
+    gap: var(--space-2);
   }
 </style>

@@ -6,7 +6,11 @@
   import type { AchievementFormat, AchievementSource } from '../../achievement-types';
   import type { EngineError } from '../../types';
   import Button from '../ui/Button.svelte';
+  import { TOKEN_HELP } from '../../path-help';
   import Card from '../ui/Card.svelte';
+  import EmptyState from '../patterns/EmptyState.svelte';
+  import Notice from '../patterns/Notice.svelte';
+  import SectionHeader from '../patterns/SectionHeader.svelte';
   import AchievementSourceRow from './AchievementSourceRow.svelte';
 
   type Props = { gameId: string; sources: AchievementSource[] };
@@ -26,22 +30,21 @@
 </script>
 
 <Card>
-  <div class="head">
-    <h2>Achievement sources</h2>
-    <Button
-      size="sm"
-      icon={Plus}
-      disabled={sources.length >= MAX_SOURCES || formats.length === 0}
-      onclick={() => sources.push(blankSource(formats))}
-    >
-      Add source
-    </Button>
-  </div>
-  <p class="muted">
-    Where this game's achievement files are. Tokens such as <span class="mono">{'{InstallDir}'}</span>
-    and <span class="mono">%APPDATA%</span> are filled in per computer; a <span class="mono">*</span> may
-    stand for one folder name.
-  </p>
+  <SectionHeader
+    title="Achievement sources"
+    description="Where this game's achievement files are. {TOKEN_HELP} A * may stand for one folder name."
+  >
+    {#snippet actions()}
+      <Button
+        size="sm"
+        icon={Plus}
+        disabled={sources.length >= MAX_SOURCES || formats.length === 0}
+        onclick={() => sources.push(blankSource(formats))}
+      >
+        Add source
+      </Button>
+    {/snippet}
+  </SectionHeader>
   <ul>
     {#each sources as _, index (index)}
       <AchievementSourceRow
@@ -52,25 +55,10 @@
         onremove={() => sources.splice(index, 1)}
       />
     {:else}
-      <li class="muted">No sources. Achievements come only from the game's own calls.</li>
+      <EmptyState as="li" text="No achievement sources. Achievements come only from the game's own calls." />
     {/each}
   </ul>
   {#if error}
-    <p class="error" role="alert">{error.message} ({error.code})</p>
+    <Notice tone="error" {error} />
   {/if}
 </Card>
-
-<style>
-  .head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.75rem;
-  }
-
-  .error {
-    margin-top: 0.5rem;
-    color: var(--status-error);
-    overflow-wrap: anywhere;
-  }
-</style>

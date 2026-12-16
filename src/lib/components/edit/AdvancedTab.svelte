@@ -70,7 +70,7 @@
             : null)}
       />
       {#if details.lastPlayedOverride === null}
-        <span class="hint muted">{ledger.lastPlayed ? formatDate(ledger.lastPlayed) : 'Never'}</span>
+        <span class="hint aside">{ledger.lastPlayed ? formatDate(ledger.lastPlayed) : 'Never'}</span>
       {/if}
     </FieldRow>
     <FieldRow
@@ -87,7 +87,7 @@
         aria-invalid={parsed === null}
         oninput={(event) => editPlaytime(event.currentTarget.value)}
       />
-      <span class="hint muted" role="status">
+      <span class="hint aside" role="status">
         {parsed === null ? 'Use 2h 24m, 2h, 45m or minutes.' : formatPlaytimeInput(parsed)}
       </span>
     </FieldRow>
@@ -115,10 +115,10 @@
     </FieldRow>
   </div>
   <div class="col">
-    <FieldRow label="Game Id" id="edit-game-id">
+    <FieldRow label="Game id" id="edit-game-id">
       <input id="edit-game-id" class="mono" type="text" readonly value={gameId} />
     </FieldRow>
-    <FieldRow label="Database Id" id="edit-db-id">
+    <FieldRow label="Database id" id="edit-db-id">
       <input id="edit-db-id" class="mono" type="text" readonly value={game.id} />
     </FieldRow>
     <FieldRow label="Library" id="edit-library">
@@ -138,19 +138,18 @@
   .cols {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.75rem 1.5rem;
+    gap: var(--space-3) var(--space-6);
   }
 
   .col {
     display: grid;
     align-content: start;
-    gap: 0.625rem;
+    gap: var(--space-3);
   }
 
-  .hint {
+  .aside {
     flex: 0 0 auto !important;
-    padding-top: 0.375rem;
-    font-size: 0.8125rem;
+    padding-top: var(--space-2);
     white-space: nowrap;
   }
 

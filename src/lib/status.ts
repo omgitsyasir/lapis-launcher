@@ -53,7 +53,7 @@ type Plain = Exclude<
 
 const NOTICES: Record<Plain, string> = {
   changedOutside: 'The saves changed while Lapis was not watching.',
-  skippedLinks: 'Links among the saves are not backed up.',
+  skippedLinks: 'Links among the saves are not included in the snapshot.',
   skippedSaveRules: 'Some save paths cannot be used on this device.',
   overlayRemoved: 'The game is protected, so its overlay was removed.',
   prefixNotInitialised: 'The first run creates the prefix; saves wait until then.',

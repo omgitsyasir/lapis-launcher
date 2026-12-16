@@ -109,7 +109,7 @@
       aria-invalid={shown('id') !== null}
       aria-describedby="tool-id-problem"
     />
-    <span class="hint muted">
+    <span class="hint">
       {editing ? 'Games and the cache folder use the id, so it cannot change.' : 'Suggested from the name.'}
     </span>
     <span class="problem" id="tool-id-problem">{shown('id') ?? ''}</span>
@@ -160,10 +160,10 @@
       aria-invalid={shown('pattern') !== null}
       aria-describedby="tool-pattern-hint tool-pattern-problem"
     />
-    <span class="hint muted" id="tool-pattern-hint">
+    <span class="hint" id="tool-pattern-hint">
       Relative to the work folder, and only {'{exeName}'} can be used. {'{output}'} is written to out/{'{exeName}'}.
     </span>
-    {#if patternHint}<span class="hint muted" role="note">{patternHint}</span>{/if}
+    {#if patternHint}<span class="hint" role="note">{patternHint}</span>{/if}
     <span class="problem" id="tool-pattern-problem">{shown('pattern') ?? ''}</span>
   </label>
   <label>
@@ -189,8 +189,8 @@
 <style>
   form {
     display: grid;
-    gap: 0.75rem;
-    padding: 0.875rem;
+    gap: var(--space-3);
+    padding: var(--space-3);
     border: 1px solid var(--border-subtle);
     border-radius: var(--radius-base);
     background: var(--bg-surface);
@@ -198,7 +198,7 @@
 
   label {
     display: grid;
-    gap: 0.25rem;
+    gap: var(--space-1);
   }
 
   label > span:first-child {
@@ -207,7 +207,7 @@
 
   .path {
     display: flex;
-    gap: 0.5rem;
+    gap: var(--space-2);
   }
 
   .path input {
@@ -215,21 +215,20 @@
     min-width: 0;
   }
 
-  .hint,
   .preview {
-    font-size: 0.8125rem;
+    font-size: var(--text-sm);
   }
 
   .preview code {
-    margin-left: 0.375rem;
-    padding: 0 0.25rem;
+    margin-left: var(--space-1);
+    padding: 0 var(--space-1);
     border: 1px solid var(--border-subtle);
     border-radius: calc(var(--radius-base) * 0.5);
   }
 
   .problem {
     color: var(--status-error);
-    font-size: 0.8125rem;
+    font-size: var(--text-sm);
     overflow-wrap: anywhere;
   }
 
@@ -239,6 +238,6 @@
 
   .buttons {
     display: flex;
-    gap: 0.5rem;
+    gap: var(--space-2);
   }
 </style>

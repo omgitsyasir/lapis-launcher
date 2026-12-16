@@ -7,7 +7,7 @@ import type { GameProcessor, ProcessorApi } from './processor-types';
 import type { EngineEvent } from './engine-event-types';
 import type { SaveLineageEntry } from './save-types';
 import type { LaunchAction, LibraryEditApi, SavePathRule } from './edit-types';
-import type { ExtensionConfigApi, ExtensionInstallApi } from './extension-types';
+import type { ExtensionConfigApi, ExtensionInstallApi, GameExtensionSettingsApi } from './extension-types';
 import type { AchievementSource, AchievementSourcesApi } from './achievement-types';
 import type { ConfigPathRule, ConfigPathsApi } from './config-path-types';
 import type { GameSetupApi, SetupStatus } from './install-types';
@@ -147,6 +147,8 @@ export interface LaunchRequest {
   gameId: string;
   /** A launch action by name; the primary one if absent. */
   action?: string;
+  /** Opaque key/values for this run, delivered to services (`{ private: 'true' }` plays privately). */
+  attributes?: Record<string, string>;
 }
 
 export interface LaunchResult {
@@ -225,7 +227,7 @@ export interface EngineStatus {
 export interface PlaytimeDay { date: string; minutes: number }
 
 export interface LapisApi
-  extends LibraryEditApi, ExtensionInstallApi, ExtensionConfigApi, PlayApi, P2pApi, UpdateApi, SearchApi, UserDetailsApi,
+  extends LibraryEditApi, ExtensionInstallApi, ExtensionConfigApi, GameExtensionSettingsApi, PlayApi, P2pApi, UpdateApi, SearchApi, UserDetailsApi,
     GameSetupApi, ScriptsApi, CompatApi, VersionApi, ProcessorApi, RegistryApi, AchievementSourcesApi, ConfigPathsApi {
   status(): Promise<EngineStatus>;
   listGames(): Promise<GameEntity[]>;

@@ -7,6 +7,9 @@
   import { library } from '../../stores/library.svelte';
   import { friendly, hasFriendly } from '../../play-errors';
   import type { EngineError } from '../../types';
+  import Dialog from '../patterns/Dialog.svelte';
+  import EmptyState from '../patterns/EmptyState.svelte';
+  import Notice from '../patterns/Notice.svelte';
   import Button from '../ui/Button.svelte';
   import MatchResults from './MatchResults.svelte';
 
@@ -14,8 +17,7 @@
 
   let { gameId, title, ondone }: Props = $props();
 
-  let dialog = $state<HTMLDialogElement>();
-  let opener: HTMLElement | null = null;
+  let dialog = $state<ReturnType<typeof Dialog>>();
   let query = $state('');
   let input = $state<HTMLInputElement>();
   let searched = $state('');
@@ -27,12 +29,11 @@
   let live = $derived(current?.state === 'Running' || current?.state === 'Suspended');
 
   export function show(): void {
-    opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     query = title;
     results = null;
     error = null;
     busy = null;
-    dialog?.showModal();
+    dialog?.show();
     void tick().then(() => {
       input?.focus();
       input?.select();
@@ -78,27 +79,31 @@
   }
 </script>
 
-<dialog bind:this={dialog} aria-label="Find on Steam" onclose={() => opener?.focus()}>
-  <h2>Find this game on Steam</h2>
-  <p class="muted">Link {title} to a Steam game, then its details are downloaded.</p>
+<Dialog
+  bind:this={dialog}
+  size="md"
+  title="Find this game on Steam"
+  label="Find on Steam"
+  lede="Link {title} to a Steam game, then its details are downloaded."
+>
   <form onsubmit={(event) => { event.preventDefault(); void search(); }}>
     <input type="text" aria-label="Search Steam" bind:value={query} bind:this={input} />
     <Button type="submit" disabled={busy !== null || !query.trim()}>Search</Button>
   </form>
   {#if live}
-    <p class="error" role="alert">Close the game first.</p>
+    <Notice tone="error">Close the game first.</Notice>
   {/if}
   {#if busy}
-    <p class="muted" role="status">{busy === 'searching' ? 'Searching…' : 'Linking…'}</p>
+    <EmptyState status text={busy === 'searching' ? 'Searching…' : 'Linking…'} />
   {/if}
   {#if error}
-    <p class="error" role="alert">
+    <Notice tone="error">
       {friendly(error)}
       {#if !hasFriendly(error.code)}<span class="mono">{error.code}</span>{/if}
       {#if PROVIDER_MISSING.has(error.code)}
         <br />Enable a Steam metadata extension in Extensions.
       {/if}
-    </p>
+    </Notice>
   {/if}
   {#if results}
     <MatchResults
@@ -106,51 +111,18 @@
       disabled={busy !== null || live} onpick={(candidate) => void pick(candidate)}
     />
   {/if}
-  <div class="actions">
+  {#snippet footer()}
     <Button variant="ghost" onclick={() => dialog?.close()}>Cancel</Button>
-  </div>
-</dialog>
+  {/snippet}
+</Dialog>
 
 <style>
-  dialog {
-    width: min(34rem, 100vw - 2rem);
-    margin: auto;
-    padding: 1.25rem;
-    background: var(--bg-elevated);
-    color: var(--text-primary);
-    border: 1px solid var(--border-subtle);
-    border-radius: var(--radius-base);
-    box-shadow: 0 1.5rem 4rem var(--shadow-color);
-  }
-
-  dialog::backdrop {
-    background: var(--scrim);
-  }
-
-  dialog > :global(*) {
-    margin-top: 0.75rem;
-  }
-
-  h2 {
-    margin-top: 0;
-  }
-
   form {
     display: flex;
-    gap: 0.5rem;
+    gap: var(--space-2);
   }
 
   form input {
     flex: 1;
-  }
-
-  .error {
-    color: var(--status-error);
-    overflow-wrap: anywhere;
-  }
-
-  .actions {
-    display: flex;
-    justify-content: flex-end;
   }
 </style>

@@ -4,6 +4,7 @@
   import type { Wizard } from '../../stores/wizard.svelte';
   import ConfigPathsTab from '../edit/ConfigPathsTab.svelte';
   import RuleSuggestionList from '../edit/RuleSuggestionList.svelte';
+  import Notice from '../patterns/Notice.svelte';
 
   let { wiz }: { wiz: Wizard } = $props();
 
@@ -30,7 +31,7 @@
     onadd={(index) => addPick(held(), { kind: 'config', rule: found[index].rule })}
   />
   {#if warning}
-    <p class="muted">{warning}</p>
+    <Notice tone="warn">{warning}</Notice>
   {/if}
   <ConfigPathsTab gameId={wiz.gameId} bind:rules={wiz.configPaths} />
 {/if}

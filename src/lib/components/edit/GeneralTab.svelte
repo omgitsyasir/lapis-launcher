@@ -80,7 +80,7 @@
         oninput={(event) => (draft.details.releasedOn = text(event.currentTarget.value))}
       />
       {#if details.releasedOn === null && meta.releasedOn}
-        <span class="hint muted">Provider: {meta.releasedOn.slice(0, 10)}</span>
+        <span class="hint aside">Provider: {meta.releasedOn.slice(0, 10)}</span>
       {/if}
     </FieldRow>
     <FieldRow label="Completion status" id="edit-status">
@@ -116,26 +116,25 @@
   .cols {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.75rem 1.5rem;
-    margin-bottom: 0.75rem;
+    gap: var(--space-3) var(--space-6);
+    margin-bottom: var(--space-3);
   }
 
   .col {
     display: grid;
     align-content: start;
-    gap: 0.625rem;
+    gap: var(--space-3);
   }
 
-  .hint {
+  .aside {
     flex: 0 0 auto !important;
-    padding-top: 0.375rem;
-    font-size: 0.8125rem;
+    padding-top: var(--space-2);
     white-space: nowrap;
   }
 
   textarea {
     width: 100%;
-    padding: 0.375rem 0.625rem;
+    padding: var(--space-2) var(--space-3);
     font: inherit;
     color: inherit;
     resize: vertical;

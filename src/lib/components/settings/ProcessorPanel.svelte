@@ -7,6 +7,7 @@
   import Button from '../ui/Button.svelte';
   import ProcessorToolForm from './ProcessorToolForm.svelte';
   import ProcessorToolRow from './ProcessorToolRow.svelte';
+  import Notice from '../patterns/Notice.svelte';
 
   /** `index` is the tool being edited; `null` adds a new one. */
   let editing = $state<{ index: number | null } | null>(null);
@@ -95,22 +96,15 @@
   </p>
 {/if}
 {#if processor.error}
-  <p class="error" role="alert">
-    {processor.error.message} <span class="mono">{processor.error.code}</span>
-  </p>
+  <Notice tone="error" error={processor.error} />
 {/if}
 
 <style>
   ul {
-    margin: 0.5rem 0;
+    margin: var(--space-2) 0;
   }
 
   .empty {
-    padding: 0.75rem 0;
-  }
-
-  .error {
-    color: var(--status-error);
-    overflow-wrap: anywhere;
+    padding: var(--space-3) 0;
   }
 </style>

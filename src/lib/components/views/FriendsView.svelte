@@ -28,7 +28,7 @@
       <p>{status.detail}</p>
     {/if}
     <p class="muted">Turn it on, and see what it needs, in Settings.</p>
-    <Button variant="primary" onclick={() => p2p.openSettings()}>Open Settings &gt; P2P</Button>
+    <Button variant="primary" onclick={() => p2p.openSettings()}>Open Settings › P2P</Button>
   </Card>
 {:else}
   <div class="stack">

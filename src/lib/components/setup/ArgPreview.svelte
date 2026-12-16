@@ -18,10 +18,10 @@
   .chips {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.25rem;
+    gap: var(--space-1);
     list-style: none;
     padding: 0;
-    font-size: 0.75rem;
+    font-size: var(--text-xs);
   }
 
   li {

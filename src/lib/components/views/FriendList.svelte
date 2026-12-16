@@ -6,6 +6,7 @@
   import Button from '../ui/Button.svelte';
   import Card from '../ui/Card.svelte';
   import Pill from '../ui/Pill.svelte';
+  import Notice from '../patterns/Notice.svelte';
 
   let renaming = $state<string | null>(null);
   let draft = $state('');
@@ -83,15 +84,15 @@
     </ul>
   {/if}
   {#if error}
-    <p class="error" role="alert">{p2pErrorText(error)}</p>
+    <Notice tone="error">{p2pErrorText(error)}</Notice>
   {/if}
 </Card>
 
 <style>
   ul {
     display: grid;
-    gap: 0.625rem;
-    margin-top: 0.5rem;
+    gap: var(--space-2);
+    margin-top: var(--space-2);
   }
 
   li {
@@ -99,8 +100,8 @@
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 0.5rem 1rem;
-    padding-top: 0.625rem;
+    gap: var(--space-2) var(--space-4);
+    padding-top: var(--space-2);
     border-top: 1px solid var(--border-subtle);
   }
 
@@ -110,15 +111,11 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.5rem;
+    gap: var(--space-2);
   }
 
   p {
     flex-basis: 100%;
-    margin: 0.25rem 0;
-  }
-
-  .error {
-    color: var(--status-error);
+    margin: var(--space-1) 0;
   }
 </style>

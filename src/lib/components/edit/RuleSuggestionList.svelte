@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SectionHeader from '../patterns/SectionHeader.svelte';
   import Button from '../ui/Button.svelte';
 
   type Item = { label: string; reason: string; added: boolean };
@@ -9,13 +10,13 @@
 
 {#if items.length}
   <section>
-    <h3>{title}</h3>
+    <SectionHeader level={3} {title} />
     <ul>
       {#each items as item, index (index)}
-        <li>
+        <li class="list-row">
           <span class="text">
             <span class="mono path">{item.label}</span>
-            <span class="muted">{item.reason}</span>
+            <span class="hint">{item.reason}</span>
           </span>
           <Button size="sm" disabled={item.added} onclick={() => onadd(index)}>
             {item.added ? 'Added' : 'Add'}
@@ -29,26 +30,20 @@
 <style>
   section {
     display: grid;
-    gap: 0.375rem;
-  }
-
-  h3 {
-    font-size: 0.875rem;
+    gap: var(--space-2);
   }
 
   li {
     display: flex;
     align-items: center;
-    gap: 0.75rem;
-    padding: 0.375rem 0;
-    border-top: 1px solid var(--border-subtle);
+    gap: var(--space-3);
   }
 
   .text {
     display: grid;
     flex: 1;
     min-width: 0;
-    font-size: 0.8125rem;
+    font-size: var(--text-sm);
   }
 
   .path {

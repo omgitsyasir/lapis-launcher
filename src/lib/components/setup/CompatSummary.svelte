@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { CompatProbe } from '../../compat-types';
   import { featureRows } from '../../compat-logic';
+  import EmptyState from '../patterns/EmptyState.svelte';
   import Pill from '../ui/Pill.svelte';
 
   let { probe }: { probe: CompatProbe | null } = $props();
@@ -11,7 +12,7 @@
 <fieldset>
   <legend>Compatibility</legend>
   {#if !probe}
-    <p class="muted">Not checked.</p>
+    <EmptyState text="Not checked." />
   {:else}
     <p>
       {#if probe.steamworks}
@@ -31,7 +32,7 @@
       {#each probe.antiCheat as name (name)}<Pill tone="error">{name}</Pill>{/each}
       {#each probe.launchers as name (name)}<Pill tone="warn">{name}</Pill>{/each}
     </div>
-    <p class="muted">
+    <p class="hint">
       {probe.willUseEmu ? 'Storefront emulator will be used' : 'Storefront emulator not used'}
     </p>
   {/if}
@@ -40,30 +41,33 @@
 <style>
   fieldset {
     display: grid;
-    gap: 0.375rem;
+    gap: var(--space-2);
     margin: 0;
-    padding: 0.75rem;
+    padding: var(--space-3);
     border: 1px solid var(--border-subtle);
     border-radius: var(--radius-base);
   }
 
   legend {
-    padding: 0 0.25rem;
+    padding: 0 var(--space-1);
+    font-family: var(--font-heading);
+    font-size: 0.9375rem;
     font-weight: 600;
+    line-height: 1.2;
   }
 
   .features {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.25rem 1rem;
+    gap: var(--space-1) var(--space-4);
     list-style: none;
     padding: 0;
-    font-size: 0.8125rem;
+    font-size: var(--text-sm);
   }
 
   .pills {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.375rem;
+    gap: var(--space-2);
   }
 </style>

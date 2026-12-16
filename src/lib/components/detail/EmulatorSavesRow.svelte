@@ -3,6 +3,7 @@
   import type { EmulatorSaveDir } from '../../install-types';
   import type { GameView } from '../../game';
   import type { EngineError } from '../../types';
+  import Notice from '../patterns/Notice.svelte';
   import Button from '../ui/Button.svelte';
 
   let { game }: { game: GameView } = $props();
@@ -33,9 +34,9 @@
 
 {#if dir}
   <div class="row">
-    <span class="muted">Saves folder</span>
+    <span class="hint">Saves folder</span>
     <span class="mono path">{dir.path}</span>
-    <span class="muted">{MODES[dir.mode]}</span>
+    <span class="hint">{MODES[dir.mode]}</span>
     <Button
       size="sm"
       disabled={!dir.exists}
@@ -46,11 +47,11 @@
     </Button>
   </div>
   {#if !dir.exists}
-    <p class="muted hint">Made at the first launch with the emulator.</p>
+    <p class="hint">Made at the first launch with the emulator.</p>
   {/if}
 {/if}
 {#if error}
-  <p class="error" role="alert">{error.message} <span class="mono">{error.code}</span></p>
+  <Notice tone="error" {error} />
 {/if}
 
 <style>
@@ -58,9 +59,9 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.5rem 0.75rem;
-    margin-top: 0.5rem;
-    font-size: 0.8125rem;
+    gap: var(--space-2) var(--space-3);
+    margin-top: var(--space-2);
+    font-size: var(--text-sm);
   }
 
   .path {
@@ -68,12 +69,6 @@
   }
 
   .hint {
-    margin-top: 0.25rem;
-    font-size: 0.8125rem;
-  }
-
-  .error {
-    margin-top: 0.5rem;
-    color: var(--status-error);
+    margin-top: var(--space-1);
   }
 </style>

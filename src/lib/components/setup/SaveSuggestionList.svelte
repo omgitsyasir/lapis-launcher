@@ -31,10 +31,10 @@
 <fieldset>
   <legend>Save locations</legend>
   {#if problem}
-    <p class="muted">Suggestions are unavailable: {problem}</p>
+    <p class="hint">Suggestions are unavailable: {problem}</p>
   {:else if suggestions}
     {#each sources(suggestions) as line (line)}
-      <p class="muted small">{line}</p>
+      <p class="hint">{line}</p>
     {/each}
     {#each rows as row (row.index)}
       <label class="row">
@@ -46,13 +46,13 @@
         />
         <span class="body">
           <span class="mono path">{row.label}</span>
-          <span class="muted small">{row.kind} · {row.os} · {PROVIDERS[row.provider]}{row.reason ? ` · ${row.reason}` : ''}</span>
+          <span class="hint">{row.kind} · {row.os} · {PROVIDERS[row.provider]}{row.reason ? ` · ${row.reason}` : ''}</span>
         </span>
         <Pill tone={row.exists ? 'installed' : 'warn'}>{row.exists ? 'Exists' : 'Not found'}</Pill>
       </label>
     {/each}
     {#if rows.length}
-      <p class="muted small">Ticked rows are added as save rules.</p>
+      <p class="hint">Ticked rows are added as save rules.</p>
     {/if}
   {/if}
 </fieldset>
@@ -60,22 +60,25 @@
 <style>
   fieldset {
     display: grid;
-    gap: 0.5rem;
+    gap: var(--space-2);
     margin: 0;
-    padding: 0.75rem;
+    padding: var(--space-3);
     border: 1px solid var(--border-subtle);
     border-radius: var(--radius-base);
   }
 
   legend {
-    padding: 0 0.25rem;
+    padding: 0 var(--space-1);
+    font-family: var(--font-heading);
+    font-size: 0.9375rem;
     font-weight: 600;
+    line-height: 1.2;
   }
 
   .row {
     display: flex;
     align-items: flex-start;
-    gap: 0.5rem;
+    gap: var(--space-2);
   }
 
   .body {
@@ -88,12 +91,7 @@
     overflow-wrap: anywhere;
   }
 
-  .small {
-    font-size: 0.8125rem;
-  }
-
   input[type='checkbox'] {
-    margin-top: 0.25rem;
-    accent-color: var(--accent);
+    margin-top: var(--space-1);
   }
 </style>

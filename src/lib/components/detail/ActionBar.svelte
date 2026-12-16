@@ -10,17 +10,20 @@
   import { friendly } from '../../play-errors';
   import { primaryAction } from '../../setup-logic';
   import { statusOf } from '../../status';
+  import { discord } from '../../stores/discord.svelte';
   import { library, type Pending } from '../../stores/library.svelte';
   import { providers } from '../../stores/providers.svelte';
   import { saves } from '../../stores/saves.svelte';
   import { setupFlow } from '../../stores/setup-flow.svelte';
   import { transfers } from '../../stores/transfers.svelte';
+  import Notice from '../patterns/Notice.svelte';
   import Button from '../ui/Button.svelte';
   import Pill from '../ui/Pill.svelte';
   import AcquireDialog from './AcquireDialog.svelte';
   import RunControls from './RunControls.svelte';
   import SendToFriend from './SendToFriend.svelte';
   import GameSettingsMenu from './GameSettingsMenu.svelte';
+  import PlayMenu from './PlayMenu.svelte';
   import RefreshStatus from './RefreshStatus.svelte';
 
   let { game, details }: { game: GameView; details: GameDetails | null } = $props();
@@ -52,15 +55,21 @@
   let reviewText = $derived(review ? reviewLabel(review.score) : null);
 
   // The primary profile is left unnamed: the engine knows which action that is.
-  function play(): Promise<void> {
+  function profileName(): string | undefined {
     const profile = profiles.find((item) => item.name === chosen && !item.requiresDlc);
-    return library.launch(game.id, profile === profiles[0] ? undefined : profile?.name);
+    return profile === profiles[0] ? undefined : profile?.name;
   }
+
+  const play = (): Promise<void> => library.launch(game.id, profileName());
+  const playPrivately = (): Promise<void> => library.launch(game.id, profileName(), { private: 'true' });
 
   let isRunning = $derived(game.state === 'Running' || game.state === 'Suspended');
 
+  let kind = $derived(
+    primaryAction({ setup: game.setup, canPlay: game.canPlay, running: isRunning, resumable: !!resumable }),
+  );
+
   let action = $derived.by(() => {
-    const kind = primaryAction({ setup: game.setup, canPlay: game.canPlay, running: isRunning, resumable: !!resumable });
     switch (kind) {
       case 'stop':
         return { label: 'Stop', icon: Square, run: () => library.stop(game.id), hint: '' };
@@ -100,6 +109,9 @@
   >
     {pending ? BUSY[pending] : action.label}
   </Button>
+  {#if kind === 'play' && discord.available && pending === undefined}
+    <PlayMenu onprivate={() => void playPrivately()} />
+  {/if}
   {#if profiles.length > 1}
     <select
       aria-label="Launch profile"
@@ -156,16 +168,16 @@
   <p>{game.stateDetail}</p>
 {/if}
 {#if notInstalled && !providers.acquisition.length}
-  <p class="muted">Enable an acquisition extension in Extensions to download this game.</p>
+  <p class="hint">Enable an acquisition extension in Extensions to download this game.</p>
 {/if}
 {#if action.hint}
-  <p class="muted">{action.hint}</p>
+  <p class="hint">{action.hint}</p>
 {/if}
 {#if feedback?.error}
-  <p role="alert">{friendly(feedback.error)} <span class="mono muted">{feedback.error.code}</span></p>
+  <Notice tone="error" error={{ message: friendly(feedback.error), code: feedback.error.code }} />
 {/if}
 {#each feedback?.notices ?? [] as notice}
-  <p class="muted" role="status">{notice}</p>
+  <Notice tone="info">{notice}</Notice>
 {/each}
 
 <style>
@@ -173,8 +185,8 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.75rem;
-    padding: 0.875rem 0;
+    gap: var(--space-3);
+    padding: var(--space-4) 0;
   }
 
   select {
@@ -184,8 +196,8 @@
   dl {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.25rem 1.25rem;
+    gap: var(--space-1) var(--space-5);
     margin-left: auto;
-    font-size: 0.8125rem;
+    font-size: var(--text-sm);
   }
 </style>

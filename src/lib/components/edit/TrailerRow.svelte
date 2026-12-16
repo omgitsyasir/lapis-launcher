@@ -8,6 +8,7 @@
   import { userLoadable } from '../../image-url';
   import { trailerProblem, type TrailerDraft } from '../../media-edit';
   import type { EngineError } from '../../types';
+  import Notice from '../patterns/Notice.svelte';
   import Button from '../ui/Button.svelte';
 
   type Props = {
@@ -49,7 +50,7 @@
   }
 </script>
 
-<li class="trailer">
+<li class="trailer list-row">
   <div class="fields">
     <label>
       Name
@@ -93,8 +94,8 @@
       <Button type="submit" size="sm">Use URL</Button>
     </form>
   {/if}
-  {#if problem}<p class="error" role="alert">{problem}</p>{/if}
-  {#if error}<p class="error" role="alert">{error.message} ({error.code})</p>{/if}
+  {#if problem}<Notice tone="error">{problem}</Notice>{/if}
+  {#if error}<Notice tone="error" {error} />{/if}
   <div class="tools">
     <Button size="sm" icon={ChevronUp} aria-label="Move trailer {n} up" disabled={index === 0} onclick={() => onmove(-1)} />
     <Button size="sm" icon={ChevronDown} aria-label="Move trailer {n} down" disabled={index === count - 1} onclick={() => onmove(1)} />
@@ -105,22 +106,20 @@
 <style>
   .trailer {
     display: grid;
-    gap: 0.5rem;
-    padding: 0.625rem 0;
-    border-top: 1px solid var(--border-subtle);
+    gap: var(--space-2);
     list-style: none;
   }
 
   .fields {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
-    gap: 0.5rem;
+    gap: var(--space-2);
   }
 
   label {
     display: grid;
-    gap: 0.25rem;
-    font-size: 0.8125rem;
+    gap: var(--space-1);
+    font-size: var(--text-sm);
   }
 
   .poster,
@@ -128,7 +127,7 @@
   .url {
     display: flex;
     align-items: center;
-    gap: 0.375rem;
+    gap: var(--space-2);
   }
 
   .url input {
@@ -144,17 +143,12 @@
     border: 1px solid var(--border-subtle);
     border-radius: calc(var(--radius-base) * 0.5);
     overflow: hidden;
-    font-size: 0.8125rem;
+    font-size: var(--text-sm);
   }
 
   .thumb img {
     width: 100%;
     height: 100%;
     object-fit: cover;
-  }
-
-  .error {
-    color: var(--status-error);
-    overflow-wrap: anywhere;
   }
 </style>

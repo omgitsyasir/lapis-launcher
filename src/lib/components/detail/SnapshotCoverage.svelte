@@ -10,7 +10,7 @@
 </script>
 
 <div class="coverage">
-  <span class="muted">Snapshots include</span>
+  <span class="hint">Snapshots include</span>
   {#each items as item (item.kind)}
     <Pill tone="neutral">{item.label}</Pill>
   {/each}
@@ -21,7 +21,7 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.375rem;
-    margin-bottom: 0.5rem;
+    gap: var(--space-2);
+    margin-bottom: var(--space-2);
   }
 </style>

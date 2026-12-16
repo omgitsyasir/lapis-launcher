@@ -4,6 +4,7 @@
   import type { Wizard } from '../../stores/wizard.svelte';
   import AchievementSourcesTab from '../edit/AchievementSourcesTab.svelte';
   import RuleSuggestionList from '../edit/RuleSuggestionList.svelte';
+  import Notice from '../patterns/Notice.svelte';
 
   let { wiz }: { wiz: Wizard } = $props();
 
@@ -29,7 +30,7 @@
     onadd={(index) => addPick(held(), { kind: 'achievement', rule: found[index].rule })}
   />
   {#if warning}
-    <p class="muted">{warning}</p>
+    <Notice tone="warn">{warning}</Notice>
   {/if}
   <AchievementSourcesTab gameId={wiz.gameId} bind:sources={wiz.achievementSources} />
 {/if}

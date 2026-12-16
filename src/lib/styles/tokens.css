@@ -9,6 +9,16 @@
   --radius-base: 8px;
   --ui-scale: 1;
 
+  /* Spacing and small-text steps shared by the patterns. */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --text-xs: 0.75rem;
+  --text-sm: 0.8125rem;
+
   --font-inter: 'Inter Variable', system-ui, sans-serif;
   --font-oxanium: 'Oxanium Variable', system-ui, sans-serif;
   --font-plex: 'IBM Plex Sans', system-ui, sans-serif;

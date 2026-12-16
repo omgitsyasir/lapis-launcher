@@ -11,15 +11,19 @@
   import Download from 'lucide-svelte/icons/download';
   import Save from 'lucide-svelte/icons/save';
   import Info from 'lucide-svelte/icons/info';
+  import MessageSquare from 'lucide-svelte/icons/message-square';
   import X from 'lucide-svelte/icons/x';
+  import { discord } from '../../stores/discord.svelte';
   import { identity } from '../../stores/identity.svelte';
   import { p2p } from '../../stores/p2p.svelte';
   import { processor } from '../../stores/processor.svelte';
   import { scripts } from '../../stores/scripts.svelte';
   import { ui } from '../../stores/ui.svelte';
+  import PreviewPane from '../discord/PreviewPane.svelte';
   import Button from '../ui/Button.svelte';
   import AppearancePanel from './AppearancePanel.svelte';
   import AboutPanel from './AboutPanel.svelte';
+  import DiscordPanel from './DiscordPanel.svelte';
   import GeneralPanel from './GeneralPanel.svelte';
   import IdentityPanel from './IdentityPanel.svelte';
   import MiniPreview from './MiniPreview.svelte';
@@ -42,6 +46,7 @@
     { id: 'extensions', icon: Puzzle, label: 'Extensions', keywords: 'providers metadata steam api key' },
     { id: 'downloads', icon: Download, label: 'Downloads', keywords: 'bandwidth transfers' },
     { id: 'saves', icon: Save, label: 'Saves', keywords: 'cloud snapshots profiles emulator per game shared' },
+    { id: 'discord', icon: MessageSquare, label: 'Discord', keywords: 'discord presence rich status privacy activity' },
     { id: 'about', icon: Info, label: 'About', keywords: 'version update updates release' },
   ];
 
@@ -52,7 +57,9 @@
   let opener: HTMLElement | null = null;
 
   let matches = $derived(
-    sections.filter((s) => `${s.label} ${s.keywords}`.toLowerCase().includes(query.trim().toLowerCase())),
+    sections
+      .filter((s) => s.id !== 'discord' || discord.available)
+      .filter((s) => `${s.label} ${s.keywords}`.toLowerCase().includes(query.trim().toLowerCase())),
   );
   let title = $derived(sections.find((s) => s.id === current)?.label ?? '');
 
@@ -115,7 +122,8 @@
 
 <dialog bind:this={dialog} {onclose} aria-label="Settings">
   {#if ui.settingsOpen}
-    <div class="layout" class:with-preview={current === 'appearance'}>
+    <div class="layout" class:with-preview={current === 'appearance'}
+      class:with-wide-preview={current === 'discord'}>
       <nav aria-label="Settings sections">
         <input
           bind:this={searchInput}
@@ -160,6 +168,8 @@
           <P2pPanel />
         {:else if current === 'saves'}
           <SavesPanel />
+        {:else if current === 'discord'}
+          <DiscordPanel />
         {:else if current === 'about'}
           <AboutPanel />
         {:else}
@@ -169,6 +179,10 @@
       {#if current === 'appearance'}
         <aside aria-label="Live preview">
           <MiniPreview />
+        </aside>
+      {:else if current === 'discord'}
+        <aside aria-label="Live preview">
+          <PreviewPane settings={discord.defaults} />
         </aside>
       {/if}
     </div>
@@ -203,6 +217,10 @@
 
   .layout.with-preview {
     grid-template-columns: minmax(0, 11rem) minmax(0, 1fr) minmax(0, 15rem);
+  }
+
+  .layout.with-wide-preview {
+    grid-template-columns: minmax(0, 11rem) minmax(0, 1fr) minmax(0, 18rem);
   }
 
   nav {

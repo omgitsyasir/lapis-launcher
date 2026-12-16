@@ -1,6 +1,8 @@
 <script lang="ts">
   import { candidateLabel } from '../../metadata-match';
   import type { Candidate } from '../../search-types';
+  import EmptyState from '../patterns/EmptyState.svelte';
+  import Button from '../ui/Button.svelte';
 
   type Props = {
     results: Candidate[];
@@ -18,26 +20,27 @@
 </script>
 
 {#if results.length === 0}
-  <p class="muted" role="status">No Steam games match "{searched}".</p>
+  <EmptyState status text={`No Steam games match "${searched}".`} />
 {:else}
   <ul>
     {#each results as candidate (candidate.canonicalId)}
       {@const block = blockOf(candidate)}
       <li>
-        <button
-          type="button"
-          class:selected={selected === candidate.canonicalId}
+        <Button
+          variant="ghost"
+          size="sm"
+          class={selected === candidate.canonicalId ? 'match selected' : 'match'}
           aria-pressed={selected === undefined ? undefined : selected === candidate.canonicalId}
           disabled={block !== null || disabled}
           onclick={() => onpick(candidate)}
         >
           <span>{candidateLabel(candidate)}</span>
           {#if block}
-            <span class="muted">{block}</span>
+            <span class="hint">{block}</span>
           {:else if candidate.shortDescription}
-            <span class="muted">{candidate.shortDescription}</span>
+            <span class="hint">{candidate.shortDescription}</span>
           {/if}
-        </button>
+        </Button>
       </li>
     {/each}
   </ul>
@@ -46,7 +49,7 @@
 <style>
   ul {
     display: grid;
-    gap: 0.25rem;
+    gap: var(--space-1);
     max-height: 16rem;
     margin: 0;
     padding: 0;
@@ -54,27 +57,29 @@
     list-style: none;
   }
 
-  button {
+  ul :global(.match) {
     display: grid;
+    justify-content: stretch;
     gap: 0.125rem;
     width: 100%;
-    padding: 0.5rem 0.75rem;
+    min-height: 0;
+    padding: var(--space-2) var(--space-3);
     text-align: left;
+    white-space: normal;
     background: var(--bg-surface);
-    border: 1px solid var(--border-subtle);
-    border-radius: calc(var(--radius-base) * 0.75);
+    border-color: var(--border-subtle);
   }
 
-  button:hover:enabled {
+  ul :global(.match:hover:enabled) {
     background: var(--bg-hover);
   }
 
-  button.selected {
+  ul :global(.match.selected) {
     background: var(--accent-soft);
     border-color: var(--border-strong);
   }
 
-  button:disabled {
+  ul :global(.match:disabled) {
     opacity: 0.6;
   }
 </style>

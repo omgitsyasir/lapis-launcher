@@ -11,6 +11,7 @@
   import { compat } from '../../stores/compat.svelte';
   import { emulator } from '../../stores/emulator.svelte';
   import { processor } from '../../stores/processor.svelte';
+  import Notice from '../patterns/Notice.svelte';
   import Card from '../ui/Card.svelte';
   import Pill from '../ui/Pill.svelte';
   import QuickFacts from './QuickFacts.svelte';
@@ -37,7 +38,7 @@
 </script>
 
 <Card class="compat" aria-label="Game info and compatibility">
-  <h2>Game Info &amp; Compatibility</h2>
+  <h2>Game info &amp; compatibility</h2>
   <dl>
     <dt class="muted">Lapis compatibility</dt>
     <dd><Pill tone={TONES[verdict]}>{verdictLabel(verdict)}</Pill></dd>
@@ -60,35 +61,29 @@
     <dt class="muted">Executable Processor</dt>
     <dd>
       <Pill tone={run.tone}>{run.label}</Pill>
-      {#if run.message}<span class="note muted">{run.message}</span>{/if}
+      {#if run.message}<span class="hint">{run.message}</span>{/if}
     </dd>
   </dl>
   {#if protectedBy.length}
-    <div class="warning error" role="note">
+    <Notice tone="error" boxed role="note">
       <ShieldAlert size="1rem" strokeWidth={1.5} aria-hidden="true" />
-      <p>
-        <strong>Protected: {protectedBy.join('; ')}.</strong>
-        An emulator is never used for this game.
-      </p>
-    </div>
+      <strong>Protected: {protectedBy.join('; ')}.</strong>
+      An emulator is never used for this game.
+    </Notice>
   {/if}
   {#if probe?.antiCheat.length}
-    <div class="warning error" role="note">
+    <Notice tone="error" boxed role="note">
       <ShieldAlert size="1rem" strokeWidth={1.5} aria-hidden="true" />
-      <p>
-        <strong>Anti-cheat: {probe.antiCheat.join(', ')}.</strong>
-        Online play may be blocked; Lapis cannot emulate anti-cheat.
-      </p>
-    </div>
+      <strong>Anti-cheat: {probe.antiCheat.join(', ')}.</strong>
+      Online play may be blocked; Lapis cannot emulate anti-cheat.
+    </Notice>
   {/if}
   {#if probe?.launchers.length}
-    <div class="warning warn" role="note">
+    <Notice tone="warn" boxed role="note">
       <TriangleAlert size="1rem" strokeWidth={1.5} aria-hidden="true" />
-      <p>
-        <strong>Third-party launcher: {probe.launchers.join(', ')}.</strong>
-        This game starts another launcher, which may need its own sign-in.
-      </p>
-    </div>
+      <strong>Third-party launcher: {probe.launchers.join(', ')}.</strong>
+      This game starts another launcher, which may need its own sign-in.
+    </Notice>
   {/if}
   <hr />
   <QuickFacts {game} {details} />
@@ -96,20 +91,28 @@
 
 <style>
   h2 {
-    margin-bottom: 0.5rem;
+    margin-bottom: var(--space-2);
   }
 
   dl {
     display: grid;
     grid-template-columns: auto 1fr;
     align-items: center;
-    gap: 0.375rem 1rem;
+    gap: var(--space-2) var(--space-4);
   }
 
-  .note {
+  :global(.compat .boxed) {
+    margin-top: var(--space-3);
+  }
+
+  :global(.compat .boxed svg) {
+    margin-right: var(--space-1);
+    vertical-align: -0.2em;
+  }
+
+  dd .hint {
     display: block;
     margin-top: 0.125rem;
-    font-size: 0.75rem;
     overflow-wrap: anywhere;
   }
 
@@ -117,7 +120,7 @@
   .no {
     display: inline-flex;
     align-items: center;
-    gap: 0.25rem;
+    gap: var(--space-1);
   }
 
   .ok {
@@ -128,30 +131,8 @@
     color: var(--status-error);
   }
 
-  .warning {
-    --tone: var(--status-error);
-    display: flex;
-    gap: 0.5rem;
-    margin-top: 0.75rem;
-    padding: 0.5rem 0.625rem;
-    border: 1px solid color-mix(in oklab, var(--tone) 45%, transparent);
-    border-radius: calc(var(--radius-base) * 0.75);
-    background: color-mix(in oklab, var(--tone) 12%, var(--bg-surface));
-    font-size: 0.8125rem;
-  }
-
-  .warning :global(svg) {
-    flex-shrink: 0;
-    margin-top: 0.125rem;
-    color: var(--tone);
-  }
-
-  .warn {
-    --tone: var(--status-warn);
-  }
-
   hr {
-    margin: 0.875rem 0;
+    margin: var(--space-4) 0;
     border: 0;
     border-top: 1px solid var(--border-subtle);
   }

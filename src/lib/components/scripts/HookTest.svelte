@@ -6,6 +6,7 @@
   import type { EngineError } from '../../types';
   import Button from '../ui/Button.svelte';
   import Pill from '../ui/Pill.svelte';
+  import Notice from '../patterns/Notice.svelte';
 
   type Props = { gameId: string | null; hook: Hook; draft: HookDraft };
 
@@ -33,7 +34,7 @@
   <p class="muted note">Runs now, even while game scripts are turned off.</p>
   <div role="status">
     {#if result && 'code' in result}
-      <p class="error">{result.message} <span class="mono">{result.code}</span></p>
+      <Notice tone="error" error={result} />
     {:else if result}
       <p>
         {reportSummary(result)}
@@ -48,18 +49,18 @@
 <style>
   .test {
     display: grid;
-    gap: 0.375rem;
+    gap: var(--space-1);
     justify-items: start;
   }
 
   .note {
-    font-size: 0.8125rem;
+    font-size: var(--text-sm);
   }
 
   pre {
     max-width: 100%;
-    margin: 0.25rem 0 0;
-    padding: 0.5rem;
+    margin: var(--space-1) 0 0;
+    padding: var(--space-2);
     overflow-x: auto;
     background: var(--bg-surface);
     border: 1px solid var(--border-subtle);

@@ -117,6 +117,8 @@ export function createMockExtensionConfig(host: {
   /** Whether the system keychain works; default true. When false, setting or clearing a secret
    *  fails like the engine's `extension.secretStoreUnavailable`. */
   secretStoreAvailable?: boolean;
+  /** Standing problems by extension id, shown as `problem` on a read. */
+  problems?: Record<string, Pick<EngineError, 'code' | 'message'>>;
 }): ExtensionConfigApi {
   const stored = new Map<string, Json>();
   // Secrets stay in memory, by extension id and JSON pointer, and are never returned.
@@ -138,7 +140,8 @@ export function createMockExtensionConfig(host: {
       : [];
     // Only a schema with a secret field depends on the keychain.
     const usable = available || secretNames(schema).length === 0;
-    return structuredClone({ schema, value, secretsSet, secretStoreAvailable: usable });
+    const problem = host.problems?.[extension.id];
+    return structuredClone({ schema, value, secretsSet, secretStoreAvailable: usable, ...(problem ? { problem } : {}) });
   }
 
   return {

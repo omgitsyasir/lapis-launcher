@@ -66,12 +66,12 @@ Members declared directly on `LapisApi` in `src/lib/types.ts`; the other members
 
 - **Since**: `0.3.0`
 - **Signature**: `launchGame(request: LaunchRequest): Promise<LaunchResult>`
-- **Params**: `request`: `LaunchRequest` (`gameId` and the action to run).
+- **Params**: `request`: `LaunchRequest` (`gameId`, the action to run, and optional `attributes`: opaque run key/values for services, such as `{ private: 'true' }` for "Play privately"; game detail's Play menu sends it through `library.launch(id, action, attributes)`, and a plain Play sends no `attributes`).
 - **Result**: `LaunchResult` (`sessionId`, `pid`, `notices`).
-- **Errors**: Live: rejects with an `EngineError` (`{code, message}`). Codes: game.notInstalled, overlay.protectedTitle. Mock: `game.notFound`; `game.notInstalled` when `capabilities.canPlay` is false; `overlay.protectedTitle` for a bound protected fixture.
+- **Errors**: Live: rejects with an `EngineError` (`{code, message}`). Codes: game.notInstalled, overlay.protectedTitle; `lapis.needsCore` when `attributes` is not empty (until core beta.10). Mock: `game.notFound`; `game.notInstalled` when `capabilities.canPlay` is false; `overlay.protectedTitle` for a bound protected fixture.
 - **Events**: Live: `gameStarted`, `gameStateChanged`, later `gameExited`. Mock: `gameStateChanged` (Running), then `gameStarted`.
 - **Live**: [`launch_game`](../commands/library.md#launch_game) with `{ request }`
-- **Mock**: Moves the game to `Running` in memory, applies the bound emulator's overlay layer, and schedules an `achievementUnlocked` event after 3 s. Result has `sessionId: null`, `pid: null`.
+- **Mock**: Moves the game to `Running` in memory, applies the bound emulator's overlay layer, and schedules an `achievementUnlocked` event after 3 s. Result has `sessionId: null`, `pid: null`. Keeps the launch `attributes`; with `private: 'true'` the game's `stateDetail` reads "Playing privately: Discord shows nothing for this run." until it exits.
 - **Notes**: The mock simulates exit only through `stopGame`.
 
 ### `stopGame`

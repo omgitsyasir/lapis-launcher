@@ -21,7 +21,7 @@
     <span class="muted mono">{count} / {MAX_TRAILERS}</span>
   </div>
   {#if trailers === null}
-    <p class="muted">Showing the provider's trailers ({count})</p>
+    <p class="hint">Showing the provider's trailers ({count}).</p>
     <div><Button onclick={() => (trailers = customize(effective).trailers.list)}>Customize list</Button></div>
   {:else}
     <ul>
@@ -41,7 +41,7 @@
       </Button>
       <Button variant="ghost" onclick={() => (trailers = null)}>Reset to provider</Button>
     </div>
-    {#if !canAddTrailer(trailers)}<p class="muted">The list is full ({MAX_TRAILERS} trailers).</p>{/if}
+    {#if !canAddTrailer(trailers)}<p class="hint">The list is full ({MAX_TRAILERS} trailers).</p>{/if}
   {/if}
 </Card>
 
@@ -50,7 +50,7 @@
     display: flex;
     align-items: baseline;
     justify-content: space-between;
-    padding-bottom: 0.375rem;
+    padding-bottom: var(--space-2);
     border-bottom: 1px solid var(--border-subtle);
   }
 
@@ -64,6 +64,6 @@
   .add {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.375rem;
+    gap: var(--space-2);
   }
 </style>

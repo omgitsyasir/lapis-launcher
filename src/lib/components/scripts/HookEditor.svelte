@@ -5,6 +5,7 @@
   import type { Hook, ScriptShell } from '../../script-types';
   import Toggle from '../ui/Toggle.svelte';
   import HookTest from './HookTest.svelte';
+  import Notice from '../patterns/Notice.svelte';
 
   type Props = {
     label: string;
@@ -76,7 +77,7 @@
   {/if}
 
   {#if problem}
-    <p class="error" role="alert">{problem}</p>
+    <Notice tone="error">{problem}</Notice>
   {/if}
   <HookTest {gameId} {hook} {draft} />
 </fieldset>
@@ -84,30 +85,30 @@
 <style>
   fieldset {
     display: grid;
-    gap: 0.625rem;
-    margin: 0 0 1rem;
-    padding: 0.75rem 1rem;
+    gap: var(--space-2);
+    margin: 0 0 var(--space-4);
+    padding: var(--space-3) var(--space-4);
     border: 1px solid var(--border-subtle);
     border-radius: var(--radius-base);
   }
 
   legend {
-    padding: 0 0.375rem;
+    padding: 0 var(--space-1);
     font-weight: 600;
   }
 
   .modes {
     display: flex;
     flex-wrap: wrap;
-    gap: 1rem;
+    gap: var(--space-4);
   }
 
   label {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.5rem;
-    font-size: 0.8125rem;
+    gap: var(--space-2);
+    font-size: var(--text-sm);
   }
 
   label.inline {
@@ -122,12 +123,7 @@
   .switch {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
+    gap: var(--space-2);
     font-size: 0.875rem;
-  }
-
-  .error {
-    color: var(--status-error);
-    overflow-wrap: anywhere;
   }
 </style>

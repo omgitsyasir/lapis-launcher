@@ -2,6 +2,9 @@
   import type { EmulatorCandidate, PlayInfo } from '../../play-types';
   import { STEAM_LANGUAGES } from '../../steam-languages';
   import { identity } from '../../stores/identity.svelte';
+  import Dialog from '../patterns/Dialog.svelte';
+  import EmptyState from '../patterns/EmptyState.svelte';
+  import Notice from '../patterns/Notice.svelte';
   import Button from '../ui/Button.svelte';
 
   type Props = {
@@ -16,8 +19,7 @@
 
   let { title, candidate, appId, targets, info, onconfirm }: Props = $props();
 
-  let dialog = $state<HTMLDialogElement>();
-  let opener: HTMLElement | null = null;
+  let dialog = $state<ReturnType<typeof Dialog>>();
 
   const inFolder = (dir: string, name: string) => (dir ? `${dir}/${name}` : name);
   let language = $derived(
@@ -25,9 +27,8 @@
   );
 
   export function show(): void {
-    opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     void identity.load();
-    dialog?.showModal();
+    dialog?.show();
   }
 
   function bind(): void {
@@ -36,12 +37,13 @@
   }
 </script>
 
-<dialog bind:this={dialog} aria-label="Bind emulator to {title}" onclose={() => opener?.focus()}>
-  <h2>Bind {candidate.displayName} to {title}</h2>
-  <p class="muted">
-    Nothing is changed until you start the game. The emulator is put in while it runs and taken
-    out when it exits.
-  </p>
+<Dialog
+  bind:this={dialog}
+  size="md"
+  title="Bind {candidate.displayName} to {title}"
+  label="Bind emulator to {title}"
+  lede="Nothing is changed until you start the game. The emulator is put in while it runs and taken out when it exits."
+>
   <h3>Game files replaced</h3>
   <ul class="mono">
     {#each targets as dir (dir)}
@@ -52,7 +54,7 @@
   </ul>
   <h3>Files added</h3>
   {#if candidate.prepare}
-    <p class="muted">None from the launcher. The emulator writes its settings at launch.</p>
+    <p class="hint">None from the launcher. The emulator writes its settings at launch.</p>
   {/if}
   <ul class="mono">
     {#each candidate.adds as path (path)}
@@ -72,7 +74,7 @@
       {language} · app id <span class="mono">{appId}</span>
     </p>
   {:else}
-    <p class="muted">Reading the identity…</p>
+    <EmptyState status text="Reading the identity…" />
   {/if}
   <p>
     <Button size="sm" variant="ghost" onclick={() => { dialog?.close(); identity.show(); }}>
@@ -80,55 +82,26 @@
     </Button>
   </p>
   {#if info.overlayAskFirst}
-    <p class="warn" role="alert">
+    <Notice tone="warn">
       This game's protection is known: {info.protectionNotice ?? 'the emulator may not work with it'}.
       You are confirming that you want to try anyway.
-    </p>
+    </Notice>
   {/if}
-  <div class="actions">
+  {#snippet footer()}
     <Button variant="ghost" onclick={() => dialog?.close()}>Cancel</Button>
     <Button variant="primary" onclick={bind}>Bind emulator</Button>
-  </div>
-</dialog>
+  {/snippet}
+</Dialog>
 
 <style>
-  dialog {
-    width: min(36rem, 100vw - 2rem);
-    max-height: calc(100vh - 2rem);
-    margin: auto;
-    padding: 1.25rem;
-    background: var(--bg-elevated);
-    color: var(--text-primary);
-    border: 1px solid var(--border-subtle);
-    border-radius: var(--radius-base);
-    box-shadow: 0 1.5rem 4rem var(--shadow-color);
-  }
-
-  dialog::backdrop {
-    background: var(--scrim);
-  }
-
   h3 {
-    margin-top: 0.75rem;
-    font-size: 0.8125rem;
+    font-size: var(--text-sm);
   }
 
   ul {
     display: grid;
     gap: 0.125rem;
-    font-size: 0.8125rem;
+    font-size: var(--text-sm);
     overflow-wrap: anywhere;
-  }
-
-  .warn {
-    margin-top: 0.5rem;
-    color: var(--status-warn);
-  }
-
-  .actions {
-    display: flex;
-    justify-content: flex-end;
-    gap: 0.5rem;
-    margin-top: 1rem;
   }
 </style>

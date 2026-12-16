@@ -9,6 +9,8 @@
   import Button from '../ui/Button.svelte';
   import Card from '../ui/Card.svelte';
   import Pill from '../ui/Pill.svelte';
+  import EmptyState from '../patterns/EmptyState.svelte';
+  import SectionHeader from '../patterns/SectionHeader.svelte';
   import ReadError from '../shell/ReadError.svelte';
   import SnapshotCategories from './SnapshotCategories.svelte';
   import SnapshotCoverage from './SnapshotCoverage.svelte';
@@ -32,15 +34,16 @@
 </script>
 
 <Card>
-  <div class="head">
-    <h2>Saves</h2>
-    <Button size="sm" icon={Save} disabled={blocked} onclick={() => void saves.snapshot(game.id)}>
-      Snapshot now
-    </Button>
-  </div>
+  <SectionHeader title="Saves">
+    {#snippet actions()}
+      <Button size="sm" icon={Save} disabled={blocked} onclick={() => void saves.snapshot(game.id)}>
+        Snapshot now
+      </Button>
+    {/snippet}
+  </SectionHeader>
   <SnapshotCoverage {game} {hasEmulatorSaves} />
   {#if latest}
-    <p class="muted">
+    <p class="hint">
       Last snapshot {formatDate(latest.savedAt)}{latest.sizeBytes === null ? '' : `, ${formatBytes(latest.sizeBytes)}`}{latest.label ? `, “${latest.label}”` : ''}
     </p>
   {/if}
@@ -48,11 +51,11 @@
   <ul>
     {#each entries as entry, index (entryKey(entry, index))}
       {@const key = entryKey(entry, index)}
-      <li>
+      <li class="list-row">
         <div class="row">
           <div class="text">
             <p class="mono">{shortId(entry.saveId)} · {formatDate(entry.savedAt)}</p>
-            <p class="muted">{lineageNote(entry.note) ?? entry.provider}</p>
+            <p class="hint">{lineageNote(entry.note) ?? entry.provider}</p>
             <SnapshotCategories {entry} fallback={coverage} />
           </div>
           {#if saves.hasConflict(entry)}
@@ -76,33 +79,26 @@
       </li>
     {:else}
       {#if !saves.error}
-        <li class="muted">No snapshots yet.</li>
+        <EmptyState as="li" text="No snapshots yet." />
       {/if}
     {/each}
   </ul>
 </Card>
 
 <style>
-  .head,
   .row {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.75rem;
+    gap: var(--space-3);
   }
 
-  .head {
-    justify-content: space-between;
-    margin-bottom: 0.5rem;
-  }
-
-  li {
-    padding: 0.5rem 0;
-    border-top: 1px solid var(--border-subtle);
+  ul {
+    margin-top: var(--space-2);
   }
 
   .row + .row {
-    margin-top: 0.5rem;
+    margin-top: var(--space-2);
   }
 
   .text {

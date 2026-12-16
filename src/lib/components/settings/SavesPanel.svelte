@@ -3,6 +3,7 @@
   import { api, toEngineError } from '../../api';
   import type { EmulatorSaves } from '../../install-types';
   import type { EngineError } from '../../types';
+  import Notice from '../patterns/Notice.svelte';
   import SettingsRow from '../ui/SettingsRow.svelte';
 
   const MODES: { id: EmulatorSaves; name: string }[] = [
@@ -57,5 +58,5 @@
   {/snippet}
 </SettingsRow>
 {#if error}
-  <p class="muted" role="alert">{error.message} ({error.code})</p>
+  <Notice tone="error" {error} />
 {/if}

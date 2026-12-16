@@ -27,7 +27,7 @@
           <Pill tone={item.status.active ? 'running' : 'neutral'}>
             {item.status.active ? 'Active' : 'Inactive'}
           </Pill>
-          {#if item.status.override !== null}<span class="muted hint">Override</span>{/if}
+          {#if item.status.override !== null}<span class="hint">Override</span>{/if}
         </p>
         <DlcActiveControl {gameId} name={item.name} status={item.status} />
       {/if}
@@ -51,7 +51,7 @@
   }
 
   .text {
-    padding: 0.625rem 0.75rem;
+    padding: var(--space-2) var(--space-3);
   }
 
   .name {
@@ -62,11 +62,7 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.375rem;
-    margin-top: 0.5rem;
-  }
-
-  .hint {
-    font-size: 0.75rem;
+    gap: var(--space-1);
+    margin-top: var(--space-2);
   }
 </style>

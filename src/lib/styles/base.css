@@ -76,6 +76,11 @@ input[type='range'] {
   width: 100%;
 }
 
+input[type='checkbox'],
+input[type='radio'] {
+  accent-color: var(--accent);
+}
+
 option {
   background: var(--bg-elevated);
 }
@@ -102,6 +107,17 @@ ul {
 
 .muted {
   color: var(--text-muted);
+}
+
+.hint {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+}
+
+.list-row {
+  padding: var(--space-2) 0;
+  border-top: 1px solid var(--border-subtle);
 }
 
 .sr-only {

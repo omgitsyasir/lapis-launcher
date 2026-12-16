@@ -5,6 +5,7 @@
   import type { ConfigPathRule, ConfigPathTest } from '../../config-path-types';
   import type { EngineError } from '../../types';
   import Button from '../ui/Button.svelte';
+  import Notice from '../patterns/Notice.svelte';
   import Toggle from '../ui/Toggle.svelte';
   import ConfigTestResult from './ConfigTestResult.svelte';
 
@@ -41,13 +42,13 @@
   }
 </script>
 
-<li class="row">
+<li class="row list-row">
   <div class="line">
     <input
       bind:value={rule.path}
       type="text"
       placeholder={'{InstallDir}/cfg/settings.ini'}
-      aria-label="Config path {index + 1}"
+      aria-label="Config file {index + 1}"
     />
     <span class="snapshot">
       <Toggle
@@ -55,36 +56,34 @@
         checked={rule.snapshot}
         onchange={(on) => (rule.snapshot = on)}
       />
-      <span class="muted">Snapshot with saves</span>
+      <span class="hint">Snapshot with saves</span>
     </span>
     <Button size="sm" disabled={busy || rule.path.trim() === ''} onclick={() => void test()}>
       {busy ? 'Testing…' : 'Test'}
     </Button>
-    <Button variant="ghost" size="sm" icon={X} aria-label="Remove config path {index + 1}" onclick={onremove} />
+    <Button variant="ghost" size="sm" icon={X} aria-label="Remove config file {index + 1}" onclick={onremove} />
   </div>
   {#if problem && !answered}
-    <p class="muted">Hint: {problem.message}</p>
+    <p class="hint">Hint: {problem.message}</p>
   {/if}
   {#if result && answered}
     <ConfigTestResult {result} />
   {/if}
   {#if error && answered}
-    <p class="error" role="alert">{error.message} ({error.code})</p>
+    <Notice tone="error" {error} />
   {/if}
 </li>
 
 <style>
   .row {
     display: grid;
-    gap: 0.5rem;
-    padding: 0.625rem 0;
-    border-top: 1px solid var(--border-subtle);
+    gap: var(--space-2);
   }
 
   .line {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
+    gap: var(--space-2);
   }
 
   .line input {
@@ -95,12 +94,7 @@
   .snapshot {
     display: inline-flex;
     align-items: center;
-    gap: 0.375rem;
+    gap: var(--space-1);
     white-space: nowrap;
-  }
-
-  .error {
-    color: var(--status-error);
-    overflow-wrap: anywhere;
   }
 </style>

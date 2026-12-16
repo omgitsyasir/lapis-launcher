@@ -13,7 +13,7 @@
   <dt>Store link</dt>
   <dd class="mono">{wiz.canonicalId || 'none (local game)'}</dd>
 </dl>
-<p class="muted">
+<p class="hint">
   Adding creates the game. After this the wizard continues with save locations; cancelling then keeps the game.
 </p>
 
@@ -21,7 +21,7 @@
   dl {
     display: grid;
     grid-template-columns: max-content 1fr;
-    gap: 0.25rem 1rem;
+    gap: var(--space-1) var(--space-4);
     margin: 0;
   }
 

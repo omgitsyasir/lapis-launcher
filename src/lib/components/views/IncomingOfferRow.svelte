@@ -9,6 +9,7 @@
   import type { EngineError } from '../../types';
   import Button from '../ui/Button.svelte';
   import Pill from '../ui/Pill.svelte';
+  import Notice from '../patterns/Notice.svelte';
 
   let { offer }: { offer: IncomingOffer } = $props();
 
@@ -101,29 +102,27 @@
         <Button size="sm" onclick={() => ui.go({ kind: 'extensions' })}>Open Extensions</Button>
       {/if}
     {:else if offer.state === 'failed'}
-      <p class="error" role="alert">
-        {offer.error ? describeP2pError(offer.error) : 'The offer failed.'}
-      </p>
+      <Notice tone="error">{offer.error ? describeP2pError(offer.error) : 'The offer failed.'}</Notice>
       <div class="buttons">
         <Button size="sm" disabled={busy} onclick={() => void p2pOffers.decline(offer.offerId)}>Dismiss</Button>
       </div>
     {/if}
     {#if offer.state === 'ready' && offer.kind === 'game' && (pickError || failure)}
-      <p class="error" role="alert">{p2pErrorText(pickError ?? failure)}</p>
+      <Notice tone="error">{p2pErrorText(pickError ?? failure)}</Notice>
     {:else if failure}
-      <p class="error" role="alert">{p2pErrorText(failure)}</p>
+      <Notice tone="error">{p2pErrorText(failure)}</Notice>
     {/if}
   {/if}
 </li>
 
 <style>
   li {
-    padding-top: 0.625rem;
+    padding-top: var(--space-2);
     border-top: 1px solid var(--border-subtle);
   }
 
   p {
-    margin: 0.25rem 0;
+    margin: var(--space-1) 0;
     overflow-wrap: anywhere;
   }
 
@@ -131,8 +130,8 @@
   .pick {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.5rem;
-    margin-top: 0.375rem;
+    gap: var(--space-2);
+    margin-top: var(--space-1);
   }
 
   .pick input {
@@ -143,10 +142,6 @@
   progress {
     display: block;
     width: 100%;
-    margin: 0.375rem 0;
-  }
-
-  .error {
-    color: var(--status-error);
+    margin: var(--space-1) 0;
   }
 </style>

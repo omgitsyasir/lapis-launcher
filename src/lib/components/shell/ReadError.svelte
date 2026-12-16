@@ -1,18 +1,18 @@
 <script lang="ts">
   import type { EngineError } from '../../types';
+  import Notice from '../patterns/Notice.svelte';
 
   let { what, error }: { what: string; error: EngineError | null } = $props();
 </script>
 
 {#if error}
-  <p role="alert">
-    Could not read {what}: {error.message} <span class="mono muted">{error.code}</span>
-  </p>
+  <div class="wrap">
+    <Notice tone="error" {error}>Could not read {what}:</Notice>
+  </div>
 {/if}
 
 <style>
-  p {
-    margin-bottom: 0.5rem;
-    overflow-wrap: anywhere;
+  .wrap {
+    margin-bottom: var(--space-2);
   }
 </style>

@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { ConfigPathTest } from '../../config-path-types';
   import { formatBytes } from '../../format';
+  import EmptyState from '../patterns/EmptyState.svelte';
 
   type Props = { result: ConfigPathTest };
 
@@ -9,7 +10,7 @@
 
 <div class="result" role="status">
   {#if result.matchedFiles.length === 0}
-    <p class="muted">No files match yet.</p>
+    <EmptyState text="No files match yet." />
   {:else}
     <ul class="mono">
       {#each result.matchedFiles as file (file)}
@@ -26,13 +27,13 @@
 <style>
   .result {
     display: grid;
-    gap: 0.25rem;
+    gap: var(--space-1);
     overflow-wrap: anywhere;
   }
 
   ul {
     display: grid;
     gap: 0.125rem;
-    font-size: 0.8125rem;
+    font-size: var(--text-sm);
   }
 </style>

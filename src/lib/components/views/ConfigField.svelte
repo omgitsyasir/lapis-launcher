@@ -5,6 +5,7 @@
   import Button from '../ui/Button.svelte';
   import SettingsRow from '../ui/SettingsRow.svelte';
   import Toggle from '../ui/Toggle.svelte';
+  import Notice from '../patterns/Notice.svelte';
 
   type Props = {
     field: ConfigField;
@@ -111,31 +112,25 @@
   {/snippet}
 </SettingsRow>
 {#if field.kind === 'secret'}
-  <p class="hint muted">{hint}</p>
+  <p class="hint help">{hint}</p>
 {/if}
 {#if error}
-  <p class="error" role="alert">{field.title}: {error}</p>
+  <Notice tone="error">{field.title}: {error}</Notice>
 {/if}
 
 <style>
   .secret {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
+    gap: var(--space-2);
   }
 
   .status {
-    font-size: 0.8125rem;
+    font-size: var(--text-sm);
     white-space: nowrap;
   }
 
-  .hint,
-  .error {
-    margin: 0.25rem 0 0;
-    font-size: 0.8125rem;
-  }
-
-  .error {
-    color: var(--status-error);
+  .help {
+    margin: var(--space-1) 0 0;
   }
 </style>

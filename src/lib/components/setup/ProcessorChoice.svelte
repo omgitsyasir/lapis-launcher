@@ -3,6 +3,7 @@
   import { processorLabel } from '../../compat-logic';
   import type { ProcessorStatus } from '../../compat-types';
   import { processor } from '../../stores/processor.svelte';
+  import EmptyState from '../patterns/EmptyState.svelte';
   import Button from '../ui/Button.svelte';
   import Toggle from '../ui/Toggle.svelte';
 
@@ -18,7 +19,7 @@
 <fieldset>
   <legend>Executable Processor</legend>
   {#if !options.configured}
-    <p class="muted">No Executable Processor tool is set up</p>
+    <EmptyState text="No Executable Processor tool is set up." />
     <div>
       <Button variant="ghost" size="sm" onclick={() => processor.show()}>Open Settings</Button>
     </div>
@@ -39,28 +40,31 @@
     >
       {#each options.tools as tool (tool.id)}<option value={tool.id}>{tool.name}</option>{/each}
     </select>
-    <p class="muted">Status: {processorLabel(status)}</p>
+    <p class="hint">Status: {processorLabel(status)}</p>
   {/if}
 </fieldset>
 
 <style>
   fieldset {
     display: grid;
-    gap: 0.5rem;
+    gap: var(--space-2);
     margin: 0;
-    padding: 0.75rem;
+    padding: var(--space-3);
     border: 1px solid var(--border-subtle);
     border-radius: var(--radius-base);
   }
 
   legend {
-    padding: 0 0.25rem;
+    padding: 0 var(--space-1);
+    font-family: var(--font-heading);
+    font-size: 0.9375rem;
     font-weight: 600;
+    line-height: 1.2;
   }
 
   .row {
     display: flex;
     align-items: center;
-    gap: 0.75rem;
+    gap: var(--space-3);
   }
 </style>

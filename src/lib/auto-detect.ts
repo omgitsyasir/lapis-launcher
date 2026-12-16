@@ -215,7 +215,7 @@ export function buildApplyPlan(input: ApplyInput): ApplyPlan {
     summary.push(`Executable Processor: ${processor.enabled ? `on (${name})` : 'off'}`);
   }
   if (achievementSources) summary.push(`Achievement sources: ${achievementSources.length}`);
-  if (configPaths) summary.push(`Config paths: ${configPaths.length}`);
+  if (configPaths) summary.push(`Config files: ${configPaths.length}`);
   return {
     actions, savePaths, processor, achievementSources, configPaths,
     summary: summary.length ? summary : ['Nothing to change'],

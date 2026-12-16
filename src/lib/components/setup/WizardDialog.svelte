@@ -11,6 +11,9 @@
   import StepPlay from './StepPlay.svelte';
   import StepReview from './StepReview.svelte';
   import StepSaves from './StepSaves.svelte';
+  import Dialog from '../patterns/Dialog.svelte';
+  import EmptyState from '../patterns/EmptyState.svelte';
+  import Notice from '../patterns/Notice.svelte';
   import WizardFooter from './WizardFooter.svelte';
   import WizardStepper from './WizardStepper.svelte';
 
@@ -18,33 +21,31 @@
 
   // svelte-ignore state_referenced_locally -- the host remounts the dialog when these change
   const wiz = new Wizard(reason, id);
-  let dialog = $state<HTMLDialogElement>();
+  let dialog = $state<ReturnType<typeof Dialog>>();
   let opener: HTMLElement | null = null;
 
   onMount(() => {
     opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    dialog?.showModal();
+    dialog?.show();
     void wiz.open();
   });
   onDestroy(() => opener?.focus());
 </script>
 
-<dialog
+<Dialog
   bind:this={dialog}
-  aria-label={wiz.heading}
+  size="lg"
+  title={wiz.heading}
+  lede={wiz.mode === 'add' ? 'Nothing is created until the Add step.' : 'Nothing is changed until you apply.'}
   oncancel={(event) => {
     if (wiz.busy === 'applying' || wiz.busy === 'adding') event.preventDefault();
   }}
   onclose={() => wiz.closed()}
 >
-  <h2>{wiz.heading}</h2>
-  <p class="muted">
-    {wiz.mode === 'add' ? 'Nothing is created until the Add step.' : 'Nothing is changed until you apply.'}
-  </p>
   <WizardStepper steps={wiz.steps} current={wiz.step} />
   <div class="body">
     {#if wiz.busy === 'loading'}
-      <p class="muted" role="status">Loading…</p>
+      <EmptyState status text="Loading…" />
     {:else if wiz.step === 'folder'}
       <StepFolder {wiz} />
     {:else if wiz.step === 'detect'}
@@ -66,45 +67,17 @@
     {/if}
   </div>
   {#if wiz.error}
-    <p class="error" role="alert">{wiz.error}</p>
+    <Notice tone="error">{wiz.error}</Notice>
   {/if}
-  <WizardFooter {wiz} />
-</dialog>
+  {#snippet footer()}
+    <WizardFooter {wiz} />
+  {/snippet}
+</Dialog>
 
 <style>
-  dialog {
-    width: min(42rem, 100vw - 2rem);
-    max-height: calc(100vh - 2rem);
-    margin: auto;
-    padding: 1.25rem;
-    overflow-y: auto;
-    background: var(--bg-elevated);
-    color: var(--text-primary);
-    border: 1px solid var(--border-subtle);
-    border-radius: var(--radius-base);
-    box-shadow: 0 1.5rem 4rem var(--shadow-color);
-  }
-
-  dialog::backdrop {
-    background: var(--scrim);
-  }
-
-  dialog > :global(*) {
-    margin-top: 0.75rem;
-  }
-
-  h2 {
-    margin-top: 0;
-  }
-
   .body {
     display: grid;
-    gap: 0.75rem;
+    gap: var(--space-3);
     min-height: 8rem;
-  }
-
-  .error {
-    color: var(--status-error);
-    overflow-wrap: anywhere;
   }
 </style>

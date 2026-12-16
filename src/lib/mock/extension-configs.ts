@@ -2,11 +2,13 @@
 // a `configSchema` and an overlay pack's role. The overview carries neither, so they live here.
 
 import type { ConfigSchema } from '../extension-types';
+import { DISCORD_CONFIG_SCHEMA } from './discord-config.ts';
 
 export type OverlayRole = 'emulator' | 'patch' | 'mod';
 
-/** The schemas by extension id. Only `lapis-meta-steam` has settings. */
+/** The schemas by extension id. Only `lapis-meta-steam` and `lapis-discord` have settings. */
 export const MOCK_CONFIG_SCHEMAS: Record<string, ConfigSchema> = {
+  'lapis-discord': DISCORD_CONFIG_SCHEMA,
   'lapis-meta-steam': {
     type: 'object',
     required: [],
