@@ -1,29 +1,30 @@
 //! Where the fake Steam identity lives. The engine's `StoreIdentity` for `steam` holds the
-//! name and SteamID64; nothing else keeps a copy. `StoreIdentity` has no language field and
-//! free-form settings keys are not allowed, so the language is the launcher's own, in
-//! `<data>/launcher/emulator-prefs.json` (`{"language": "english"}`; `english` when the file
-//! is missing or says something unknown).
+//! name and SteamID64; the language is the engine's `host.language`, a BCP 47 tag (the window
+//! keeps speaking Steam names, see `steam_language`). Nothing else keeps a copy.
 //!
-//! Before the engine kept it, the launcher wrote `<data>/launcher/identity.json`. That file
-//! is read once more by [`load_or_create`]: its name and id move into the engine only when the
-//! engine has no `steam` identity (the engine wins), its language moves into the prefs file
-//! (unless one is already there), and it is deleted. A file that cannot be understood is renamed
-//! to `identity.json.bad` and not read again.
+//! Two older files are read once more by [`load_or_create`] and then deleted:
+//! - `<data>/launcher/identity.json` (before the engine kept the identity): its name and id
+//!   move into the engine only when the engine has no `steam` identity (the engine wins), its
+//!   language into `host.language` when that is unset. A file that cannot be understood is
+//!   renamed to `identity.json.bad` and not read again.
+//! - `<data>/launcher/emulator-prefs.json` (`{"language": "french"}`, the language before core
+//!   had `host.language`): a known language moves into `host.language` when that is unset.
+//!   The file is deleted whatever it held. Nothing writes it any more.
 
 use std::path::{Path, PathBuf};
 
 use lapis_engine::{EngineError, LapisEngine};
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 
 use crate::identity::{
     fresh, from_store_identity, to_store_identity, validate, Identity, DEFAULT_LANGUAGE,
-    STEAM_LANGUAGES,
 };
 use crate::library_edit::error;
+use crate::steam_language::{from_bcp47, is_steam_language, to_bcp47};
 
 const PLATFORM: &str = "steam";
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Deserialize)]
 struct Prefs {
     language: String,
 }
@@ -47,32 +48,18 @@ fn io(error_: std::io::Error) -> EngineError {
     )
 }
 
-/// The language, `english` when there is no usable prefs file.
-fn read_language(data_dir: &Path) -> Option<String> {
-    let bytes = std::fs::read(prefs_file(data_dir)).ok()?;
-    let prefs: Prefs = serde_json::from_slice(&bytes).ok()?;
-    STEAM_LANGUAGES
-        .contains(&prefs.language.as_str())
-        .then_some(prefs.language)
-}
-
-/// Writes through a temp file so a crash never leaves half a file.
-fn write_language(data_dir: &Path, language: &str) -> Result<(), EngineError> {
-    let path = prefs_file(data_dir);
-    if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent).map_err(io)?;
+/// Sets `host.language` from a Steam name, unless the engine already has one.
+async fn adopt_language(engine: &LapisEngine, steam: &str) -> Result<(), EngineError> {
+    if engine.host_language().await?.is_some() {
+        return Ok(());
     }
-    let prefs = Prefs {
-        language: language.to_owned(),
-    };
-    let text = serde_json::to_vec_pretty(&prefs)
-        .map_err(|e| error("identity.unreadable", &e.to_string()))?;
-    let temp = path.with_extension("json.tmp");
-    std::fs::write(&temp, text).map_err(io)?;
-    std::fs::rename(&temp, &path).map_err(io)
+    match to_bcp47(steam) {
+        Some(tag) => engine.set_host_language(tag).await,
+        None => Ok(()),
+    }
 }
 
-/// Moves a pre-engine `identity.json` into the engine and the prefs file, once.
+/// Moves a pre-engine `identity.json` into the engine, once.
 async fn migrate(engine: &LapisEngine, data_dir: &Path) -> Result<(), EngineError> {
     let path = legacy_file(data_dir);
     let bytes = match std::fs::read(&path) {
@@ -97,10 +84,33 @@ async fn migrate(engine: &LapisEngine, data_dir: &Path) -> Result<(), EngineErro
     if engine.store_identity(PLATFORM).await?.is_none() {
         engine.set_store_identity(to_store_identity(&found)).await?;
     }
-    if read_language(data_dir).is_none() {
-        write_language(data_dir, &found.language)?;
+    adopt_language(engine, &found.language).await?;
+    std::fs::remove_file(&path).map_err(io)
+}
+
+/// Moves the old `emulator-prefs.json` language into `host.language`, then deletes the file.
+async fn migrate_prefs(engine: &LapisEngine, data_dir: &Path) -> Result<(), EngineError> {
+    let path = prefs_file(data_dir);
+    let bytes = match std::fs::read(&path) {
+        Ok(bytes) => bytes,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        // Unreadable (a folder, no access): there is nothing to move; try to clear it anyway.
+        Err(_) => Vec::new(),
+    };
+    let known = serde_json::from_slice::<Prefs>(&bytes)
+        .ok()
+        .filter(|prefs| is_steam_language(&prefs.language));
+    if let Some(prefs) = known {
+        adopt_language(engine, &prefs.language).await?;
     }
     std::fs::remove_file(&path).map_err(io)
+}
+
+/// The engine's language as a Steam name; `english` when unset or not one Steam has.
+async fn language(engine: &LapisEngine) -> Result<String, EngineError> {
+    let tag = engine.host_language().await?;
+    let steam = tag.as_deref().and_then(from_bcp47);
+    Ok(steam.unwrap_or(DEFAULT_LANGUAGE).to_owned())
 }
 
 /// What the engine keeps, or a default made and stored once, so the id is stable per install.
@@ -109,7 +119,8 @@ pub async fn load_or_create(
     data_dir: &Path,
 ) -> Result<Identity, EngineError> {
     migrate(engine, data_dir).await?;
-    let language = read_language(data_dir).unwrap_or_else(|| DEFAULT_LANGUAGE.to_owned());
+    migrate_prefs(engine, data_dir).await?;
+    let language = language(engine).await?;
     let stored = engine.store_identity(PLATFORM).await?;
     if let Some(identity) = stored
         .as_ref()
@@ -127,15 +138,18 @@ pub async fn load_or_create(
 }
 
 /// Stores `identity` only after the engine has accepted it.
+/// `_data_dir` stays so callers need not change; nothing is written beside the engine.
 pub async fn save(
     engine: &LapisEngine,
-    data_dir: &Path,
+    _data_dir: &Path,
     identity: &Identity,
 ) -> Result<(), EngineError> {
+    let tag = to_bcp47(&identity.language)
+        .ok_or_else(|| error("identity.invalid", "That language is not one Steam knows."))?;
     engine
         .set_store_identity(to_store_identity(identity))
         .await?;
-    write_language(data_dir, &identity.language)
+    engine.set_host_language(tag).await
 }
 
 #[cfg(test)]

@@ -150,3 +150,15 @@ test('processor plans', () => {
 test('nothing to change', () => {
   assert.deepEqual(buildApplyPlan(base()).summary, ['Nothing to change']);
 });
+
+test('plan: achievement sources are null when unchanged or not given, set and summarised when changed', () => {
+  const rules = [{ path: '{InstallDir}/a.ini', format: 'codex' }];
+  assert.equal(buildApplyPlan(base()).achievementSources, null);
+  assert.equal(
+    buildApplyPlan(base({ achievementSources: rules, currentAchievementSources: rules })).achievementSources,
+    null,
+  );
+  const changed = buildApplyPlan(base({ achievementSources: rules, currentAchievementSources: [] }));
+  assert.deepEqual(changed.achievementSources, rules);
+  assert.ok(changed.summary.includes('Achievement sources: 1'));
+});

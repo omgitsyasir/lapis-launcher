@@ -5,7 +5,7 @@ import type { CompatApi, CompatProbe } from './compat-types';
 import type { GameDetails } from './media-types';
 import type { GameProcessor, ProcessorApi, ProcessorRecord, ProcessorTrigger } from './processor-types';
 import type { LaunchAction, LibraryEditApi, SavePathRule } from './edit-types';
-import type { ExtensionConfigApi, ExtensionInstallApi } from './extension-types';
+import type { ExtensionConfigApi, ExtensionInstallApi } from './extension-types'; import type { AchievementSource, AchievementSourcesApi } from './achievement-types';
 import type { GameSetupApi, SetupStatus } from './install-types'; import type { P2pApi } from './p2p-types';
 import type { ScriptsApi, GameScripts } from './script-types'; import type { SearchApi } from './search-types';
 import type { RegistryApi } from './registry-types'; import type { UpdateApi } from './update-types';
@@ -81,6 +81,7 @@ export interface GameEntity {
   /** The only names a `LaunchRequest` may carry. The preview's games have none. */
   actions?: LaunchAction[];
   savePaths?: SavePathRule[];
+  achievementSources?: AchievementSource[];
   playtime: { devices: Record<string, DevicePlaytime> };
   /** The player's overrides and what is shown. */
   user?: UserDetails;
@@ -194,7 +195,7 @@ export type EngineEvent =
   | { type: 'gameChanged'; gameId: string }
   | { type: 'gameSuspended'; gameId: string }
   | { type: 'gameResumed'; gameId: string }
-  | { type: 'achievementUnlocked'; gameId: string; apiName: string; unlockedAt: string }
+  | { type: 'achievementUnlocked'; gameId: string; apiName: string; unlockedAt: string; source?: string }
   | {
       type: 'richPresence';
       gameId: string;
@@ -270,7 +271,7 @@ export interface PlaytimeDay { date: string; minutes: number }
 
 export interface LapisApi
   extends LibraryEditApi, ExtensionInstallApi, ExtensionConfigApi, PlayApi, P2pApi, UpdateApi, SearchApi, UserDetailsApi,
-    GameSetupApi, ScriptsApi, CompatApi, VersionApi, ProcessorApi, RegistryApi {
+    GameSetupApi, ScriptsApi, CompatApi, VersionApi, ProcessorApi, RegistryApi, AchievementSourcesApi {
   status(): Promise<EngineStatus>;
   listGames(): Promise<GameEntity[]>;
   getGame(id: string): Promise<GameEntity | null>;

@@ -243,3 +243,16 @@ test('tabForError', () => {
   assert.equal(tabForError("tags[0] can't be used: x"), 'general');
   assert.equal(tabForError("title can't be used: x"), 'general');
 });
+
+test('achievement sources: the draft starts from the game and dirties only when they change', () => {
+  const rules = [{ path: '{InstallDir}/a.ini', format: 'codex' }];
+  const original = draftFrom(game({ achievementSources: rules }));
+  assert.deepEqual(original.achievementSources, rules);
+  assert.deepEqual(draftFrom(game()).achievementSources, []);
+  assert.deepEqual(dirtyParts(structuredClone(original), original), []);
+  const edited = structuredClone(original);
+  edited.achievementSources[0].format = 'gse';
+  assert.deepEqual(dirtyParts(edited, original), ['achievementSources']);
+  edited.achievementSources = [];
+  assert.deepEqual(dirtyParts(edited, original), ['achievementSources']);
+});

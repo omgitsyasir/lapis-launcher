@@ -1,11 +1,7 @@
 <script lang="ts">
-  let { kind }: { kind: 'achievements' | 'configs' } = $props();
+  let { kind }: { kind: 'configs' } = $props();
 
   const TEXT = {
-    achievements: {
-      title: 'Achievement sources',
-      body: 'No achievement source was detected for this game yet. Nothing is needed here; you can add one later from the game.',
-    },
     configs: {
       title: 'Config files',
       body: 'No config files were detected for this game yet. Nothing is needed here; you can add some later from the game.',

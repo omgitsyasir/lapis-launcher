@@ -6,6 +6,7 @@
   import Button from '../ui/Button.svelte';
   import Card from '../ui/Card.svelte';
   import Pill from '../ui/Pill.svelte';
+  import EmulatorAppIdChoice from './EmulatorAppIdChoice.svelte';
   import EmulatorConfirm from './EmulatorConfirm.svelte';
   import EmulatorSavesRow from './EmulatorSavesRow.svelte';
 
@@ -29,6 +30,13 @@
   let canBind = $derived(
     !busy && !!candidate && validId && blocked.length === 0 && !!status?.targets,
   );
+  // The game already has another id in the pack's namespace; the player picks which one wins.
+  let existingId = $derived(
+    candidate?.emulates
+      ? new RegExp(`^${candidate.emulates}:(\\d+)$`).exec(game.canonicalId)?.[1]
+      : undefined,
+  );
+  let conflict = $derived(error?.code === 'emulator.appIdConflict' && !!candidate && !!existingId);
   let boundName = $derived(
     status?.candidates.find((item) => item.id === status?.binding?.extensionId)?.displayName ??
       status?.binding?.extensionId,
@@ -85,12 +93,14 @@
       {#each status.binding.notes as note (note)}
         <p class="warn" role="status">{note}</p>
       {/each}
+      {#if status.binding.files.length > 0}
       <details>
         <summary class="muted">Files written at launch ({status.binding.files.length})</summary>
         <ul class="mono">
           {#each status.binding.files as path (path)}<li>{path}</li>{/each}
         </ul>
       </details>
+      {/if}
       <Button disabled={busy} onclick={() => void emulator.clear(game.id)}>Remove emulator</Button>
       <EmulatorSavesRow {game} />
     {:else if usable.length === 0}
@@ -99,6 +109,19 @@
         <Button size="sm" variant="ghost" onclick={openExtensions}>Open Extensions</Button>
       </p>
     {:else}
+      {#if conflict && candidate?.emulates && existingId}
+        <EmulatorAppIdChoice
+          namespace={candidate.emulates}
+          typed={appId.trim()}
+          existing={existingId}
+          disabled={busy}
+          onrelink={() => void emulator.bind(game.id, candidate.id, appId.trim(), true, true)}
+          onkeep={() => {
+            appId = existingId;
+            void emulator.bind(game.id, candidate.id, existingId, true, false);
+          }}
+        />
+      {/if}
       <div class="form">
         <label>
           Emulator
@@ -123,7 +146,7 @@
       </p>
     {/each}
   {/if}
-  {#if error}
+  {#if error && !conflict}
     <p class="error" role="alert">{friendly(error)} <span class="mono">{error.code}</span></p>
   {/if}
 </Card>

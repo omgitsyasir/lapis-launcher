@@ -1,6 +1,8 @@
 // The rules behind the auto-detect review: what to pick by default and what Apply changes.
 // Pure (no api, no Svelte), so node --test can load it.
 
+import { sameSources } from './achievement-source-logic.ts';
+import type { AchievementSource } from './achievement-types';
 import type { ExeCandidate, CompatProbe, SaveSuggestions, SuggestedRule } from './compat-types';
 import type { LaunchAction, SavePathRule } from './edit-types';
 import { parseArgs } from './launch-args.ts';
@@ -109,12 +111,17 @@ export interface ApplyInput {
   currentProcessor: GameProcessor | undefined;
   /** For the summary line only. */
   tools?: { id: string; name: string }[];
+  /** The achievement sources the draft holds, and what the game has now. */
+  achievementSources?: AchievementSource[];
+  currentAchievementSources?: AchievementSource[];
 }
 
 export interface ApplyPlan {
   actions: LaunchAction[] | null;
   savePaths: SavePathRule[] | null;
   processor: GameProcessorConfig | null;
+  /** The rules to store; null when unchanged or not given. */
+  achievementSources: AchievementSource[] | null;
   summary: string[];
 }
 
@@ -177,6 +184,9 @@ export function buildApplyPlan(input: ApplyInput): ApplyPlan {
   const actions = planActions(input);
   const savePaths = planSavePaths(input);
   const processor = planProcessor(input);
+  const given = input.achievementSources;
+  const achievementSources =
+    given && !sameSources(given, input.currentAchievementSources ?? []) ? given : null;
   const summary: string[] = [];
   if (actions && input.exe && input.exe.kind !== 'keep') summary.push(`Play action: ${input.exe.path}`);
   if (savePaths) {
@@ -187,5 +197,9 @@ export function buildApplyPlan(input: ApplyInput): ApplyPlan {
     const name = input.tools?.find((tool) => tool.id === processor.toolId)?.name ?? processor.toolId;
     summary.push(`Executable Processor: ${processor.enabled ? `on (${name})` : 'off'}`);
   }
-  return { actions, savePaths, processor, summary: summary.length ? summary : ['Nothing to change'] };
+  if (achievementSources) summary.push(`Achievement sources: ${achievementSources.length}`);
+  return {
+    actions, savePaths, processor, achievementSources,
+    summary: summary.length ? summary : ['Nothing to change'],
+  };
 }

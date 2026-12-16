@@ -3,6 +3,7 @@ import {
   buildApplyPlan, defaultExeChoice, processorOptions, suggestionRows, type ApplyPlan,
   type ExeChoice, type ProcessorOptions,
 } from '../auto-detect';
+import type { AchievementSource } from '../achievement-types';
 import type { CompatProbe, EngineFeatures, SaveSuggestions } from '../compat-types';
 import { pickBlock } from '../metadata-match';
 import type { ProcessorSettings } from '../processor-types';
@@ -44,6 +45,7 @@ export class Wizard {
   args = $state('');
   picked = $state<number[]>([]);
   processor = $state<{ enabled: boolean; toolId: string | null }>({ enabled: false, toolId: null });
+  achievementSources = $state<AchievementSource[]>([]);
 
   probe = $state<CompatProbe | null>(null);
   probeProblem = $state<string | null>(null);
@@ -80,6 +82,8 @@ export class Wizard {
       actionName: this.name, argsText: this.args, suggestions: this.suggestions,
       picked: this.picked, processor: this.options.configured ? this.processor : null,
       currentProcessor: this.game?.processor, tools: this.options.tools,
+      achievementSources: $state.snapshot(this.achievementSources),
+      currentAchievementSources: this.game?.achievementSources ?? [],
     });
   }
 
@@ -108,6 +112,7 @@ export class Wizard {
         if (!this.game) throw { code: 'game.notFound', message: 'No such game.' };
         this.title = this.game.title;
         this.installDir = this.game.installDir ?? '';
+        this.achievementSources = structuredClone(this.game.achievementSources ?? []);
         this.hadDir = this.game.installDir !== null;
       }
       this.step = this.steps[0] ?? 'detect';
@@ -246,6 +251,7 @@ export class Wizard {
     }
     this.gameId = result.id;
     this.game = result;
+    this.achievementSources = structuredClone(result.achievementSources ?? []);
     setupFlow.adopt(result.id);
     await this.#loadSuggestions(result.id);
     this.busy = null;

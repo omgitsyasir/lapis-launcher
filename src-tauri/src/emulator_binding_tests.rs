@@ -152,3 +152,22 @@ fn merging_replaces_emulators_and_keeps_the_rest_in_order() {
     let names: Vec<&str> = cleared.iter().map(|b| b.extension_id.as_str()).collect();
     assert_eq!(names, vec!["a", "b"]);
 }
+
+#[test]
+fn a_candidate_reports_whether_its_pack_declares_prepare() -> Result<(), Box<dyn Error>> {
+    let prepared = Pack::new(r#"{"role":"emulator","emulates":"steam","prepare":true}"#)?;
+    let legacy = Pack::new(r#"{"role":"emulator","emulates":"steam"}"#)?;
+    let listed_pack = extension("listed", ExtensionKind::Overlay, &prepared.folder(), true);
+    let omitted = extension("omitted", ExtensionKind::Overlay, &legacy.folder(), true);
+    let reg = registry(vec![listing(
+        "listed",
+        "overlay:steam",
+        OverlayRole::Emulator,
+        Some("steam"),
+    )]);
+    let found = candidates(&overview(vec![listed_pack, omitted]), &reg);
+    assert_eq!(found.len(), 2);
+    assert!(found[0].prepare);
+    assert!(!found[1].prepare);
+    Ok(())
+}

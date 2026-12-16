@@ -7,11 +7,11 @@ import type {
 import { GENERIC_SETUP_PROBE, SETUP_SUGGESTIONS, genericSuggestions } from './setup-fixtures.ts';
 import type { GameProcessor, ProcessorRecord, ProcessorStatus, ProcessorTool } from '../processor-types';
 
-/** None by default; `?features=achievementSources,configPaths` turns them on in the preview. */
+/** Achievement sources are always on (live reports true too); `?features=configPaths` turns that on. */
 export function mockFeatures(search?: string): EngineFeatures {
   const query = search ?? (typeof window === 'undefined' ? '' : window.location.search);
   const on = new Set((new URLSearchParams(query).get('features') ?? '').split(','));
-  return { achievementSources: on.has('achievementSources'), configPaths: on.has('configPaths') };
+  return { achievementSources: true, configPaths: on.has('configPaths') };
 }
 
 export const PROBED_AT = '2026-01-01T00:00:00Z';

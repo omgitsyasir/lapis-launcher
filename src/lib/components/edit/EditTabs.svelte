@@ -5,11 +5,12 @@
   import Link from 'lucide-svelte/icons/link';
   import ScrollText from 'lucide-svelte/icons/scroll-text';
   import SlidersHorizontal from 'lucide-svelte/icons/sliders-horizontal';
+  import Trophy from 'lucide-svelte/icons/trophy';
   import type { EditTab } from '../../edit-logic';
   import type { IconComponent } from '../../icon';
   import Button from '../ui/Button.svelte';
 
-  type Props = { selected: EditTab; onselect: (tab: EditTab) => void };
+  type Props = { selected: EditTab; onselect: (tab: EditTab) => void; achievements?: boolean };
 
   const TABS: { id: EditTab; label: string; icon: IconComponent }[] = [
     { id: 'general', label: 'General', icon: Info },
@@ -18,20 +19,23 @@
     { id: 'links', label: 'Links', icon: Link },
     { id: 'install', label: 'Installation & Launch', icon: HardDrive },
     { id: 'scripts', label: 'Scripts', icon: ScrollText },
+    { id: 'achievements', label: 'Achievements', icon: Trophy },
   ];
 
-  let { selected, onselect }: Props = $props();
+  let { selected, onselect, achievements = false }: Props = $props();
+  /** The achievements tab shows only when the engine can keep achievement sources. */
+  let shown = $derived(TABS.filter((tab) => tab.id !== 'achievements' || achievements));
   let list = $state<HTMLElement>();
 
   function onkeydown(event: KeyboardEvent): void {
-    const at = TABS.findIndex((tab) => tab.id === selected);
+    const at = shown.findIndex((tab) => tab.id === selected);
     const to = {
-      ArrowLeft: (at - 1 + TABS.length) % TABS.length,
-      ArrowRight: (at + 1) % TABS.length,
+      ArrowLeft: (at - 1 + shown.length) % shown.length,
+      ArrowRight: (at + 1) % shown.length,
       Home: 0,
-      End: TABS.length - 1,
+      End: shown.length - 1,
     }[event.key];
-    const tab = to === undefined ? undefined : TABS[to];
+    const tab = to === undefined ? undefined : shown[to];
     if (!tab) return;
     event.preventDefault();
     onselect(tab.id);
@@ -40,7 +44,7 @@
 </script>
 
 <div class="tabs" role="tablist" aria-label="Edit sections" bind:this={list}>
-  {#each TABS as tab (tab.id)}
+  {#each shown as tab (tab.id)}
     <Button
       variant="ghost"
       icon={tab.icon}

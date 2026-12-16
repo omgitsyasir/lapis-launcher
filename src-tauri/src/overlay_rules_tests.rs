@@ -47,3 +47,13 @@ fn role_and_emulates_are_read_and_default_to_a_plain_patch() {
     assert_eq!(plain.emulates, None);
     assert_eq!(parse(&manifest(r#"{"role":"mod"}"#)).role, OverlayRole::Mod);
 }
+
+#[test]
+fn prepare_is_read_from_a_schema_2_manifest_and_defaults_to_false() {
+    let with = br#"{"schemaVersion":2,"id":"emu.test","version":"1.0.0","kind":"Overlay",
+        "displayName":"Test","entryPoints":["bin/prep"],
+        "overlay":{"role":"emulator","emulates":"steam","prepare":true}}"#;
+    assert!(parse(with).prepare);
+    assert!(!parse(&manifest(r#"{"role":"emulator"}"#)).prepare);
+    assert!(!parse(b"nope").prepare);
+}

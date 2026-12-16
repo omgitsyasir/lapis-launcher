@@ -2,6 +2,7 @@
   import { onDestroy, onMount } from 'svelte';
   import type { SetupReason } from '../../stores/setup-flow.svelte';
   import { Wizard } from '../../stores/wizard.svelte';
+  import StepAchievements from './StepAchievements.svelte';
   import StepAdd from './StepAdd.svelte';
   import StepDetect from './StepDetect.svelte';
   import StepFolder from './StepFolder.svelte';
@@ -56,8 +57,10 @@
       <StepAdd {wiz} />
     {:else if wiz.step === 'saves'}
       <StepSaves {wiz} />
-    {:else if wiz.step === 'achievements' || wiz.step === 'configs'}
-      <StepPending kind={wiz.step} />
+    {:else if wiz.step === 'achievements'}
+      <StepAchievements {wiz} />
+    {:else if wiz.step === 'configs'}
+      <StepPending kind="configs" />
     {:else}
       <StepReview {wiz} />
     {/if}

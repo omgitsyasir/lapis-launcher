@@ -7,6 +7,7 @@ import { mockPlaytime } from '../mock/stats';
 import { createMockCompat, seedCompat } from './mock-compat';
 import { createMockDetails, withEffective } from './mock-details';
 import { createMockAcquire } from './mock-acquire';
+import { createMockAchievements } from './mock-achievements';
 import { createMockEdit } from './mock-edit';
 import { createMockExtensionConfig } from './mock-extension-config';
 import { createMockInstalls } from './mock-installs';
@@ -123,6 +124,7 @@ export function createMockApi(mode: MockMode): LapisApi {
 
   return afterLoad(ready, {
     ...createMockEdit({ games: () => games, game, emit }),
+    ...createMockAchievements({ game, emit }),
     ...createMockDetails({ game, emit }),
     ...createMockCompat({ game, emit }),
     ...createMockProcessor({ game, emit, show: withEffective, tools: empty ? [] : SAMPLE_TOOLS, runMs: 1200 }),

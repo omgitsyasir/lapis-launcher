@@ -89,7 +89,7 @@ The launcher has two Tauri event channels, both Rust to window. No other `emit(`
 ### `engine-event.achievementUnlocked`
 
 - **Since**: `0.3.0`
-- **Payload**: `gameId: string`, `apiName: string`, `unlockedAt: string` (ISO timestamp)
+- **Payload**: `gameId: string`, `apiName: string`, `unlockedAt: string` (ISO timestamp), `source?: string` (`file:<format>`, e.g. `file:gse`, when read from an achievement file; omitted for calls and IPC)
 - **Emitted by**: engine crate (achievement tracking while a game runs).
 - **Consumed by**: `engine-events.ts` -> `achievementUnlocked()` (toast, `src/lib/stores/achievement-toast.ts`).
 - **Notes**: Mock: `mock-play.ts` `unlock`, fired by a timer while the game is `Running`.

@@ -44,6 +44,8 @@ export interface EmulatorCandidate {
   rulesReadable: boolean;
   /** The canonical-id namespace the pack stands in for (`steam`); app ids come from it. */
   emulates: string | null;
+  /** The pack stages its own settings at launch: its binding has no files. */
+  prepare: boolean;
 }
 
 export interface PlayInfo {
@@ -127,9 +129,14 @@ export interface PlayApi {
   /** A new fake Steam ID; an explicit player action. */
   regenerateSteamId(): Promise<Identity>;
   emulatorStatus(gameId: string): Promise<EmulatorStatus>;
-  /** Refused with `emulator.notConfirmed` unless `confirmed` is true. */
+  /**
+   * Refused with `emulator.notConfirmed` unless `confirmed` is true. A `prepare` pack takes the
+   * game's canonical id as its app id: a game outside the pack's namespace is relinked to the
+   * typed id; one already on another id there is refused with `emulator.appIdConflict` unless
+   * `relink` (default false) is true. Other packs ignore `relink`.
+   */
   bindEmulator(
-    gameId: string, extensionId: string, appId: string, confirmed: boolean,
+    gameId: string, extensionId: string, appId: string, confirmed: boolean, relink?: boolean,
   ): Promise<EmulatorStatus>;
   clearEmulator(gameId: string): Promise<EmulatorStatus>;
   playInfo(gameId: string): Promise<PlayInfo>;

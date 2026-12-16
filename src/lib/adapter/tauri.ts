@@ -3,6 +3,7 @@ import { listen } from '@tauri-apps/api/event';
 import type { RefreshResult } from '../edit-types';
 import { mapAssets, type GameDetails } from '../media-types';
 import { open } from '@tauri-apps/plugin-dialog';
+import { tauriAchievements } from './tauri-achievements';
 import { tauriCompat } from './tauri-compat';
 import { tauriP2p } from './tauri-p2p';
 import type { EngineEvent, GameEntity, LapisApi } from '../types';
@@ -12,6 +13,7 @@ import { assetUrl, withUrls } from './tauri-urls';
 export const tauriApi: LapisApi = {
   ...tauriP2p,
   ...tauriCompat,
+  ...tauriAchievements,
   status: () => invoke('get_engine_status'),
   listGames: async () => (await invoke<GameEntity[]>('list_games')).map(withUrls),
   getGame: async (id) => {
@@ -77,8 +79,8 @@ export const tauriApi: LapisApi = {
   setIdentity: (identity) => invoke('set_identity', { identity }),
   regenerateSteamId: () => invoke('regenerate_steam_id'),
   emulatorStatus: (gameId) => invoke('emulator_status', { gameId }),
-  bindEmulator: (gameId, extensionId, appId, confirmed) =>
-    invoke('bind_emulator', { gameId, extensionId, appId, confirmed }),
+  bindEmulator: (gameId, extensionId, appId, confirmed, relink) =>
+    invoke('bind_emulator', { gameId, extensionId, appId, confirmed, relink }),
   clearEmulator: (gameId) => invoke('clear_emulator', { gameId }),
   playInfo: (gameId) => invoke('play_info', { gameId }),
   suspendGame: (gameId) => invoke('suspend_game', { gameId }),

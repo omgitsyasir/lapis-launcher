@@ -5,6 +5,7 @@ mod details_dto;
 mod details_map;
 mod details_media;
 pub mod emulator_binding;
+pub mod emulator_build;
 pub mod emulator_files;
 pub mod emulator_targets;
 mod engine;
@@ -19,13 +20,14 @@ pub mod open_path;
 mod overlay_rules;
 pub mod p2p;
 pub mod play_info;
+pub mod steam_language;
 pub mod uninstall_options;
 pub mod update_config;
 
 use commands::{
-    compat, details, editing, emulator, emulator_saves, extension_config, extensions, game_record,
-    installs, library, metadata, p2p as p2p_commands, p2p_offers, play, processor, saves, scripts,
-    search, transfers, uninstall, updates, user_details, versions,
+    achievement_sources, compat, details, editing, emulator, emulator_saves, extension_config,
+    extensions, game_record, installs, library, metadata, p2p as p2p_commands, p2p_offers, play,
+    processor, saves, scripts, search, transfers, uninstall, updates, user_details, versions,
 };
 
 pub fn run() {
@@ -68,6 +70,9 @@ pub fn run() {
             editing::add_local_game,
             editing::set_game_actions,
             editing::set_game_save_paths,
+            achievement_sources::set_achievement_sources,
+            achievement_sources::achievement_formats,
+            achievement_sources::test_achievement_source,
             metadata::refresh_metadata,
             metadata::cancel_metadata_refresh,
             extension_config::extension_config,

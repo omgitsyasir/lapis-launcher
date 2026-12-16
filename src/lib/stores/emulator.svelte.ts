@@ -35,11 +35,18 @@ class EmulatorStore {
     }
   }
 
-  /** `true` when bound; the error is kept for the section to show. */
-  bind(gameId: string, extensionId: string, appId: string, confirmed: boolean): Promise<boolean> {
-    return this.#change(gameId, 'Emulator bound', () =>
-      api.bindEmulator(gameId, extensionId, appId, confirmed),
+  /**
+   * `true` when bound; the error is kept for the section to show. `relink` lets a `prepare`
+   * pack change the game's own id to `appId`; the library is then read again.
+   */
+  async bind(
+    gameId: string, extensionId: string, appId: string, confirmed: boolean, relink = false,
+  ): Promise<boolean> {
+    const bound = await this.#change(gameId, 'Emulator bound', () =>
+      api.bindEmulator(gameId, extensionId, appId, confirmed, relink),
     );
+    if (bound) await library.refresh(gameId);
+    return bound;
   }
 
   clear(gameId: string): Promise<boolean> {

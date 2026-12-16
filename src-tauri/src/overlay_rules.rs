@@ -18,6 +18,9 @@ pub struct PackRules {
     pub role: OverlayRole,
     /// The canonical-id namespace the pack stands in for, if it declares one.
     pub emulates: Option<String>,
+    /// The pack stages its own files before each launch (`overlay.prepare`); the launcher
+    /// then writes none for it. False when the manifest does not say, or cannot be read.
+    pub prepare: bool,
     /// False when the manifest was missing or not understood; the lists are then empty.
     pub readable: bool,
 }
@@ -51,6 +54,7 @@ pub fn parse(bytes: &[u8]) -> PackRules {
         adds,
         role: overlay.role,
         emulates: overlay.emulates,
+        prepare: overlay.prepare,
         readable: true,
     }
 }

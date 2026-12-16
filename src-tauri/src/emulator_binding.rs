@@ -16,12 +16,9 @@ use lapis_engine::{
 use serde::Serialize;
 use uuid::Uuid;
 
-use crate::emulator_files::{app_id_from_canonical, app_id_of, generate, EmulatorInputs};
-use crate::emulator_targets::{probe_libraries, target_dirs};
-use crate::identity_store::load_or_create;
+use crate::emulator_build::build;
 use crate::library_edit::error;
 use crate::overlay_rules::read_overlay_rules;
-use crate::play_info::play_info;
 
 const FALLBACK_TARGETS: [&str; 3] = ["steam_api64.dll", "steam_api.dll", "libsteam_api.so"];
 
@@ -40,6 +37,8 @@ pub struct EmulatorCandidate {
     pub rules_readable: bool,
     /// The canonical-id namespace the pack stands in for (`steam`); app ids come from it.
     pub emulates: Option<String>,
+    /// The pack stages its own settings at launch; its binding carries no files.
+    pub prepare: bool,
 }
 
 /// The registry's overlay entry of the extension, if it lists one.
@@ -63,7 +62,10 @@ pub fn is_emulator(extension: &InstalledExtension, registry: &RegistryDto) -> bo
     }
 }
 
-fn candidate(extension: &InstalledExtension, registry: &RegistryDto) -> EmulatorCandidate {
+pub(crate) fn candidate(
+    extension: &InstalledExtension,
+    registry: &RegistryDto,
+) -> EmulatorCandidate {
     let rules = read_overlay_rules(&extension.folder);
     let emulates = match listed(extension, registry) {
         Some(entry) => entry.emulates.clone(),
@@ -81,6 +83,7 @@ fn candidate(extension: &InstalledExtension, registry: &RegistryDto) -> Emulator
         adds: rules.adds,
         rules_readable: rules.readable,
         emulates,
+        prepare: rules.prepare,
     }
 }
 
@@ -146,7 +149,7 @@ pub(crate) async fn known_game(engine: &LapisEngine, id: Uuid) -> Result<GameEnt
         .ok_or_else(|| error("game.notFound", "No such game."))
 }
 
-fn not_usable(extension: &InstalledExtension) -> EngineError {
+pub(crate) fn not_usable(extension: &InstalledExtension) -> EngineError {
     let message = extension
         .problem
         .clone()
@@ -154,117 +157,8 @@ fn not_usable(extension: &InstalledExtension) -> EngineError {
     error("extension.notUsable", &message)
 }
 
-/// The binding for `app_id`, with its settings files; nothing is stored.
-pub async fn build(
-    engine: &LapisEngine,
-    data_dir: &Path,
-    game_id: Uuid,
-    extension_id: &str,
-    app_id: &str,
-) -> Result<OverlayBinding, EngineError> {
-    let game = known_game(engine, game_id).await?;
-    if game.install_dir.is_none() {
-        return Err(error(
-            "emulator.notInstalled",
-            "Install the game before binding an emulator.",
-        ));
-    }
-    let blocked = play_info(&game).overlay_blocked;
-    if !blocked.is_empty() {
-        let message = format!(
-            "This game's protection rules out an emulator ({}).",
-            blocked.join("; ")
-        );
-        return Err(error("emulator.protected", &message));
-    }
-    let (overview, registry) = overview_and_registry(engine).await?;
-    let extension = overview
-        .extensions
-        .iter()
-        .find(|e| same(&e.id, extension_id))
-        .ok_or_else(|| error("extension.notFound", "That extension is not installed."))?;
-    if !is_emulator(extension, &registry) {
-        return Err(error(
-            "extension.notOverlay",
-            "That extension is not an emulator.",
-        ));
-    }
-    let chosen = candidate(extension, &registry);
-    if !chosen.usable {
-        return Err(not_usable(extension));
-    }
-    let libraries = probe_libraries(engine, &game).await?;
-    let dirs = target_dirs(&libraries, &targets_of(Some(&chosen)))?;
-    let identity = load_or_create(engine, data_dir).await?;
-    // Without a namespace there is no way to read app ids out of canonical ids.
-    let owned_dlc = match chosen.emulates.as_deref() {
-        Some(namespace) => game
-            .dlc
-            .iter()
-            .filter(|d| d.owned)
-            .filter_map(|d| {
-                let canonical = d.canonical_id.as_ref()?.to_string();
-                Some((
-                    app_id_from_canonical(&canonical, namespace)?,
-                    d.name.clone(),
-                ))
-            })
-            .collect(),
-        None => Vec::new(),
-    };
-    let achievements = engine
-        .achievements(game_id)
-        .await?
-        .into_iter()
-        .map(|a| {
-            (
-                a.definition.api_name,
-                a.definition.name,
-                a.definition.description,
-                a.definition.hidden,
-            )
-        })
-        .collect();
-    let generated = generate(&EmulatorInputs {
-        app_id: app_id.trim().to_owned(),
-        identity,
-        owned_dlc,
-        achievements,
-        dirs,
-    })?;
-    Ok(OverlayBinding {
-        extension_id: extension.id.clone(),
-        confirmed: true,
-        extra_files: generated.files,
-    })
-}
-
-/// Rebuilds an existing emulator binding from the current identity, DLC and achievements.
-/// No emulator binding: nothing to do.
-pub async fn refresh(
-    engine: &LapisEngine,
-    data_dir: &Path,
-    game_id: Uuid,
-) -> Result<(), EngineError> {
-    let existing = engine.game_overlays(game_id).await?;
-    if existing.is_empty() {
-        return Ok(());
-    }
-    let ids = current_emulator_ids(engine).await?;
-    let bound = existing
-        .iter()
-        .find(|b| ids.iter().any(|id| same(id, &b.extension_id)));
-    let Some(bound) = bound else { return Ok(()) };
-    let Some(app_id) = app_id_of(bound) else {
-        return Ok(());
-    };
-    let rebuilt = build(engine, data_dir, game_id, &bound.extension_id, &app_id).await?;
-    engine
-        .set_game_overlays(game_id, merge(existing, &ids, Some(rebuilt)))
-        .await
-}
-
-/// Stores the emulator binding for the game, replacing any other emulator's.
+/// Stores the emulator binding for the game, replacing any other emulator's. A prepare pack
+/// may first relink the game so its canonical id carries the chosen app id.
 pub async fn bind(
     engine: &LapisEngine,
     data_dir: &Path,
@@ -272,6 +166,7 @@ pub async fn bind(
     extension_id: &str,
     app_id: &str,
     confirmed: bool,
+    relink: bool,
 ) -> Result<(), EngineError> {
     if !confirmed {
         return Err(error(
@@ -279,11 +174,15 @@ pub async fn bind(
             "Confirm what the emulator will change first.",
         ));
     }
-    let built = build(engine, data_dir, game_id, extension_id, app_id).await?;
+    let built = build(engine, data_dir, game_id, extension_id, app_id, relink).await?;
+    // Checked first; the game changes only when the binding is certain to follow.
+    if let Some(to) = built.relink_to {
+        engine.relink_game(game_id, to).await?;
+    }
     let ids = current_emulator_ids(engine).await?;
     let existing = engine.game_overlays(game_id).await?;
     engine
-        .set_game_overlays(game_id, merge(existing, &ids, Some(built)))
+        .set_game_overlays(game_id, merge(existing, &ids, Some(built.binding)))
         .await
 }
 

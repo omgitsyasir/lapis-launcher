@@ -1,49 +1,17 @@
 //! The player's fake Steam identity: what the emulator's `configs.user.ini` says and what
 //! `{StoreUserId}` save paths resolve to. Pure: the engine keeps it (see `identity_store`).
-//! Only the language, which `StoreIdentity` has no field for, lives in the launcher's own
-//! `emulator-prefs.json`.
+//! Only the language, which `StoreIdentity` has no field for, lives elsewhere: in the engine's
+//! `host.language` as a BCP 47 tag (see `steam_language` for the Steam names).
 
 use lapis_engine::{EngineError, StoreIdentity};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::library_edit::error;
+use crate::steam_language::is_steam_language;
 
 /// The SteamID64 of account number 0 of the public universe.
 pub const STEAM_ID_BASE: u64 = 76_561_197_960_265_728;
-
-pub const STEAM_LANGUAGES: &[&str] = &[
-    "english",
-    "german",
-    "french",
-    "spanish",
-    "latam",
-    "italian",
-    "japanese",
-    "koreana",
-    "polish",
-    "brazilian",
-    "portuguese",
-    "russian",
-    "schinese",
-    "tchinese",
-    "turkish",
-    "ukrainian",
-    "dutch",
-    "swedish",
-    "danish",
-    "norwegian",
-    "finnish",
-    "czech",
-    "hungarian",
-    "thai",
-    "vietnamese",
-    "arabic",
-    "greek",
-    "romanian",
-    "bulgarian",
-    "indonesian",
-];
 
 pub const DEFAULT_NAME: &str = "Player";
 pub const DEFAULT_LANGUAGE: &str = "english";
@@ -120,7 +88,7 @@ pub fn validate(identity: &Identity) -> Result<Identity, EngineError> {
         return Err(invalid("That is not a Steam ID64 of a personal account."));
     }
     let language = identity.language.trim();
-    if !STEAM_LANGUAGES.contains(&language) {
+    if !is_steam_language(language) {
         return Err(invalid("That language is not one Steam knows."));
     }
     Ok(Identity {

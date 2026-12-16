@@ -1,4 +1,4 @@
-// The languages Steam knows by API name. Mirrors `STEAM_LANGUAGES` in src-tauri/src/identity.rs.
+// The languages Steam knows by API name. Mirrors the table in src-tauri/src/steam_language.rs (which also maps each name to the BCP 47 tag the engine keeps).
 
 export const STEAM_LANGUAGES: { code: string; name: string }[] = [
   ['english', 'English'], ['german', 'German'], ['french', 'French'], ['spanish', 'Spanish (Spain)'],
