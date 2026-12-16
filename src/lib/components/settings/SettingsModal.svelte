@@ -9,7 +9,6 @@
   import { ui } from '../../stores/ui.svelte';
   import { theme } from '../../theme/theme.svelte';
   import PreviewPane from '../discord/PreviewPane.svelte';
-  import EmptyState from '../patterns/EmptyState.svelte';
   import Button from '../ui/Button.svelte';
   import AppearancePanel from './AppearancePanel.svelte';
   import AboutPanel from './AboutPanel.svelte';
@@ -25,6 +24,7 @@
   import ProvidersPanel from './ProvidersPanel.svelte';
   import SavesPanel from './SavesPanel.svelte';
   import ScriptsPanel from './ScriptsPanel.svelte';
+  import StoragePanel from './StoragePanel.svelte';
   import SettingsNav from './SettingsNav.svelte';
   import { SECTIONS } from './settings-sections';
 
@@ -143,11 +143,8 @@
                 <DownloadsPanel />
               {:else if current === 'about'}
                 <AboutPanel />
-              {:else}
-                <EmptyState
-                  text="Data and storage details are not available yet."
-                  hint="This page will show what Lapis keeps on this device, and let you clear it."
-                />
+              {:else if current === 'storage'}
+                <StoragePanel onnavigate={(id) => (current = id)} onclose={() => dialog?.close()} />
               {/if}
             </div>
           {/key}

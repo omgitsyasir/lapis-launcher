@@ -37,8 +37,8 @@
     <kbd aria-hidden="true">/</kbd>
   </div>
   {#each groups as group (group.id)}
-    <div class="group">
-      {#if group.label}<p class="group-label">{group.label}</p>{/if}
+    <div class="group" role="group" aria-label={group.label || 'More'}>
+      {#if group.label}<p class="group-label" aria-hidden="true">{group.label}</p>{/if}
       {#each group.items as section (section.id)}
         {@const Icon = section.icon}
         <button

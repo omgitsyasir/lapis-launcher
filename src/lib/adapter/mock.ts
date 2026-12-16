@@ -14,6 +14,7 @@ import { createMockHostSettings } from './mock-host-settings';
 import { createMockEdit } from './mock-edit';
 import { createMockExtensionConfig } from './mock-extension-config';
 import { createMockGameSettings } from './mock-game-settings';
+import { createMockStorage } from './mock-storage';
 import { createMockInstalls } from './mock-installs';
 import { createMockP2p } from './mock-p2p';
 import { createMockProcessor } from './mock-processor';
@@ -143,6 +144,7 @@ export function createMockApi(mode: MockMode): LapisApi {
     ...createMockExtensionConfig({ overview, emit, problems: mockDiscordProblems() }),
     ...createMockGameSettings({ game }),
     ...createMockHostSettings(),
+    ...createMockStorage({ games: () => games, saves: () => saves }),
     ...createMockAcquire({ overview, games: () => games, jobs: () => jobs, emit, move }),
     ...p2p.api,
     ...play.api,

@@ -20,6 +20,8 @@ export const tauriApi: LapisApi = {
   ...tauriDiscord,
   hostSettings: () => needsCore(),
   setHostSettings: () => needsCore(),
+  storageUsage: () => needsCore(),
+  clearStorage: () => needsCore(),
   status: () => invoke('get_engine_status'),
   listGames: async () => (await invoke<GameEntity[]>('list_games')).map(withUrls),
   getGame: async (id) => {

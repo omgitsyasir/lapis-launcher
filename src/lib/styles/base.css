@@ -27,7 +27,8 @@ body {
 
 h1,
 h2,
-h3 {
+h3,
+h4 {
   font-family: var(--font-heading);
   line-height: 1.2;
 }
@@ -40,7 +41,8 @@ h2 {
   font-size: 1.125rem;
 }
 
-h3 {
+h3,
+h4 {
   font-size: 0.9375rem;
 }
 

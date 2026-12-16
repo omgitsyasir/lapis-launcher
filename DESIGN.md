@@ -65,6 +65,7 @@ Compositions of the six primitives; screens use them instead of ad-hoc markup.
 - Tone tokens: `--tone-amber|green|blue|teal|violet|pink`, fixed (never tinted by artwork); light presets lower `--l-tone` to stay readable. `--text-label` and `--label-tracking` size the uppercase section labels.
 - Motion tokens: `--motion-fast` 120ms, `--motion-base` 200ms, `--motion-slow` 750ms, `--motion-spin`, and `--ease-standard`, `--ease-out`, `--ease-spring` (slight overshoot). Animate only `transform` and `opacity`; nothing loops while idle; `prefers-reduced-motion` zeroes the durations and stops animations (`base.css`). `.pop` is a scale-pop utility for picked swatches and chips.
 - Tokens and utilities: spacing `--space-1`..`--space-6`, text `--text-xs`/`--text-sm`; `.hint` (small muted help text) and `.list-row` (hairline-separated row) in `base.css`. Checkbox and radio inputs use the accent colour.
+- Data & storage page (`StoragePanel`): total and multi-colour bar (one `--tone-*` per category) over a breakdown of `StorageRow`s; clear actions confirm with `Dialog`; without core sizes it shows "Size unknown" and hides them.
 - Footer order: Cancel (`ghost`) first, secondary actions next, the single `primary` action last.
 - Breadcrumbs use `›` ("Settings › Identity").
 

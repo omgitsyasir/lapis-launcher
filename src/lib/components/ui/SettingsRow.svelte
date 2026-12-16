@@ -24,7 +24,7 @@
     <span class="tile" aria-hidden="true"><Icon size="1.125rem" strokeWidth={1.5} /></span>
   {/if}
   <div class="text">
-    <h3>{title}</h3>
+    <h4>{title}</h4>
     {#if description}
       <p class="muted">{description}</p>
     {/if}
@@ -71,7 +71,7 @@
     min-width: 0;
   }
 
-  h3 {
+  h4 {
     font-weight: 600;
   }
 
