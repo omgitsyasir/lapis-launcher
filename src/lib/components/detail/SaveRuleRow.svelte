@@ -1,7 +1,7 @@
 <script lang="ts">
   import X from 'lucide-svelte/icons/x';
   import type { Os, SavePathRule } from '../../edit-types';
-  import Notice from '../patterns/Notice.svelte';
+  import ProblemRow from '../patterns/ProblemRow.svelte';
   import Button from '../ui/Button.svelte';
   import Toggle from '../ui/Toggle.svelte';
 
@@ -19,7 +19,7 @@
   }
 </script>
 
-<li class="row list-row">
+<li class="row">
   <input
     bind:value={rule.path}
     type="text"
@@ -57,9 +57,9 @@
   </div>
   {#if problem}
     {#if problem.core}
-      <Notice tone="error" error={problem} />
+      <ProblemRow message={problem.message} code={problem.code} />
     {:else}
-      <p class="hint">Hint: {problem.message} ({problem.code})</p>
+      <p class="hint">{problem.message}</p>
     {/if}
   {/if}
 </li>
@@ -68,6 +68,8 @@
   .row {
     display: grid;
     gap: var(--space-2);
+    padding: var(--space-3) var(--row-pad, 0);
+    border-top: 1px solid var(--border-subtle);
   }
 
   .options {

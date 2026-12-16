@@ -1,5 +1,6 @@
 <script lang="ts">
   import X from 'lucide-svelte/icons/x';
+  import { untrack } from 'svelte';
   import { formatArgs, parseArgs } from '../../launch-args';
   import type { ActionKind, Arch, LaunchAction, Os } from '../../edit-types';
   import Button from '../ui/Button.svelte';
@@ -15,6 +16,12 @@
 
   // Kept apart from action.arguments so typing a trailing space or an open quote is not reset.
   let text = $state(formatArgs(action.arguments ?? []));
+
+  // The arguments changed from outside (a discard, a row removed above): show them again.
+  $effect(() => {
+    const args = JSON.stringify(action.arguments ?? []);
+    if (JSON.stringify(parseArgs(untrack(() => text))) !== args) text = formatArgs(action.arguments ?? []);
+  });
 
   const OSES: Os[] = ['windows', 'linux', 'macos'];
   const ARCHES: Arch[] = ['x86', 'x64', 'arm64'];
@@ -87,7 +94,7 @@
   .row {
     display: grid;
     gap: 0.5rem;
-    padding: 0.625rem 0;
+    padding: 0.625rem var(--row-pad, 0);
     border-top: 1px solid var(--border-subtle);
   }
 

@@ -1,10 +1,13 @@
 <script lang="ts">
   import { api, toEngineError } from '../../api';
+  import { friendly } from '../../play-errors';
   import type { EmulatorSaveDir } from '../../install-types';
   import type { GameView } from '../../game';
   import type { EngineError } from '../../types';
-  import Notice from '../patterns/Notice.svelte';
+  import FolderOpen from 'lucide-svelte/icons/folder-open';
+  import ProblemRow from '../patterns/ProblemRow.svelte';
   import Button from '../ui/Button.svelte';
+  import SettingsRow from '../ui/SettingsRow.svelte';
 
   let { game }: { game: GameView } = $props();
 
@@ -32,43 +35,38 @@
   }
 </script>
 
-{#if dir}
-  <div class="row">
-    <span class="hint">Saves folder</span>
-    <span class="mono path">{dir.path}</span>
-    <span class="hint">{MODES[dir.mode]}</span>
-    <Button
-      size="sm"
-      disabled={!dir.exists}
-      title={dir.exists ? undefined : 'Made at the first launch with the emulator'}
-      onclick={() => void open()}
-    >
-      Open
-    </Button>
+{#if dir || error}
+  <div class="block">
+    {#if dir}
+      <SettingsRow
+        icon={FolderOpen}
+        title="Emulator saves"
+        description="{MODES[dir.mode]}: {dir.path}{dir.exists ? '' : '. Made at the first launch with the emulator.'}"
+      >
+        {#snippet control()}
+          <Button
+            size="sm"
+            disabled={!dir?.exists}
+            title={dir?.exists ? undefined : 'Made at the first launch with the emulator'}
+            onclick={() => void open()}
+          >
+            Open folder
+          </Button>
+        {/snippet}
+      </SettingsRow>
+    {/if}
+    {#if error}
+      <div class="pad"><ProblemRow message={friendly(error)} code={error.code} detail={error.message} /></div>
+    {/if}
   </div>
-  {#if !dir.exists}
-    <p class="hint">Made at the first launch with the emulator.</p>
-  {/if}
-{/if}
-{#if error}
-  <Notice tone="error" {error} />
 {/if}
 
 <style>
-  .row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-2) var(--space-3);
-    margin-top: var(--space-2);
-    font-size: var(--text-sm);
+  .block:not(:first-child) {
+    border-top: 1px solid var(--border-subtle);
   }
 
-  .path {
-    overflow-wrap: anywhere;
-  }
-
-  .hint {
-    margin-top: var(--space-1);
+  .pad {
+    padding: var(--space-2) var(--space-4) var(--space-3);
   }
 </style>

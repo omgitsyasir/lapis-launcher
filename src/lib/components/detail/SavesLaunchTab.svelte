@@ -1,70 +1,72 @@
 <script lang="ts">
-  import { formatArgs } from '../../launch-args';
+  import { emulator } from '../../stores/emulator.svelte';
+  import { provideDrafts } from '../../tab-drafts.svelte';
   import type { GameView } from '../../game';
   import type { GameDetails } from '../../media-types';
-  import EmptyState from '../patterns/EmptyState.svelte';
-  import SectionHeader from '../patterns/SectionHeader.svelte';
-  import Card from '../ui/Card.svelte';
-  import Pill from '../ui/Pill.svelte';
+  import SaveBar from '../patterns/SaveBar.svelte';
+  import SettingsSection from '../patterns/SettingsSection.svelte';
   import ActionsEditor from './ActionsEditor.svelte';
+  import EmulatorSavesRow from './EmulatorSavesRow.svelte';
   import EmulatorSection from './EmulatorSection.svelte';
   import ProcessorSection from './ProcessorSection.svelte';
   import SavePanel from './SavePanel.svelte';
   import SaveRulesEditor from './SaveRulesEditor.svelte';
+  import StoreSaveInfo from './StoreSaveInfo.svelte';
 
   let { game, details }: { game: GameView; details: GameDetails | null } = $props();
+
+  // The editors below register their unsaved parts here; one bar saves or discards them all.
+  const drafts = provideDrafts(() => game.id);
+  let root = $state<HTMLElement>();
+  let dock = $state<HTMLElement>();
+
+  /** Runs a bar action; if focus was on the bar, which goes inert, it moves to the tab. */
+  async function settle(work: () => void | Promise<void>): Promise<void> {
+    const had = !!dock?.contains(document.activeElement);
+    await work();
+    if (had && !drafts.dirty) root?.focus();
+  }
+  let bound = $derived(emulator.status.get(game.id)?.binding != null);
 </script>
 
-<ProcessorSection {game} />
-<EmulatorSection {game} />
-<SavePanel {game} />
-<ActionsEditor {game} />
-<SaveRulesEditor {game} />
-{#if details}
-  <Card>
-    <SectionHeader title="Save locations" />
-    <ul>
-      {#each details.saveRules as rule}
-        <li class="list-row">
-          <p class="mono">{rule.location}/{rule.pattern}</p>
-          <p class="hint">
-            {rule.recursive ? 'Includes subfolders' : 'This folder only'}
-            {rule.platforms ? ` · ${rule.platforms}` : ''}
-          </p>
-          {#each rule.overrides as other}
-            <p class="hint">{other.os}: <span class="mono">{other.location}/{rule.pattern}</span></p>
-          {/each}
-        </li>
-      {:else}
-        <EmptyState as="li" text="The store lists no save rules." />
-      {/each}
-    </ul>
-  </Card>
-  {#if details.launchProfiles.length}
-    <Card>
-      <SectionHeader title="Launch profiles" />
-      <ul>
-        {#each details.launchProfiles as profile, index (profile.name)}
-          <li class="list-row">
-            <p>
-              {profile.name}
-              {#if index === 0}<Pill>Primary</Pill>{/if}
-              {#if profile.requiresDlc}<Pill tone="warn">Requires DLC</Pill>{/if}
-            </p>
-            <p class="mono hint">{[profile.executable, formatArgs(profile.arguments)].filter(Boolean).join(' ')}</p>
-          </li>
-        {/each}
-      </ul>
-    </Card>
-  {/if}
-{/if}
+<!-- Order, top to bottom by how often it matters: snapshots, then where saves are found, then
+     the emulator's own saves, then the store's list. LAUNCHING: what Play runs, the emulator,
+     the Processor, then the store's profiles. -->
+<div class="tab" tabindex="-1" aria-label="Saves and launch" bind:this={root}>
+  <SettingsSection title="Saves">
+    <SavePanel {game} />
+    <SaveRulesEditor {game} />
+    {#if bound}<EmulatorSavesRow {game} />{/if}
+    {#if details}<StoreSaveInfo {details} kind="saves" />{/if}
+  </SettingsSection>
+  <SettingsSection title="Launching">
+    <ActionsEditor {game} />
+    <EmulatorSection {game} />
+    <ProcessorSection {game} />
+    {#if details}<StoreSaveInfo {details} kind="launch" />{/if}
+  </SettingsSection>
+  <!-- A zero-height strip stuck to the bottom of the scroll area, so the bar springs up at the
+       window's edge however far the tab is scrolled. -->
+  <div class="dock" bind:this={dock}>
+    <SaveBar
+      dirty={drafts.dirty}
+      busy={drafts.busy}
+      saveDisabled={drafts.blocked}
+      message={drafts.blocked ? 'Close the game to save your changes' : 'You have unsaved changes'}
+      onsave={() => void settle(() => drafts.save())}
+      ondiscard={() => void settle(() => drafts.discard())}
+    />
+  </div>
+</div>
 
 <style>
-  ul {
-    margin-top: var(--space-2);
+  .tab:focus {
+    outline: none;
   }
 
-  li {
-    overflow-wrap: anywhere;
+  .dock {
+    position: sticky;
+    bottom: 0;
+    height: 0;
   }
 </style>

@@ -1,27 +1,36 @@
 <script lang="ts">
+  import FolderSearch from 'lucide-svelte/icons/folder-search';
   import Plus from 'lucide-svelte/icons/plus';
+  import { onDestroy } from 'svelte';
   import { api, toEngineError } from '../../api';
+  import { friendly } from '../../play-errors';
   import type { SavePathRule } from '../../edit-types';
   import type { GameView } from '../../game';
+  import { DraftBaseline, useDrafts } from '../../tab-drafts.svelte';
   import type { EngineError } from '../../types';
   import { TOKEN_HELP } from '../../path-help';
   import { firstWidePath, refusalRow, ruleProblem } from '../../save-rule-logic';
   import EmptyState from '../patterns/EmptyState.svelte';
-  import Notice from '../patterns/Notice.svelte';
-  import SectionHeader from '../patterns/SectionHeader.svelte';
+  import ProblemRow from '../patterns/ProblemRow.svelte';
   import Button from '../ui/Button.svelte';
   import Card from '../ui/Card.svelte';
+  import SettingsRow from '../ui/SettingsRow.svelte';
   import SaveRuleRow from './SaveRuleRow.svelte';
 
   type Props = { game: GameView; value?: SavePathRule[]; embedded?: boolean };
 
-  // Embedded, the list is the dialog's draft and the dialog saves it.
+  // Embedded, the list is the dialog's draft and the dialog saves it. On the tab it is a
+  // draft of its own: the tab's SaveBar saves or discards it.
   let { game, value = $bindable([]), embedded = false }: Props = $props();
 
+  const drafts = useDrafts();
+  let turn = 0;
+  const draft = new DraftBaseline<SavePathRule[]>('rules');
+
   let error = $state<EngineError | null>(null);
-  let saved = $state(false);
   let busy = $state(false);
-  let blocked = $derived(game.state === 'Running' || game.state === 'Suspended' || busy);
+  let running = $derived(game.state === 'Running' || game.state === 'Suspended');
+  let dirty = $derived(!embedded && draft.isDirty(value));
 
   // Stored rules are never checked on load: core keeps them and refuses one only when it is
   // sent again. A row is hinted only when it is new or edited, or after core refused a save.
@@ -42,11 +51,33 @@
       return;
     }
     void game.id;
-    void api.getGame(game.id).then((found) => {
+    const id = game.id;
+    const mine = ++turn;
+    void api.getGame(id).then((found) => {
+      if (mine !== turn || id !== game.id) return; // a late answer for an earlier game
       const stored = structuredClone(found?.savePaths ?? []);
       loadedKeys = new Set(stored.map(keyOf));
-      value = stored;
+      value = draft.read(id, stored, value);
     });
+  });
+
+  $effect(() =>
+    (embedded ? undefined : drafts)?.register({
+      get gameId() { return draft.gameId; },
+      get dirty() { return dirty; },
+      get blocked() { return running; },
+      save,
+      discard() {
+        value = draft.stored();
+        error = null;
+        refused = null;
+      },
+    }),
+  );
+
+  onDestroy(() => {
+    turn++;
+    if (!embedded) draft.leave(value);
   });
 
   /** The local hint for a row (core's own refusal replaces it on the first such row). */
@@ -56,73 +87,88 @@
       const found = rule.path.trim() === '' ? null : ruleProblem(rule);
       if (!found || (!refused && loadedKeys.has(keyOf(rule)))) return null;
       if (refused && index === coreRow && found.code === 'rules.tooWide') {
-        return { message: refused.error.message, code: refused.error.code, core: true };
+        return { message: friendly(refused.error), code: refused.error.code, core: true };
       }
       return { message: found.message, code: found.code, core: false };
     }),
   );
 
   function add(): void {
-    saved = false;
     value.push({
       path: '', kind: 'File', os: [], workingDir: null, isRegex: false, include: [],
       recursive: false, store: null,
     });
   }
 
-  async function save(): Promise<void> {
+  async function save(): Promise<boolean> {
+    if (running || draft.gameId !== game.id) return false;
     busy = true;
     error = null;
     refused = null;
-    saved = false;
     try {
       await api.setGameSavePaths(game.id, $state.snapshot(value));
-      saved = true;
       loadedKeys = new Set(value.map(keyOf));
+      draft.saved(value);
+      return true;
     } catch (caught) {
       error = toEngineError(caught);
       if (error.code === 'rules.tooWide') refused = { error, path: firstWidePath(value) };
+      return false;
+    } finally {
+      busy = false;
     }
-    busy = false;
   }
 </script>
 
-<Card>
-  <SectionHeader title="Save rules" description={TOKEN_HELP}>
-    {#snippet actions()}
-      <Button size="sm" icon={Plus} disabled={blocked} onclick={add}>Add rule</Button>
-    {/snippet}
-  </SectionHeader>
-  <ul>
-    {#each value as _, index (index)}
-      <SaveRuleRow bind:rule={value[index]} {index} problem={problems[index]} onremove={() => value.splice(index, 1)} />
-    {:else}
-      <EmptyState as="li" text="No save rules. Lapis takes no snapshots of this game's saves." />
-    {/each}
-  </ul>
-  <!-- Core's refusal shows once: on the row it belongs to, else here (a rule the local hint
-       did not flag, when the two disagree). Once that row's path changed it shows nowhere. -->
-  {#if error && !problems.some((problem) => problem?.core) && !(refused && refused.path !== null)}
-    <Notice tone="error" {error} />
-  {/if}
-  {#if !embedded}
-    <div class="foot">
-      {#if saved}<span class="hint" role="status">Saved.</span>{/if}
-      <Button variant="primary" size="sm" disabled={blocked} onclick={save}>Save rules</Button>
-    </div>
-  {/if}
-</Card>
+{#snippet body()}
+  <div class={['block', !embedded && 'in-section']}>
+    <SettingsRow
+      icon={FolderSearch}
+      title="Save locations"
+      description={TOKEN_HELP}
+      divided={false}
+    >
+      {#snippet control()}
+        <Button size="sm" icon={Plus} disabled={running || busy} onclick={add}>Add rule</Button>
+      {/snippet}
+    </SettingsRow>
+    <ul>
+      {#each value as _, index (index)}
+        <SaveRuleRow bind:rule={value[index]} {index} problem={problems[index]} onremove={() => value.splice(index, 1)} />
+      {:else}
+        <EmptyState as="li" text="No save rules. Lapis takes no snapshots of this game's saves." />
+      {/each}
+    </ul>
+    <!-- Core's refusal shows once: on the row it belongs to, else here (a rule the local hint
+         did not flag, when the two disagree). Once that row's path changed it shows nowhere. -->
+    {#if error && !problems.some((problem) => problem?.core) && !(refused && refused.path !== null)}
+      <div class="problem">
+        <ProblemRow message={friendly(error)} code={error.code} detail={error.message} />
+      </div>
+    {/if}
+  </div>
+{/snippet}
+
+{#if embedded}
+  <Card>{@render body()}</Card>
+{:else}
+  {@render body()}
+{/if}
 
 <style>
-  ul {
-    margin-top: var(--space-2);
+  .in-section {
+    --row-pad: var(--space-4);
   }
 
-  .foot {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    gap: var(--space-3);
-    margin-top: var(--space-2);
+  .in-section:not(:first-child) {
+    border-top: 1px solid var(--border-subtle);
+  }
+
+  ul > :global(.muted) {
+    padding: 0 var(--row-pad, 0) var(--space-3);
+  }
+
+  .problem {
+    padding: var(--space-2) var(--row-pad, 0) var(--space-3);
   }
 </style>

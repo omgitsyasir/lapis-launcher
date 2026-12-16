@@ -4,6 +4,7 @@
   import { processorView } from '../../processor-logic';
   import type { ProcessorTool } from '../../processor-types';
   import { processor } from '../../stores/processor.svelte';
+  import ProblemRow from '../patterns/ProblemRow.svelte';
   import Button from '../ui/Button.svelte';
   import Pill from '../ui/Pill.svelte';
 
@@ -28,7 +29,9 @@
     Clear cache
   </Button>
 </div>
-<p class="message" role="status" aria-live="polite">{view.message ?? ''}</p>
+{#if view.message}
+  <ProblemRow message={view.message} />
+{/if}
 
 <style>
   .line {
@@ -40,15 +43,5 @@
 
   .spacer {
     flex: 1;
-  }
-
-  .message {
-    color: var(--status-error);
-    font-size: 0.8125rem;
-    overflow-wrap: anywhere;
-  }
-
-  .message:empty {
-    display: none;
   }
 </style>

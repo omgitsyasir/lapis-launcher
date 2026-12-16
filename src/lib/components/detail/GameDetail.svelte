@@ -85,7 +85,9 @@
         {:else if current === 'versions'}
           <VersionsTab {game} />
         {:else if current === 'saves'}
-          <SavesLaunchTab {game} {details} />
+          {#key game.id}
+            <SavesLaunchTab {game} {details} />
+          {/key}
         {:else}
           <OverviewTab {game} {details} />
         {/if}

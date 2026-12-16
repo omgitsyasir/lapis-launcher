@@ -3,9 +3,10 @@
   import { exeOptions } from '../../processor-logic';
   import { compat } from '../../stores/compat.svelte';
   import { processor } from '../../stores/processor.svelte';
+  import Cpu from 'lucide-svelte/icons/cpu';
   import EmptyState from '../patterns/EmptyState.svelte';
   import Button from '../ui/Button.svelte';
-  import Card from '../ui/Card.svelte';
+  import SettingsRow from '../ui/SettingsRow.svelte';
   import Toggle from '../ui/Toggle.svelte';
   import ProcessorStatusLine from './ProcessorStatusLine.svelte';
 
@@ -47,71 +48,75 @@
     });
 </script>
 
-<Card>
-  <h2>Processor</h2>
-  {#if processor.settings && tools.length === 0}
-    <EmptyState text="No tool set up." />
-    <p><Button size="sm" onclick={() => processor.show()}>Open Settings</Button></p>
-  {:else if processor.settings}
-    <p class="hint">
-      Runs a tool on a copy of the game's executable; the result is used when the game starts.
-    </p>
-    <div class="row">
-      <Toggle
-        checked={enabled}
-        label="Run the Processor for this game"
-        disabled={!idle}
-        onchange={(on) => apply({ enabled: on })}
-      />
-      <span>Run the Processor for this game</span>
-    </div>
-    <div class="selects">
-      <label>
-        <span class="hint">Tool</span>
-        <select
-          disabled={!idle || !enabled}
-          value={toolId}
-          onchange={(event) => apply({ toolId: event.currentTarget.value })}
-        >
-          {#each tools as tool (tool.id)}<option value={tool.id}>{tool.name}</option>{/each}
-        </select>
-      </label>
-      <label>
-        <span class="hint">Executable</span>
-        <select
-          disabled={!idle || !enabled}
-          value={exe ?? ''}
-          onchange={(event) => apply({ exe: event.currentTarget.value || null })}
-        >
-          {#each shown as option (option.value ?? '')}
-            <option value={option.value ?? ''}>{option.label}</option>
-          {/each}
-        </select>
-      </label>
-    </div>
-    <ProcessorStatusLine {game} {tools} {idle} />
-  {:else}
-    <EmptyState status text="Reading…" />
-  {/if}
-</Card>
+<div class="block">
+  <SettingsRow
+    icon={Cpu}
+    title="Processor"
+    description="Runs a tool on a copy of the game's executable before it starts; the result is used when the game starts."
+  >
+    {#snippet control()}
+      {#if processor.settings && tools.length === 0}
+        <Button size="sm" onclick={() => processor.show()}>Open Settings</Button>
+      {:else if processor.settings}
+        <Toggle
+          checked={enabled}
+          label="Run the Processor for this game"
+          disabled={!idle}
+          onchange={(on) => apply({ enabled: on })}
+        />
+      {/if}
+    {/snippet}
+  </SettingsRow>
+  <div class="body">
+    {#if processor.settings && tools.length === 0}
+      <EmptyState text="No tool set up." />
+    {:else if processor.settings}
+      <div class="selects">
+        <label>
+          <span class="hint">Tool</span>
+          <select
+            disabled={!idle || !enabled}
+            value={toolId}
+            onchange={(event) => apply({ toolId: event.currentTarget.value })}
+          >
+            {#each tools as tool (tool.id)}<option value={tool.id}>{tool.name}</option>{/each}
+          </select>
+        </label>
+        <label>
+          <span class="hint">Executable</span>
+          <select
+            disabled={!idle || !enabled}
+            value={exe ?? ''}
+            onchange={(event) => apply({ exe: event.currentTarget.value || null })}
+          >
+            {#each shown as option (option.value ?? '')}
+              <option value={option.value ?? ''}>{option.label}</option>
+            {/each}
+          </select>
+        </label>
+      </div>
+      <ProcessorStatusLine {game} {tools} {idle} />
+    {:else}
+      <EmptyState status text="Reading…" />
+    {/if}
+  </div>
+</div>
 
 <style>
-  h2 {
-    margin-bottom: var(--space-2);
+  .block:not(:first-child) {
+    border-top: 1px solid var(--border-subtle);
   }
 
-  .row {
-    display: flex;
-    align-items: center;
+  .body {
+    display: grid;
     gap: var(--space-3);
-    margin: var(--space-3) 0;
+    padding: 0 var(--space-4) var(--space-4);
   }
 
   .selects {
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-3);
-    margin-bottom: var(--space-3);
   }
 
   label {

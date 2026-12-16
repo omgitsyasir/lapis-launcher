@@ -4,6 +4,8 @@
   type Props = {
     dirty: boolean;
     busy?: boolean;
+    /** Save cannot run now (the message says why). */
+    saveDisabled?: boolean;
     message?: string;
     onsave: () => void;
     ondiscard: () => void;
@@ -12,6 +14,7 @@
   let {
     dirty,
     busy = false,
+    saveDisabled = false,
     message = 'You have unsaved changes',
     onsave,
     ondiscard,
@@ -19,10 +22,12 @@
 </script>
 
 <!-- Place inside a positioned container; Escape is deliberately not handled, so it never discards. -->
+<!-- Announced when the bar appears; the bar itself is inert while hidden. -->
+<span class="sr-only" role="status">{dirty ? message : ''}</span>
 <div class={['bar', dirty && 'show']} role="region" aria-label="Unsaved changes" inert={!dirty}>
   <span class="msg">{message}</span>
   <Button variant="ghost" disabled={busy} onclick={ondiscard}>Discard</Button>
-  <Button variant="primary" disabled={busy} aria-busy={busy} onclick={onsave}>
+  <Button variant="primary" disabled={busy || saveDisabled} aria-busy={busy} onclick={onsave}>
     {busy ? 'Saving…' : 'Save'}
   </Button>
 </div>
