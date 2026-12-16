@@ -72,10 +72,11 @@ pub fn pack_zip(version: &str) -> Result<Vec<u8>, Box<dyn Error>> {
 pub const EMU_ID: &str = "test.emu";
 
 /// A packed Overlay pack with the role `emulator` (for `steam`) that replaces `steam_api64.dll`.
-/// Its key says nothing about being an emulator: the role does.
-pub fn pack_emulator_zip() -> Result<Vec<u8>, Box<dyn Error>> {
-    let template = serde_json::json!({
-        "schemaVersion": 1,
+/// Its key says nothing about being an emulator: the role does. With `prepare` it declares
+/// `overlay.prepare` (schema 2, with a sidecar); without, it is one of the older packs.
+pub fn pack_emulator_zip(prepare: bool) -> Result<Vec<u8>, Box<dyn Error>> {
+    let mut template = serde_json::json!({
+        "schemaVersion": if prepare { 2 } else { 1 },
         "id": EMU_ID,
         "version": "0.0.1",
         "kind": "Overlay",
@@ -89,7 +90,13 @@ pub fn pack_emulator_zip() -> Result<Vec<u8>, Box<dyn Error>> {
             "replace": [{"target": "steam_api64.dll", "source": "bin/steam_api64.dll"}],
         },
     });
-    pack_files("1.0.0", &template, &[("bin/steam_api64.dll", b"emulator")])
+    let mut files: Vec<(&str, &[u8])> = vec![("bin/steam_api64.dll", b"emulator")];
+    if prepare {
+        template["entryPoints"] = serde_json::json!(["bin/sidecar"]);
+        template["overlay"]["prepare"] = serde_json::json!(true);
+        files.push(("bin/sidecar", b"#!/bin/sh\n"));
+    }
+    pack_files("1.0.0", &template, &files)
 }
 
 fn pack_files(
@@ -118,13 +125,31 @@ fn pack_files(
     Ok(std::fs::read(packed.zip)?)
 }
 
-/// Installs the emulator pack (it arrives off); `enabled` also turns it on.
+/// Installs the emulator pack (it arrives off); `enabled` also turns it on. The pack declares
+/// `overlay.prepare`.
 pub async fn install_emulator(
     engine: &LapisEngine,
     scratch: &Scratch,
     enabled: bool,
 ) -> Result<(), Box<dyn Error>> {
-    let zip = write_zip(&scratch.0, "emulator.zip", &pack_emulator_zip()?)?;
+    install_pack(engine, scratch, enabled, true).await
+}
+
+/// The same pack as an older release: no `overlay.prepare`.
+pub async fn install_old_emulator(
+    engine: &LapisEngine,
+    scratch: &Scratch,
+) -> Result<(), Box<dyn Error>> {
+    install_pack(engine, scratch, true, false).await
+}
+
+async fn install_pack(
+    engine: &LapisEngine,
+    scratch: &Scratch,
+    enabled: bool,
+    prepare: bool,
+) -> Result<(), Box<dyn Error>> {
+    let zip = write_zip(&scratch.0, "emulator.zip", &pack_emulator_zip(prepare)?)?;
     engine.install_extension_file(&zip).await?;
     engine.set_enabled(EMU_ID, enabled).await?;
     Ok(())
@@ -229,4 +254,5 @@ pub fn write_zip(dir: &Path, name: &str, bytes: &[u8]) -> Result<PathBuf, Box<dy
     Ok(path)
 }
 
+pub mod bed;
 pub mod p2p;

@@ -35,10 +35,9 @@ pub async fn launch_game(
     request: LaunchRequestDto,
 ) -> Result<LaunchResult, EngineError> {
     let engine = state.engine()?;
-    // Identity, DLC and achievements may have changed since the emulator was bound.
-    if let Some(dir) = state.data_dir() {
-        emulator_build::refresh(engine, &dir, request.game_id).await?;
-    }
+    // Only to drop a prepare pack's stale files once, or to refuse a bound pack too old to
+    // prepare its own settings (`emulator.packageTooOld`).
+    emulator_build::refresh(engine, request.game_id).await?;
     engine.launch(request).await
 }
 

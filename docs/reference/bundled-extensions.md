@@ -52,12 +52,12 @@ removed.
 
 ## Bumping a pin
 
-Edit `tag` in the JSON, run `just fetch-extensions`, commit the JSON.
+Edit `tag` in the JSON, run `just fetch-extensions`, commit the JSON. `src-tauri/tests/bundled_extensions.rs` then installs every fetched zip into a real engine and checks it against its expectation: the registry slot (metadata, acquisition, companion, overlay), the installed version matching the pin, and for `lapis-emu-steam` role `emulator`, `emulates: steam`, `prepare: true` and a usable emulator candidate (what the bind UI offers). A new pin needs an entry in that test's `expected` table, or it fails. Without the fetched zips the test skips locally and fails when `CI` is set.
 
 ## CI
 
 The `release` workflow runs the fetch step on both OSes after `pnpm install` and before the build, so a
-bad hash or missing asset fails the release.
+bad hash or missing asset fails the release. The `verify` workflow fetches them too, before `just verify`, so the bundled-extensions test runs on every push.
 
 ## Engine install
 
@@ -78,5 +78,5 @@ folder installs nothing and is not an error.
 | :-- | :-- | :-- |
 | `lapis-meta-steam` | `omgitsyasir/lapis-extensions-official` | `lapis-meta-steam-v0.6.0-beta.1` |
 | `lapis-p2p` | `omgitsyasir/lapis-extensions-official` | `lapis-p2p-v0.2.0-beta.1` |
-| `lapis-emu-steam` | `omgitsyasir/lapis-emu` | `v0.2.0-beta.1` |
+| `lapis-emu-steam` | `omgitsyasir/lapis-emu` | `v0.3.0-beta.2` |
 | `lapis-hud` | `omgitsyasir/lapis-hud` | `v0.2.0-beta.1` |

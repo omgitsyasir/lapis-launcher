@@ -160,6 +160,19 @@ async fn an_unreadable_prefs_file_is_deleted_and_the_language_is_english() -> Te
 }
 
 #[tokio::test]
+async fn a_prefs_path_that_cannot_be_removed_does_not_fail_the_identity() -> Test {
+    let scratch = Scratch::new()?;
+    std::fs::create_dir_all(prefs_file(&scratch.0).join("inner"))?;
+    let engine = open(&scratch).await?;
+    assert_eq!(
+        load_or_create(&engine, &scratch.0).await?.language,
+        "english"
+    );
+    assert!(prefs_file(&scratch.0).is_dir());
+    Ok(())
+}
+
+#[tokio::test]
 async fn the_old_prefs_language_moves_into_the_engine_once() -> Test {
     let scratch = Scratch::new()?;
     scratch.put_prefs(r#"{"language":"french"}"#)?;

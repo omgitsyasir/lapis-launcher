@@ -43,23 +43,23 @@ Identity, emulator binding, suspend and resume, uninstall. Source: `src/lib/play
 - **Since**: `0.3.0`
 - **Signature**: `emulatorStatus(gameId: string): Promise<EmulatorStatus>`
 - **Params**: `gameId`.
-- **Result**: Binding (`{ extensionId, appId, confirmed, files, notes }`; `notes: string[]` since `0.4.0`), candidate emulators, suggested app id, play info, scan targets and scan error.
+- **Result**: Binding (`{ extensionId, appId, confirmed, files, notes }`; `files` always `[]`, `notes` is the prepare note), candidate emulators, suggested app id, play info, scan targets and scan error.
 - **Errors**: Live: rejects with an `EngineError` (`{code, message}`). Mock: `game.notFound`.
 - **Events**: None.
 - **Live**: [`emulator_status`](../commands/emulator.md#emulator_status) with `{ gameId }`
-- **Mock**: Candidates are Overlay extensions whose pack has the role `emulator` (the registry entry while it lists the pack, else the manifest stand-in in `mock/extension-configs.ts`, so the disabled `lapis-emu-epic` is still listed); each carries `emulates`, which decides the suggested app id; fixture roles (`denuvo`, `noDll`, `multiplayer`) decide blocking and scan errors. `binding.notes` is `[]` except the seeded protected fixture, which carries the "achievements did not fit" note. Each candidate has `prepare`, taken like live from the registry entry's `prepare` (the mock's overlay entries carry `prepare` and `prepareOptional: false`; `prepare` is `false`, `true` with `?features=emuPrepare`, see `bindEmulator`), the manifest stand-in only for a pack the registry omits. `prepareOptional` is not surfaced.
+- **Mock**: Candidates are Overlay extensions whose pack has the role `emulator` (the registry entry while it lists the pack, else the manifest stand-in in `mock/extension-configs.ts`, so the disabled `lapis-emu-epic` is still listed); each carries `emulates`, which decides the suggested app id; fixture roles (`denuvo`, `noDll`, `multiplayer`) decide blocking and scan errors. `binding.notes` is the prepare note and `files` is `[]`, also for the seeded protected fixture. Each candidate has `prepare`, taken like live from the registry entry's `prepare` (the mock's overlay entries carry `prepare` and `prepareOptional: false`), the manifest stand-in only for a pack the registry omits; `prepare` is `true` for every mock emulator except `lapis-emu-epic` (stand-in `prepare: false`). A pack without `prepare` is `usable: false` with `problem` "This emulator package is too old: update it to a version that prepares its own settings." as live. `prepareOptional` is not surfaced.
 - **Notes**: None.
 
 ### `bindEmulator`
 
 - **Since**: `0.3.0`
 - **Signature**: `bindEmulator(gameId: string, extensionId: string, appId: string, confirmed: boolean, relink?: boolean): Promise<EmulatorStatus>`
-- **Params**: `gameId`; `extensionId`; `appId`: 1 to 10 digit Steam app id; `confirmed`; `relink` (default `false`): lets a prepare pack change the game's id to the typed one.
+- **Params**: `gameId`; `extensionId`; `appId`: 1 to 10 digit Steam app id; `confirmed`; `relink` (default `false`): lets a bind change the game's id to the typed one.
 - **Result**: The new status.
-- **Errors**: Live: rejects with an `EngineError` (`{code, message}`). Codes: emulator.notConfirmed, emulator.appIdConflict. Mock: `emulator.notConfirmed`, `emulator.invalidAppId`, `emulator.notInstalled`, `emulator.protected`, `extension.notFound`, `extension.notOverlay`, `extension.notUsable`, `emulator.noTarget`, `emulator.appIdConflict`.
+- **Errors**: Live: rejects with an `EngineError` (`{code, message}`). Codes: emulator.notConfirmed, game.invalidId (a typed app id that is not 1 to 10 digits, checked before any relink), emulator.appIdConflict, emulator.packageTooOld (the pack does not declare `overlay.prepare`). Mock: `emulator.notConfirmed`, `game.invalidId`, `emulator.notInstalled`, `emulator.protected`, `extension.notFound`, `extension.notOverlay`, `extension.notUsable`, `emulator.packageTooOld`, `emulator.noTarget`, `emulator.appIdConflict`.
 - **Events**: None.
 - **Live**: [`bind_emulator`](../commands/emulator.md#bind_emulator) with `{ gameId, extensionId, appId, confirmed, relink }`
-- **Mock**: Keeps the binding in memory; the file list is a fixed `bin/steam_settings/*`.
+- **Mock**: Keeps the binding in memory, with no files and the prepare note; the checks run in live order (confirmed, app id, game, protection, pack, target, conflict) and a relink emits `gameChanged`.
 - **Notes**: Refused unless `confirmed` is true. On `emulator.appIdConflict` the game page offers two choices: `Use <typed>` (changes the game's id) rebinds with `relink: true`, `Use <existing>` rebinds with the game's own id and `relink: false`. After a successful bind the library store reads the game again.
 
 ### `clearEmulator`

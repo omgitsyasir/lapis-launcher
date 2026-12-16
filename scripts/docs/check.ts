@@ -14,7 +14,7 @@ import {
 } from './surface.ts';
 
 const UNIONS = [
-  { type: 'EngineEvent', file: 'src/lib/types.ts', channelFile: 'src-tauri/src/events.rs' },
+  { type: 'EngineEvent', file: 'src/lib/engine-event-types.ts', channelFile: 'src-tauri/src/events.rs' },
   { type: 'P2pEvent', file: 'src/lib/p2p-types.ts', channelFile: 'src-tauri/src/p2p/mod.rs' },
 ];
 

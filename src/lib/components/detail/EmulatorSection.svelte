@@ -10,6 +10,9 @@
   import EmulatorConfirm from './EmulatorConfirm.svelte';
   import EmulatorSavesRow from './EmulatorSavesRow.svelte';
 
+  /** Ends the text with one full stop: problems from the engine may already carry one. */
+  const sentence = (text: string): string => (/[.!?]$/.test(text) ? text : `${text}.`);
+
   let { game }: { game: GameView } = $props();
 
   let status = $derived(emulator.status.get(game.id));
@@ -141,7 +144,7 @@
     {#each unusable as item (item.id)}
       <p class="muted">
         <span class="mono">{item.displayName}</span> is not usable:
-        {item.problem ?? (item.enabled ? 'it has a problem' : 'it is turned off')}.
+        {sentence(item.problem ?? (item.enabled ? 'it has a problem' : 'it is turned off'))}
         <Button size="sm" variant="ghost" onclick={openExtensions}>Open Extensions</Button>
       </p>
     {/each}

@@ -35,7 +35,7 @@ function capability(item: InstalledExtension, key: string, bucket: Bucket): Capa
     ...base,
     role: declared?.role ?? 'patch',
     ...(declared?.emulates ? { emulates: declared.emulates } : {}),
-    prepare: declared?.role === 'emulator' && mockEmuPrepare(),
+    prepare: mockEmuPrepare(item.id),
     prepareOptional: false,
   };
 }
@@ -54,7 +54,7 @@ export function overlayDeclaration(
   return {
     role: declared?.role ?? 'patch',
     emulates: declared?.emulates ?? null,
-    prepare: declared?.role === 'emulator' && mockEmuPrepare(),
+    prepare: mockEmuPrepare(item.id),
   };
 }
 
