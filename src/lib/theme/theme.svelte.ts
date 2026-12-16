@@ -10,7 +10,6 @@ function nearestHue(from: number, to: number): number {
   return from + ((((to - from) % 360) + 540) % 360) - 180;
 }
 
-/** Why "Match my other devices" is not on: core cannot store host settings yet. */
 /** The two main hues of the open game's art. */
 export interface ArtworkPalette {
   primary: Seed;
@@ -20,6 +19,7 @@ export interface ArtworkPalette {
 /** Hue offset used when the art has only one hue. */
 const SECOND_HUE_SHIFT = 50;
 
+/** Why "Match my other devices" is not on: core cannot store host settings yet. */
 export type SyncNote = 'needs-core' | 'failed' | null;
 
 class ThemeStore {

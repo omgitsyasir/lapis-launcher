@@ -49,11 +49,16 @@
     content: '';
     position: absolute;
     left: 0;
-    top: 0.375rem;
-    bottom: 0.375rem;
+    top: 0.5rem;
+    bottom: 0.5rem;
     width: 3px;
     border-radius: 999px;
     background: var(--active-bar);
+  }
+
+  .item[aria-current='page'] .count {
+    background: var(--accent-soft);
+    color: var(--text-primary);
   }
 
   .item[aria-current='page'] :global(svg) {
@@ -68,9 +73,10 @@
   }
 
   .count {
-    padding: 0 0.375rem;
+    padding: 0 0.4375rem;
     border-radius: 999px;
-    background: var(--accent-soft);
+    background: var(--bg-hover);
+    color: var(--text-muted);
     font-size: 0.6875rem;
   }
 </style>

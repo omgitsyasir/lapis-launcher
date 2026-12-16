@@ -10,14 +10,14 @@
   import Puzzle from 'lucide-svelte/icons/puzzle';
   import Search from 'lucide-svelte/icons/search';
   import Save from 'lucide-svelte/icons/save';
-  import Settings from 'lucide-svelte/icons/settings';
-  import logo from '../../assets/lapis.svg';
+  import logo from '../../assets/lapis-gem.svg';
   import { library } from '../../stores/library.svelte';
   import { transfers } from '../../stores/transfers.svelte';
   import { ui, type Section } from '../../stores/ui.svelte';
   import { theme } from '../../theme/theme.svelte';
   import Button from '../ui/Button.svelte';
   import SidebarItem from '../ui/SidebarItem.svelte';
+  import RailFooter from './RailFooter.svelte';
 
   let fullscreen = $state(false);
 
@@ -36,7 +36,7 @@
 
 <nav class="rail" aria-label="Main">
   <header>
-    <img class="logo" src={logo} alt="" width="20" height="20" />
+    <img class="logo" src={logo} alt="" width="24" height="24" />
     <span class="title">Lapis</span>
     <Button
       variant="ghost"
@@ -82,7 +82,7 @@
   <SidebarItem
     icon={Download}
     label="Transfers"
-    count={transfers.active}
+    count={transfers.active || undefined}
     onclick={() => ui.openDrawer('transfers')}
   />
 
@@ -112,9 +112,7 @@
     onclick={() => ui.go({ kind: 'friends' })}
   />
 
-  <footer>
-    <SidebarItem icon={Settings} label="Settings" onclick={() => (ui.settingsOpen = true)} />
-  </footer>
+  <RailFooter />
 </nav>
 
 <style>
@@ -126,7 +124,8 @@
     width: 13.75rem;
     overflow-y: auto;
     padding: 0.75rem;
-    background: var(--bg-rail);
+    background: color-mix(in oklab, var(--bg-rail) 72%, transparent);
+    backdrop-filter: blur(24px);
     border-right: 1px solid var(--border-subtle);
   }
 
@@ -137,8 +136,8 @@
   }
 
   .logo {
-    width: 1.25rem;
-    height: 1.25rem;
+    width: 1.5rem;
+    height: 1.5rem;
     flex-shrink: 0;
     margin-right: 0.25rem;
   }
@@ -153,12 +152,10 @@
   h2 {
     margin: 0.875rem 0.625rem 0.25rem;
     color: var(--text-muted);
-    font-size: 0.75rem;
+    font-size: 0.6875rem;
     font-weight: 600;
+    letter-spacing: 0.0625rem;
+    text-transform: uppercase;
   }
 
-  footer {
-    margin-top: auto;
-    padding-top: 0.75rem;
-  }
 </style>

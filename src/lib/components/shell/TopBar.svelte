@@ -3,6 +3,7 @@
   import Eye from 'lucide-svelte/icons/eye';
   import EyeOff from 'lucide-svelte/icons/eye-off';
   import ChevronRight from 'lucide-svelte/icons/chevron-right';
+  import RefreshCw from 'lucide-svelte/icons/refresh-cw';
   import PanelRight from 'lucide-svelte/icons/panel-right';
   import { library } from '../../stores/library.svelte';
   import { ui } from '../../stores/ui.svelte';
@@ -24,14 +25,17 @@
     disabled={!ui.canForward}
     onclick={() => ui.forward()}
   />
-  <input
-    class="search"
-    type="search"
-    placeholder="Search library"
-    aria-label="Search library"
-    bind:value={ui.search}
-    oninput={revealLibrary}
-  />
+  <div class="search">
+    <input
+      type="search"
+      placeholder="Search library"
+      aria-label="Search library"
+      aria-keyshortcuts="Control+K"
+      bind:value={ui.search}
+      oninput={revealLibrary}
+    />
+    <kbd aria-hidden="true">Ctrl K</kbd>
+  </div>
   <select aria-label="Filter games" bind:value={ui.filter} onchange={revealLibrary}>
     <option value="any">All states</option>
     <option value="installed">Installed</option>
@@ -57,6 +61,13 @@
   {/if}
   <Button
     variant="ghost"
+    icon={RefreshCw}
+    aria-label="Sync now"
+    title="Sync is not set up yet"
+    disabled
+  />
+  <Button
+    variant="ghost"
     icon={PanelRight}
     aria-label="Activity drawer"
     aria-expanded={ui.drawerOpen}
@@ -75,7 +86,27 @@
   }
 
   .search {
+    position: relative;
     flex: 1 1 8rem;
     min-width: 0;
+  }
+
+  .search input {
+    width: 100%;
+    padding-right: 4.25rem;
+  }
+
+  kbd {
+    position: absolute;
+    top: 50%;
+    right: 0.625rem;
+    transform: translateY(-50%);
+    padding: 0 0.375rem;
+    border: 1px solid var(--border-strong);
+    border-radius: 5px;
+    color: var(--text-muted);
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    pointer-events: none;
   }
 </style>
