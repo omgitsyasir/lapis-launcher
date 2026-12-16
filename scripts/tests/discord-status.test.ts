@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { hasLibraryPermission, parseDiscordStatus, problemView, statusChip } from '../../src/lib/discord-status.ts';
+import { parseDiscordStatus, problemView, statusChip } from '../../src/lib/discord-status.ts';
 import type { DiscordStatus } from '../../src/lib/discord-types.ts';
 
 const status = (extra: Partial<DiscordStatus>): DiscordStatus =>
@@ -27,20 +27,12 @@ test('a statusChanged notification is read in the shape of status', () => {
 });
 
 test('each problem code has its own fix, by exact code', () => {
-  const view = (code: string, granted = false) => problemView({ code, message: 'From the extension' }, granted);
+  const view = (code: string) => problemView({ code, message: 'From the extension' });
   assert.equal(view('discord.application-id-missing').fix, 'open-game');
-  assert.equal(view('discord.library-missing', false).fix, 'open-extensions');
-  const old = view('discord.library-missing', true);
-  assert.equal(old.fix, null);
-  assert.match(old.message, /^Update Lapis/);
+  // Permissions are approved at install: an older extension is updated, never granted here.
+  assert.equal(view('discord.library-missing').fix, 'update-extension');
   // A build issue and a code not known yet show the extension's message and no fix.
   assert.deepEqual(view('discord.invalid-setting'), { message: 'From the extension', fix: null });
   assert.deepEqual(view('discord.permission-missing'), { message: 'From the extension', fix: null });
   assert.deepEqual(view('something.else'), { message: 'From the extension', fix: null });
-});
-
-test('the library permission is read from the extension\'s permission list', () => {
-  assert.equal(hasLibraryPermission(['network', 'library']), true);
-  assert.equal(hasLibraryPermission(['network']), false);
-  assert.equal(hasLibraryPermission(undefined), false);
 });

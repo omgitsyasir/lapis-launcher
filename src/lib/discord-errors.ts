@@ -4,7 +4,7 @@ import type { EngineError } from './types';
 
 const TEXT: Record<string, string> = {
   'discord.application-id-missing': 'Discord app id not configured.',
-  'discord.library-missing': 'Discord presence needs access to your library.',
+  'discord.library-missing': 'This Discord extension is too old to read your library. Update it.',
 };
 
 /** The sentence for a problem the extension reports; its own message when the code is new. */

@@ -11,7 +11,7 @@ export interface StatusChip {
 }
 
 /** What a problem's fix button does; `null` for a code with no fix. */
-export type ProblemFix = 'open-game' | 'open-extensions';
+export type ProblemFix = 'open-game' | 'update-extension';
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -39,26 +39,21 @@ export function statusChip(status: DiscordStatus): StatusChip {
 
 export const FIX_LABELS: Record<ProblemFix, string> = {
   'open-game': 'Choose a game',
-  'open-extensions': 'Open Extensions',
+  'update-extension': 'Update the Discord extension',
 };
 
-/** Whether `lapis-discord` holds the `library` permission (a list of permission names). */
-export const hasLibraryPermission = (permissions: readonly string[] | undefined): boolean =>
-  permissions?.includes('library') ?? false;
-
 /** What a status problem shows: the sentence and the one fix it has, by exact code.
- *  `libraryGranted` tells `discord.library-missing` apart: not granted, the player grants it in
- *  Extensions; already granted, this Lapis is too old to use it. Other codes show the
+ *  `discord.library-missing` means an older `lapis-discord` is installed: permissions come from
+ *  the manifest and are approved at install, so the fix is updating (or reinstalling) the
+ *  extension, which approves `library` and starts a fresh sidecar. Other codes show the
  *  extension's own message and no fix. */
-export function problemView(
-  problem: { code: string; message: string },
-  libraryGranted: boolean,
-): { message: string; fix: ProblemFix | null } {
+export function problemView(problem: { code: string; message: string }): {
+  message: string;
+  fix: ProblemFix | null;
+} {
   switch (problem.code) {
     case 'discord.library-missing':
-      return libraryGranted
-        ? { message: 'Update Lapis: this version cannot give Discord presence access to your library.', fix: null }
-        : { message: discordProblemText(problem), fix: 'open-extensions' };
+      return { message: discordProblemText(problem), fix: 'update-extension' };
     case 'discord.application-id-missing':
       return { message: discordProblemText(problem), fix: 'open-game' };
     default:

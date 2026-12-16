@@ -2,9 +2,8 @@
   import CircleCheck from 'lucide-svelte/icons/circle-check';
   import EyeOff from 'lucide-svelte/icons/eye-off';
   import Unplug from 'lucide-svelte/icons/unplug';
-  import { FIX_LABELS, hasLibraryPermission, problemView, statusChip, type ProblemFix } from '../../discord-status';
+  import { FIX_LABELS, problemView, statusChip, type ProblemFix } from '../../discord-status';
   import type { DiscordForm } from '../../discord-types';
-  import { extensions } from '../../stores/extensions.svelte';
   import { discord } from '../../stores/discord.svelte';
   import { ui } from '../../stores/ui.svelte';
   import DiscordSections from '../discord/DiscordSections.svelte';
@@ -35,14 +34,15 @@
   const ICONS = { installed: CircleCheck, neutral: EyeOff, warn: Unplug } as const;
   // The extension's own standing problem comes with the status; the config's is the fallback.
   const problem = $derived(discord.status?.problem ?? discord.problem);
-  const libraryGranted = $derived(
-    hasLibraryPermission(extensions.overview.extensions.find((item) => item.id === 'lapis-discord')?.permissions),
-  );
-  const view = $derived(problem ? problemView(problem, libraryGranted) : null);
+  const view = $derived(problem ? problemView(problem) : null);
+  const DETAILS: Record<ProblemFix, string> = {
+    'open-game': 'Open a game, choose Edit, then Discord > Advanced to set its application id.',
+    'update-extension': 'In Extensions, update or reinstall Discord presence. That approves its library access.',
+  };
 
   function runFix(kind: ProblemFix): void {
     ui.settingsOpen = false;
-    if (kind === 'open-extensions') ui.go({ kind: 'extensions' });
+    if (kind === 'update-extension') ui.go({ kind: 'extensions' });
     else if (discord.sampleId) ui.go({ kind: 'game', id: discord.sampleId });
   }
 </script>
@@ -54,7 +54,7 @@
   <ProblemRow
     message={view.message}
     code={problem.code}
-    detail={view.fix === 'open-game' ? 'Open a game, choose Edit, then Discord > Advanced to set its application id.' : undefined}
+    detail={view.fix ? DETAILS[view.fix] : undefined}
     fixLabel={view.fix ? FIX_LABELS[view.fix] : undefined}
     onfix={view.fix ? () => runFix(view.fix!) : undefined}
   />
