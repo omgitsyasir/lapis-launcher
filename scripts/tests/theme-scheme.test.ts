@@ -82,3 +82,11 @@ test('the mock host settings store sets and removes keys', async () => {
   assert.deepEqual(await api.setHostSettings({ gone: null }), { 'appearance.scheme': 'light' });
   await assert.rejects(api.setHostSettings([] as never), { code: 'hostSettings.invalid' });
 });
+
+test('"From the artwork" (no accent override) survives a trip through the host store', () => {
+  const own = { ...defaultSettings(), accentOverride: { h: 35, c: 0.15 } };
+  const changes = toHostChanges({ ...own, accentOverride: null });
+  assert.notEqual(changes['appearance.accentOverride'], null);
+  assert.equal(fromHost(changes, own).accentOverride, null);
+  assert.deepEqual(fromHost(toHostChanges(own), defaultSettings()).accentOverride, { h: 35, c: 0.15 });
+});

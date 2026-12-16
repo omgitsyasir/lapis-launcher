@@ -3,14 +3,18 @@
 
 import type { DiscordKey, DiscordSettings } from './discord-types';
 
-export type DiscordGroup = 'visibility' | 'text' | 'timer' | 'images' | 'buttons' | 'name' | 'outside';
+export type DiscordGroup = 'visibility' | 'hide' | 'rules' | 'card' | 'status' | 'imagesTimer' | 'name' | 'outside';
+
+/** Sections in screen order. */
+export const GROUPS: DiscordGroup[] = ['visibility', 'hide', 'rules', 'card', 'status', 'imagesTimer', 'name', 'outside'];
 
 export const GROUP_TITLES: Record<DiscordGroup, string> = {
   visibility: 'Visibility',
-  text: 'Text',
-  timer: 'Timer',
-  images: 'Images',
-  buttons: 'Buttons',
+  hide: 'Hide automatically',
+  rules: 'Rules',
+  card: 'Card',
+  status: 'Status text',
+  imagesTimer: 'Images & timer',
   name: 'Name',
   outside: 'Outside games',
 };
@@ -26,25 +30,25 @@ export interface OptionInfo {
 export const OPTIONS: Record<DiscordKey, OptionInfo> = {
   enabled: { group: 'visibility', label: 'Show presence', hint: 'Show what you are playing on your Discord profile.' },
   privacy: { group: 'visibility', label: 'Privacy level', hint: 'How much a profile shows: everything, only the game, or just "Playing a game".' },
-  rules: { group: 'visibility', label: 'Rules', hint: 'Give games with a tag or in a collection their own privacy level. The first matching rule wins.', only: 'defaults' },
-  hideAdult: { group: 'visibility', label: 'Hide adult games', hint: 'Show nothing for games tagged NSFW or adult.', only: 'defaults' },
-  hideUnfocused: { group: 'visibility', label: 'Hide when unfocused', hint: 'Show nothing while the game is minimised or not in front.' },
-  idleHideMinutes: { group: 'visibility', label: 'Hide when idle', hint: 'Show nothing after this many minutes without input (at least 1).' },
-  memberList: { group: 'text', label: 'Member-list text', hint: 'What the line next to your name in a server shows.' },
-  line1: { group: 'text', label: 'Line 1', hint: 'The first line under the game name. A line that repeats the name is left out.' },
-  line2: { group: 'text', label: 'Line 2', hint: 'The second line under the game name.' },
-  steamFields: { group: 'text', label: 'Steam fields', hint: 'Which rich presence fields a game may put in a line.' },
-  steamKeys: { group: 'text', label: 'Chosen fields', hint: 'The field names a line may use, separated by commas.' },
-  unresolved: { group: 'text', label: 'Unreadable text', hint: 'What to do when a line holds a #token or a value the game cannot give.' },
-  fallbackText: { group: 'text', label: 'Fallback text', hint: 'Shown in place of a line that cannot be read.' },
-  achievementFlashSeconds: { group: 'text', label: 'Achievement flash', hint: 'Full only. Line 2 reads "Achievement unlocked: <name>" for this many seconds. The preview does not show it.' },
-  party: { group: 'text', label: 'Party size', hint: 'Show "Party 2 of 4" when the game reports one.' },
-  timer: { group: 'timer', label: 'Timer', hint: 'Time since the game started, nothing, or your total playtime as text added to line 2 (Full only).' },
-  largeImage: { group: 'images', label: 'Large image', hint: 'The artwork on the card. A game without it shows the Lapis logo.' },
-  smallImage: { group: 'images', label: 'Small image', hint: 'The badge on the corner of the large image.' },
-  smallImageText: { group: 'images', label: 'Small image hover text', hint: 'Shown when someone points at the badge. Tokens work here.' },
-  clickable: { group: 'images', label: 'Clickable', hint: 'Which part of the card links to the first button.' },
-  buttons: { group: 'buttons', label: 'Links on the card', hint: 'Up to two links. Only others see them, and a game without that link skips the button.' },
+  hideAdult: { group: 'hide', label: 'Hide adult games', hint: 'Show nothing for games tagged NSFW or adult.', only: 'defaults' },
+  hideUnfocused: { group: 'hide', label: 'Hide when unfocused', hint: 'Show nothing while the game is minimised or not in front.' },
+  idleHideMinutes: { group: 'hide', label: 'Hide when idle', hint: 'Show nothing after this many minutes without input (at least 1).' },
+  rules: { group: 'rules', label: 'Rules', hint: 'Give games with a tag or in a collection their own privacy level. The first matching rule wins.', only: 'defaults' },
+  line1: { group: 'card', label: 'Line 1', hint: 'The first line under the game name. A line that repeats the name is left out.' },
+  line2: { group: 'card', label: 'Line 2', hint: 'The second line under the game name.' },
+  buttons: { group: 'card', label: 'Links on the card', hint: 'Up to two links. Only others see them, and a game without that link skips the button.' },
+  memberList: { group: 'status', label: 'Member-list text', hint: 'What the line next to your name in a server shows.' },
+  steamFields: { group: 'status', label: 'Steam fields', hint: 'Which rich presence fields a game may put in a line.' },
+  steamKeys: { group: 'status', label: 'Chosen fields', hint: 'The field names a line may use, separated by commas.' },
+  unresolved: { group: 'status', label: 'Unreadable text', hint: 'What to do when a line holds a #token or a value the game cannot give.' },
+  fallbackText: { group: 'status', label: 'Fallback text', hint: 'Shown in place of a line that cannot be read.' },
+  achievementFlashSeconds: { group: 'status', label: 'Achievement flash', hint: 'Full only. Line 2 reads "Achievement unlocked: <name>" for this many seconds. The preview does not show it.' },
+  party: { group: 'status', label: 'Party size', hint: 'Show "Party 2 of 4" when the game reports one.' },
+  timer: { group: 'imagesTimer', label: 'Timer', hint: 'Time since the game started, nothing, or your total playtime as text added to line 2 (Full only).' },
+  largeImage: { group: 'imagesTimer', label: 'Large image', hint: 'The artwork on the card. A game without it shows the Lapis logo.' },
+  smallImage: { group: 'imagesTimer', label: 'Small image', hint: 'The badge on the corner of the large image.' },
+  smallImageText: { group: 'imagesTimer', label: 'Small image hover text', hint: 'Shown when someone points at the badge. Tokens work here.' },
+  clickable: { group: 'imagesTimer', label: 'Clickable', hint: 'Which part of the card links to the first button.' },
   name: { group: 'name', label: 'Show the game\'s name', hint: 'Discord shows "Playing <game>" or "Playing Lapis".' },
   applicationId: { group: 'name', label: 'Discord application id', hint: 'This game\'s own Discord application, so its name and art come from there.', only: 'game' },
   browsing: { group: 'outside', label: 'Browsing library', hint: 'Show "Browsing library" while the launcher is idle and no game runs.', only: 'defaults' },

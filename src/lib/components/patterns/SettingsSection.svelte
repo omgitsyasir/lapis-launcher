@@ -11,7 +11,7 @@
 </script>
 
 <section>
-  <h2 class="label">{title}</h2>
+  <h3 class="label">{title}</h3>
   {#if description}<p class="hint">{description}</p>{/if}
   <Card padded={false}>{@render children()}</Card>
 </section>

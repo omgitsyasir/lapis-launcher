@@ -1,15 +1,13 @@
 <script lang="ts">
   import { ACCENT_SWATCHES } from '../../../theme/presets';
+  import { replayPop } from './pop';
   import { theme } from '../../../theme/theme.svelte';
-
-  /** Which swatch just got picked: `auto` or a swatch name. Only that one plays the pop. */
-  let popped = $state<string | null>(null);
 
   const isAccent = (h: number, c: number) =>
     theme.settings.accentOverride?.h === h && theme.settings.accentOverride.c === c;
 
-  function pick(key: string, accent: { h: number; c: number } | null): void {
-    popped = key;
+  function pick(chip: HTMLElement, accent: { h: number; c: number } | null): void {
+    replayPop(chip);
     theme.settings.accentOverride = accent;
   }
 </script>
@@ -17,21 +15,21 @@
 <div class="swatches" role="group" aria-label="Accent">
   <button
     type="button"
-    class={['swatch', 'auto', popped === 'auto' && 'pop']}
+    class="swatch auto"
     aria-label="From the artwork"
     title="From the artwork"
     aria-pressed={theme.settings.accentOverride === null}
-    onclick={() => pick('auto', null)}
+    onclick={(event) => pick(event.currentTarget, null)}
   ></button>
   {#each ACCENT_SWATCHES as swatch (swatch.name)}
     <button
       type="button"
-      class={['swatch', 'swatch-chip', popped === swatch.name && 'pop']}
+      class="swatch swatch-chip"
       style="--swatch-h: {swatch.h}; --swatch-c: {swatch.c}"
       aria-label="{swatch.name} accent"
       title={swatch.name}
       aria-pressed={isAccent(swatch.h, swatch.c)}
-      onclick={() => pick(swatch.name, { h: swatch.h, c: swatch.c })}
+      onclick={(event) => pick(event.currentTarget, { h: swatch.h, c: swatch.c })}
     ></button>
   {/each}
 </div>

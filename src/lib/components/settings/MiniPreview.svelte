@@ -9,7 +9,7 @@
   let tiles = $derived(library.games.slice(0, 4));
 </script>
 
-<h2 class="label">Preview</h2>
+<p class="label">Preview</p>
 <div class="frame" inert>
   <div class="rail">
     <strong>Lapis</strong>

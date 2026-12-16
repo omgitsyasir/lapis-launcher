@@ -22,7 +22,6 @@
   });
 </script>
 
-<p class="hint intro">What your Discord profile shows while you play. A game can override any of this in Edit Game.</p>
 {#if discord.problem}
   <Notice tone="warn" boxed>{discordProblemText(discord.problem)}</Notice>
 {/if}
@@ -30,9 +29,3 @@
   <Notice tone="error" error={discord.error}>Discord settings were not saved.</Notice>
 {/if}
 <DiscordSections {form} />
-
-<style>
-  .intro {
-    margin-bottom: var(--space-5);
-  }
-</style>

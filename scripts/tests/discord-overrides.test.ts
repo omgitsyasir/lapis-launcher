@@ -4,7 +4,7 @@ import { DEFAULT_DISCORD, defaultDiscord } from '../../src/lib/discord-defaults.
 import {
   effectiveDiscord, isOverridden, overrideCount, resetAll, resetOverride, setOverride,
 } from '../../src/lib/discord-overrides.ts';
-import { OPTIONS, describeValue, optionsOf } from '../../src/lib/discord-options.ts';
+import { GROUPS, GROUP_TITLES, OPTIONS, describeValue, optionsOf } from '../../src/lib/discord-options.ts';
 import { parseDiscordOverrides, parseDiscordSettings } from '../../src/lib/discord-parse.ts';
 
 test('defaults match the roadmap brackets', () => {
@@ -42,6 +42,19 @@ test('every option has a label, a hint and a place on screen', () => {
   assert.ok(!optionsOf('outside', 'game').includes('browsing'));
   assert.ok(optionsOf('name', 'game').includes('applicationId'));
   assert.ok(!optionsOf('name', 'defaults').includes('applicationId'));
+});
+
+test('sections are in screen order and every option is in one', () => {
+  assert.deepEqual(GROUPS.map((g) => GROUP_TITLES[g]), [
+    'Visibility', 'Hide automatically', 'Rules', 'Card', 'Status text', 'Images & timer', 'Name', 'Outside games',
+  ]);
+  assert.deepEqual(optionsOf('hide', 'defaults'), ['hideAdult', 'hideUnfocused', 'idleHideMinutes']);
+  assert.deepEqual(optionsOf('hide', 'game'), ['hideUnfocused', 'idleHideMinutes']);
+  assert.deepEqual(optionsOf('card', 'game'), ['line1', 'line2', 'buttons']);
+  assert.deepEqual(optionsOf('rules', 'game'), []);
+  assert.deepEqual(optionsOf('outside', 'game'), []);
+  const placed = GROUPS.flatMap((g) => optionsOf(g, 'defaults')).concat(optionsOf('name', 'game').filter((k) => k === 'applicationId'));
+  assert.deepEqual([...placed].sort(), [...Object.keys(OPTIONS)].sort());
 });
 
 test('override, effective value and reset', () => {

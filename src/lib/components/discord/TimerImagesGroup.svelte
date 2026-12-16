@@ -1,21 +1,17 @@
 <script lang="ts">
-  import { CLICKABLE_CHOICES, GROUP_TITLES, LARGE_CHOICES, SMALL_CHOICES, TIMER_CHOICES } from '../../discord-options';
+  import { CLICKABLE_CHOICES, LARGE_CHOICES, SMALL_CHOICES, TIMER_CHOICES } from '../../discord-options';
   import type { DiscordForm } from '../../discord-types';
-  import SectionHeader from '../patterns/SectionHeader.svelte';
   import ChoiceSelect from './ChoiceSelect.svelte';
   import OptionRow from './OptionRow.svelte';
 
   let { form }: { form: DiscordForm } = $props();
 </script>
 
-<SectionHeader level={3} title={GROUP_TITLES.timer} />
 <OptionRow {form} option="timer">
   {#snippet children(value, set)}
     <ChoiceSelect label="Timer" {value} choices={TIMER_CHOICES} onchange={set} />
   {/snippet}
 </OptionRow>
-
-<SectionHeader level={3} title={GROUP_TITLES.images} />
 <OptionRow {form} option="largeImage">
   {#snippet children(value, set)}
     <ChoiceSelect label="Large image" {value} choices={LARGE_CHOICES} onchange={set} />

@@ -1,32 +1,19 @@
 <script lang="ts">
   import {
-    GROUP_TITLES, MEMBER_CHOICES, STEAM_CHOICES, UNRESOLVED_CHOICES,
+    MEMBER_CHOICES, STEAM_CHOICES, UNRESOLVED_CHOICES,
   } from '../../discord-options';
   import type { DiscordForm } from '../../discord-types';
-  import SectionHeader from '../patterns/SectionHeader.svelte';
   import Toggle from '../ui/Toggle.svelte';
   import ChoiceSelect from './ChoiceSelect.svelte';
   import OptionalNumber from './OptionalNumber.svelte';
   import OptionRow from './OptionRow.svelte';
-  import TextLineEditor from './TextLineEditor.svelte';
 
   let { form }: { form: DiscordForm } = $props();
 </script>
 
-<SectionHeader level={3} title={GROUP_TITLES.text} />
 <OptionRow {form} option="memberList">
   {#snippet children(value, set)}
     <ChoiceSelect label="Member-list text" {value} choices={MEMBER_CHOICES} onchange={set} />
-  {/snippet}
-</OptionRow>
-<OptionRow {form} option="line1" wide>
-  {#snippet children(value, set)}
-    <TextLineEditor label="Line 1" line={value} onchange={set} />
-  {/snippet}
-</OptionRow>
-<OptionRow {form} option="line2" wide>
-  {#snippet children(value, set)}
-    <TextLineEditor label="Line 2" line={value} onchange={set} />
   {/snippet}
 </OptionRow>
 <OptionRow {form} option="steamFields">

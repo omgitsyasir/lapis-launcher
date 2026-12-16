@@ -70,7 +70,7 @@
       {#if ruleNeeds(rule)}<p class="hint need" role="status">{ruleNeeds(rule)}</p>{/if}
     </div>
   {:else}
-    <EmptyState text="No rules. Every game uses the privacy level above." />
+    <EmptyState text="No rules yet. Give games with a tag or in a collection their own privacy level." hint="The first matching rule wins." />
   {/each}
   {#if tags.length > 0}
     <datalist id="{uid}-tag">{#each tags as name (name)}<option value={name}></option>{/each}</datalist>

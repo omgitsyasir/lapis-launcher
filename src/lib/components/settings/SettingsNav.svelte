@@ -38,7 +38,7 @@
   </div>
   {#each groups as group (group.id)}
     <div class="group">
-      {#if group.label}<h2>{group.label}</h2>{/if}
+      {#if group.label}<p class="group-label">{group.label}</p>{/if}
       {#each group.items as section (section.id)}
         {@const Icon = section.icon}
         <button
@@ -110,7 +110,7 @@
     margin-bottom: var(--space-3);
   }
 
-  .group h2 {
+  .group-label {
     margin: var(--space-1) 0 var(--space-1) var(--space-2);
     font-size: var(--text-label);
     font-weight: 650;

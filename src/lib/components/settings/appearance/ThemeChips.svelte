@@ -1,12 +1,12 @@
 <script lang="ts">
   import { presetsOf, type PresetId } from '../../../theme/presets';
+  import { replayPop } from './pop';
   import { theme } from '../../../theme/theme.svelte';
 
-  let popped = $state<PresetId | null>(null);
   const presets = $derived(presetsOf(theme.scheme));
 
-  function pick(id: PresetId): void {
-    popped = id;
+  function pick(id: PresetId, chip: HTMLElement): void {
+    replayPop(chip);
     theme.setPreset(id);
   }
 </script>
@@ -15,9 +15,9 @@
   {#each presets as preset (preset.id)}
     <button
       type="button"
-      class={['chip', popped === preset.id && 'pop']}
+      class="chip"
       aria-pressed={theme.preset.id === preset.id}
-      onclick={() => pick(preset.id)}
+      onclick={(event) => pick(preset.id, event.currentTarget)}
     >
       <span
         class="sample"

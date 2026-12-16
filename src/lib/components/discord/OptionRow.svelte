@@ -5,6 +5,7 @@
   import type { DiscordForm, DiscordKey, DiscordSettings } from '../../discord-types';
   import Button from '../ui/Button.svelte';
   import SettingsRow from '../ui/SettingsRow.svelte';
+  import { OPTION_ICONS } from './option-icons';
 
   type Props = {
     form: DiscordForm;
@@ -23,7 +24,7 @@
   const set = (value: DiscordSettings[K]) => form.set(option, value);
 </script>
 
-<SettingsRow title={info.label} description={info.hint}>
+<SettingsRow title={info.label} icon={OPTION_ICONS[option]} description={info.hint}>
   {#snippet control()}
     <div class={['control', wide && 'wide']}>
       {#if inherited}

@@ -46,7 +46,7 @@ export const SECTIONS: SettingsSectionDef[] = [
   { id: 'saves', label: 'Saves', icon: Save, group: 'games', keywords: 'cloud snapshots profiles emulator per game shared', subtitle: 'Where games keep their saves.' },
   { id: 'processor', label: 'Processor', icon: Cpu, group: 'games', keywords: 'executable processor tool exe args output pattern timeout patch', subtitle: 'Tools that patch a game executable before it runs.' },
   { id: 'scripts', label: 'Scripts', icon: ScrollText, group: 'games', keywords: 'scripts hooks pre-launch post-exit powershell cmd shell', subtitle: 'Commands that run before and after a game.' },
-  { id: 'discord', label: 'Discord', icon: MessageSquare, brand: 'discord', group: 'connections', preview: 'discord', keywords: 'discord presence rich status privacy activity', subtitle: 'What your Discord profile shows while you play.' },
+  { id: 'discord', label: 'Discord', icon: MessageSquare, brand: 'discord', group: 'connections', preview: 'discord', keywords: 'discord presence rich status privacy activity', subtitle: 'What your Discord profile shows while you play. A game can override any of this in Edit Game.' },
   { id: 'p2p', label: 'P2P', icon: Network, group: 'connections', keywords: 'peer friends pairing p2p device', subtitle: 'Pair with friends and share between devices.' },
   { id: 'extensions', label: 'Extensions', icon: Puzzle, group: 'connections', keywords: 'providers metadata steam api key', subtitle: 'Settings for metadata providers.' },
   { id: 'downloads', label: 'Downloads', icon: Download, group: 'connections', keywords: 'bandwidth transfers', subtitle: 'How downloads and transfers behave.' },
