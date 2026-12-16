@@ -33,3 +33,22 @@ export function railStatus({ deviceName, pairedCount, sync }: RailStatusInput): 
     }
   }
 }
+
+export interface RailSyncInput {
+  remotes: readonly { status: { state: string } }[];
+  /** Any pass is running (this window's, or a `syncStateChanged` of `syncing`). */
+  syncing: boolean;
+  /** Open save conflicts. */
+  conflicts: number;
+}
+
+/** A remote in one of these states needs the player: sign in, unlock, fix, or get online. */
+const NEEDS_ATTENTION = ['authRequired', 'locked', 'error', 'offline'];
+
+/** off with no remote; syncing while a pass runs; problem for a conflict or a remote that needs a look. */
+export function railSyncState({ remotes, syncing, conflicts }: RailSyncInput): RailSyncState {
+  if (remotes.length === 0) return 'off';
+  if (syncing) return 'syncing';
+  if (conflicts > 0 || remotes.some((item) => NEEDS_ATTENTION.includes(item.status.state))) return 'problem';
+  return 'synced';
+}

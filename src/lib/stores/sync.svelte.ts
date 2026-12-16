@@ -43,8 +43,16 @@ class SyncStore {
   groupRemote = $derived(this.remotes.find(isGroupRemote) ?? null);
   thisDevice = $derived(this.devices.find((item) => item.isThisDevice) ?? null);
   rows = $derived(joinDevices(this.devices, this.paired, this.members));
-  overall = $derived(
-    overallState(this.remotes, this.status, this.running || Object.keys(this.syncing).length > 0),
+  /** A pass is running: this window's, or one the engine reported. */
+  busy = $derived(this.running || Object.keys(this.syncing).length > 0);
+  overall = $derived(overallState(this.remotes, this.status, this.busy));
+  /** A remote carries the saves dataset; true until the first read, so no chip says "off" early. */
+  carriesSaves = $derived(!this.loaded || this.remotes.some((item) => item.datasets.includes('saves')));
+  /** Devices other than this one, for the rail footer. */
+  otherDevices = $derived(this.devices.filter((item) => !item.isThisDevice).length);
+  /** The latest pass any remote finished, even while another needs attention. */
+  lastSyncAt = $derived(
+    this.remotes.map((item) => item.lastSyncAt ?? '').sort().at(-1) || this.status?.lastSyncAt || null,
   );
   /** An enabled `Remote` extension that works: remotes can be added through it. */
   remoteExtensions = $derived(

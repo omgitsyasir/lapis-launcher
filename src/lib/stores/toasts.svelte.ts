@@ -1,9 +1,16 @@
 export type ToastTone = 'info' | 'warn' | 'error';
 
+/** A button on the toast: it runs, then the toast goes. */
+export interface ToastAction {
+  label: string;
+  run: () => void;
+}
+
 export interface Toast {
   id: number;
   text: string;
   tone: ToastTone;
+  action?: ToastAction;
 }
 
 const SHOWN_MS = 6000;
@@ -14,9 +21,9 @@ class ToastStore {
   items = $state<Toast[]>([]);
   #next = 1;
 
-  push(text: string, tone: ToastTone = 'info'): void {
+  push(text: string, tone: ToastTone = 'info', action?: ToastAction): void {
     const id = this.#next++;
-    this.items.push({ id, text, tone });
+    this.items.push({ id, text, tone, action });
     if (this.items.length > MAX) this.items.splice(0, this.items.length - MAX);
     setTimeout(() => this.dismiss(id), SHOWN_MS);
   }

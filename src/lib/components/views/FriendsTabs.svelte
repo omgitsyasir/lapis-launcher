@@ -9,11 +9,30 @@
     { id: 'friends', label: 'Friends' },
     { id: 'devices', label: 'My devices' },
   ];
+
+  /** Left and Right move to the neighbouring tab (and wrap); focus follows the selection. */
+  function onkeydown(event: KeyboardEvent): void {
+    const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
+    if (step === 0) return;
+    event.preventDefault();
+    const at = TABS.findIndex((tab) => tab.id === value);
+    const next = TABS[(at + step + TABS.length) % TABS.length];
+    if (!next) return;
+    onchange(next.id);
+    document.getElementById(`friends-tab-${next.id}`)?.focus();
+  }
 </script>
 
-<div class="tabs" role="group" aria-label="Friends or my devices">
+<div class="tabs" role="tablist" aria-label="Friends or my devices" tabindex="-1" {onkeydown}>
   {#each TABS as tab (tab.id)}
-    <button type="button" aria-pressed={value === tab.id} onclick={() => onchange(tab.id)}>
+    <button
+      type="button"
+      role="tab"
+      id="friends-tab-{tab.id}"
+      aria-selected={value === tab.id}
+      tabindex={value === tab.id ? 0 : -1}
+      onclick={() => onchange(tab.id)}
+    >
       {tab.label}
     </button>
   {/each}
@@ -45,7 +64,7 @@
     background: var(--bg-hover);
   }
 
-  button[aria-pressed='true'] {
+  button[aria-selected='true'] {
     background: var(--bg-active);
     color: var(--text-primary);
   }

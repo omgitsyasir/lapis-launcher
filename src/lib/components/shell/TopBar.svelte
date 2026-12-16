@@ -5,10 +5,23 @@
   import ChevronRight from 'lucide-svelte/icons/chevron-right';
   import RefreshCw from 'lucide-svelte/icons/refresh-cw';
   import PanelRight from 'lucide-svelte/icons/panel-right';
+  import { relativeTime } from '../../cloud-status';
   import { library } from '../../stores/library.svelte';
+  import { sync } from '../../stores/sync.svelte';
   import { ui } from '../../stores/ui.svelte';
   import Button from '../ui/Button.svelte';
   import Pill from '../ui/Pill.svelte';
+
+  const hasRemote = $derived(sync.remotes.length > 0);
+  const syncTitle = $derived(
+    !hasRemote
+      ? 'Add a cloud or folder in Settings to sync'
+      : sync.busy
+        ? 'Syncing…'
+        : sync.lastSyncAt
+          ? `Sync now. Last synced ${relativeTime(sync.lastSyncAt, Date.now())}`
+          : 'Sync now. Not synced yet',
+  );
 
   // Searching or filtering from another view brings the grid into sight.
   function revealLibrary(): void {
@@ -59,13 +72,17 @@
   {#if library.isPreviewData}
     <Pill tone="accent">Preview data</Pill>
   {/if}
-  <Button
-    variant="ghost"
-    icon={RefreshCw}
-    aria-label="Sync now"
-    title="Sync is not set up yet"
-    disabled
-  />
+  <span class={['sync', sync.busy && 'spinning']}>
+    <Button
+      variant="ghost"
+      icon={RefreshCw}
+      aria-label="Sync now"
+      aria-busy={sync.busy}
+      title={syncTitle}
+      disabled={!hasRemote || sync.busy}
+      onclick={() => void sync.syncNow()}
+    />
+  </span>
   <Button
     variant="ghost"
     icon={PanelRight}
@@ -83,6 +100,17 @@
     gap: 0.5rem;
     padding: 0.625rem 1rem;
     border-bottom: 1px solid var(--border-subtle);
+  }
+
+  /* Spins only while a pass runs; reduced motion zeroes --motion-spin and stops animations. */
+  .spinning :global(svg) {
+    animation: spin var(--motion-spin) linear infinite;
+  }
+
+  @keyframes spin {
+    to {
+      transform: rotate(360deg);
+    }
   }
 
   .search {

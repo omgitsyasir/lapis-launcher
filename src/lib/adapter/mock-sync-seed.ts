@@ -1,7 +1,7 @@
 // The sync mock's starting state: remotes, devices, one save conflict, save nodes and one
 // pending launch action. 'empty' mode has no remotes, only this device and nothing pending.
 
-import { PREVIEW_CONFLICT_INDEXES } from '../mock/cloud-sync.ts';
+import { CONFLICT_INDEX } from './mock-game-sync.ts';
 import { GROUP_EXTENSION } from '../sync-group.ts';
 import { STORE_EXTENSION } from './mock-sync-schema.ts';
 import type { GameEntity } from '../types';
@@ -136,7 +136,7 @@ export function seedSync(games: GameEntity[], empty: boolean): MockSyncState {
     state.nodes.set(first.id, nodes());
     state.pending.set(first.id, [tool()]);
   }
-  const conflicted = PREVIEW_CONFLICT_INDEXES.map((index) => games[index]).filter((game) => game);
-  state.conflicts = conflicted.map(conflict);
+  const conflicted = games[CONFLICT_INDEX];
+  state.conflicts = conflicted ? [conflict(conflicted)] : [];
   return state;
 }

@@ -2,11 +2,6 @@
   import RotateCcw from 'lucide-svelte/icons/rotate-ccw';
   import X from 'lucide-svelte/icons/x';
   import { discord } from '../../stores/discord.svelte';
-  import { identity } from '../../stores/identity.svelte';
-  import { p2p } from '../../stores/p2p.svelte';
-  import { processor } from '../../stores/processor.svelte';
-  import { scripts } from '../../stores/scripts.svelte';
-  import { sync } from '../../stores/sync.svelte';
   import { ui } from '../../stores/ui.svelte';
   import { theme } from '../../theme/theme.svelte';
   import PreviewPane from '../discord/PreviewPane.svelte';
@@ -28,6 +23,7 @@
   import StoragePanel from './StoragePanel.svelte';
   import SyncPanel from './SyncPanel.svelte';
   import SettingsNav from './SettingsNav.svelte';
+  import { followSectionRequests } from './section-requests.svelte';
   import { SECTIONS } from './settings-sections';
 
   let dialog = $state<HTMLDialogElement>();
@@ -44,39 +40,8 @@
   let active = $derived(SECTIONS.find((s) => s.id === current));
   let preview = $derived(active?.preview);
 
-  // Something elsewhere asked for one of these sections.
-  $effect(() => {
-    if (!identity.wanted) return;
-    identity.wanted = false;
-    current = 'identity';
-    query = '';
-  });
-
-  $effect(() => {
-    if (!processor.wanted) return;
-    processor.wanted = false;
-    current = 'processor';
-    query = '';
-  });
-
-  $effect(() => {
-    if (!scripts.wanted) return;
-    scripts.wanted = false;
-    current = 'scripts';
-    query = '';
-  });
-
-  $effect(() => {
-    if (!sync.settingsWanted) return;
-    sync.settingsWanted = false;
-    current = 'sync';
-    query = '';
-  });
-
-  $effect(() => {
-    if (!p2p.settingsWanted) return;
-    p2p.settingsWanted = false;
-    current = 'p2p';
+  followSectionRequests((id) => {
+    current = id;
     query = '';
   });
 

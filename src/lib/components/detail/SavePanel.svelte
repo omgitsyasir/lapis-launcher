@@ -5,6 +5,7 @@
   import type { GameView } from '../../game';
   import { lineageNote, snapshotCoverage } from '../../snapshot-coverage';
   import { emulator } from '../../stores/emulator.svelte';
+  import { conflicts } from '../../stores/conflicts.svelte';
   import { library } from '../../stores/library.svelte';
   import { entryKey, saves } from '../../stores/saves.svelte';
   import Button from '../ui/Button.svelte';
@@ -52,6 +53,15 @@
       </Button>
     {/snippet}
   </SettingsRow>
+  {#if conflicts.has(game.id)}
+    <div class="pad">
+      <ProblemRow
+        message="Your saves differ between devices."
+        fixLabel="Resolve"
+        onfix={() => conflicts.open(game.id)}
+      />
+    </div>
+  {/if}
   <div class="pad"><SnapshotCoverage {game} {hasEmulatorSaves} /></div>
   {#if saves.error && !entries.length}
     <div class="pad">

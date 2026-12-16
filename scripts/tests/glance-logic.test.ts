@@ -12,9 +12,10 @@ const BARE = {
   progress: 'unknown', launchProfiles: [], saveRules: [],
 } as unknown as GameDetails;
 const OFF = { kind: 'off' } as const;
+const NOW = Date.parse('2026-12-16T12:00:00Z');
 
 test('a game with no data only has the cloud tile', () => {
-  const tiles = glanceTiles({ details: null, cloud: OFF, probe: null });
+  const tiles = glanceTiles({ details: null, cloud: OFF, probe: null, now: NOW });
   assert.deepEqual(tiles.map((tile) => tile.key), ['cloud']);
   assert.equal(tiles[0]?.value, 'Off');
 });
@@ -28,11 +29,11 @@ test('every tile shows when its data exists, in order', () => {
     deck: 'verified',
     features: ['Online Co-op', 'Rich Presence'],
   } as unknown as GameDetails;
-  const tiles = glanceTiles({ details, cloud: { kind: 'synced', at: '2026-12-16T10:00:00Z' }, probe: null });
+  const tiles = glanceTiles({ details, cloud: { kind: 'synced', at: '2026-12-16T10:00:00Z' }, probe: null, now: NOW });
   assert.deepEqual(tiles.map((tile) => tile.key), ['achievements', 'cloud', 'controller', 'deck', 'multiplayer', 'presence']);
   assert.equal(tiles[0]?.value, '1 of 4');
   assert.equal(tiles[0]?.progress, 0.25);
-  assert.equal(tiles[1]?.value, 'Synced');
+  assert.equal(tiles[1]?.value, 'Synced 2 h ago');
   assert.equal(tiles[4]?.value, 'Co-op');
 });
 

@@ -4,6 +4,7 @@ import type { InstallOrigin } from './play-types';
 import { effectiveOf } from './effective';
 import { loadable, userLoadable } from './image-url';
 import type { GameProcessor } from './processor-types';
+import type { GameSync } from './sync-types';
 import type { GameEntity, GameState } from './types';
 import type { DlcEntry, GameVersion, VersionCheck } from './version-types';
 
@@ -54,6 +55,8 @@ export interface GameView {
   primaryExe: string | null;
   /** Config files the engine tracks; the Saves panel shows what snapshots cover. */
   configPaths: ConfigPathRule[];
+  /** The engine's cloud-sync state for this game; null until sync reports one. */
+  sync: GameSync | null;
 }
 
 export { loadable, userLoadable };
@@ -120,5 +123,6 @@ export function toGameView(game: GameEntity): GameView {
     versionCheck: game.versionCheck ?? null,
     primaryExe: primaryExeOf(game.actions ?? []),
     configPaths: game.configPaths ?? [],
+    sync: game.sync ?? null,
   };
 }

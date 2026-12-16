@@ -1,12 +1,25 @@
 <script lang="ts">
   import { toasts } from '../../stores/toasts.svelte';
+  import Button from '../ui/Button.svelte';
 </script>
 
 <div class="host" role="status" aria-live="polite">
   {#each toasts.items as toast (toast.id)}
-    <button type="button" class="toast {toast.tone}" onclick={() => toasts.dismiss(toast.id)}>
-      {toast.text}
-    </button>
+    <div class="toast {toast.tone}">
+      <button type="button" class="text" onclick={() => toasts.dismiss(toast.id)}>{toast.text}</button>
+      {#if toast.action}
+        {@const action = toast.action}
+        <Button
+          size="sm"
+          onclick={() => {
+            toasts.dismiss(toast.id);
+            action.run();
+          }}
+        >
+          {action.label}
+        </Button>
+      {/if}
+    </div>
   {/each}
 </div>
 
@@ -23,6 +36,9 @@
   }
 
   .toast {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
     pointer-events: auto;
     padding: 0.625rem 0.875rem;
     background: var(--bg-elevated);
@@ -31,6 +47,11 @@
     border-left: 3px solid var(--accent);
     border-radius: var(--radius-base);
     box-shadow: 0 0.5rem 1.5rem var(--shadow-color);
+  }
+
+  .text {
+    flex: 1;
+    min-width: 0;
     text-align: left;
     overflow-wrap: anywhere;
   }

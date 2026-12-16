@@ -1,27 +1,29 @@
 <script lang="ts">
   import Settings from 'lucide-svelte/icons/settings';
-  import { railStatus } from '../../rail-status';
-  import { library } from '../../stores/library.svelte';
+  import { railStatus, railSyncState } from '../../rail-status';
+  import { conflicts } from '../../stores/conflicts.svelte';
   import { p2p } from '../../stores/p2p.svelte';
+  import { sync } from '../../stores/sync.svelte';
   import { ui } from '../../stores/ui.svelte';
   import SidebarItem from '../ui/SidebarItem.svelte';
 
-  // Live sync is not set up yet (P6), so it reads "off"; preview data shows the synced variant.
+  // From the sync store: no remote is off, a running pass is syncing, a conflict or a remote
+  // that needs the player is a problem, else the count of other devices it keeps in step.
   const status = $derived(
     railStatus({
-      deviceName: p2p.status?.deviceName ?? (library.isPreviewData ? 'Desktop' : null),
-      pairedCount: library.isPreviewData ? Math.max(p2p.friends.length, 2) : p2p.friends.length,
-      sync: library.isPreviewData ? 'synced' : 'off',
+      deviceName: sync.thisDevice?.name ?? p2p.status?.deviceName,
+      pairedCount: sync.otherDevices,
+      sync: railSyncState({ remotes: sync.remotes, syncing: sync.busy, conflicts: conflicts.count }),
     }),
   );
 </script>
 
 <footer>
   <SidebarItem icon={Settings} label="Settings" onclick={() => (ui.settingsOpen = true)} />
-  <p class="status" title={status.text}>
+  <button type="button" class="status" title="{status.text}: open Devices and sync" onclick={() => sync.openSettings()}>
     <span class="dot {status.tone}" aria-hidden="true"></span>
     <span class="text">{status.text}</span>
-  </p>
+  </button>
 </footer>
 
 <style>
@@ -34,11 +36,20 @@
     display: flex;
     align-items: center;
     gap: 0.5rem;
+    width: 100%;
     margin: 0.5rem 0 0;
-    padding: 0.625rem 0.375rem 0;
+    padding: 0.625rem 0.375rem 0.25rem;
+    border: 0;
     border-top: 1px solid var(--border-subtle);
+    border-radius: 0;
+    background: transparent;
     color: var(--text-secondary);
     font-size: 0.75rem;
+    text-align: left;
+  }
+
+  .status:hover {
+    color: var(--text-primary);
   }
 
   .text {

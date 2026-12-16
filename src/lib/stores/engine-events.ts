@@ -3,6 +3,7 @@ import type { BundledReport, EngineEvent, StartupReport } from '../types';
 import { achievementUnlocked } from './achievement-toast';
 import { activity } from './activity.svelte';
 import { compat } from './compat.svelte';
+import { conflicts } from './conflicts.svelte';
 import { details } from './details.svelte';
 import { extensionConfig } from './extension-config.svelte';
 import { extensions } from './extensions.svelte';
@@ -11,6 +12,7 @@ import { processor } from './processor.svelte';
 import { providers } from './providers.svelte';
 import { saves } from './saves.svelte';
 import { sessions } from './sessions.svelte';
+import { sync } from './sync.svelte';
 import { transfers } from './transfers.svelte';
 
 const readFailed = (error: unknown) =>
@@ -24,6 +26,8 @@ const readAll = () =>
     saves.readAll().catch(readFailed),
     extensions.reread(),
     providers.load(),
+    conflicts.readAll(),
+    sync.start().catch(readFailed),
   ]);
 
 /** Store data of a game is read again, if anyone has opened it. */
@@ -99,6 +103,14 @@ function apply(event: EngineEvent): void {
       saves.markConflict(event.gameId, event.saveId);
       activity.add('warn', 'saves', `${library.title(event.gameId)} has a save conflict`);
       void saves.refresh(event.gameId);
+      break;
+    case 'conflictDetected':
+    case 'conflictResolved':
+      conflicts.apply(event);
+      void saves.refresh(event.gameId);
+      break;
+    case 'syncStateChanged':
+      for (const gameId of event.gameIds ?? []) void library.refresh(gameId);
       break;
     case 'extensionConfigChanged':
       extensionConfig.reloadIfKnown(event.id);

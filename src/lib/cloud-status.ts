@@ -1,16 +1,37 @@
-/** A game's cloud-save sync record. Live there is none until cloud sync exists (P6). */
-export type CloudSync = { status: 'synced' | 'syncing'; at: string | null };
+import type { GameSync } from './sync-types.ts';
 
-export type CloudState = { kind: 'synced' | 'syncing' | 'conflict' | 'off'; at?: string };
+/** `off`: no remote carries saves. `notSynced`: one does, but this game has not gone through it. */
+export type CloudState = {
+  kind: 'synced' | 'syncing' | 'pending' | 'conflict' | 'notSynced' | 'off';
+  at?: string;
+};
 
-/** A conflict wins over any sync record; with no record the cloud is off. */
-export function cloudState(input: { conflict: boolean; sync?: CloudSync | null }): CloudState {
-  if (input.conflict) return { kind: 'conflict' };
-  const sync = input.sync;
-  if (!sync) return { kind: 'off' };
-  // A missing or unparsable time degrades to plain "Synced".
-  const timed = sync.status === 'synced' && !!sync.at && !Number.isNaN(Date.parse(sync.at));
-  return timed ? { kind: 'synced', at: sync.at! } : { kind: sync.status };
+export interface CloudInput {
+  /** The game has an open save conflict (from `listConflicts`). */
+  conflict: boolean;
+  /** `GameEntity.sync`. */
+  sync?: GameSync | null;
+  /** At least one remote carries the saves dataset. */
+  carriesSaves: boolean;
+}
+
+const validTime = (at: string | undefined): at is string => !!at && !Number.isNaN(Date.parse(at));
+
+/** conflict > syncing > pending > synced > notSynced; `off` when no remote carries saves. */
+export function cloudState({ conflict, sync, carriesSaves }: CloudInput): CloudState {
+  if (conflict || sync?.state === 'conflict') return { kind: 'conflict' };
+  if (!carriesSaves) return { kind: 'off' };
+  switch (sync?.state) {
+    case 'syncing':
+      return { kind: 'syncing' };
+    case 'pending':
+      return { kind: 'pending' };
+    case 'synced':
+      // A missing or unparsable time degrades to plain "Synced".
+      return validTime(sync.lastSyncedAt) ? { kind: 'synced', at: sync.lastSyncedAt } : { kind: 'synced' };
+    default:
+      return { kind: 'notSynced' };
+  }
 }
 
 const MINUTE = 60_000;
@@ -30,14 +51,30 @@ export function relativeTime(iso: string, now: number): string {
 export function cloudLabel(state: CloudState, now: number): string {
   switch (state.kind) {
     case 'synced':
-      return state.at && !Number.isNaN(Date.parse(state.at))
-        ? `Synced · ${relativeTime(state.at, now)}`
-        : 'Synced';
+      return validTime(state.at) ? `Synced · ${relativeTime(state.at, now)}` : 'Synced';
     case 'syncing':
       return 'Syncing';
+    case 'pending':
+      return 'Waiting to sync';
     case 'conflict':
       return 'Save conflict · resolve';
+    case 'notSynced':
+      return 'Not synced';
     default:
       return 'Cloud saves off';
+  }
+}
+
+/** The "At a glance" tile value: "Synced 4 min ago", "Waiting to sync", "Not synced", "Conflict". */
+export function cloudTileValue(state: CloudState, now: number): string {
+  switch (state.kind) {
+    case 'synced':
+      return validTime(state.at) ? `Synced ${relativeTime(state.at, now)}` : 'Synced';
+    case 'conflict':
+      return 'Conflict';
+    case 'off':
+      return 'Off';
+    default:
+      return cloudLabel(state, now);
   }
 }

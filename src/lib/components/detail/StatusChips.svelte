@@ -1,6 +1,8 @@
 <script lang="ts">
   import Check from 'lucide-svelte/icons/check';
-  import Cloud from 'lucide-svelte/icons/cloud-check';
+  import Clock from 'lucide-svelte/icons/clock';
+  import Cloud from 'lucide-svelte/icons/cloud';
+  import CloudCheck from 'lucide-svelte/icons/cloud-check';
   import CloudOff from 'lucide-svelte/icons/cloud-off';
   import Package from 'lucide-svelte/icons/package';
   import RefreshCw from 'lucide-svelte/icons/refresh-cw';
@@ -21,11 +23,20 @@
   let notInstalled = $derived(game.state === 'Catalog' || game.state === 'Available');
   let cloud = $derived(saves.cloudOf(game.id));
 
-  const CLOUD_ICON = { synced: Cloud, syncing: RefreshCw, conflict: TriangleAlert, off: CloudOff };
+  const CLOUD_ICON = {
+    synced: CloudCheck,
+    syncing: RefreshCw,
+    pending: Clock,
+    conflict: TriangleAlert,
+    notSynced: Cloud,
+    off: CloudOff,
+  };
   const CLOUD_TONE = {
     synced: 'installed',
     syncing: 'syncing',
+    pending: 'neutral',
     conflict: 'warn',
+    notSynced: 'neutral',
     off: 'neutral',
   } as const;
   // Only the plain states are green; anything that needs a look is amber or red.

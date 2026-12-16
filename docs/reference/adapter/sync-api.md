@@ -2,7 +2,7 @@
 
 Sync, remotes and devices (core v0.1.0-beta.9). Source: `src/lib/sync-types.ts`; live: `adapter/tauri-sync.ts`; mock: `adapter/mock-sync.ts` (starting state in `mock-sync-seed.ts`). Commands are in [sync](../commands/sync.md). Events arrive on `subscribe` (`syncStateChanged`, `conflictDetected`, `conflictResolved`, `remotesChanged`, `devicesChanged`, `saveFetchProgress`, `extensionNotification`, `extensionProcessChanged`).
 
-The mock is stateful and in memory. `sample` (and `auto`) has three remotes, all of `lapis-remote-store` with `config.backend` (Google Drive, `ok`, encrypted, 1.2 GB of 15 GB, all six datasets; an S3 bucket, `saves` only, `authRequired` with action `editConfig` because it has no keys; OneDrive, no encryption, `authRequired` with action `authorize`), two devices (Desktop, which is this one, and Steam Deck seen 2 h ago), one save conflict on the library game at index 3 (`PREVIEW_CONFLICT_INDEXES`), save nodes for the first game across two devices (one not local) and one pending launch action on the first game from Steam Deck. `empty` has no remotes, only this device and nothing pending. Mock errors use the engine's codes.
+The mock is stateful and in memory. `sample` (and `auto`) has three remotes, all of `lapis-remote-store` with `config.backend` (Google Drive, `ok`, encrypted, 1.2 GB of 15 GB, all six datasets; an S3 bucket, `saves` only, `authRequired` with action `editConfig` because it has no keys; OneDrive, no encryption, `authRequired` with action `authorize`), two devices (Desktop, which is this one, and Steam Deck seen 2 h ago), one save conflict on the library game at index 4 (`CONFLICT_INDEX` in `mock-game-sync.ts`, an installed game; it also gives the games their `GameEntity.sync`: indexes 0 and 7 synced 4 min ago, 1 syncing, 3 synced 95 min ago, 4 conflict, the rest not synced), save nodes for the first game across two devices (one not local) and one pending launch action on the first game from Steam Deck. `empty` has no remotes, no `GameEntity.sync`, only this device and nothing pending. Mock errors use the engine's codes.
 
 ### `syncStatus`
 
@@ -25,7 +25,7 @@ The mock is stateful and in memory. `sample` (and `auto`) has three remotes, all
 - **Errors**: `sync.remoteNotFound`; `sync.remoteFailed` (`data.code` is the remote's code) when one remote is named and its pass failed
 - **Events**: `syncStateChanged`, `saveFetchProgress`, `gameChanged`, `conflictDetected`, `conflictResolved`, `devicesChanged`
 - **Live**: [`sync_now`](../commands/sync.md#sync_now)
-- **Mock**: Emits `syncStateChanged`; an `authRequired` remote named alone fails with `sync.remoteFailed`.
+- **Mock**: Emits `syncStateChanged` (`syncing`, then after 600 ms the result; a game that was syncing or waiting becomes synced and emits `gameChanged`); an `authRequired` remote named alone fails with `sync.remoteFailed`.
 - **Notes**: Runs a pass for the named remote, or for every one in parallel, and returns when each has ended. With several remotes a failure is in that remote's `RemotePassReport.error` and the call succeeds. The engine also passes by itself (at open, on change, on an interval).
 
 ### `listConflicts`
@@ -49,7 +49,7 @@ The mock is stateful and in memory. `sample` (and `auto`) has three remotes, all
 - **Errors**: `sync.conflictNotFound`, `sync.blobMissing`, `game.running`, `game.notInstalled`
 - **Events**: `conflictResolved`, `gameChanged`
 - **Live**: [`resolve_conflict`](../commands/sync.md#resolve_conflict)
-- **Mock**: Removes the conflict, emits `conflictResolved` and `gameChanged`; unknown ids are `sync.conflictNotFound`.
+- **Mock**: Removes the conflict, marks the game synced, emits `conflictResolved` and `gameChanged`; unknown ids are `sync.conflictNotFound`, and a running game is `game.running`.
 - **Notes**: Writes one merge node whose parents are every head. Refused while the game runs. `keepRemote` fetches the other head's files first.
 
 ### `devices`
@@ -265,7 +265,7 @@ The mock is stateful and in memory. `sample` (and `auto`) has three remotes, all
 - **Errors**: `extension.notFound`, `extension.notRemote`, `extension.invalidManifest`
 - **Events**: none
 - **Live**: [`remote_schema`](../commands/sync.md#remote_schema)
-- **Mock**: The `lapis-remote-store` 0.1.0-beta.1 schema (`backend` choice of `s3`, `gdrive`, `onedrive`, `dropbox`, `webdav`, `fs`; `encryption`; the S3, WebDAV and OAuth client fields); any other id is `extension.notFound`.
+- **Mock**: The `lapis-remote-store` 0.1.0-beta.2 schema (`backend` choice of `s3`, `gdrive`, `onedrive`, `dropbox`, `webdav`, `fs`; `encryption`; the S3, WebDAV and OAuth client fields); any other id is `extension.notFound`.
 - **Notes**: What the form for "Add cloud or folder" is built from. Which fields belong to which backend is the launcher's own knowledge (`remote-form-logic.ts`), since the schema is flat.
 
 ### `openExternalUrl`

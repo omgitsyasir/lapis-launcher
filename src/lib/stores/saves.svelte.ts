@@ -1,11 +1,12 @@
-import { SvelteMap, SvelteSet } from 'svelte/reactivity';
-import { api, isPreviewData, toEngineError } from '../api';
-import { cloudState, type CloudState, type CloudSync } from '../cloud-status';
+import { SvelteSet } from 'svelte/reactivity';
+import { api, toEngineError } from '../api';
+import { cloudState, type CloudState } from '../cloud-status';
 import { shortId } from '../format';
-import { PREVIEW_CONFLICT_INDEXES, previewCloudSync } from '../mock/cloud-sync';
 import type { EngineError, SaveLineageEntry } from '../types';
 import { activity } from './activity.svelte';
+import { conflicts } from './conflicts.svelte';
 import { library } from './library.svelte';
+import { sync } from './sync.svelte';
 
 const PER_GAME = 20;
 
@@ -19,13 +20,9 @@ export const entryKey = (entry: SaveLineageEntry, index: number) =>
 
 class SavesStore {
   entries = $state<SaveLineageEntry[]>([]);
-  /** Games and saves a conflict was reported for in this session. */
-  conflictGames = new SvelteSet<string>();
+  /** Saves a conflict was reported for in this session. */
   conflictSaves = new SvelteSet<string>();
-  /** Per-game cloud sync records; always empty live until cloud sync arrives (P6). */
-  sync = new SvelteMap<string, CloudSync>();
   #turns = new Map<string, number>();
-  #order = $derived(new Map(library.games.map((game, index) => [game.id, index])));
   /** Why the histories could not be read, so they are not mistaken for empty ones. */
   error = $state<EngineError | null>(null);
 
@@ -42,15 +39,13 @@ class SavesStore {
     return this.entries.filter((entry) => entry.gameId === gameId);
   }
 
-  /** The cloud-save state shown on the game page and library cards. Preview data adds samples. */
+  /** The cloud-save state shown on the game page and library cards: the engine's `GameEntity.sync`,
+   *  the open conflicts, and whether any remote carries saves. */
   cloudOf(gameId: string): CloudState {
-    const index = isPreviewData ? this.#order.get(gameId) : undefined;
-    const sample = index === undefined ? null : previewCloudSync(index);
     return cloudState({
-      conflict:
-        this.conflictGames.has(gameId) ||
-        (index !== undefined && PREVIEW_CONFLICT_INDEXES.includes(index)),
-      sync: this.sync.get(gameId) ?? sample,
+      conflict: conflicts.has(gameId),
+      sync: library.find(gameId)?.sync,
+      carriesSaves: sync.carriesSaves,
     });
   }
 
@@ -59,7 +54,6 @@ class SavesStore {
   }
 
   markConflict(gameId: string, saveId: string | null): void {
-    this.conflictGames.add(gameId);
     if (saveId) this.conflictSaves.add(`${gameId}:${saveId}`);
   }
 

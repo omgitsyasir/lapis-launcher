@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { conflicts } from '../../stores/conflicts.svelte';
   import { details as store } from '../../stores/details.svelte';
   import { gameEdit } from '../../stores/game-edit.svelte';
   import { library } from '../../stores/library.svelte';
@@ -68,7 +69,7 @@
       <EditGameDialog id={game.id} />
     {/if}
     <div class="content">
-      <ActionBar {game} {details} onresolve={() => (selected = 'saves')} />
+      <ActionBar {game} {details} onresolve={() => conflicts.open(game.id)} />
       <DetailTabs {tabs} selected={current} onselect={(tab) => (selected = tab)} />
       <div
         class={['panel', current === 'saves' && 'narrow']}

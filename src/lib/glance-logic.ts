@@ -1,7 +1,7 @@
 // Pure rules behind the "At a glance" card: which tiles and rows exist, and what they say.
 // Anything without data is left out, never shown as a dash.
 
-import type { CloudState } from './cloud-status.ts';
+import { cloudTileValue, type CloudState } from './cloud-status.ts';
 import { featureRows } from './compat-logic.ts';
 import type { CompatProbe } from './compat-types.ts';
 import { reviewLabel } from './format.ts';
@@ -20,12 +20,6 @@ export interface GlanceTile {
   progress?: number;
 }
 
-const CLOUD_VALUE: Record<CloudState['kind'], string> = {
-  synced: 'Synced',
-  syncing: 'Syncing',
-  conflict: 'Conflict',
-  off: 'Off',
-};
 const CONTROLLER = { full: 'Full support', partial: 'Partial support' } as const;
 const DECK = { verified: 'Verified', playable: 'Playable', unsupported: 'Unsupported' } as const;
 
@@ -43,9 +37,11 @@ export interface TileInput {
   details: GameDetails | null;
   cloud: CloudState;
   probe: CompatProbe | null;
+  /** The clock for "Synced 4 min ago"; defaults to now. */
+  now?: number;
 }
 
-export function glanceTiles({ details, cloud, probe }: TileInput): GlanceTile[] {
+export function glanceTiles({ details, cloud, probe, now = Date.now() }: TileInput): GlanceTile[] {
   const tiles: GlanceTile[] = [];
   const list = details?.achievements ?? [];
   if (list.length) {
@@ -59,7 +55,7 @@ export function glanceTiles({ details, cloud, probe }: TileInput): GlanceTile[] 
       });
     }
   }
-  tiles.push({ key: 'cloud', tone: 'green', value: CLOUD_VALUE[cloud.kind], label: 'Cloud saves' });
+  tiles.push({ key: 'cloud', tone: 'green', value: cloudTileValue(cloud, now), label: 'Cloud saves' });
   if (details?.controllerSupport) {
     tiles.push({ key: 'controller', tone: 'blue', value: CONTROLLER[details.controllerSupport], label: 'Controller' });
   }

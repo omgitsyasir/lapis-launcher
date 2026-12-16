@@ -15,6 +15,7 @@ import { createMockEdit } from './mock-edit';
 import { createMockExtensionConfig } from './mock-extension-config';
 import { createMockGameSettings } from './mock-game-settings';
 import { createMockStorage } from './mock-storage';
+import { seedGameSync } from './mock-game-sync';
 import { createMockSync } from './mock-sync';
 import { createMockInstalls } from './mock-installs';
 import { createMockP2p } from './mock-p2p';
@@ -49,6 +50,7 @@ export function createMockApi(mode: MockMode): LapisApi {
     ({ games, jobs, saves, details } = library);
     seedCompat(games);
     seedVersions(games);
+    seedGameSync(games, empty);
   });
   const overview: ExtensionsOverview = empty
     ? { extensions: [], errors: [] }

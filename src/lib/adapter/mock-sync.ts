@@ -1,6 +1,7 @@
 // The mock's sync, remotes and devices: stateful, in memory, with the engine's error codes
 // and the events the engine sends for each change.
 
+import { resolveGameSync, settleGameSync } from './mock-game-sync.ts';
 import { THIS_DEVICE, seedSync, type MockSyncState } from './mock-sync-seed.ts';
 import {
   SECRET_KEYS, STORE_EXTENSION, STORE_SCHEMA, hasKeys, missingPaths, readyStatus, startStatus,
@@ -18,6 +19,8 @@ const ALL: Dataset[] = ['library', 'playtime', 'achievements', 'history', 'confi
 const ALLOWED: readonly string[] = ['authorize', 'test', 'unlock', 'lock', 'status'];
 /** How long the mock's browser sign-in takes before the remote is connected. */
 export const SIGN_IN_MS = 1500;
+/** How long a sync pass takes in the mock, so the spinner can be seen. */
+export const SYNC_MS = 600;
 
 const now = () => new Date().toISOString();
 
@@ -147,12 +150,14 @@ export function createMockSync({ games, emit, empty }: Deps): MockSync {
     syncNow: async (remoteId) => {
       const targets = remoteId ? [remote(remoteId)] : current().remotes;
       const reports: RemotePassReport[] = [];
+      for (const item of targets) emit({ type: 'syncStateChanged', state: 'syncing', remoteId: item.remoteId });
+      await new Promise((done) => setTimeout(done, SYNC_MS));
       for (const item of targets) {
-        emit({ type: 'syncStateChanged', state: 'syncing', remoteId: item.remoteId });
         const report = pass(item);
         emit({ type: 'syncStateChanged', state: report.state, remoteId: item.remoteId, error: report.error });
         reports.push(report);
       }
+      settleGameSync(games(), emit);
       const failed = remoteId ? reports[0]?.error : undefined;
       if (failed) fail('sync.remoteFailed', failed.message, { code: failed.code });
       return { remotes: reports };
@@ -162,7 +167,10 @@ export function createMockSync({ games, emit, empty }: Deps): MockSync {
     resolveConflict: async (conflictId) => {
       const s = current();
       const found = s.conflicts.find((item) => item.id === conflictId) ?? fail('sync.conflictNotFound', 'No such conflict.');
+      const game = games().find((item) => item.id === found.gameId);
+      if (game?.state === 'Running') fail('game.running', 'Close the game first.');
       s.conflicts = s.conflicts.filter((item) => item !== found);
+      resolveGameSync(game);
       const saveId = `merge-${conflictId}`;
       emit({ type: 'conflictResolved', conflictId, gameId: found.gameId, saveId, byDeviceId: THIS_DEVICE });
       emit({ type: 'gameChanged', gameId: found.gameId });

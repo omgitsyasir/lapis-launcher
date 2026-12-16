@@ -8,6 +8,7 @@
   import LeftRail from './lib/components/shell/LeftRail.svelte';
   import SetupHost from './lib/components/setup/SetupHost.svelte';
   import ToastHost from './lib/components/shell/ToastHost.svelte';
+  import ConflictDialog from './lib/components/sync/ConflictDialog.svelte';
   import TopBar from './lib/components/shell/TopBar.svelte';
   import FriendsView from './lib/components/views/FriendsView.svelte';
   import ExtensionsView from './lib/components/views/ExtensionsView.svelte';
@@ -88,6 +89,7 @@
 </div>
 <SettingsModal />
 <ToastHost />
+<ConflictDialog />
 <SetupHost />
 
 <style>

@@ -33,7 +33,7 @@ test('sample: four remotes (three of them clouds), two devices, one conflict, no
   const devices = await api.devices();
   assert.deepEqual(devices.map((d) => [d.name, d.isThisDevice]), [['Desktop', true], ['Steam Deck', false]]);
   const conflicts = await api.listConflicts();
-  assert.deepEqual(conflicts.map((c) => c.gameId), ['game-3']);
+  assert.deepEqual(conflicts.map((c) => c.gameId), ['game-4']);
   assert.equal((await api.listConflicts('game-0')).length, 0);
   const nodes = await api.saveNodes('game-0');
   assert.equal(new Set(nodes.map((n) => n.deviceId)).size, 2);
@@ -102,8 +102,20 @@ test('resolve_conflict removes the conflict and emits conflictResolved', async (
   assert.ok(result.saveId);
   assert.deepEqual(await api.listConflicts(), []);
   const event = events.find((e) => e.type === 'conflictResolved');
-  assert.ok(event && event.type === 'conflictResolved' && event.conflictId === conflict.id && event.gameId === 'game-3');
+  assert.ok(event && event.type === 'conflictResolved' && event.conflictId === conflict.id && event.gameId === 'game-4');
   assert.equal(await code(api.resolveConflict(conflict.id, 'keepLocal')), 'sync.conflictNotFound');
+});
+
+test('resolve_conflict is game.running while the game runs, and marks the game synced after', async () => {
+  const { api } = rig();
+  const game = games[4]!;
+  const [conflict] = await api.listConflicts();
+  game.state = 'Running';
+  assert.equal(await code(api.resolveConflict(conflict.id, 'keepLocal')), 'game.running');
+  assert.equal((await api.listConflicts()).length, 1);
+  game.state = 'Installed';
+  await api.resolveConflict(conflict.id, 'keepLocal');
+  assert.equal(game.sync?.state, 'synced');
 });
 
 test('forget_device refuses this device, forgets another and emits devicesChanged', async () => {

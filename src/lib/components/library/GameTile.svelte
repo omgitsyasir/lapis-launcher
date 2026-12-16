@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Clock from 'lucide-svelte/icons/clock';
   import Cloud from 'lucide-svelte/icons/cloud-check';
   import Play from 'lucide-svelte/icons/play';
   import RefreshCw from 'lucide-svelte/icons/refresh-cw';
@@ -9,6 +10,7 @@
   import type { GameView } from '../../game';
   import { statusOf } from '../../status';
   import { primaryAction } from '../../setup-logic';
+  import { conflicts } from '../../stores/conflicts.svelte';
   import { library } from '../../stores/library.svelte';
   import { saves } from '../../stores/saves.svelte';
   import StatusChip from '../patterns/StatusChip.svelte';
@@ -30,12 +32,13 @@
       resumable: false,
     }) === 'play' && !library.pending.has(game.id),
   );
-  // Compact cloud chip: hidden when off, so the grid stays clean.
+  // Compact cloud chip: hidden when off or not synced, so the grid stays clean. A conflict is a
+  // button, so it sits beside the tile's own button, not inside it.
   let cloud = $derived(saves.cloudOf(game.id));
   const CLOUD = {
     synced: { icon: Cloud, tone: 'installed' },
     syncing: { icon: RefreshCw, tone: 'syncing' },
-    conflict: { icon: TriangleAlert, tone: 'warn' },
+    pending: { icon: Clock, tone: 'neutral' },
   } as const;
 </script>
 
@@ -51,7 +54,7 @@
                 <Star size="1rem" strokeWidth={1.5} fill="currentColor" aria-hidden="true" />
               </span>
             {/if}
-            {#if cloud.kind !== 'off'}
+            {#if cloud.kind === 'synced' || cloud.kind === 'syncing' || cloud.kind === 'pending'}
               <span class="cloud">
                 <StatusChip
                   compact
@@ -73,6 +76,17 @@
         </span>
       </Card>
     </button>
+    {#if cloud.kind === 'conflict'}
+      <span class="cloud conflict">
+        <StatusChip
+          compact
+          tone="warn"
+          icon={TriangleAlert}
+          label={`${cloudLabel(cloud, Date.now())}: ${game.title}`}
+          onclick={() => conflicts.open(game.id)}
+        />
+      </span>
+    {/if}
     {#if playable}
       <span class="overlay">
         <Button
@@ -189,6 +203,12 @@
     display: inline-flex;
     border-radius: 999px;
     background: var(--bg-elevated);
+  }
+
+  .conflict {
+    position: absolute;
+    top: 0.375rem;
+    left: 0.375rem;
   }
 
   .info {
