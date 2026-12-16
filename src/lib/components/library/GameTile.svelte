@@ -45,21 +45,23 @@
       <Card as="span" padded={false}>
         <span class="art">
           <Cover title={game.title} cover={game.cover} header={game.header} skeleton />
-          {#if game.favorite}
-            <span class="star" role="img" aria-label="Favorite">
-              <Star size="1rem" strokeWidth={1.5} fill="currentColor" aria-hidden="true" />
-            </span>
-          {/if}
-          {#if cloud.kind !== 'off'}
-            <span class="cloud">
-              <StatusChip
-                compact
-                tone={CLOUD[cloud.kind].tone}
-                icon={CLOUD[cloud.kind].icon}
-                label={cloudLabel(cloud, Date.now())}
-              />
-            </span>
-          {/if}
+          <span class="badges">
+            {#if game.favorite}
+              <span class="star" role="img" aria-label="Favorite">
+                <Star size="1rem" strokeWidth={1.5} fill="currentColor" aria-hidden="true" />
+              </span>
+            {/if}
+            {#if cloud.kind !== 'off'}
+              <span class="cloud">
+                <StatusChip
+                  compact
+                  tone={CLOUD[cloud.kind].tone}
+                  icon={CLOUD[cloud.kind].icon}
+                  label={cloudLabel(cloud, Date.now())}
+                />
+              </span>
+            {/if}
+          </span>
         </span>
         <span class="info">
           <span class="title">{game.title}</span>
@@ -165,10 +167,17 @@
     display: block;
   }
 
-  .star {
+  /* Top-right corner, clear of the title band along the cover's bottom edge. */
+  .badges {
     position: absolute;
     top: 0.375rem;
     right: 0.375rem;
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+  }
+
+  .star {
     display: inline-flex;
     padding: 0.25rem;
     border-radius: 999px;
@@ -177,9 +186,6 @@
   }
 
   .cloud {
-    position: absolute;
-    bottom: 0.375rem;
-    left: 0.375rem;
     display: inline-flex;
     border-radius: 999px;
     background: var(--bg-elevated);

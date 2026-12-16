@@ -1,6 +1,8 @@
 // The pure part of the unsaved-changes registry used by the Saves & Launch tab: saving every
 // dirty part in order, discarding them, and keeping drafts while the tab is not on screen.
 
+import type { LaunchAction } from './edit-types';
+
 /** One editor with changes that are not saved yet. */
 export interface DraftPart {
   /** The game this part's value was read for; a part never saves into another game. */
@@ -74,4 +76,11 @@ export function createKeptDrafts() {
     },
     has: (gameId: string, part: string): boolean => kept.has(at(gameId, part)),
   };
+}
+
+/** A stored action as its editor shows it. The kind selector fills in `game` when the stored
+ *  action has none, so the stored baseline has to carry that default too; otherwise opening
+ *  the editor alone would make the part look edited. */
+export function withActionDefaults(actions: readonly LaunchAction[]): LaunchAction[] {
+  return actions.map((action) => ({ ...action, kind: action.kind ?? 'game' }));
 }

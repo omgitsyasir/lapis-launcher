@@ -7,6 +7,7 @@
   import type { LaunchAction } from '../../edit-types';
   import type { GameView } from '../../game';
   import { DraftBaseline, useDrafts } from '../../tab-drafts.svelte';
+  import { withActionDefaults } from '../../tab-drafts-logic';
   import type { EngineError } from '../../types';
   import EmptyState from '../patterns/EmptyState.svelte';
   import ProblemRow from '../patterns/ProblemRow.svelte';
@@ -39,7 +40,7 @@
     const mine = ++turn;
     void api.getGame(id).then((found) => {
       if (mine !== turn || id !== game.id) return; // a late answer for an earlier game
-      value = draft.read(id, structuredClone(found?.actions ?? []), value);
+      value = draft.read(id, withActionDefaults(structuredClone(found?.actions ?? [])), value);
     });
   });
 

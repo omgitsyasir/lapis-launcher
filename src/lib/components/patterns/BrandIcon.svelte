@@ -14,13 +14,15 @@
   const dim = $derived(typeof size === 'number' ? `${size}px` : size);
 </script>
 
-<!-- A mask of the mark filled with currentColor, so it follows the text colour. -->
+<!-- A mask of the mark filled with currentColor, so it follows the text colour. The URL is
+     quoted: Vite inlines the SVG as a data URI with single quotes, which an unquoted url()
+     rejects, and the whole property was dropped. -->
 <span
   class="brand"
   aria-hidden="true"
   style:width={dim}
   style:height={dim}
-  style:--mark={`url(${BRANDS[brand]})`}
+  style:--mark={`url("${BRANDS[brand]}")`}
 ></span>
 
 <style>

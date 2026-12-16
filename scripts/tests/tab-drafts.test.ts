@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  createKeptDrafts, discardAll, reconcile, saveAll, saveRefusal, type DraftPart,
+  createKeptDrafts, discardAll, reconcile, saveAll, saveRefusal, withActionDefaults, type DraftPart,
 } from '../../src/lib/tab-drafts-logic.ts';
 
 function part(
@@ -74,4 +74,16 @@ test('saveAll refuses a part read for another game, and saves nothing', async ()
   assert.equal(await saveAll(parts, 'g1'), false);
   assert.deepEqual(log, []);
   assert.equal(saveRefusal([part('c', log, false, true, 'g2')], 'g1'), null);
+});
+
+test('withActionDefaults gives an action without a kind the editor default, and keeps a set one', () => {
+  const [bare, tool] = withActionDefaults([
+    { name: 'Play', isPrimary: true, executable: 'a.exe' },
+    { name: 'Edit', isPrimary: false, kind: 'editor' },
+  ]);
+  assert.equal(bare?.kind, 'game');
+  assert.equal(tool?.kind, 'editor');
+  assert.deepEqual(withActionDefaults(withActionDefaults([{ name: 'x', isPrimary: true }])), [
+    { name: 'x', isPrimary: true, kind: 'game' },
+  ]);
 });
