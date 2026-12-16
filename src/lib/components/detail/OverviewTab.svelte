@@ -1,71 +1,49 @@
 <script lang="ts">
   import type { GameView } from '../../game';
-  import { mediaItems } from '../../carousel-logic';
   import type { GameDetails } from '../../media-types';
-  import Card from '../ui/Card.svelte';
-  import CompatCard from './CompatCard.svelte';
-  import MediaCarousel from './MediaCarousel.svelte';
+  import { details as store } from '../../stores/details.svelte';
+  import AboutCard from './AboutCard.svelte';
+  import AtAGlance from './AtAGlance.svelte';
+  import RecentActivity from './RecentActivity.svelte';
 
   let { game, details }: { game: GameView; details: GameDetails | null } = $props();
 
-  // What the engine says wins; store data only fills the gaps.
-  let summary = $derived(game.summary || details?.shortDescription || '');
-  let about = $derived(game.description || details?.about || '');
-  let hasMedia = $derived(!!details && mediaItems(details).length > 0);
+  // The store answers once, even with nothing: until then the details are still loading.
+  let loading = $derived(!store.cache.has(game.canonicalId));
 </script>
 
-<div class="overview">
-  <div class={['top', !hasMedia && 'single']}>
-    {#if details && hasMedia}
-      <MediaCarousel {details} />
-    {/if}
-    <CompatCard {game} {details} />
+<div class="frame">
+  <div class="overview">
+    <div class="main">
+      <AboutCard {game} {details} {loading} />
+      <RecentActivity {game} />
+    </div>
+    <AtAGlance {game} {details} {loading} />
   </div>
-  <Card>
-    <h2>Description</h2>
-    {#if summary && summary !== about}
-      <p class="lead">{summary}</p>
-    {/if}
-    <p class="about">{about || summary || 'No description.'}</p>
-  </Card>
 </div>
 
 <style>
   /* The overview, not the window, decides: the rail and the drawer both take width. */
-  .overview {
-    display: grid;
-    gap: 1rem;
+  .frame {
     container: overview / inline-size;
   }
 
-  .top {
+  .overview {
     display: grid;
-    grid-template-columns: minmax(0, 3fr) minmax(18rem, 2fr);
-    gap: 1rem;
+    grid-template-columns: minmax(0, 1fr) 23rem;
+    gap: var(--space-4);
     align-items: start;
   }
 
-  .single {
-    grid-template-columns: minmax(0, 1fr);
+  .main {
+    display: grid;
+    gap: var(--space-4);
+    min-width: 0;
   }
 
   @container overview (max-width: 52rem) {
-    .top {
+    .overview {
       grid-template-columns: minmax(0, 1fr);
     }
-  }
-
-  h2 {
-    margin-bottom: 0.5rem;
-  }
-
-  .lead {
-    margin-bottom: 0.75rem;
-    font-weight: 600;
-  }
-
-  .about {
-    max-width: 48rem;
-    white-space: pre-line;
   }
 </style>

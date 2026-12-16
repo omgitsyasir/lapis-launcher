@@ -29,7 +29,7 @@
   <HeaderStats {game} />
 </div>
 <div class="status">
-  <StatusChips {game} {details} {onresolve} />
+  <StatusChips {game} {onresolve} />
 </div>
 <AcquireDialog bind:this={acquire} {game} />
 <RefreshStatus {game} />

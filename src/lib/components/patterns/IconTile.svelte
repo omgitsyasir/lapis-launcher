@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { IconComponent } from '../../icon';
+  import ProgressBar from './ProgressBar.svelte';
 
   type Props = {
     icon: IconComponent;
@@ -8,11 +9,11 @@
     label: string;
     /** 0..1: draws a thin bar under the text. */
     progress?: number;
+    /** Lets the bar fill from zero the first time it appears (see ProgressBar). */
+    fillKey?: string;
   };
 
-  let { icon: Icon, tone, value, label, progress }: Props = $props();
-
-  const pct = $derived(progress === undefined ? 0 : Math.round(Math.min(1, Math.max(0, progress)) * 100));
+  let { icon: Icon, tone, value, label, progress, fillKey }: Props = $props();
 </script>
 
 <div class="tile" style:--tone={`var(--tone-${tone})`}>
@@ -21,9 +22,7 @@
     <b>{value}</b>
     <span>{label}</span>
     {#if progress !== undefined}
-      <div class="bar" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
-        <i style:width={`${pct}%`}></i>
-      </div>
+      <div class="bar"><ProgressBar value={progress} {label} {fillKey} /></div>
     {/if}
   </div>
 </div>
@@ -67,17 +66,6 @@
   }
 
   .bar {
-    height: 0.25rem;
     margin-top: 0.375rem;
-    border-radius: 0.25rem;
-    background: var(--border-subtle);
-    overflow: hidden;
-  }
-
-  i {
-    display: block;
-    height: 100%;
-    border-radius: 0.25rem;
-    background: var(--tone);
   }
 </style>

@@ -15,6 +15,8 @@ class DetailsStore {
       const details = await api.gameDetails(canonicalId);
       if (this.#turns.get(canonicalId) === turn) this.cache.set(canonicalId, details);
     } catch (error) {
+      // Nothing came back: the page shows what it has instead of loading forever.
+      if (!this.cache.has(canonicalId)) this.cache.set(canonicalId, null);
       activity.add('warn', 'library', `Could not read store data: ${toEngineError(error).message}`);
     }
   }

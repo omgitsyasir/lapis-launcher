@@ -4,6 +4,7 @@
   import { prefs } from '../../stores/prefs.svelte';
   import Button from '../ui/Button.svelte';
   import EmptyState from '../patterns/EmptyState.svelte';
+  import ProgressBar from '../patterns/ProgressBar.svelte';
   import Card from '../ui/Card.svelte';
   import Pill from '../ui/Pill.svelte';
 
@@ -50,11 +51,11 @@
       {unlocked} of {details.achievements.length} unlocked
       {#if details.progress === 'sample'}<Pill tone="warn">Sample progress</Pill>{/if}
     </p>
-    <progress
-      max={details.achievements.length}
-      value={unlocked}
-      aria-label="Achievements unlocked"
-    ></progress>
+    <ProgressBar
+      value={unlocked / details.achievements.length}
+      label="Achievements unlocked"
+      fillKey="achievements-tab:{details.canonicalId}"
+    />
   {:else}
     <p>{details.achievements.length} achievements</p>
   {/if}
@@ -106,12 +107,6 @@
 </Card>
 
 <style>
-  progress {
-    width: 100%;
-    height: 0.5rem;
-    accent-color: var(--accent);
-  }
-
   .controls {
     display: flex;
     flex-wrap: wrap;

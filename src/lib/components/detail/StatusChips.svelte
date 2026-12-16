@@ -1,30 +1,25 @@
 <script lang="ts">
-  import Award from 'lucide-svelte/icons/award';
   import Check from 'lucide-svelte/icons/check';
   import Cloud from 'lucide-svelte/icons/cloud-check';
   import CloudOff from 'lucide-svelte/icons/cloud-off';
   import Package from 'lucide-svelte/icons/package';
   import RefreshCw from 'lucide-svelte/icons/refresh-cw';
-  import Star from 'lucide-svelte/icons/star';
   import TriangleAlert from 'lucide-svelte/icons/triangle-alert';
   import Zap from 'lucide-svelte/icons/zap';
   import { cloudLabel } from '../../cloud-status';
-  import { formatBytes, reviewLabel } from '../../format';
+  import { formatBytes } from '../../format';
   import type { GameView } from '../../game';
-  import type { GameDetails } from '../../media-types';
   import { statusOf } from '../../status';
   import { saves } from '../../stores/saves.svelte';
   import StatusChip from '../patterns/StatusChip.svelte';
 
-  type Props = { game: GameView; details: GameDetails | null; onresolve: () => void };
+  type Props = { game: GameView; onresolve: () => void };
 
-  let { game, details, onresolve }: Props = $props();
+  let { game, onresolve }: Props = $props();
 
   let status = $derived(statusOf(game));
   let notInstalled = $derived(game.state === 'Catalog' || game.state === 'Available');
   let cloud = $derived(saves.cloudOf(game.id));
-  let review = $derived(details?.review ?? null);
-  let reviewText = $derived(review ? reviewLabel(review.score) : null);
 
   const CLOUD_ICON = { synced: Cloud, syncing: RefreshCw, conflict: TriangleAlert, off: CloudOff };
   const CLOUD_TONE = {
@@ -42,9 +37,6 @@
   let notInstalledLabel = $derived(
     game.sizeBytes === null ? 'Not installed' : `Not installed · ${formatBytes(game.sizeBytes)}`,
   );
-  let reviewTone = $derived(
-    !review ? ('neutral' as const) : review.score >= 6 ? ('installed' as const) : review.score === 5 ? ('warn' as const) : ('error' as const),
-  );
 </script>
 
 <div class="chips">
@@ -61,16 +53,6 @@
   />
   {#if game.overlays.length}
     <StatusChip tone="emulator" icon={Zap} label="Steam emulator" />
-  {/if}
-  {#if review && reviewText}
-    <StatusChip
-      tone={reviewTone}
-      icon={Star}
-      label={`${reviewText}${review.percent === null ? '' : ` · ${review.percent}%`}`}
-    />
-  {/if}
-  {#if details?.metacritic}
-    <StatusChip tone="neutral" icon={Award} label={`Metacritic ${details.metacritic}`} />
   {/if}
 </div>
 
