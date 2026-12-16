@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  choices, describeSide, newerSide, otherName, playtimeText, sideViews, stepLabel, stepOrder,
+  choices, choicesNote, describeSide, newerSide, otherName, playtimeText, sideViews, stepLabel, stepOrder,
 } from '../../src/lib/conflict-logic.ts';
 import type { ConflictSide, SyncConflict } from '../../src/lib/sync-types.ts';
 
@@ -60,6 +60,13 @@ test('the three choices, named for the other device', () => {
   ]);
   const nameless = conflict({ sides: [side({}), side({ side: 'remote', deviceName: '  ' })] });
   assert.equal(otherName(nameless), 'the other device');
+});
+
+test('the hint says no choice deletes a save, and what keep both does', () => {
+  const note = choicesNote(conflict());
+  assert.match(note, /^The save you don't pick stays in Save history/);
+  assert.match(note, /Keep both plays on with this device's and names Steam Deck's there/);
+  assert.doesNotMatch(note, /Both are kept/);
 });
 
 test('conflicts of a game are stepped oldest first, ties by id', () => {

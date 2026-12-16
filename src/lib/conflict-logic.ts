@@ -91,7 +91,12 @@ export function choices(conflict: SyncConflict): ChoiceInfo[] {
   ];
 }
 
-export const KEEP_BOTH_NOTE = 'Both are kept; the other becomes a snapshot you can restore.';
+/** What the choices mean (core keepBoth: this device's saves stay in use, and the other head gets a
+ *  name in Save history). No choice deletes a save: every one stays in Save history. */
+export function choicesNote(conflict: SyncConflict): string {
+  return `The save you don't pick stays in Save history, so you can restore it later. Keep both plays on `
+    + `with this device's and names ${otherName(conflict)}'s there, so it is easy to find.`;
+}
 
 /** "1 of 2", or null when there is one conflict. */
 export function stepLabel(index: number, total: number): string | null {
