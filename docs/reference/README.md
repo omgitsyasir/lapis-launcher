@@ -7,7 +7,8 @@ adapter. Releases pin `lapis-core` by git tag (this branch pins tag `v0.1.0-beta
 ## Layout
 
 - `commands/<module>.md`: one file per `src-tauri/src/commands/*.rs` module (`engine.md` covers
-  `get_engine_status` from `commands/mod.rs`; `p2p.md` and `p2p_offers.md` stay separate).
+  `get_engine_status` from `commands/mod.rs`; `p2p.md` and `p2p_offers.md` stay separate; `sync.md` covers
+  both `sync.rs` and `sync_remotes.rs` and the host params in `src-tauri/src/host_params.rs`).
 - `events.md`: the `engine-event` and `p2p-event` channels and every variant of each.
 - `adapter/<interface>.md`: one file per interface `LapisApi` extends (`lapis-api.md` holds the members
   declared on `LapisApi` itself). `adapter/README.md` explains how `src/lib/api.ts` picks Tauri or mock.

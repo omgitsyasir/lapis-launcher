@@ -8,12 +8,14 @@ import { tauriCompat } from './tauri-compat';
 import { tauriConfigPaths } from './tauri-config-paths';
 import { tauriDiscord, needsCore } from './tauri-discord';
 import { tauriP2p } from './tauri-p2p';
+import { tauriSync } from './tauri-sync';
 import type { EngineEvent, GameEntity, LapisApi } from '../types';
 import { playtimeByDay, playtimeWindow, type PlaytimeDayWire } from '../playtime-map';
 import { assetUrl, withUrls } from './tauri-urls';
 
 export const tauriApi: LapisApi = {
   ...tauriP2p,
+  ...tauriSync,
   ...tauriCompat,
   ...tauriAchievements,
   ...tauriConfigPaths,

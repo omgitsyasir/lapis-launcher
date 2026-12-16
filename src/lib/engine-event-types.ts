@@ -1,6 +1,7 @@
 // What the engine pushes to the window: the event union and the records it carries.
 
 import type { ProcessorRecord, ProcessorTrigger } from './processor-types';
+import type { Dataset, ExtensionProcessState, SyncEventError, SyncEventState } from './sync-types';
 import type { GameState, LaunchNotice, TransferJob } from './types';
 
 export interface ExitSummary {
@@ -47,4 +48,26 @@ export type EngineEvent =
   | { type: 'processorFinished'; gameId: string; record: ProcessorRecord }
   | { type: 'diagnostic'; diagnostic: Diagnostic }
   | { type: 'saveConflict'; gameId: string; reason: ConflictReason; saveId: string | null }
-  | { type: 'extensionsChanged' | 'connectivityChanged' | 'resync' | 'shutDown' };
+  | {
+      type: 'syncStateChanged';
+      state: SyncEventState;
+      remoteId?: string;
+      gameIds?: string[];
+      datasets?: Dataset[];
+      error?: SyncEventError;
+    }
+  | { type: 'conflictDetected'; conflictId: string; dataset: Dataset; gameId: string }
+  | { type: 'conflictResolved'; conflictId: string; gameId: string; saveId: string; byDeviceId: string }
+  | { type: 'saveFetchProgress'; gameId: string; saveId: string; bytesDone: number; bytesTotal: number }
+  | { type: 'extensionNotification'; id: string; method: string; params: unknown }
+  | {
+      type: 'extensionProcessChanged';
+      id: string;
+      state: ExtensionProcessState;
+      restarts: number;
+      message?: string;
+    }
+  | {
+      type: 'extensionsChanged' | 'connectivityChanged' | 'resync' | 'shutDown'
+        | 'remotesChanged' | 'devicesChanged';
+    };

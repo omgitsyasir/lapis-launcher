@@ -22,6 +22,8 @@ pub mod processor;
 pub mod saves;
 pub mod scripts;
 pub mod search;
+pub mod sync;
+pub mod sync_remotes;
 pub mod transfers;
 pub mod uninstall;
 pub mod updates;

@@ -20,6 +20,8 @@ export interface LaunchAction {
   branch?: string | null;
   arch?: Arch | null;
   kind?: ActionKind;
+  /** Another device wrote it and this device has not accepted it; it cannot be launched yet. */
+  pending?: boolean;
 }
 
 export interface SavePathRule {

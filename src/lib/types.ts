@@ -12,6 +12,7 @@ import type { AchievementSource, AchievementSourcesApi } from './achievement-typ
 import type { ConfigPathRule, ConfigPathsApi } from './config-path-types';
 import type { HostSettingsApi } from './host-settings-types';
 import type { StorageApi } from './storage-types';
+import type { GameSync, SyncApi } from './sync-types';
 import type { GameSetupApi, SetupStatus } from './install-types';
 import type { P2pApi } from './p2p-types';
 import type { ScriptsApi, GameScripts } from './script-types';
@@ -95,6 +96,10 @@ export interface GameEntity {
   achievementSources?: AchievementSource[];
   configPaths?: ConfigPathRule[];
   playtime: { devices: Record<string, DevicePlaytime> };
+  /** Derived by the engine; absent in the preview unless a sync mock sets it. */
+  sync?: GameSync;
+  /** Other records of this game that sync merged into this one. */
+  aliases?: string[];
   /** The player's overrides and what is shown. */
   user?: UserDetails;
   effective?: EffectiveDetails;
@@ -143,6 +148,8 @@ export interface EngineError {
   code: string;
   message: string;
   notices?: LaunchNotice[];
+  /** Machine-readable detail of some codes, such as `{ paths }` of `sync.invalidRemoteConfig`. */
+  data?: unknown;
 }
 
 export interface LaunchRequest {
@@ -230,7 +237,7 @@ export interface PlaytimeDay { date: string; minutes: number }
 
 export interface LapisApi
   extends LibraryEditApi, ExtensionInstallApi, ExtensionConfigApi, GameExtensionSettingsApi, PlayApi, P2pApi, UpdateApi, SearchApi, UserDetailsApi,
-    GameSetupApi, ScriptsApi, CompatApi, VersionApi, ProcessorApi, RegistryApi, AchievementSourcesApi, ConfigPathsApi, HostSettingsApi, StorageApi {
+    GameSetupApi, ScriptsApi, CompatApi, VersionApi, ProcessorApi, RegistryApi, AchievementSourcesApi, ConfigPathsApi, HostSettingsApi, StorageApi, SyncApi {
   status(): Promise<EngineStatus>;
   listGames(): Promise<GameEntity[]>;
   getGame(id: string): Promise<GameEntity | null>;

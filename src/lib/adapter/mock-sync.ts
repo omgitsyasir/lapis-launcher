@@ -1,0 +1,228 @@
+// The mock's sync, remotes and devices: stateful, in memory, with the engine's error codes
+// and the events the engine sends for each change.
+
+import { S3_EXTENSION, STORE_EXTENSION, THIS_DEVICE, seedSync, type MockSyncState } from './mock-sync-seed.ts';
+import type { EngineError, EngineEvent, GameEntity } from '../types';
+import type {
+  Dataset, ExtensionProcess, RemoteDto, RemoteMethod, RemotePassReport, SyncApi,
+} from '../sync-types';
+
+type Deps = { games: () => GameEntity[]; emit: (event: EngineEvent) => void; empty: boolean };
+
+const ALL: Dataset[] = ['library', 'playtime', 'achievements', 'history', 'configProfiles', 'saves'];
+const ALLOWED: readonly string[] = ['authorize', 'test', 'unlock', 'lock', 'status'];
+/** What each remote extension carries and needs; the mock's stand-in for `instanceSchema`. */
+const KINDS: Record<string, { name: string; datasets: Dataset[]; required: string[] }> = {
+  [STORE_EXTENSION]: { name: 'Remote store', datasets: ALL, required: ['provider'] },
+  [S3_EXTENSION]: { name: 'S3 bucket', datasets: ['saves'], required: ['bucket', 'region'] },
+};
+
+const now = () => new Date().toISOString();
+
+const fail = (code: string, message: string, data?: unknown): never => {
+  throw { code, message, ...(data === undefined ? {} : { data }) } satisfies EngineError;
+};
+
+const invalid = (paths: string[], message: string): never =>
+  fail('sync.invalidRemoteConfig', message, { paths });
+
+function missing(extensionId: string, config: Record<string, unknown>): string[] {
+  const value = (key: string) => config[key];
+  return (KINDS[extensionId]?.required ?? [])
+    .filter((key) => typeof value(key) !== 'string' || (value(key) as string).trim() === '')
+    .map((key) => `/${key}`);
+}
+
+export function createMockSync({ games, emit, empty }: Deps): SyncApi {
+  let state: MockSyncState | null = null;
+  const current = () => (state ??= seedSync(games(), empty));
+  const remote = (id: string): RemoteDto =>
+    current().remotes.find((item) => item.remoteId === id) ?? fail('sync.remoteNotFound', 'No such remote.');
+  const changed = () => emit({ type: 'remotesChanged' });
+  const processes = (): ExtensionProcess[] =>
+    [...new Set(current().remotes.map((item) => item.extensionId))].sort().map((id) => ({
+      id, kind: 'Remote', state: 'running', restarts: 0,
+    }));
+  const processEvent = (id: string, running: boolean) =>
+    emit({ type: 'extensionProcessChanged', id, state: running ? 'running' : 'stopped', restarts: 0 });
+
+  function checkConfig(extensionId: string, config: Record<string, unknown>): void {
+    const paths = missing(extensionId, config);
+    if (paths.length > 0) invalid(paths, `The config is missing ${paths.join(', ')}.`);
+  }
+
+  function pass(item: RemoteDto): RemotePassReport {
+    const base = { remoteId: item.remoteId, pulled: 0, pushed: 0, applied: 0, conflicts: [], missingBlobs: 0 };
+    if (item.status.state === 'ok') {
+      item.lastSyncAt = now();
+      return { ...base, state: 'synced' };
+    }
+    const code = item.status.code ?? 'remote.offline';
+    const message = item.status.message ?? 'The remote could not be reached.';
+    return { ...base, state: item.status.state === 'locked' ? 'locked' : 'authRequired', error: { code, message } };
+  }
+
+  const call = (item: RemoteDto, method: RemoteMethod, params: Record<string, unknown>): unknown => {
+    switch (method) {
+      case 'authorize':
+        if (item.status.state === 'authRequired') item.status = { state: 'ok' };
+        changed();
+        return {};
+      case 'unlock':
+        if (params.passphrase === 'wrong') {
+          fail('sync.remoteFailed', 'The passphrase is wrong.', { code: 'remote.wrong-passphrase' });
+        }
+        if (item.status.state === 'locked') item.status = { state: 'ok' };
+        changed();
+        return {};
+      case 'lock':
+        item.status = { state: 'locked', action: 'unlock', code: 'remote.locked' };
+        changed();
+        return {};
+      case 'test':
+        return { ok: item.status.state === 'ok' };
+      default:
+        return structuredClone(item.status);
+    }
+  };
+
+  return {
+    syncStatus: async () => {
+      const s = current();
+      return {
+        state: s.remotes.length === 0 ? 'disabled' : 'idle', deviceId: THIS_DEVICE, clock: 'mock-clock',
+        pendingOps: empty ? 0 : 3, lastSyncAt: s.remotes.find((item) => item.lastSyncAt)?.lastSyncAt ?? null,
+        conflicts: s.conflicts.length, missingBlobs: [...s.nodes.values()].flat().filter((n) => !n.blobsLocal).length,
+        remotes: structuredClone(s.remotes),
+      };
+    },
+    syncNow: async (remoteId) => {
+      const targets = remoteId ? [remote(remoteId)] : current().remotes;
+      const reports: RemotePassReport[] = [];
+      for (const item of targets) {
+        emit({ type: 'syncStateChanged', state: 'syncing', remoteId: item.remoteId });
+        const report = pass(item);
+        emit({ type: 'syncStateChanged', state: report.state, remoteId: item.remoteId, error: report.error });
+        reports.push(report);
+      }
+      const failed = remoteId ? reports[0]?.error : undefined;
+      if (failed) fail('sync.remoteFailed', failed.message, { code: failed.code });
+      return { remotes: reports };
+    },
+    listConflicts: async (gameId) =>
+      structuredClone(current().conflicts.filter((item) => !gameId || item.gameId === gameId)),
+    resolveConflict: async (conflictId) => {
+      const s = current();
+      const found = s.conflicts.find((item) => item.id === conflictId) ?? fail('sync.conflictNotFound', 'No such conflict.');
+      s.conflicts = s.conflicts.filter((item) => item !== found);
+      const saveId = `merge-${conflictId}`;
+      emit({ type: 'conflictResolved', conflictId, gameId: found.gameId, saveId, byDeviceId: THIS_DEVICE });
+      emit({ type: 'gameChanged', gameId: found.gameId });
+      return { saveId };
+    },
+    devices: async () => structuredClone(current().devices),
+    setDeviceName: async (name) => {
+      const trimmed = name.trim();
+      if (trimmed === '' || new TextEncoder().encode(trimmed).length > 128 || /\p{Cc}/u.test(trimmed)) {
+        fail('sync.invalidDeviceName', 'A device name is 1 to 128 bytes without control characters.');
+      }
+      const self = current().devices.find((item) => item.isThisDevice);
+      if (!self || self.name === trimmed) return;
+      self.name = trimmed;
+      emit({ type: 'devicesChanged' });
+    },
+    forgetDevice: async (deviceId) => {
+      const s = current();
+      if (deviceId === THIS_DEVICE) fail('sync.thisDevice', 'This device cannot be forgotten.');
+      if (!s.devices.some((item) => item.deviceId === deviceId)) return;
+      s.devices = s.devices.filter((item) => item.deviceId !== deviceId);
+      emit({ type: 'devicesChanged' });
+    },
+    saveNodes: async (gameId) => structuredClone(current().nodes.get(gameId) ?? []),
+    fetchSave: async (gameId, saveId) => {
+      const node = current().nodes.get(gameId)?.find((item) => item.saveId === saveId)
+        ?? fail('saves.snapshotMissing', 'That snapshot is gone.');
+      node.blobsLocal = true;
+      emit({ type: 'saveFetchProgress', gameId, saveId, bytesDone: node.sizeBytes, bytesTotal: node.sizeBytes });
+    },
+    splitAlias: async () => fail('sync.notAnAlias', 'That record is not merged into another.'),
+    pendingActions: async (gameId) => structuredClone(current().pending.get(gameId) ?? []),
+    acceptActions: async (gameId, ids) => decide(gameId, ids),
+    rejectActions: async (gameId, ids) => decide(gameId, ids),
+    remotes: async () => structuredClone(current().remotes),
+    addRemote: async (extensionId, config, name) => {
+      const kind = KINDS[extensionId] ?? fail('extension.notFound', 'No such extension.');
+      checkConfig(extensionId, config);
+      const s = current();
+      const first = !s.remotes.some((item) => item.extensionId === extensionId);
+      const added: RemoteDto = {
+        remoteId: `remote-${Math.random().toString(16).slice(2, 10)}`, extensionId,
+        name: name?.trim() || kind.name, datasets: [...kind.datasets], config: structuredClone(config),
+        secretsSet: [], secretStoreAvailable: true, lastSyncAt: null,
+        status: extensionId === STORE_EXTENSION
+          ? { state: 'authRequired', action: 'authorize', code: 'remote.auth-required' }
+          : { state: 'ok' },
+      };
+      s.remotes.push(added);
+      changed();
+      if (first) processEvent(extensionId, true);
+      return structuredClone(added);
+    },
+    updateRemote: async (remoteId, config) => {
+      const item = remote(remoteId);
+      checkConfig(item.extensionId, config);
+      item.config = structuredClone(config);
+      changed();
+      return structuredClone(item);
+    },
+    renameRemote: async (remoteId, name) => {
+      const item = remote(remoteId);
+      const trimmed = name.trim();
+      if (trimmed === '' || new TextEncoder().encode(trimmed).length > 128) {
+        invalid(['/name'], 'A name is 1 to 128 bytes.');
+      }
+      item.name = trimmed;
+      changed();
+      return structuredClone(item);
+    },
+    setRemoteDatasets: async (remoteId, datasets) => {
+      const item = remote(remoteId);
+      const carried = KINDS[item.extensionId]?.datasets ?? ALL;
+      const chosen = ALL.filter((dataset) => datasets.includes(dataset));
+      if (chosen.length === 0 || chosen.some((dataset) => !carried.includes(dataset))) {
+        invalid(['/datasets'], 'Pick datasets the remote carries.');
+      }
+      item.datasets = chosen;
+      changed();
+      return structuredClone(item);
+    },
+    removeRemote: async (remoteId) => {
+      const item = remote(remoteId);
+      const s = current();
+      s.remotes = s.remotes.filter((other) => other !== item);
+      changed();
+      if (!s.remotes.some((other) => other.extensionId === item.extensionId)) {
+        processEvent(item.extensionId, false);
+      }
+    },
+    extensionProcesses: async () => processes(),
+    remoteCall: async (extensionId, remoteId, method, params) => {
+      if (!ALLOWED.includes(method)) {
+        fail('extension.callNotAllowed', 'That method of a sync remote is not available to the window.');
+      }
+      const item = remote(remoteId);
+      if (item.extensionId !== extensionId) fail('sync.remoteNotFound', 'No such remote.');
+      return call(item, method, params ?? {});
+    },
+    oauthProviders: async () => ({ gdrive: true, onedrive: false, dropbox: true }),
+  };
+
+  function decide(gameId: string, ids: string[]): void {
+    const waiting = current().pending.get(gameId) ?? [];
+    if (ids.some((id) => !waiting.some((item) => item.actionId === id))) {
+      fail('sync.actionNotPending', 'One of those actions is not waiting for a decision.');
+    }
+    current().pending.set(gameId, waiting.filter((item) => !ids.includes(item.actionId)));
+    emit({ type: 'gameChanged', gameId });
+  }
+}

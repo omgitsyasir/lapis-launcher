@@ -223,3 +223,68 @@ The launcher has two Tauri event channels, both Rust to window. No other `emit(`
 - **Emitted by**: `incoming_install.rs` (progress callback of `pull_extension` while installing a received extension offer).
 - **Consumed by**: `p2p-offers.svelte.ts` `apply` -> `progress[offerId] = { done, total }`.
 - **Notes**: Mock: `mock-p2p-offers.ts` (stepped progress for a simulated extension install).
+
+### `engine-event.syncStateChanged`
+
+- **Since**: `0.4.0`
+- **Payload**: `state: SyncEventState` (`syncing | synced | idle | offline | error | authRequired | locked | degraded`), `remoteId?: string`, `gameIds?: string[]`, `datasets?: Dataset[]`, `error?: { code, message }`
+- **Emitted by**: engine crate (core v0.1.0-beta.9). A sync pass for one remote started, ended or could not run.
+- **Consumed by**: nothing yet; the Devices & Remotes UI and the stores follow.
+- **Notes**: Mock: `mock-sync.ts` (`syncNow`).
+
+### `engine-event.conflictDetected`
+
+- **Since**: `0.4.0`
+- **Payload**: `conflictId: string`, `dataset: Dataset`, `gameId: string`
+- **Emitted by**: engine crate (core v0.1.0-beta.9). Two devices' save histories diverged.
+- **Consumed by**: nothing yet; the Devices & Remotes UI and the stores follow.
+- **Notes**: Mock: Not emitted by the mock.
+
+### `engine-event.conflictResolved`
+
+- **Since**: `0.4.0`
+- **Payload**: `conflictId: string`, `gameId: string`, `saveId: string` (the merge node), `byDeviceId: string`
+- **Emitted by**: engine crate (core v0.1.0-beta.9). A save conflict no longer exists, resolved here or on another device.
+- **Consumed by**: nothing yet; the Devices & Remotes UI and the stores follow.
+- **Notes**: Mock: `mock-sync.ts` (`resolveConflict`).
+
+### `engine-event.remotesChanged`
+
+- **Since**: `0.4.0`
+- **Payload**: none (`type` only)
+- **Emitted by**: engine crate (core v0.1.0-beta.9). A remote was added, changed, removed or reported another status.
+- **Consumed by**: nothing yet; the Devices & Remotes UI and the stores follow.
+- **Notes**: Mock: `mock-sync.ts`.
+
+### `engine-event.devicesChanged`
+
+- **Since**: `0.4.0`
+- **Payload**: none (`type` only)
+- **Emitted by**: engine crate (core v0.1.0-beta.9). A device was added, renamed or forgotten.
+- **Consumed by**: nothing yet; the Devices & Remotes UI and the stores follow.
+- **Notes**: Mock: `mock-sync.ts` (`setDeviceName`, `forgetDevice`).
+
+### `engine-event.saveFetchProgress`
+
+- **Since**: `0.4.0`
+- **Payload**: `gameId: string`, `saveId: string`, `bytesDone: number`, `bytesTotal: number`
+- **Emitted by**: engine crate (core v0.1.0-beta.9). Blobs of a save node are being fetched; at most four a second per fetch, and one at the end.
+- **Consumed by**: nothing yet; the Devices & Remotes UI and the stores follow.
+- **Notes**: Mock: `mock-sync.ts` (`fetchSave`, one event at the end).
+
+### `engine-event.extensionNotification`
+
+- **Since**: `0.4.0`
+- **Payload**: `id: string`, `method: string`, `params: unknown`
+- **Emitted by**: engine crate (core v0.1.0-beta.9). A notification of an extension's process that the engine does not handle itself.
+- **Consumed by**: nothing yet; the Devices & Remotes UI and the stores follow.
+- **Notes**: Mock: Not emitted by the mock.
+
+### `engine-event.extensionProcessChanged`
+
+- **Since**: `0.4.0`
+- **Payload**: `id: string`, `state: starting | running | backoff | failed | stopped`, `restarts: number`, `message?: string`
+- **Emitted by**: engine crate (core v0.1.0-beta.9). The long-lived process of a Remote or Service extension changed state.
+- **Consumed by**: nothing yet; the Devices & Remotes UI and the stores follow.
+- **Notes**: Mock: `mock-sync.ts` (`addRemote`, `removeRemote`).
+

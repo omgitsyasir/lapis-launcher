@@ -10,6 +10,7 @@ pub mod emulator_targets;
 mod engine;
 mod events;
 pub mod extension_install;
+pub mod host_params;
 pub mod identity;
 pub mod identity_store;
 mod legacy_provider_key;
@@ -26,8 +27,8 @@ pub mod update_config;
 use commands::{
     achievement_sources, compat, config_paths, details, editing, emulator, emulator_saves,
     extension_config, extensions, game_record, installs, library, metadata, p2p as p2p_commands,
-    p2p_offers, play, processor, saves, scripts, search, transfers, uninstall, updates,
-    user_details, versions,
+    p2p_offers, play, processor, saves, scripts, search, sync, sync_remotes, transfers, uninstall,
+    updates, user_details, versions,
 };
 
 pub fn run() {
@@ -37,6 +38,7 @@ pub fn run() {
         .setup(|app| {
             p2p::manage(app.handle());
             engine::start(app.handle());
+            host_params::send_after_open(app.handle());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -146,6 +148,28 @@ pub fn run() {
             emulator_saves::emulator_saves_mode,
             emulator_saves::set_emulator_saves_mode,
             emulator_saves::open_emulator_save_dir,
+            sync::sync_status,
+            sync::sync_now,
+            sync::list_conflicts,
+            sync::resolve_conflict,
+            sync::devices,
+            sync::set_device_name,
+            sync::forget_device,
+            sync::save_nodes,
+            sync::fetch_save,
+            sync::split_alias,
+            sync::pending_actions,
+            sync::accept_actions,
+            sync::reject_actions,
+            sync_remotes::remotes,
+            sync_remotes::add_remote,
+            sync_remotes::update_remote,
+            sync_remotes::rename_remote,
+            sync_remotes::set_remote_datasets,
+            sync_remotes::remove_remote,
+            sync_remotes::extension_processes,
+            sync_remotes::remote_call,
+            sync_remotes::oauth_providers,
         ])
         .build(tauri::generate_context!());
     match built {
