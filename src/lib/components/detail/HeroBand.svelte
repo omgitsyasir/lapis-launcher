@@ -32,18 +32,60 @@
 
   // Keyboard users land on the title instead of losing focus with the grid.
   const focusOnMount = (node: HTMLElement) => node.focus({ preventScroll: true });
+
+  // The art zooms once after it has loaded.
+  let loadedUrl = $state<string | null>(null);
+  let loaded = $derived(loadedUrl !== null && loadedUrl === (hero ?? tint));
+  const markLoaded = (node: HTMLImageElement) => {
+    if (node.complete && node.naturalWidth > 0) loadedUrl = node.getAttribute('src');
+  };
+
+  // While the page scrolls, the art drifts a little slower than the page (hero only).
+  const DRIFT_RATE = 0.2;
+  const DRIFT_MAX = 40;
+  function drift(node: HTMLElement): (() => void) | void {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    let scroller = node.parentElement;
+    while (scroller && !/(auto|scroll)/.test(getComputedStyle(scroller).overflowY)) {
+      scroller = scroller.parentElement;
+    }
+    const target = scroller;
+    if (!target) return;
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      node.style.setProperty('--drift', `${Math.min(DRIFT_MAX, target.scrollTop * DRIFT_RATE)}px`);
+    };
+    const onscroll = () => {
+      if (!frame) frame = requestAnimationFrame(update);
+    };
+    target.addEventListener('scroll', onscroll, { passive: true });
+    return () => {
+      target.removeEventListener('scroll', onscroll);
+      cancelAnimationFrame(frame);
+    };
+  }
 </script>
 
-<header class={['band', hero && 'art']}>
+<header class={['band', hero && 'art']} {@attach drift}>
   {#if hero}
-    <img class="hero" src={hero} alt="" onerror={() => fail(hero)} />
+    <img
+      class={['hero', loaded && 'loaded']}
+      src={hero}
+      alt=""
+      onload={(event) => (loadedUrl = event.currentTarget.getAttribute('src'))}
+      onerror={() => fail(hero)}
+      {@attach markLoaded}
+    />
   {:else if tint}
     <img
-      class="tint"
+      class={['tint', loaded && 'loaded']}
       src={tint}
       alt=""
       crossorigin={retried.includes(tint) ? undefined : corsMode(tint)}
+      onload={(event) => (loadedUrl = event.currentTarget.getAttribute('src'))}
       onerror={() => failTint(tint)}
+      {@attach markLoaded}
     />
   {/if}
   <div class="place" style="justify-content: {pin.x}; align-items: {pin.y}">
@@ -59,28 +101,48 @@
     {/if}
     <h1 class={[logo && 'sr-only']} tabindex="-1" {@attach focusOnMount}>{game.title}</h1>
   </div>
+  {#if game.developer}<p class="developer">{game.developer}</p>{/if}
 </header>
 
 <style>
   .band {
+    --drift: 0px;
     position: relative;
-    aspect-ratio: 1920 / 620;
-    min-height: 14rem;
-    width: calc(100% + 2.5rem);
-    margin: -1.25rem -1.25rem 0;
+    height: clamp(260px, 38vh, 420px);
+    border-radius: calc(var(--radius-base) * 2);
     overflow: hidden;
     isolation: isolate;
   }
 
+  /* Slack above and below so the drift never shows an edge. */
   .hero,
   .tint {
     position: absolute;
-    inset: 0;
+    inset: -40px 0;
     z-index: -2;
     width: 100%;
     max-width: none;
-    height: 100%;
+    height: calc(100% + 80px);
     object-fit: cover;
+  }
+
+  .hero,
+  .tint {
+    translate: 0 var(--drift);
+  }
+
+  .hero.loaded,
+  .tint.loaded {
+    animation: zoom var(--motion-ambient) var(--ease-out) forwards;
+  }
+
+  @keyframes zoom {
+    from {
+      scale: 1;
+    }
+    to {
+      scale: 1.03;
+    }
   }
 
   .tint {
@@ -89,25 +151,20 @@
     opacity: 0.6;
   }
 
+  /* The bottom and left edges fade to the canvas. */
   .band::after {
     content: '';
     position: absolute;
     inset: 0;
     z-index: -1;
-    background: linear-gradient(to bottom, var(--scrim), var(--bg-canvas));
-  }
-
-  .art::after {
-    background: linear-gradient(
-      to top,
-      var(--hero-shade),
-      color-mix(in oklab, var(--hero-shade) 30%, transparent)
-    );
+    background:
+      linear-gradient(to top, var(--bg-canvas), transparent 45%),
+      linear-gradient(to right, var(--hero-shade), transparent 55%);
   }
 
   .place {
     position: absolute;
-    inset: 1.25rem;
+    inset: var(--space-5) var(--space-5) 3.25rem var(--space-6);
     display: flex;
   }
 
@@ -119,5 +176,30 @@
 
   .art h1 {
     color: var(--hero-text);
+  }
+
+  h1 {
+    font-size: 2.75rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+  }
+
+  .developer {
+    position: absolute;
+    left: var(--space-6);
+    bottom: var(--space-4);
+    color: var(--hero-text);
+    font-size: var(--text-sm);
+    opacity: 0.8;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .hero,
+    .tint,
+    .hero.loaded,
+    .tint.loaded {
+      animation: none;
+      translate: none;
+    }
   }
 </style>

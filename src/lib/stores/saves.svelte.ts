@@ -1,6 +1,8 @@
-import { SvelteSet } from 'svelte/reactivity';
-import { api, toEngineError } from '../api';
+import { SvelteMap, SvelteSet } from 'svelte/reactivity';
+import { api, isPreviewData, toEngineError } from '../api';
+import { cloudState, type CloudState, type CloudSync } from '../cloud-status';
 import { shortId } from '../format';
+import { PREVIEW_CONFLICT_INDEXES, previewCloudSync } from '../mock/cloud-sync';
 import type { EngineError, SaveLineageEntry } from '../types';
 import { activity } from './activity.svelte';
 import { library } from './library.svelte';
@@ -20,7 +22,10 @@ class SavesStore {
   /** Games and saves a conflict was reported for in this session. */
   conflictGames = new SvelteSet<string>();
   conflictSaves = new SvelteSet<string>();
+  /** Per-game cloud sync records; always empty live until cloud sync arrives (P6). */
+  sync = new SvelteMap<string, CloudSync>();
   #turns = new Map<string, number>();
+  #order = $derived(new Map(library.games.map((game, index) => [game.id, index])));
   /** Why the histories could not be read, so they are not mistaken for empty ones. */
   error = $state<EngineError | null>(null);
 
@@ -35,6 +40,18 @@ class SavesStore {
 
   of(gameId: string): SaveLineageEntry[] {
     return this.entries.filter((entry) => entry.gameId === gameId);
+  }
+
+  /** The cloud-save state shown on the game page and library cards. Preview data adds samples. */
+  cloudOf(gameId: string): CloudState {
+    const index = isPreviewData ? this.#order.get(gameId) : undefined;
+    const sample = index === undefined ? null : previewCloudSync(index);
+    return cloudState({
+      conflict:
+        this.conflictGames.has(gameId) ||
+        (index !== undefined && PREVIEW_CONFLICT_INDEXES.includes(index)),
+      sync: this.sync.get(gameId) ?? sample,
+    });
   }
 
   hasConflict(entry: SaveLineageEntry): boolean {

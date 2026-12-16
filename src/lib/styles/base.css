@@ -156,6 +156,7 @@ ul {
     --motion-base: 0ms;
     --motion-slow: 0ms;
     --motion-spin: 0ms;
+    --motion-ambient: 0ms;
   }
 
   *,

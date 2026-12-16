@@ -1,8 +1,14 @@
 <script lang="ts">
+  import Cloud from 'lucide-svelte/icons/cloud-check';
+  import RefreshCw from 'lucide-svelte/icons/refresh-cw';
   import Star from 'lucide-svelte/icons/star';
+  import TriangleAlert from 'lucide-svelte/icons/triangle-alert';
+  import { cloudLabel } from '../../cloud-status';
   import { formatPlaytime } from '../../format';
   import type { GameView } from '../../game';
   import { statusOf } from '../../status';
+  import { saves } from '../../stores/saves.svelte';
+  import StatusChip from '../patterns/StatusChip.svelte';
   import Card from '../ui/Card.svelte';
   import Pill from '../ui/Pill.svelte';
   import Cover from './Cover.svelte';
@@ -11,6 +17,13 @@
 
   let { game, onopen, onkeydown }: Props = $props();
   let status = $derived(statusOf(game));
+  // Compact cloud chip: hidden when off, so the grid stays clean.
+  let cloud = $derived(saves.cloudOf(game.id));
+  const CLOUD = {
+    synced: { icon: Cloud, tone: 'installed' },
+    syncing: { icon: RefreshCw, tone: 'syncing' },
+    conflict: { icon: TriangleAlert, tone: 'warn' },
+  } as const;
 </script>
 
 <button type="button" class="tile" data-tile onclick={onopen} {onkeydown}>
@@ -20,6 +33,16 @@
       {#if game.favorite}
         <span class="star" role="img" aria-label="Favorite">
           <Star size="1rem" strokeWidth={1.5} fill="currentColor" aria-hidden="true" />
+        </span>
+      {/if}
+      {#if cloud.kind !== 'off'}
+        <span class="cloud">
+          <StatusChip
+            compact
+            tone={CLOUD[cloud.kind].tone}
+            icon={CLOUD[cloud.kind].icon}
+            label={cloudLabel(cloud, Date.now())}
+          />
         </span>
       {/if}
     </span>
@@ -61,6 +84,15 @@
     border-radius: 999px;
     background: var(--bg-elevated);
     color: var(--accent);
+  }
+
+  .cloud {
+    position: absolute;
+    bottom: 0.375rem;
+    left: 0.375rem;
+    display: inline-flex;
+    border-radius: 999px;
+    background: var(--bg-elevated);
   }
 
   .info {

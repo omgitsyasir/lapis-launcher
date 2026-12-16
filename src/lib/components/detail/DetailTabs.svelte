@@ -13,7 +13,7 @@
   import Button from '../ui/Button.svelte';
 
   type Props = {
-    tabs: { id: TabId; label: string }[];
+    tabs: { id: TabId; label: string; count?: string }[];
     selected: TabId;
     onselect: (id: TabId) => void;
   };
@@ -29,6 +29,30 @@
 
   let { tabs, selected, onselect }: Props = $props();
   let list = $state<HTMLElement>();
+  // The underline is one element, moved with transform to the selected tab.
+  let mark = $state({ x: 0, w: 0 });
+  let ready = $state(false);
+
+  function measure(): void {
+    const tab = list?.querySelector<HTMLElement>(`#detail-tab-${selected}`);
+    if (tab) mark = { x: tab.offsetLeft, w: tab.offsetWidth };
+  }
+
+  // Re-measures when the selection or the tab set changes, and when the list is resized.
+  $effect(() => {
+    void [selected, tabs];
+    measure();
+    // Enable the slide only after the first position is in place.
+    const frame = requestAnimationFrame(() => (ready = true));
+    return () => cancelAnimationFrame(frame);
+  });
+
+  $effect(() => {
+    if (!list) return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(list);
+    return () => observer.disconnect();
+  });
 
   function onkeydown(event: KeyboardEvent): void {
     const at = tabs.findIndex((tab) => tab.id === selected);
@@ -60,23 +84,61 @@
       {onkeydown}
     >
       {tab.label}
+      {#if tab.count}<span class="count mono">{tab.count}</span>{/if}
     </Button>
   {/each}
+  <span
+    class={['indicator', ready && 'ready']}
+    style="transform: translateX({mark.x}px) scaleX({mark.w})"
+    aria-hidden="true"
+  ></span>
 </div>
 
 <style>
   .tabs {
+    position: relative;
     display: flex;
-    flex-wrap: wrap;
-    gap: 0.25rem;
-    margin-bottom: 0.75rem;
-    padding-bottom: 0.5rem;
+    gap: var(--space-1);
+    margin: var(--space-4) 0 var(--space-4);
+    overflow-x: auto;
+    /* Room inside the scroller so focus rings are not clipped. */
+    padding: var(--space-1);
     border-bottom: 1px solid var(--border-subtle);
   }
 
-  .tabs :global(.button[aria-selected='true']) {
-    background: var(--bg-active);
-    border-color: var(--border-strong);
+  .tabs :global(.button) {
+    border-radius: var(--radius-base) var(--radius-base) 0 0;
+    min-height: 2.5rem;
+    color: var(--text-muted);
+    font-weight: 550;
+  }
+
+  .tabs :global(.button:hover:enabled) {
     color: var(--text-primary);
+  }
+
+  .tabs :global(.button[aria-selected='true']) {
+    background: transparent;
+    color: var(--text-primary);
+  }
+
+  .count {
+    color: var(--text-muted);
+    font-size: var(--text-xs);
+  }
+
+  .indicator {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    width: 1px;
+    height: 2px;
+    background: var(--accent);
+    transform-origin: left;
+    pointer-events: none;
+  }
+
+  .indicator.ready {
+    transition: transform var(--motion-base) var(--ease-out);
   }
 </style>
