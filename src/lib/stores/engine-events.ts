@@ -1,3 +1,4 @@
+import { ConflictLog } from '../conflict-log';
 import { api, toEngineError } from '../api';
 import type { BundledReport, EngineEvent, StartupReport } from '../types';
 import { achievementUnlocked } from './achievement-toast';
@@ -37,9 +38,11 @@ const readAll = () =>
   ]).then(() => saveNodes.reloadAll());
 
 /** A save conflict was reported: said once, whichever event told of it. */
+const conflictLog = new ConflictLog();
+
 function conflictFound(gameId: string, saveId: string | null): void {
   saves.markConflict(gameId, saveId);
-  activity.add('warn', 'saves', `${library.title(gameId)} has a save conflict`);
+  if (conflictLog.first(gameId)) activity.add('warn', 'saves', `${library.title(gameId)} has a save conflict`);
   void saves.refresh(gameId);
   saveNodes.reload(gameId);
 }
@@ -123,6 +126,7 @@ function apply(event: EngineEvent): void {
       conflictFound(event.gameId, null);
       break;
     case 'conflictResolved':
+      conflictLog.resolved(event.gameId);
       conflicts.apply(event);
       void saves.refresh(event.gameId);
       saveNodes.reload(event.gameId);
