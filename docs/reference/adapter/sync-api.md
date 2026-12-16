@@ -118,11 +118,11 @@ The mock is stateful and in memory. `sample` (and `auto`) has three remotes, all
 - **Signature**: `splitAlias(aliasId: string): Promise<GameEntity>`
 - **Params**: `alias_id`: `Uuid`, `aliasId`
 - **Result**: `GameEntity`, the record that was merged away, shown apart again
-- **Errors**: `sync.notAnAlias`; `lapis.needsCore`
+- **Errors**: `sync.notAnAlias`
 - **Events**: `gameChanged`
 - **Live**: [`split_alias`](../commands/sync.md#split_alias)
 - **Mock**: Removes the alias from the game that has it, adds a not installed record under the alias id, emits `gameChanged` for both and returns the new record; any other id is `sync.notAnAlias`.
-- **Notes**: Undoes the merge of two records of one game on every device. **Core v0.1.0-beta.9 documents this call but does not compile it in**, so the command answers `lapis.needsCore` until the pin moves to a tag that has it. The game settings menu then drops "These are different games", with no message.
+- **Notes**: Undoes the merge of two records of one game on every device. Needs core `0.1.0-beta.10` (rev `78b8dd6`).
 
 ### `pendingActions`
 
@@ -130,11 +130,11 @@ The mock is stateful and in memory. `sample` (and `auto`) has three remotes, all
 - **Signature**: `pendingActions(gameId: string): Promise<PendingAction[]>`
 - **Params**: `game_id`: `Uuid`, `gameId`
 - **Result**: `PendingActionDto[]`: `{ actionId, action, fromDeviceId, fromDeviceName, reason }`
-- **Errors**: `store.*`; `lapis.needsCore`
+- **Errors**: `store.*`
 - **Events**: none
 - **Live**: [`pending_actions`](../commands/sync.md#pending_actions)
 - **Mock**: One action on the first game until accepted or rejected.
-- **Notes**: Launch actions another device wrote that wait for this device's decision; they cannot be launched until accepted. **Answers `lapis.needsCore` on core v0.1.0-beta.9** (see `split_alias`); the game page then shows no review notice and no error.
+- **Notes**: Launch actions another device wrote that wait for this device's decision; they cannot be launched until accepted.
 
 ### `acceptActions`
 
@@ -142,11 +142,11 @@ The mock is stateful and in memory. `sample` (and `auto`) has three remotes, all
 - **Signature**: `acceptActions(gameId: string, ids: string[]): Promise<void>`
 - **Params**: `game_id`: `Uuid`, `gameId`; `ids`: `Vec<String>`
 - **Result**: `void`
-- **Errors**: `sync.actionNotPending`; `lapis.needsCore`
+- **Errors**: `sync.actionNotPending`
 - **Events**: `gameChanged`
 - **Live**: [`accept_actions`](../commands/sync.md#accept_actions)
 - **Mock**: Removes the pending action, emits `gameChanged`; `sync.actionNotPending` for others.
-- **Notes**: Lets this device launch the actions. Every id must be pending, else nothing is written. The decision stays on this device. **Answers `lapis.needsCore` on core v0.1.0-beta.9.**
+- **Notes**: Lets this device launch the actions. Every id must be pending, else nothing is written. The decision stays on this device. Needs core `0.1.0-beta.10`.
 
 ### `rejectActions`
 
@@ -154,11 +154,11 @@ The mock is stateful and in memory. `sample` (and `auto`) has three remotes, all
 - **Signature**: `rejectActions(gameId: string, ids: string[]): Promise<void>`
 - **Params**: `game_id`: `Uuid`, `gameId`; `ids`: `Vec<String>`
 - **Result**: `void`
-- **Errors**: `sync.actionNotPending`; `lapis.needsCore`
+- **Errors**: `sync.actionNotPending`
 - **Events**: `gameChanged`
 - **Live**: [`reject_actions`](../commands/sync.md#reject_actions)
 - **Mock**: Same as `acceptActions` in the mock.
-- **Notes**: Hides the actions on this device only. **Answers `lapis.needsCore` on core v0.1.0-beta.9.**
+- **Notes**: Hides the actions on this device only. Needs core `0.1.0-beta.10`.
 
 ### `remotes`
 

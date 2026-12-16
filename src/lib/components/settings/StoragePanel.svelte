@@ -2,7 +2,7 @@
   import { storage } from '../../stores/storage.svelte';
   import { ui } from '../../stores/ui.svelte';
   import { barSegments, formatSize, wholePercents, STORAGE_ORDER, totalBytes } from '../../storage-logic';
-  import type { StorageCategory } from '../../storage-types';
+  import type { ClearableStorage, StorageCategory } from '../../storage-types';
   import RefreshCw from 'lucide-svelte/icons/refresh-cw';
   import Dialog from '../patterns/Dialog.svelte';
   import EmptyState from '../patterns/EmptyState.svelte';
@@ -25,28 +25,37 @@
   type Action =
     | { kind: 'show-installed' }
     | { kind: 'page'; label: string; id: string }
-    | { kind: 'clear'; label: string; target: 'media' | 'transfers'; what: string };
+    | { kind: 'clear'; label: string; target: ClearableStorage; text: string };
 
-  const META: Record<StorageCategory, { title: string; text: string; color: string; action?: Action }> = {
+  const META: Record<StorageCategory, { title: string; text: string; color: string; actions?: Action[] }> = {
     games: {
       title: 'Games', color: '--tone-blue', text: 'Installed games in all your library folders.',
-      action: { kind: 'show-installed' },
+      actions: [{ kind: 'show-installed' }],
     },
     snapshots: {
       title: 'Save snapshots', color: '--tone-green', text: 'Copies of your saves, kept so you can roll back.',
-      action: { kind: 'page', label: 'Manage', id: 'saves' },
+      actions: [
+        { kind: 'page', label: 'Manage', id: 'saves' },
+        {
+          kind: 'clear', label: 'Clean up', target: 'snapshots', text: 'Removes snapshot data no save needs any more. Anything from the last 24 hours is kept.',
+        },
+      ],
     },
     transfers: {
       title: 'P2P downloads', color: '--tone-violet', text: 'Parts of games being sent to or from your devices.',
-      action: { kind: 'clear', label: 'Clear finished', target: 'transfers', what: 'the files of finished P2P transfers' },
+      actions: [{
+        kind: 'clear', label: 'Clear finished', target: 'transfers', text: 'Removes the files of finished P2P transfers.',
+      }],
     },
     extensions: {
       title: 'Emulators & extensions', color: '--tone-amber', text: 'Steam emulator builds and installed extensions.',
-      action: { kind: 'page', label: 'Manage', id: 'extensions' },
+      actions: [{ kind: 'page', label: 'Manage', id: 'extensions' }],
     },
     media: {
       title: 'Images & web cache', color: '--tone-pink', text: 'Cover art and store pages the window has loaded.',
-      action: { kind: 'clear', label: 'Clear cache', target: 'media', what: 'the cached images and store pages' },
+      actions: [{
+        kind: 'clear', label: 'Clear cache', target: 'media', text: 'Removes the cached images and store pages. Lapis loads them again when it needs them.',
+      }],
     },
     library: {
       title: 'Library & settings', color: '--tone-teal', text: 'Your library, playtime and settings. Nothing here can be cleared.',
@@ -124,7 +133,6 @@
 <SettingsSection title="Breakdown">
   {#each STORAGE_ORDER as key (key)}
     {@const meta = META[key]}
-    {@const act = meta.action}
     <StorageRow
       title={meta.title}
       description={meta.text}
@@ -132,22 +140,24 @@
       size={usage ? formatSize(usage.categories[key].bytes) : storage.needsCore || storage.error ? 'Size unknown' : '…'}
     >
       {#snippet control()}
-        {#if act && (act.kind !== 'clear' || known)}
-          <Button
-            size="sm"
-            disabled={act.kind === 'clear' && storage.clearing !== null}
-            onclick={() => run(act)}
-          >
-            {act.kind === 'show-installed' ? 'Show installed' : act.label}
-          </Button>
-        {/if}
+        {#each meta.actions ?? [] as act (act.kind === 'show-installed' ? act.kind : act.label)}
+          {#if act.kind !== 'clear' || known}
+            <Button
+              size="sm"
+              disabled={act.kind === 'clear' && storage.clearing !== null}
+              onclick={() => run(act)}
+            >
+              {act.kind === 'show-installed' ? 'Show installed' : act.label}
+            </Button>
+          {/if}
+        {/each}
       {/snippet}
     </StorageRow>
   {/each}
 </SettingsSection>
 
 <Dialog bind:this={dialog} size="sm" title={pending?.label ?? 'Clear'} role="alertdialog" onclose={() => (pending = null)}>
-  <p>This removes {pending?.what ?? ''}. Lapis rebuilds what it needs when it needs it.</p>
+  <p>{pending?.text ?? ''}</p>
   {#snippet footer()}
     <Button variant="ghost" onclick={() => dialog?.close()}>Cancel</Button>
     <Button variant="primary" onclick={clear}>{pending?.label ?? 'Clear'}</Button>

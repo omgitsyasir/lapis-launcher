@@ -13,9 +13,13 @@ export interface StorageUsage {
   measuredAt: string;
 }
 
+/** The categories with a clean-up action: `snapshots` removes snapshot data no save needs any
+ *  more (the last 24 hours are kept), `transfers` removes finished transfers. */
+export type ClearableStorage = 'media' | 'snapshots' | 'transfers';
+
 export interface StorageApi {
   /** Sizes per category; `refresh` measures again instead of answering from the last measurement. */
   storageUsage(refresh?: boolean): Promise<StorageUsage>;
-  /** Empties one clearable category and resolves to the new usage. */
-  clearStorage(category: 'media' | 'transfers'): Promise<StorageUsage>;
+  /** Cleans up one category, then reads the sizes again and resolves to them. */
+  clearStorage(category: ClearableStorage): Promise<StorageUsage>;
 }

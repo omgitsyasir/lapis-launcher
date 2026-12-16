@@ -97,40 +97,40 @@ Syncing, remotes and devices (core v0.1.0-beta.9). Thin wrappers on the engine i
 - **Since**: `0.4.0`
 - **Params**: `alias_id`: `Uuid`, `aliasId`
 - **Result**: `GameEntity`, the record that was merged away, shown apart again
-- **Errors**: `sync.notAnAlias`; `lapis.needsCore`
+- **Errors**: `sync.notAnAlias`
 - **Events**: `gameChanged`
 - **Example**: `splitAlias(aliasId` -> `invoke('split_alias', ...)`
-- **Notes**: Undoes the merge of two records of one game on every device. **Core v0.1.0-beta.9 documents this call but does not compile it in**, so the command answers `lapis.needsCore` until the pin moves to a tag that has it.
+- **Notes**: Undoes the merge of two records of one game on every device. Needs core `0.1.0-beta.10` (rev `78b8dd6`).
 
 ### `pending_actions`
 
 - **Since**: `0.4.0`
 - **Params**: `game_id`: `Uuid`, `gameId`
 - **Result**: `PendingActionDto[]`: `{ actionId, action, fromDeviceId, fromDeviceName, reason }`
-- **Errors**: `store.*`; `lapis.needsCore`
+- **Errors**: `store.*`
 - **Events**: none
 - **Example**: `pendingActions(gameId` -> `invoke('pending_actions', ...)`
-- **Notes**: Launch actions another device wrote that wait for this device's decision; they cannot be launched until accepted. **Answers `lapis.needsCore` on core v0.1.0-beta.9** (see `split_alias`).
+- **Notes**: Launch actions another device wrote that wait for this device's decision; they cannot be launched until accepted. Needs core `0.1.0-beta.10`.
 
 ### `accept_actions`
 
 - **Since**: `0.4.0`
 - **Params**: `game_id`: `Uuid`, `gameId`; `ids`: `Vec<String>`
 - **Result**: `void`
-- **Errors**: `sync.actionNotPending`; `lapis.needsCore`
+- **Errors**: `sync.actionNotPending`
 - **Events**: `gameChanged`
 - **Example**: `acceptActions(gameId` -> `invoke('accept_actions', ...)`
-- **Notes**: Lets this device launch the actions. Every id must be pending, else nothing is written. The decision stays on this device. **Answers `lapis.needsCore` on core v0.1.0-beta.9.**
+- **Notes**: Lets this device launch the actions. Every id must be pending, else nothing is written. The decision stays on this device. Needs core `0.1.0-beta.10`.
 
 ### `reject_actions`
 
 - **Since**: `0.4.0`
 - **Params**: `game_id`: `Uuid`, `gameId`; `ids`: `Vec<String>`
 - **Result**: `void`
-- **Errors**: `sync.actionNotPending`; `lapis.needsCore`
+- **Errors**: `sync.actionNotPending`
 - **Events**: `gameChanged`
 - **Example**: `rejectActions(gameId` -> `invoke('reject_actions', ...)`
-- **Notes**: Hides the actions on this device only. **Answers `lapis.needsCore` on core v0.1.0-beta.9.**
+- **Notes**: Hides the actions on this device only. Needs core `0.1.0-beta.10`.
 
 ### `remotes`
 

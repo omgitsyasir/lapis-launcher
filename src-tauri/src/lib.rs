@@ -28,9 +28,10 @@ pub mod update_config;
 
 use commands::{
     achievement_sources, compat, config_paths, details, editing, emulator, emulator_saves,
-    extension_config, extensions, game_record, installs, library, metadata, p2p as p2p_commands,
-    p2p_devices, p2p_offers, play, processor, saves, scripts, search, sync, sync_remotes,
-    transfers, uninstall, updates, user_details, versions,
+    extension_config, extensions, game_extension_settings, game_record, host_settings, installs,
+    library, metadata, p2p as p2p_commands, p2p_devices, p2p_offers, play, processor,
+    run_attributes, saves, scripts, search, storage, sync, sync_remotes, transfers, uninstall,
+    updates, user_details, versions,
 };
 
 pub fn run() {
@@ -183,6 +184,17 @@ pub fn run() {
             sync_remotes::oauth_providers,
             sync_remotes::remote_schema,
             sync_remotes::open_external_url,
+            storage::storage_usage,
+            storage::clear_media_cache,
+            storage::prune_snapshots,
+            storage::remove_finished_transfers,
+            host_settings::host_settings,
+            host_settings::set_host_settings,
+            game_extension_settings::game_extension_settings,
+            game_extension_settings::set_game_extension_settings,
+            game_extension_settings::effective_game_extension_settings,
+            run_attributes::run_attributes,
+            run_attributes::set_run_attributes,
         ])
         .build(tauri::generate_context!());
     match built {

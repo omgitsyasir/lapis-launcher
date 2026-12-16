@@ -3,6 +3,7 @@ import { buildUserDetailsInput, dirtyParts, type EditDraft, type Part } from '..
 import { scriptsFromDraft } from '../script-draft';
 import type { EngineError } from '../types';
 import { activity } from './activity.svelte';
+import { invalidSettingFields } from '../discord-errors';
 import { DISCORD_ID } from './discord.svelte';
 import { library } from './library.svelte';
 
@@ -22,6 +23,12 @@ export const PART_LABELS: Record<Part, string> = {
   configPaths: 'Config files',
   discord: 'Discord settings',
 };
+
+/** A refused Discord setting says which fields it means (`data.paths` of the engine's error). */
+function withFields(error: EngineError): EngineError {
+  const fields = invalidSettingFields(error);
+  return fields.length ? { ...error, message: `${error.message} Check: ${fields.join(', ')}.` } : error;
+}
 
 class GameEditStore {
   /** The game whose dialog is open. */
@@ -55,7 +62,7 @@ class GameEditStore {
         results.push({ part, ok: true });
         activity.add('info', 'library', `${name}: ${PART_LABELS[part].toLowerCase()} saved`);
       } catch (caught) {
-        const error = toEngineError(caught);
+        const error = withFields(toEngineError(caught));
         results.push({ part, ok: false, error });
         activity.add('error', 'library', `${name}: ${PART_LABELS[part].toLowerCase()} not saved: ${error.message}`);
       }

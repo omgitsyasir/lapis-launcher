@@ -5,6 +5,7 @@ import { activity } from './activity.svelte';
 import { compat } from './compat.svelte';
 import { conflicts } from './conflicts.svelte';
 import { details } from './details.svelte';
+import { discord } from './discord.svelte';
 import { extensionConfig } from './extension-config.svelte';
 import { extensions } from './extensions.svelte';
 import { library } from './library.svelte';
@@ -14,8 +15,10 @@ import { providers } from './providers.svelte';
 import { saveNodes } from './save-nodes.svelte';
 import { saves } from './saves.svelte';
 import { sessions } from './sessions.svelte';
+import { storage } from './storage.svelte';
 import { sync } from './sync.svelte';
 import { transfers } from './transfers.svelte';
+import { theme } from '../theme/theme.svelte';
 
 const readFailed = (error: unknown) =>
   activity.add('error', 'engine', `Could not read: ${toEngineError(error).message}`);
@@ -134,6 +137,18 @@ function apply(event: EngineEvent): void {
       break;
     case 'extensionConfigChanged':
       extensionConfig.reloadIfKnown(event.id);
+      discord.configChanged(event.id);
+      break;
+    case 'gameExtensionSettingsChanged':
+      discord.settingsChanged(event.gameId, event.extensionId);
+      break;
+    case 'hostSettingsChanged':
+      void theme.hostChanged(event.host);
+      break;
+    case 'storageUsageChanged':
+      storage.measured(event.usage);
+      break;
+    case 'runAttributesChanged':
       break;
     case 'extensionsChanged':
       extensionConfig.clear();

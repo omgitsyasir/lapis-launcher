@@ -6,8 +6,9 @@ import { open } from '@tauri-apps/plugin-dialog';
 import { tauriAchievements } from './tauri-achievements';
 import { tauriCompat } from './tauri-compat';
 import { tauriConfigPaths } from './tauri-config-paths';
-import { tauriDiscord, needsCore } from './tauri-discord';
+import { tauriDiscord } from './tauri-discord';
 import { tauriP2p } from './tauri-p2p';
+import { tauriStorage } from './tauri-storage';
 import { tauriSync } from './tauri-sync';
 import type { EngineEvent, GameEntity, LapisApi } from '../types';
 import { playtimeByDay, playtimeWindow, type PlaytimeDayWire } from '../playtime-map';
@@ -20,10 +21,11 @@ export const tauriApi: LapisApi = {
   ...tauriAchievements,
   ...tauriConfigPaths,
   ...tauriDiscord,
-  hostSettings: () => needsCore(),
-  setHostSettings: () => needsCore(),
-  storageUsage: () => needsCore(),
-  clearStorage: () => needsCore(),
+  ...tauriStorage,
+  hostSettings: () => invoke('host_settings'),
+  setHostSettings: (changes) => invoke('set_host_settings', { changes }),
+  runAttributes: (gameId) => invoke('run_attributes', { gameId }),
+  setRunAttributes: (gameId, changes) => invoke('set_run_attributes', { gameId, changes }),
   status: () => invoke('get_engine_status'),
   listGames: async () => (await invoke<GameEntity[]>('list_games')).map(withUrls),
   getGame: async (id) => {
@@ -35,8 +37,7 @@ export const tauriApi: LapisApi = {
     return found && mapAssets(found, assetUrl);
   },
   assetUrl,
-  launchGame: (request) =>
-    Object.keys(request.attributes ?? {}).length > 0 ? needsCore() : invoke('launch_game', { request }),
+  launchGame: (request) => invoke('launch_game', { request }),
   stopGame: (gameId) => invoke('stop_game', { gameId }),
   listTransfers: (limit) => invoke('list_transfers', { limit }),
   pauseTransfer: (id) => invoke('pause_transfer', { id }),

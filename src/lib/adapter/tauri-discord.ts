@@ -1,16 +1,12 @@
-// Per-game extension settings and run attributes need Lapis core beta.10; until the live
-// adapter is wired, both refuse.
+// Per-game extension settings (Edit Game > Discord): one command per call.
 
+import { invoke } from '@tauri-apps/api/core';
 import type { GameExtensionSettingsApi } from '../extension-types';
-import type { EngineError } from '../types';
-
-export const needsCore = (): Promise<never> =>
-  Promise.reject({
-    code: 'lapis.needsCore',
-    message: 'Needs Lapis core beta.10 or newer.',
-  } satisfies EngineError);
 
 export const tauriDiscord: GameExtensionSettingsApi = {
-  gameExtensionSettings: () => needsCore(),
-  setGameExtensionSettings: () => needsCore(),
+  gameExtensionSettings: (gameId, extensionId) => invoke('game_extension_settings', { gameId, extensionId }),
+  setGameExtensionSettings: (gameId, extensionId, values) =>
+    invoke('set_game_extension_settings', { gameId, extensionId, values }),
+  effectiveGameExtensionSettings: (gameId, extensionId) =>
+    invoke('effective_game_extension_settings', { gameId, extensionId }),
 };

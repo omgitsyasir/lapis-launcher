@@ -86,8 +86,9 @@ export interface ExtensionInstallApi {
 }
 
 /** One extension's settings for one game: the keys the game sets itself; any other key
- *  inherits the extension's own config. Errors: `game.notFound`; the live adapter rejects with
- *  `lapis.needsCore` until Lapis core beta.10. */
+ *  inherits the extension's own config. Errors: `game.notFound`, `extension.notFound`,
+ *  `extension.noGameSettings`, and `extension.invalidGameSettings` on a write (`data.paths`
+ *  lists the failing JSON pointers). Writes emit `gameExtensionSettingsChanged`. */
 export interface GameExtensionSettingsApi {
   gameExtensionSettings(gameId: string, extensionId: string): Promise<Record<string, unknown>>;
   /** Replaces the whole set (an empty object means all defaults); returns what is stored. */
@@ -96,4 +97,6 @@ export interface GameExtensionSettingsApi {
     extensionId: string,
     values: Record<string, unknown>,
   ): Promise<Record<string, unknown>>;
+  /** The game's keys laid over the extension's own config: what the extension acts on. */
+  effectiveGameExtensionSettings(gameId: string, extensionId: string): Promise<Record<string, unknown>>;
 }

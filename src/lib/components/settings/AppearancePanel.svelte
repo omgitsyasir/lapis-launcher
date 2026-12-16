@@ -30,6 +30,8 @@
     {#snippet control()}
       {#if theme.syncNote === 'needs-core'}
         <span class="hint">Needs sync</span>
+      {:else if theme.syncNote === 'too-large'}
+        <span class="hint">Too much to sync</span>
       {:else if theme.syncNote === 'failed'}
         <span class="hint">Could not sync</span>
       {/if}

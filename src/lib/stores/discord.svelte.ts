@@ -93,6 +93,18 @@ class DiscordStore {
     }, SAVE_DELAY_MS));
   }
 
+  /** `gameExtensionSettingsChanged`: the preview is read again when it shows that game. */
+  settingsChanged(gameId: string, extensionId: string): void {
+    if (extensionId.toLowerCase() === DISCORD_ID && gameId === this.sampleId) void this.pick(gameId);
+  }
+
+  /** `extensionConfigChanged`: the defaults are read again, if they were read before. */
+  configChanged(extensionId: string): void {
+    if (extensionId.toLowerCase() === DISCORD_ID && this.loaded && !this.#timers.has('defaults')) {
+      void this.load();
+    }
+  }
+
   /** Shows the preview for another game. */
   async pick(gameId: string): Promise<void> {
     this.#sampleId = gameId;

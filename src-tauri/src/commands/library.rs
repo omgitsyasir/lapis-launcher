@@ -4,6 +4,7 @@ use lapis_engine::{EngineError, GameEntity, LaunchRequestDto, LaunchResult};
 use tauri::State;
 use uuid::Uuid;
 
+use super::run_attributes::launch_attributes;
 use crate::artwork_paths::absolutize;
 use crate::emulator_build;
 use crate::engine::EngineState;
@@ -32,8 +33,9 @@ pub async fn get_game(
 #[tauri::command]
 pub async fn launch_game(
     state: State<'_, EngineState>,
-    request: LaunchRequestDto,
+    mut request: LaunchRequestDto,
 ) -> Result<LaunchResult, EngineError> {
+    request.attributes = launch_attributes(request.attributes);
     let engine = state.engine()?;
     // Only to drop a prepare pack's stale files once, or to refuse a bound pack too old to
     // prepare its own settings (`emulator.packageTooOld`).

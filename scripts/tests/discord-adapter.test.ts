@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createMockGameSettings } from '../../src/lib/adapter/mock-game-settings.ts';
 import { createMockExtensionConfig } from '../../src/lib/adapter/mock-extension-config.ts';
-import { tauriDiscord, needsCore } from '../../src/lib/adapter/tauri-discord.ts';
 import { defaultDiscord } from '../../src/lib/discord-defaults.ts';
 import { parseDiscordSettings } from '../../src/lib/discord-parse.ts';
 import { mockExtensions } from '../../src/lib/mock/extensions.ts';
@@ -36,12 +35,6 @@ test('game settings: an unknown game is game.notFound', async () => {
   const api = host();
   assert.equal(await code(api.gameExtensionSettings('nope', 'lapis-discord')), 'game.notFound');
   assert.equal(await code(api.setGameExtensionSettings('nope', 'lapis-discord', {})), 'game.notFound');
-});
-
-test('the live adapter needs core beta.10', async () => {
-  assert.equal(await code(tauriDiscord.gameExtensionSettings('g', 'lapis-discord')), 'lapis.needsCore');
-  assert.equal(await code(tauriDiscord.setGameExtensionSettings('g', 'lapis-discord', {})), 'lapis.needsCore');
-  assert.equal(await code(needsCore()), 'lapis.needsCore');
 });
 
 test('the mock has a bundled, enabled Discord service whose config holds every option', async () => {

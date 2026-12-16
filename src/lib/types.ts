@@ -11,6 +11,7 @@ import type { ExtensionConfigApi, ExtensionInstallApi, GameExtensionSettingsApi 
 import type { AchievementSource, AchievementSourcesApi } from './achievement-types';
 import type { ConfigPathRule, ConfigPathsApi } from './config-path-types';
 import type { HostSettingsApi } from './host-settings-types';
+import type { RunAttributesApi } from './run-attributes-types';
 import type { StorageApi } from './storage-types';
 import type { GameSync, SyncApi } from './sync-types';
 import type { GameSetupApi, SetupStatus } from './install-types';
@@ -237,7 +238,7 @@ export interface PlaytimeDay { date: string; minutes: number }
 
 export interface LapisApi
   extends LibraryEditApi, ExtensionInstallApi, ExtensionConfigApi, GameExtensionSettingsApi, PlayApi, P2pApi, UpdateApi, SearchApi, UserDetailsApi,
-    GameSetupApi, ScriptsApi, CompatApi, VersionApi, ProcessorApi, RegistryApi, AchievementSourcesApi, ConfigPathsApi, HostSettingsApi, StorageApi, SyncApi {
+    GameSetupApi, ScriptsApi, CompatApi, VersionApi, ProcessorApi, RegistryApi, AchievementSourcesApi, ConfigPathsApi, HostSettingsApi, StorageApi, RunAttributesApi, SyncApi {
   status(): Promise<EngineStatus>;
   listGames(): Promise<GameEntity[]>;
   getGame(id: string): Promise<GameEntity | null>;

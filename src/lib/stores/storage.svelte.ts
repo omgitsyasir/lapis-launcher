@@ -1,5 +1,5 @@
 import { api, toEngineError } from '../api';
-import type { StorageCategory, StorageUsage } from '../storage-types';
+import type { ClearableStorage, StorageCategory, StorageUsage } from '../storage-types';
 import type { EngineError } from '../types';
 
 class StorageStore {
@@ -24,7 +24,7 @@ class StorageStore {
     }
   }
 
-  async clear(category: 'media' | 'transfers'): Promise<void> {
+  async clear(category: ClearableStorage): Promise<void> {
     this.clearing = category;
     try {
       this.usage = await api.clearStorage(category);
@@ -34,6 +34,13 @@ class StorageStore {
     } finally {
       this.clearing = null;
     }
+  }
+
+  /** A storage walk finished (`storageUsageChanged`): the sizes are fresher than ours. */
+  measured(usage: StorageUsage): void {
+    this.usage = usage;
+    this.needsCore = false;
+    this.error = null;
   }
 
   #fail(error: unknown): void {

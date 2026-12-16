@@ -1,8 +1,8 @@
 # HostSettingsApi
 
-A small key/value store the launcher keeps in step across a user's devices. Source: `src/lib/host-settings-types.ts`; live: `adapter/tauri.ts`; mock: `adapter/mock-host-settings.ts`. The only user so far is Appearance's "Match my other devices" toggle (`theme/theme.svelte.ts`, `theme/host-sync.ts`), which keeps one key per appearance field under `appearance.`: `scheme`, `darkPreset`, `lightPreset`, `accentOverride`, `adaptArtwork`, `roundness`, `uiScale`, `fontUi`, `fontHeading`. A device's own switch is not synced.
+A small key/value store the launcher keeps in step across a user's devices. Source: `src/lib/host-settings-types.ts`; live: `adapter/tauri.ts` (commands in `commands/host_settings.rs`); mock: `adapter/mock-host-settings.ts`. The only user so far is Appearance's "Match my other devices" toggle (`theme/theme.svelte.ts`, `theme/host-sync.ts`), which keeps one key per appearance field under `appearance.`: `scheme`, `darkPreset`, `lightPreset`, `accentOverride`, `adaptArtwork`, `roundness`, `uiScale`, `fontUi`, `fontHeading`. A device's own switch is not synced.
 
-The live adapter refuses both methods with `lapis.needsCore` until core offers a synced store for host settings. The toggle then stays off and the row shows a muted "Needs sync" note.
+The host id is fixed in Rust (`lapis-launcher`), never sent by the window. The theme store re-reads the settings on `hostSettingsChanged` while the toggle is on. A refused call turns the toggle off with a muted note ("Needs sync", "Too much to sync" for `settings.tooLarge`, "Could not sync").
 
 ### `hostSettings`
 
@@ -10,9 +10,9 @@ The live adapter refuses both methods with `lapis.needsCore` until core offers a
 - **Signature**: `hostSettings(): Promise<Record<string, unknown>>`
 - **Params**: None.
 - **Result**: Every stored key with its value; `{}` when nothing is stored.
-- **Errors**: Live: `lapis.needsCore` ("Needs Lapis core beta.10 or newer.").
+- **Errors**: None in practice.
 - **Events**: None.
-- **Live**: No command yet; rejects with `lapis.needsCore`.
+- **Live**: [`host_settings`](../commands/host_settings.md#host_settings)
 - **Mock**: An in-memory map that resets on reload; returns a copy.
 - **Notes**: Turning "Match my other devices" on reads this first: stored appearance keys are adopted, and an empty store is filled from this device.
 
@@ -22,8 +22,8 @@ The live adapter refuses both methods with `lapis.needsCore` until core offers a
 - **Signature**: `setHostSettings(changes: Record<string, unknown | null>): Promise<Record<string, unknown>>`
 - **Params**: `changes`: each key to set; a `null` value removes the key.
 - **Result**: The whole store after the change.
-- **Errors**: Live: `lapis.needsCore`. Mock: `hostSettings.invalid` when `changes` is not an object.
-- **Events**: None.
-- **Live**: No command yet; rejects with `lapis.needsCore`.
-- **Mock**: Applies the changes to the in-memory map and returns a copy of it.
+- **Errors**: `settings.invalid`; `settings.tooLarge` (more than 256 keys, or a value over 16 KiB; `data.paths`). Mock: `hostSettings.invalid` when `changes` is not an object; the same `settings.tooLarge`.
+- **Events**: `hostSettingsChanged`.
+- **Live**: [`set_host_settings`](../commands/host_settings.md#set_host_settings) with `{ changes }`; a `null` removes the key.
+- **Mock**: Applies the changes to the in-memory map (a `null` removes the key) and returns a copy of it.
 - **Notes**: While the toggle is on, every appearance change is written through this method.

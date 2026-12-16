@@ -1,7 +1,7 @@
 # Launcher reference
 
 What the launcher exposes, derived from the code: Tauri commands, frontend events and the `LapisApi`
-adapter. Releases pin `lapis-core` by git tag (this branch pins tag `v0.1.0-beta.8`); to build against a local checkout see
+adapter. Releases pin `lapis-core` by git tag (the branch `feat/p8-wiring` pins rev `78b8dd6`, core `0.1.0-beta.10`); to build against a local checkout see
 [Local lapis-core](../local-core.md).
 
 ## Layout

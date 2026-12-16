@@ -67,6 +67,7 @@
   .action {
     display: flex;
     justify-content: flex-end;
+    gap: var(--space-2);
     min-width: 8rem;
   }
 </style>

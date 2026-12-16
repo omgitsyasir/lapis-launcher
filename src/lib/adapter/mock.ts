@@ -14,6 +14,7 @@ import { createMockHostSettings } from './mock-host-settings';
 import { createMockEdit } from './mock-edit';
 import { createMockExtensionConfig } from './mock-extension-config';
 import { createMockGameSettings } from './mock-game-settings';
+import { createMockRunAttributes } from './mock-run-attributes';
 import { createMockStorage } from './mock-storage';
 import { seedGameSync } from './mock-game-sync';
 import { createMockSync } from './mock-sync';
@@ -106,6 +107,8 @@ export function createMockApi(mode: MockMode): LapisApi {
     games: () => games, game, emit, overview, details: () => details, saves: () => saves, record, move,
   });
 
+  const runAttributes = createMockRunAttributes({ game, emit });
+
   function stop(gameId: string): void {
     const live = game(gameId).state === 'Running' || game(gameId).state === 'Suspended';
     if (!live) fail('game.notRunning', 'The game is not running.');
@@ -113,6 +116,7 @@ export function createMockApi(mode: MockMode): LapisApi {
     const entry = (devices.preview ??= { seconds: 0, sessions: 0, firstPlayed: now(), lastPlayed: null });
     Object.assign(entry, { seconds: entry.seconds + 60, sessions: entry.sessions + 1, lastPlayed: now() });
     play.onExit(gameId);
+    runAttributes.end(gameId);
     move(gameId, 'Installed');
     const saveId = record(gameId, null);
     const summary = { exitCode: 0, playedSeconds: 60, saveId, notices: [], errors: [], detached: false };
@@ -150,6 +154,7 @@ export function createMockApi(mode: MockMode): LapisApi {
     ...createMockGameSettings({ game }),
     ...createMockHostSettings(),
     ...createMockStorage({ games: () => games, saves: () => saves }),
+    ...runAttributes.api,
     ...createMockAcquire({ overview, games: () => games, jobs: () => jobs, emit, move }),
     ...p2p.api,
     ...sync,
@@ -189,6 +194,7 @@ export function createMockApi(mode: MockMode): LapisApi {
     launchGame: async ({ gameId, attributes }) => {
       if (!game(gameId).capabilities.canPlay) fail('game.notInstalled', 'The game is not installed.');
       play.onLaunch(gameId, attributes);
+      runAttributes.begin(gameId, attributes);
       move(gameId, 'Running');
       emit({ type: 'gameStarted', gameId, sessionId: null, pid: null });
       return { sessionId: null, pid: null, notices: [] };

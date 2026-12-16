@@ -1,6 +1,7 @@
 // What the engine pushes to the window: the event union and the records it carries.
 
 import type { ProcessorRecord, ProcessorTrigger } from './processor-types';
+import type { StorageUsage } from './storage-types';
 import type { Dataset, ExtensionProcessState, SyncEventError, SyncEventState } from './sync-types';
 import type { GameState, LaunchNotice, TransferJob } from './types';
 
@@ -59,6 +60,10 @@ export type EngineEvent =
   | { type: 'conflictDetected'; conflictId: string; dataset: Dataset; gameId: string }
   | { type: 'conflictResolved'; conflictId: string; gameId: string; saveId: string; byDeviceId: string }
   | { type: 'saveFetchProgress'; gameId: string; saveId: string; bytesDone: number; bytesTotal: number }
+  | { type: 'storageUsageChanged'; usage: StorageUsage }
+  | { type: 'hostSettingsChanged'; host: string }
+  | { type: 'gameExtensionSettingsChanged'; gameId: string; extensionId: string }
+  | { type: 'runAttributesChanged'; gameId: string; runId: string; attributes: Record<string, string> }
   | { type: 'extensionNotification'; id: string; method: string; params: unknown }
   | {
       type: 'extensionProcessChanged';

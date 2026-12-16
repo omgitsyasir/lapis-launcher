@@ -19,8 +19,12 @@ export interface ArtworkPalette {
 /** Hue offset used when the art has only one hue. */
 const SECOND_HUE_SHIFT = 50;
 
-/** Why "Match my other devices" is not on: core cannot store host settings yet. */
-export type SyncNote = 'needs-core' | 'failed' | null;
+/** The host id core keeps this launcher's synced settings under (fixed in Rust as well). */
+const HOST_ID = 'lapis-launcher';
+
+/** Why "Match my other devices" is not on: core is too old, the settings are too large to
+ *  store (`settings.tooLarge`), or the call failed. */
+export type SyncNote = 'needs-core' | 'too-large' | 'failed' | null;
 
 class ThemeStore {
   settings = $state<ThemeSettings>(loadSettings());
@@ -93,6 +97,24 @@ class ThemeStore {
     await this.#pull();
   }
 
+  /** `hostSettingsChanged`: another device (or this one) changed the stored look. With sync on,
+   *  it is applied; what is stored with no look in it is left alone. */
+  async hostChanged(host: string): Promise<void> {
+    if (host !== HOST_ID || !this.settings.appearanceSync || this.#pulling) return;
+    this.#pulling = true;
+    try {
+      const stored = await api.hostSettings();
+      if (hasAppearance(stored)) {
+        this.settings = fromHost(stored, this.settings);
+        this.#pushed = JSON.stringify(toHostChanges(this.settings));
+      }
+    } catch (error) {
+      this.#refused(error);
+    } finally {
+      this.#pulling = false;
+    }
+  }
+
   async #pull(): Promise<void> {
     this.#pulling = true;
     try {
@@ -128,7 +150,8 @@ class ThemeStore {
 
   #refused(error: unknown): void {
     this.settings.appearanceSync = false;
-    this.syncNote = toEngineError(error).code === 'lapis.needsCore' ? 'needs-core' : 'failed';
+    const code = toEngineError(error).code;
+    this.syncNote = code === 'lapis.needsCore' ? 'needs-core' : code === 'settings.tooLarge' ? 'too-large' : 'failed';
   }
 
   /** Write the effective theme to the document and persist the settings. */

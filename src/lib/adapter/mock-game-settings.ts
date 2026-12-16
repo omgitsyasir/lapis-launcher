@@ -26,5 +26,9 @@ export function createMockGameSettings(host: { game: (id: string) => unknown }):
       else stored.set(keyOf(gameId, extensionId), kept);
       return structuredClone(kept);
     },
+    effectiveGameExtensionSettings: async (gameId, extensionId) => {
+      host.game(gameId);
+      return structuredClone(stored.get(keyOf(gameId, extensionId)) ?? {});
+    },
   };
 }

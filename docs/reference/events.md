@@ -147,8 +147,40 @@ The launcher has two Tauri event channels, both Rust to window. No other `emit(`
 - **Since**: `0.4.0`
 - **Payload**: `id: string` (the extension's recorded id)
 - **Emitted by**: engine crate after `set_extension_config` stored a config. Forwarded unchanged by `events.rs`.
-- **Consumed by**: `engine-events.ts` -> `extensionConfig.reloadIfKnown(id)`, which reads that extension's settings again so every open form shows what is stored. `extensionsChanged` clears every cached config instead.
+- **Consumed by**: `engine-events.ts` -> `extensionConfig.reloadIfKnown(id)`, which reads that extension's settings again so every open form shows what is stored. It also calls `discord.configChanged(id)`, which reads the Discord defaults again. `extensionsChanged` clears every cached config instead.
 - **Notes**: Mock: `mock-extension-config.ts` emits it after a valid `setExtensionConfig`.
+
+### `engine-event.storageUsageChanged`
+
+- **Since**: `0.4.0`
+- **Payload**: `usage: StorageUsage`
+- **Emitted by**: engine crate after every finished storage walk.
+- **Consumed by**: `engine-events.ts` -> `storage.measured(usage)`.
+- **Notes**: Not emitted by the mock.
+
+### `engine-event.hostSettingsChanged`
+
+- **Since**: `0.4.0`
+- **Payload**: `host: string`
+- **Emitted by**: engine crate when a host's settings changed here or by a merged op.
+- **Consumed by**: `engine-events.ts` -> `theme.hostChanged(host)`, which applies the stored look when the host is `lapis-launcher` and "Match my other devices" is on.
+- **Notes**: Not emitted by the mock.
+
+### `engine-event.gameExtensionSettingsChanged`
+
+- **Since**: `0.4.0`
+- **Payload**: `gameId: string`, `extensionId: string` (the recorded id)
+- **Emitted by**: engine crate after `set_game_extension_settings` wrote something.
+- **Consumed by**: `engine-events.ts` -> `discord.settingsChanged(gameId, extensionId)`, which reads the preview's game again.
+- **Notes**: Not emitted by the mock.
+
+### `engine-event.runAttributesChanged`
+
+- **Since**: `0.4.0`
+- **Payload**: `gameId: string`, `runId: string`, `attributes: Record<string, string>` (the whole map)
+- **Emitted by**: engine crate when a live run's attributes really changed, in the order they were made.
+- **Consumed by**: `engine-events.ts` (no store reads it yet).
+- **Notes**: Mock: `mock-run-attributes.ts` emits it after a real change.
 
 ### `engine-event.connectivityChanged`
 
