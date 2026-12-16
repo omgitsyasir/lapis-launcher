@@ -212,7 +212,7 @@ export function buildApplyPlan(input: ApplyInput): ApplyPlan {
   }
   if (processor) {
     const name = input.tools?.find((tool) => tool.id === processor.toolId)?.name ?? processor.toolId;
-    summary.push(`Executable Processor: ${processor.enabled ? `on (${name})` : 'off'}`);
+    summary.push(`Processor: ${processor.enabled ? `on (${name})` : 'off'}`);
   }
   if (achievementSources) summary.push(`Achievement sources: ${achievementSources.length}`);
   if (configPaths) summary.push(`Config files: ${configPaths.length}`);

@@ -58,7 +58,7 @@
         {/if}
       </dd>
     {/each}
-    <dt class="muted">Executable Processor</dt>
+    <dt class="muted">Processor</dt>
     <dd>
       <Pill tone={run.tone}>{run.label}</Pill>
       {#if run.message}<span class="hint">{run.message}</span>{/if}

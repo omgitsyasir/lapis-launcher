@@ -137,10 +137,10 @@ test('processor plans', () => {
   assert.equal(buildApplyPlan(base({ processor: { enabled: true, toolId: 'a' }, currentProcessor: now })).processor, null);
   const change = buildApplyPlan(base({ processor: { enabled: true, toolId: 'b' }, currentProcessor: now, tools }));
   assert.deepEqual(change.processor, { enabled: true, toolId: 'b', exe: 'x.exe' });
-  assert.deepEqual(change.summary, ['Executable Processor: on (Tool B)']);
+  assert.deepEqual(change.summary, ['Processor: on (Tool B)']);
   const off = buildApplyPlan(base({ processor: { enabled: false, toolId: 'b' }, currentProcessor: now }));
   assert.deepEqual(off.processor, { enabled: false, toolId: 'a', exe: 'x.exe' });
-  assert.deepEqual(off.summary, ['Executable Processor: off']);
+  assert.deepEqual(off.summary, ['Processor: off']);
   assert.equal(buildApplyPlan(base({ processor: { enabled: true, toolId: null } })).processor, null);
   assert.equal(buildApplyPlan(base({ processor: { enabled: false, toolId: null } })).processor, null);
   assert.deepEqual(buildApplyPlan(base({ processor: { enabled: true, toolId: 'a' }, tools })).processor,

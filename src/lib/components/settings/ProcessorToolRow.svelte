@@ -46,8 +46,11 @@
     align-items: center;
     justify-content: space-between;
     gap: 0.5rem 1rem;
-    padding: 0.75rem 0;
-    border-bottom: 1px solid var(--border-subtle);
+    padding: 0.875rem var(--space-4);
+  }
+
+  .row:not(:first-child) {
+    border-top: 1px solid var(--border-subtle);
   }
 
   .info {

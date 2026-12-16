@@ -7,6 +7,14 @@
   import { ui } from '../../stores/ui.svelte';
   import Button from '../ui/Button.svelte';
   import Pill from '../ui/Pill.svelte';
+  import Network from 'lucide-svelte/icons/network';
+  import Activity from 'lucide-svelte/icons/activity';
+  import Smartphone from 'lucide-svelte/icons/smartphone';
+  import Hash from 'lucide-svelte/icons/hash';
+  import Tag from 'lucide-svelte/icons/tag';
+  import UserX from 'lucide-svelte/icons/user-x';
+  import SettingsSection from '../patterns/SettingsSection.svelte';
+  import ProblemRow from '../patterns/ProblemRow.svelte';
   import SettingsRow from '../ui/SettingsRow.svelte';
   import Toggle from '../ui/Toggle.svelte';
   import Notice from '../patterns/Notice.svelte';
@@ -37,87 +45,94 @@
   }
 </script>
 
-<SettingsRow
-  title="Peer-to-peer"
-  description="Pair with friends and send games and extensions between your devices. This runs a background network service."
->
-  {#snippet control()}
-    {#if !installed}
-      <Button onclick={toCatalog}>Get it in Extensions</Button>
-    {:else if !enabled && !usable}
-      <Button onclick={toCatalog}>Enable it in Extensions</Button>
-    {:else}
-      <Toggle
-        checked={enabled}
-        label="Enable peer-to-peer"
-        onchange={(next) => void p2p.setEnabled(next)}
-      />
-    {/if}
-  {/snippet}
-</SettingsRow>
-{#if installed && !enabled && !usable && extension?.problem}
-  <p class="muted">{extension.problem}</p>
-{/if}
-
-<SettingsRow title="Status" description={status?.detail ?? undefined}>
-  {#snippet control()}
-    <Pill tone={shown.tone}>{shown.label}</Pill>
-    {#if status?.state === 'failed'}
-      <Button disabled={p2p.isPending('retry')} onclick={() => void p2p.retry()}>Retry</Button>
-    {/if}
-  {/snippet}
-</SettingsRow>
-
-{#if p2p.running}
-  <SettingsRow title="Device name" description="What your friends see.">
-    {#snippet control()}
-      <form
-        onsubmit={(event) => {
-          event.preventDefault();
-          void p2p.setDeviceName(name);
-        }}
-      >
-        <input bind:value={name} required aria-label="Device name" />
-        <Button variant="primary" type="submit" disabled={p2p.isPending('name') || !name.trim()}>Save</Button>
-      </form>
-    {/snippet}
-  </SettingsRow>
-  <SettingsRow title="Device id">
-    {#snippet control()}
-      <span class="mono">{status?.deviceId}</span>
-      <Button size="sm" onclick={() => copyText(status?.deviceId ?? '')}>Copy</Button>
-    {/snippet}
-  </SettingsRow>
-  <SettingsRow title="Version">
-    {#snippet control()}
-      <span class="mono">{status?.version ?? 'unknown'}</span>
-    {/snippet}
-  </SettingsRow>
-{/if}
-
-{#if installed && !enabled}
+<SettingsSection title="Service">
   <SettingsRow
-    title="Forget this device"
-    description="Gives this device a new identity. Your friends must pair again."
+    title="Peer-to-peer"
+    icon={Network}
+    description="Pair with friends and send games and extensions between your devices. This runs a background network service."
   >
     {#snippet control()}
-      {#if forgetting}
-        <Button
-          variant="primary"
-          disabled={p2p.isPending('forget')}
-          onclick={async () => {
-            await p2p.forgetDevice();
-            forgetting = false;
-          }}
-        >
-          Confirm
-        </Button>
-        <Button onclick={() => (forgetting = false)}>Cancel</Button>
+      {#if !installed}
+        <Button onclick={toCatalog}>Get it in Extensions</Button>
+      {:else if !enabled && !usable}
+        <Button onclick={toCatalog}>Enable it in Extensions</Button>
       {:else}
-        <Button onclick={() => (forgetting = true)}>Forget this device</Button>
+        <Toggle
+          checked={enabled}
+          label="Enable peer-to-peer"
+          onchange={(next) => void p2p.setEnabled(next)}
+        />
       {/if}
     {/snippet}
   </SettingsRow>
+  <SettingsRow title="Status" icon={Activity} description={status?.detail ?? 'Whether the service is running.'}>
+    {#snippet control()}
+      <Pill tone={shown.tone}>{shown.label}</Pill>
+      {#if status?.state === 'failed'}
+        <Button disabled={p2p.isPending('retry')} onclick={() => void p2p.retry()}>Retry</Button>
+      {/if}
+    {/snippet}
+  </SettingsRow>
+</SettingsSection>
+{#if installed && !enabled && !usable && extension?.problem}
+  <div class="problem"><ProblemRow message={extension.problem} /></div>
+{/if}
+
+{#if p2p.running}
+  <SettingsSection title="This device">
+    <SettingsRow title="Device name" icon={Smartphone} description="What your friends see.">
+      {#snippet control()}
+        <form
+          onsubmit={(event) => {
+            event.preventDefault();
+            void p2p.setDeviceName(name);
+          }}
+        >
+          <input bind:value={name} required aria-label="Device name" />
+          <Button variant="primary" type="submit" disabled={p2p.isPending('name') || !name.trim()}>Save</Button>
+        </form>
+      {/snippet}
+    </SettingsRow>
+    <SettingsRow title="Device id" icon={Hash} description="Identifies this device to your friends.">
+      {#snippet control()}
+        <span class="mono">{status?.deviceId}</span>
+        <Button size="sm" onclick={() => copyText(status?.deviceId ?? '')}>Copy</Button>
+      {/snippet}
+    </SettingsRow>
+    <SettingsRow title="Version" icon={Tag} description="The version of the peer-to-peer service.">
+      {#snippet control()}
+        <span class="mono">{status?.version ?? 'unknown'}</span>
+      {/snippet}
+    </SettingsRow>
+  </SettingsSection>
+{/if}
+
+{#if installed && !enabled}
+  <SettingsSection title="Reset">
+    <SettingsRow
+      title="Forget this device"
+      icon={UserX}
+      description="Gives this device a new identity. Your friends must pair again."
+    >
+      {#snippet control()}
+        {#if forgetting}
+          <Button
+            variant="primary"
+            disabled={p2p.isPending('forget')}
+            onclick={async () => {
+              await p2p.forgetDevice();
+              forgetting = false;
+            }}
+          >
+            Confirm
+          </Button>
+          <Button onclick={() => (forgetting = false)}>Cancel</Button>
+        {:else}
+          <Button onclick={() => (forgetting = true)}>Forget this device</Button>
+        {/if}
+      {/snippet}
+    </SettingsRow>
+  </SettingsSection>
 {/if}
 {#if p2p.error}
   <Notice tone="error">{p2pErrorText(p2p.error)}</Notice>
@@ -130,7 +145,7 @@
     gap: var(--space-2);
   }
 
-  p {
-    margin-top: var(--space-2);
+  .problem {
+    margin-bottom: var(--space-5);
   }
 </style>

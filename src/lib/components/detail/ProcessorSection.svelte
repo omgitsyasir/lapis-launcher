@@ -48,7 +48,7 @@
 </script>
 
 <Card>
-  <h2>Executable Processor</h2>
+  <h2>Processor</h2>
   {#if processor.settings && tools.length === 0}
     <EmptyState text="No tool set up." />
     <p><Button size="sm" onclick={() => processor.show()}>Open Settings</Button></p>
@@ -59,11 +59,11 @@
     <div class="row">
       <Toggle
         checked={enabled}
-        label="Run the Executable Processor for this game"
+        label="Run the Processor for this game"
         disabled={!idle}
         onchange={(on) => apply({ enabled: on })}
       />
-      <span>Run the Executable Processor for this game</span>
+      <span>Run the Processor for this game</span>
     </div>
     <div class="selects">
       <label>

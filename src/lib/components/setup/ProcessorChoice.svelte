@@ -17,9 +17,9 @@
 </script>
 
 <fieldset>
-  <legend>Executable Processor</legend>
+  <legend>Processor</legend>
   {#if !options.configured}
-    <EmptyState text="No Executable Processor tool is set up." />
+    <EmptyState text="No Processor tool is set up." />
     <div>
       <Button variant="ghost" size="sm" onclick={() => processor.show()}>Open Settings</Button>
     </div>
@@ -27,13 +27,13 @@
     <div class="row">
       <Toggle
         checked={choice.enabled}
-        label="Run the Executable Processor for this game"
+        label="Run the Processor for this game"
         onchange={(enabled) => (choice = { ...choice, enabled })}
       />
-      <span>Run the Executable Processor for this game</span>
+      <span>Run the Processor for this game</span>
     </div>
     <select
-      aria-label="Executable Processor tool"
+      aria-label="Processor tool"
       disabled={!choice.enabled}
       value={choice.toolId ?? ''}
       onchange={(event) => (choice = { ...choice, toolId: event.currentTarget.value || null })}

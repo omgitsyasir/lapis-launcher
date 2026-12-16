@@ -1,17 +1,4 @@
 <script lang="ts">
-  import Palette from 'lucide-svelte/icons/palette';
-  import SlidersHorizontal from 'lucide-svelte/icons/sliders-horizontal';
-  import UserRound from 'lucide-svelte/icons/user-round';
-  import Gamepad2 from 'lucide-svelte/icons/gamepad-2';
-  import ScrollText from 'lucide-svelte/icons/scroll-text';
-  import Network from 'lucide-svelte/icons/network';
-  import LibraryBig from 'lucide-svelte/icons/library-big';
-  import Puzzle from 'lucide-svelte/icons/puzzle';
-  import Cpu from 'lucide-svelte/icons/cpu';
-  import Download from 'lucide-svelte/icons/download';
-  import Save from 'lucide-svelte/icons/save';
-  import Info from 'lucide-svelte/icons/info';
-  import MessageSquare from 'lucide-svelte/icons/message-square';
   import X from 'lucide-svelte/icons/x';
   import { discord } from '../../stores/discord.svelte';
   import { identity } from '../../stores/identity.svelte';
@@ -20,12 +7,15 @@
   import { scripts } from '../../stores/scripts.svelte';
   import { ui } from '../../stores/ui.svelte';
   import PreviewPane from '../discord/PreviewPane.svelte';
+  import EmptyState from '../patterns/EmptyState.svelte';
   import Button from '../ui/Button.svelte';
   import AppearancePanel from './AppearancePanel.svelte';
   import AboutPanel from './AboutPanel.svelte';
   import DiscordPanel from './DiscordPanel.svelte';
+  import DownloadsPanel from './DownloadsPanel.svelte';
   import GeneralPanel from './GeneralPanel.svelte';
   import IdentityPanel from './IdentityPanel.svelte';
+  import LibraryPanel from './LibraryPanel.svelte';
   import MiniPreview from './MiniPreview.svelte';
   import P2pPanel from './P2pPanel.svelte';
   import PlayPanel from './PlayPanel.svelte';
@@ -33,22 +23,8 @@
   import ProvidersPanel from './ProvidersPanel.svelte';
   import SavesPanel from './SavesPanel.svelte';
   import ScriptsPanel from './ScriptsPanel.svelte';
-
-  const sections = [
-    { id: 'appearance', icon: Palette, label: 'Appearance', keywords: 'theme preset accent color artwork radius scale font' },
-    { id: 'general', icon: SlidersHorizontal, label: 'General', keywords: 'startup start page drawer achievements trailers' },
-    { id: 'identity', icon: UserRound, label: 'Identity', keywords: 'steam id account name language emulator fake' },
-    { id: 'play', icon: Gamepad2, label: 'Play', keywords: 'hud overlay companion suspend resume hotkey' },
-    { id: 'processor', icon: Cpu, label: 'Executable Processor', keywords: 'executable processor tool exe args output pattern timeout patch' },
-    { id: 'scripts', icon: ScrollText, label: 'Scripts', keywords: 'scripts hooks pre-launch post-exit powershell cmd shell' },
-    { id: 'p2p', icon: Network, label: 'P2P', keywords: 'peer friends pairing p2p device' },
-    { id: 'library', icon: LibraryBig, label: 'Library', keywords: 'folders games scan' },
-    { id: 'extensions', icon: Puzzle, label: 'Extensions', keywords: 'providers metadata steam api key' },
-    { id: 'downloads', icon: Download, label: 'Downloads', keywords: 'bandwidth transfers' },
-    { id: 'saves', icon: Save, label: 'Saves', keywords: 'cloud snapshots profiles emulator per game shared' },
-    { id: 'discord', icon: MessageSquare, label: 'Discord', keywords: 'discord presence rich status privacy activity' },
-    { id: 'about', icon: Info, label: 'About', keywords: 'version update updates release' },
-  ];
+  import SettingsNav from './SettingsNav.svelte';
+  import { SECTIONS } from './settings-sections';
 
   let dialog = $state<HTMLDialogElement>();
   let searchInput = $state<HTMLInputElement>();
@@ -57,13 +33,14 @@
   let opener: HTMLElement | null = null;
 
   let matches = $derived(
-    sections
+    SECTIONS
       .filter((s) => s.id !== 'discord' || discord.available)
       .filter((s) => `${s.label} ${s.keywords}`.toLowerCase().includes(query.trim().toLowerCase())),
   );
-  let title = $derived(sections.find((s) => s.id === current)?.label ?? '');
+  let active = $derived(SECTIONS.find((s) => s.id === current));
+  let preview = $derived(active?.preview);
 
-  // Something elsewhere asked for the Identity section.
+  // Something elsewhere asked for one of these sections.
   $effect(() => {
     if (!identity.wanted) return;
     identity.wanted = false;
@@ -71,7 +48,6 @@
     query = '';
   });
 
-  // Likewise for the Executable Processor.
   $effect(() => {
     if (!processor.wanted) return;
     processor.wanted = false;
@@ -79,7 +55,6 @@
     query = '';
   });
 
-  // Likewise for Scripts.
   $effect(() => {
     if (!scripts.wanted) return;
     scripts.wanted = false;
@@ -87,7 +62,6 @@
     query = '';
   });
 
-  // Likewise for P2P.
   $effect(() => {
     if (!p2p.settingsWanted) return;
     p2p.settingsWanted = false;
@@ -122,65 +96,66 @@
 
 <dialog bind:this={dialog} {onclose} aria-label="Settings">
   {#if ui.settingsOpen}
-    <div class="layout" class:with-preview={current === 'appearance'}
-      class:with-wide-preview={current === 'discord'}>
-      <nav aria-label="Settings sections">
-        <input
-          bind:this={searchInput}
-          bind:value={query}
-          type="text"
-          placeholder="Search settings ( / )"
-          aria-label="Search settings"
-        />
-        {#each matches as section (section.id)}
-          <Button
-            variant="ghost"
-            icon={section.icon}
-            aria-current={current === section.id ? 'page' : undefined}
-            onclick={() => (current = section.id)}
-          >
-            {section.label}
-          </Button>
-        {:else}
-          <p class="muted">No matching settings.</p>
-        {/each}
-      </nav>
+    <div class="layout" class:with-preview={preview !== undefined}>
+      <SettingsNav
+        sections={matches}
+        {current}
+        bind:query
+        bind:searchInput
+        onselect={(id) => (current = id)}
+      />
       <section aria-labelledby="settings-title">
         <header>
-          <h2 id="settings-title">{title}</h2>
+          <div>
+            <h2 id="settings-title">{active?.label ?? ''}</h2>
+            {#if active}<p class="muted">{active.subtitle}</p>{/if}
+          </div>
           <Button variant="ghost" icon={X} aria-label="Close settings" onclick={() => dialog?.close()} />
         </header>
-        {#if current === 'appearance'}
-          <AppearancePanel />
-        {:else if current === 'extensions'}
-          <ProvidersPanel />
-        {:else if current === 'general'}
-          <GeneralPanel />
-        {:else if current === 'identity'}
-          <IdentityPanel />
-        {:else if current === 'play'}
-          <PlayPanel />
-        {:else if current === 'processor'}
-          <ProcessorPanel />
-        {:else if current === 'scripts'}
-          <ScriptsPanel />
-        {:else if current === 'p2p'}
-          <P2pPanel />
-        {:else if current === 'saves'}
-          <SavesPanel />
-        {:else if current === 'discord'}
-          <DiscordPanel />
-        {:else if current === 'about'}
-          <AboutPanel />
-        {:else}
-          <p class="muted">{title} settings are not available yet.</p>
-        {/if}
+        <div class="scroll">
+          {#key current}
+            <div class="page">
+              {#if current === 'appearance'}
+                <AppearancePanel />
+              {:else if current === 'extensions'}
+                <ProvidersPanel />
+              {:else if current === 'general'}
+                <GeneralPanel />
+              {:else if current === 'identity'}
+                <IdentityPanel />
+              {:else if current === 'play'}
+                <PlayPanel />
+              {:else if current === 'processor'}
+                <ProcessorPanel />
+              {:else if current === 'scripts'}
+                <ScriptsPanel />
+              {:else if current === 'p2p'}
+                <P2pPanel />
+              {:else if current === 'saves'}
+                <SavesPanel />
+              {:else if current === 'discord'}
+                <DiscordPanel />
+              {:else if current === 'library'}
+                <LibraryPanel />
+              {:else if current === 'downloads'}
+                <DownloadsPanel />
+              {:else if current === 'about'}
+                <AboutPanel />
+              {:else}
+                <EmptyState
+                  text="Data and storage details are not available yet."
+                  hint="This page will show what Lapis keeps on this device, and let you clear it."
+                />
+              {/if}
+            </div>
+          {/key}
+        </div>
       </section>
-      {#if current === 'appearance'}
+      {#if preview === 'mini'}
         <aside aria-label="Live preview">
           <MiniPreview />
         </aside>
-      {:else if current === 'discord'}
+      {:else if preview === 'discord'}
         <aside aria-label="Live preview">
           <PreviewPane settings={discord.defaults} />
         </aside>
@@ -191,17 +166,25 @@
 
 <style>
   dialog {
-    width: min(60rem, 100vw - 2rem);
+    width: min(72rem, 100vw - 2rem);
     max-width: none;
-    height: min(40rem, 100vh - 2rem);
+    height: min(48rem, 100vh - 2rem);
     max-height: none;
     margin: auto;
     background: var(--bg-elevated);
     color: var(--text-primary);
     border: 1px solid var(--border-subtle);
-    border-radius: var(--radius-base);
+    border-radius: calc(var(--radius-base) * 1.4);
     box-shadow: 0 1.5rem 4rem var(--shadow-color);
     overflow: hidden;
+  }
+
+  dialog[open] {
+    animation: open var(--motion-base) var(--ease-out);
+  }
+
+  dialog[open]::backdrop {
+    animation: fade var(--motion-base) var(--ease-standard);
   }
 
   dialog::backdrop {
@@ -210,61 +193,82 @@
 
   .layout {
     display: grid;
-    grid-template-columns: minmax(0, 11rem) minmax(0, 1fr);
+    grid-template-columns: 15rem minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr);
     height: 100%;
   }
 
   .layout.with-preview {
-    grid-template-columns: minmax(0, 11rem) minmax(0, 1fr) minmax(0, 15rem);
-  }
-
-  .layout.with-wide-preview {
-    grid-template-columns: minmax(0, 11rem) minmax(0, 1fr) minmax(0, 18rem);
-  }
-
-  nav {
-    display: flex;
-    flex-direction: column;
-    gap: 0.125rem;
-    overflow-x: hidden;
-    overflow-y: auto;
-    padding: 0.75rem;
-    border-right: 1px solid var(--border-subtle);
-  }
-
-  nav input {
-    width: 100%;
-    margin-bottom: 0.5rem;
-  }
-
-  nav :global(.button) {
-    justify-content: flex-start;
-    min-width: 0;
-    padding-block: 0.25rem;
-    text-align: left;
-    white-space: normal;
-  }
-
-  nav :global(.button[aria-current='page']) {
-    background: var(--bg-active);
-    color: var(--text-primary);
+    grid-template-columns: 15rem minmax(0, 1fr) 25rem;
   }
 
   section {
-    overflow-y: auto;
-    padding: 0.75rem 1rem 1rem;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
   }
 
   header {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     justify-content: space-between;
+    gap: var(--space-3);
+    padding: var(--space-4) var(--space-5) var(--space-3);
+    border-bottom: 1px solid var(--border-subtle);
+  }
+
+  header h2 {
+    margin: 0;
+    font-size: 1.1875rem;
+  }
+
+  header p {
+    margin: var(--space-1) 0 0;
+    font-size: 0.8125rem;
+  }
+
+  .scroll {
+    flex: 1;
+    overflow-y: auto;
+    padding: var(--space-5) var(--space-5) var(--space-6);
+  }
+
+  .page {
+    animation: page var(--motion-base) var(--ease-out);
   }
 
   aside {
     overflow-y: auto;
-    padding: 0.75rem;
+    padding: var(--space-4) var(--space-5);
     border-left: 1px solid var(--border-subtle);
+  }
+
+  @keyframes open {
+    from {
+      opacity: 0;
+      transform: scale(0.98);
+    }
+  }
+
+  @keyframes fade {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @keyframes page {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    dialog[open],
+    dialog[open]::backdrop,
+    .page {
+      animation: none;
+    }
   }
 </style>

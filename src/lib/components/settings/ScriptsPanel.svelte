@@ -6,6 +6,8 @@
   import { scripts } from '../../stores/scripts.svelte';
   import HookEditor from '../scripts/HookEditor.svelte';
   import Button from '../ui/Button.svelte';
+  import ShieldCheck from 'lucide-svelte/icons/shield-check';
+  import SettingsSection from '../patterns/SettingsSection.svelte';
   import SettingsRow from '../ui/SettingsRow.svelte';
   import Toggle from '../ui/Toggle.svelte';
   import Notice from '../patterns/Notice.svelte';
@@ -28,32 +30,37 @@
   }
 </script>
 
-<SettingsRow
-  title="Allow game scripts"
-  description="Scripts run with your account's rights before and after a game. Only add scripts you trust."
->
-  {#snippet control()}
-    <Toggle
-      label="Allow game scripts"
-      checked={scripts.settings?.enabled ?? false}
-      onchange={(on) => void scripts.setEnabled(on)}
-    />
-  {/snippet}
-</SettingsRow>
+<SettingsSection title="Permission">
+  <SettingsRow
+    title="Allow game scripts"
+    icon={ShieldCheck}
+    description="Scripts run with your account's rights before and after a game. Only add scripts you trust."
+  >
+    {#snippet control()}
+      <Toggle
+        label="Allow game scripts"
+        checked={scripts.settings?.enabled ?? false}
+        onchange={(on) => void scripts.setEnabled(on)}
+      />
+    {/snippet}
+  </SettingsRow>
+</SettingsSection>
 
-<h3>Global scripts</h3>
-<p class="muted">Run for every game unless the game turns Run global scripts too off.</p>
-{#if loaded}
-  {#each HOOKS as hook (hook)}
-    <HookEditor
-      label={HOOK_LABELS[hook]}
-      {hook}
-      bind:draft={draft[hook]}
-      showRunGlobal={false}
-      gameId={null}
-    />
-  {/each}
-{/if}
+<SettingsSection title="Global scripts" description="Run for every game unless the game turns Run global scripts too off.">
+  <div class="hooks">
+    {#if loaded}
+      {#each HOOKS as hook (hook)}
+        <HookEditor
+          label={HOOK_LABELS[hook]}
+          {hook}
+          bind:draft={draft[hook]}
+          showRunGlobal={false}
+          gameId={null}
+        />
+      {/each}
+    {/if}
+  </div>
+</SettingsSection>
 <p>
   <Button variant="primary" disabled={!changed || problem || scripts.busy} onclick={() => void save()}>
     Save global scripts
@@ -64,7 +71,7 @@
 {/if}
 
 <style>
-  h3 {
-    margin: var(--space-4) 0 var(--space-1);
+  .hooks {
+    padding: var(--space-4) var(--space-4) 0;
   }
 </style>
