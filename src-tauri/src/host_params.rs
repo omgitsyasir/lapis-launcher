@@ -2,7 +2,7 @@
 //! `set_extension_host_params`. Every send replaces the whole set: each extension id holds its
 //! complete params object here, and one call per id goes to the engine.
 //!
-//! The values (OAuth client ids and secrets) are never logged and never put in an error, an
+//! The values (OAuth client ids and secrets, the Discord application id) are never logged and never put in an error, an
 //! event or a DTO. A failed send is logged by extension id and error code only.
 
 use std::collections::BTreeMap;
@@ -16,6 +16,9 @@ use crate::engine::EngineState;
 
 /// The remote store extension and the providers it can sign in to.
 pub const REMOTE_STORE_ID: &str = "lapis-remote-store";
+
+/// The Discord presence extension; its only host param is the build's application id.
+pub const DISCORD_ID: &str = "lapis-discord";
 
 /// The whole params object of each extension, by extension id.
 pub type HostParams = BTreeMap<String, Map<String, Value>>;
@@ -56,6 +59,7 @@ pub fn build_env(name: &str) -> Option<String> {
         "LAPIS_OAUTH_ONEDRIVE_CLIENT_SECRET" => option_env!("LAPIS_OAUTH_ONEDRIVE_CLIENT_SECRET"),
         "LAPIS_OAUTH_DROPBOX_CLIENT_ID" => option_env!("LAPIS_OAUTH_DROPBOX_CLIENT_ID"),
         "LAPIS_OAUTH_DROPBOX_CLIENT_SECRET" => option_env!("LAPIS_OAUTH_DROPBOX_CLIENT_SECRET"),
+        "LAPIS_DISCORD_APP_ID" => option_env!("LAPIS_DISCORD_APP_ID"),
         _ => None,
     };
     value.map(str::to_owned)
@@ -98,13 +102,43 @@ fn remote_store_params(lookup: &impl Fn(&str) -> Option<String>) -> Option<Map<S
     Some(params)
 }
 
+/// `{launcherVisible, applicationId?}`: always sent; the id only when the build has one.
+fn discord_params(
+    lookup: &impl Fn(&str) -> Option<String>,
+    launcher_visible: bool,
+) -> Map<String, Value> {
+    let mut params = Map::new();
+    params.insert("launcherVisible".to_owned(), json!(launcher_visible));
+    if let Some(id) = present(lookup, "LAPIS_DISCORD_APP_ID") {
+        params.insert("applicationId".to_owned(), json!(id));
+    }
+    params
+}
+
+/// The whole `lapis-discord` params alone, for a change of `launcherVisible`.
+pub fn build_discord(
+    lookup: impl Fn(&str) -> Option<String>,
+    launcher_visible: bool,
+) -> HostParams {
+    let mut all = HostParams::new();
+    all.insert(
+        DISCORD_ID.to_owned(),
+        discord_params(&lookup, launcher_visible),
+    );
+    all
+}
+
 /// Every extension's params for a lookup of build-time values. Another extension's entry
-/// (a later phase) is added here without touching `remote_store_params`.
-pub fn build(lookup: impl Fn(&str) -> Option<String>) -> HostParams {
+/// (a later phase) is added here without touching the others.
+pub fn build(lookup: impl Fn(&str) -> Option<String>, launcher_visible: bool) -> HostParams {
     let mut all = HostParams::new();
     if let Some(params) = remote_store_params(&lookup) {
         all.insert(REMOTE_STORE_ID.to_owned(), params);
     }
+    all.insert(
+        DISCORD_ID.to_owned(),
+        discord_params(&lookup, launcher_visible),
+    );
     all
 }
 
@@ -123,19 +157,22 @@ pub async fn send(engine: &LapisEngine, all: HostParams) {
     }
 }
 
-/// Once, after the engine opens: sends the build's params if there are any.
+/// Once, after the engine opens: sends every extension's params (`lapis-discord` always), then
+/// lets `launcher_visible` re-send the Discord params when the window's visibility changes.
 pub fn send_after_open<R: Runtime>(app: &AppHandle<R>) {
-    let all = build(build_env);
-    if all.is_empty() {
-        return;
-    }
+    let visible = crate::launcher_visible::current(app);
+    let all = build(build_env, visible);
     let Some(state) = app.try_state::<EngineState>() else {
         return;
     };
     let Ok(engine) = state.engine().cloned() else {
         return;
     };
-    tauri::async_runtime::spawn(async move { send(&engine, all).await });
+    let watcher = app.clone();
+    tauri::async_runtime::spawn(async move {
+        send(&engine, all).await;
+        crate::launcher_visible::watch(watcher, engine, visible).await;
+    });
 }
 
 #[cfg(test)]

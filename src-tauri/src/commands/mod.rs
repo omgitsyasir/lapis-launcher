@@ -4,6 +4,7 @@ pub mod achievement_sources;
 pub mod compat;
 pub mod config_paths;
 pub mod details;
+pub mod discord_status;
 pub mod editing;
 pub mod emulator;
 pub mod emulator_saves;

@@ -54,7 +54,7 @@
           oninput={(event) => edit(slot, { ...choice, url: event.currentTarget.value })}
         />
       {/if}
-      {#if buttonNeeds(choice)}<p class="hint need" role="status">{buttonNeeds(choice)}</p>{/if}
+      {#if buttonNeeds(choice, slot)}<p class="hint need" role="status">{buttonNeeds(choice, slot)}</p>{/if}
     </div>
   {/each}
 </div>

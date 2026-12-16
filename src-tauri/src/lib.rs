@@ -13,6 +13,7 @@ pub mod extension_install;
 pub mod host_params;
 pub mod identity;
 pub mod identity_store;
+mod launcher_visible;
 mod legacy_provider_key;
 pub mod library_edit;
 pub mod metadata_provider;
@@ -27,11 +28,11 @@ pub mod uninstall_options;
 pub mod update_config;
 
 use commands::{
-    achievement_sources, compat, config_paths, details, editing, emulator, emulator_saves,
-    extension_config, extensions, game_extension_settings, game_record, host_settings, installs,
-    library, metadata, p2p as p2p_commands, p2p_devices, p2p_offers, play, processor,
-    run_attributes, saves, scripts, search, storage, sync, sync_remotes, transfers, uninstall,
-    updates, user_details, versions,
+    achievement_sources, compat, config_paths, details, discord_status, editing, emulator,
+    emulator_saves, extension_config, extensions, game_extension_settings, game_record,
+    host_settings, installs, library, metadata, p2p as p2p_commands, p2p_devices, p2p_offers, play,
+    processor, run_attributes, saves, scripts, search, storage, sync, sync_remotes, transfers,
+    uninstall, updates, user_details, versions,
 };
 
 pub fn run() {
@@ -195,6 +196,7 @@ pub fn run() {
             game_extension_settings::effective_game_extension_settings,
             run_attributes::run_attributes,
             run_attributes::set_run_attributes,
+            discord_status::discord_status,
         ])
         .build(tauri::generate_context!());
     match built {

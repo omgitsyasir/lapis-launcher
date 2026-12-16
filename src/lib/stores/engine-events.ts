@@ -142,6 +142,12 @@ function apply(event: EngineEvent): void {
     case 'gameExtensionSettingsChanged':
       discord.settingsChanged(event.gameId, event.extensionId);
       break;
+    case 'extensionNotification':
+      if (event.method === 'statusChanged') discord.statusChanged(event.id, event.params);
+      break;
+    case 'extensionProcessChanged':
+      discord.processChanged(event.id);
+      break;
     case 'hostSettingsChanged':
       void theme.hostChanged(event.host);
       break;

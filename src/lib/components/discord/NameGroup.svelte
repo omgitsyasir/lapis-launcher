@@ -12,18 +12,3 @@
     <ChoiceSelect label="Name" {value} choices={NAME_CHOICES} onchange={set} />
   {/snippet}
 </OptionRow>
-{#if form.mode === 'game'}
-  <OptionRow {form} option="applicationId">
-    {#snippet children(value, set)}
-      <input
-        type="text"
-        inputmode="numeric"
-        aria-label="Discord application id"
-        placeholder="Lapis's own"
-        maxlength="32"
-        {value}
-        oninput={(event) => set(event.currentTarget.value.replace(/\D/g, ''))}
-      />
-    {/snippet}
-  </OptionRow>
-{/if}

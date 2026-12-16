@@ -7,6 +7,7 @@
   import ChoiceSelect from './ChoiceSelect.svelte';
   import OptionalNumber from './OptionalNumber.svelte';
   import OptionRow from './OptionRow.svelte';
+  import SteamKeysInput from './SteamKeysInput.svelte';
 
   let { form }: { form: DiscordForm } = $props();
 </script>
@@ -24,14 +25,7 @@
 {#if form.settings.steamFields === 'keys'}
   <OptionRow {form} option="steamKeys">
     {#snippet children(value, set)}
-      <input
-        type="text"
-        aria-label="Chosen fields"
-        placeholder="status, score"
-        value={value.join(', ')}
-        oninput={(event) =>
-          set(event.currentTarget.value.split(',').map((key) => key.trim()).filter(Boolean))}
-      />
+      <SteamKeysInput {value} onchange={set} />
     {/snippet}
   </OptionRow>
 {/if}

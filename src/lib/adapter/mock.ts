@@ -6,6 +6,7 @@ import { withMockP2p } from '../mock/p2p';
 import { mockStartupReport } from '../mock/startup';
 import { mockPlaytime } from '../mock/stats';
 import { createMockCompat, seedCompat } from './mock-compat';
+import { createMockDiscordStatus } from './mock-discord';
 import { createMockDetails, withEffective } from './mock-details';
 import { createMockAcquire } from './mock-acquire';
 import { createMockAchievements } from './mock-achievements';
@@ -137,6 +138,14 @@ export function createMockApi(mode: MockMode): LapisApi {
     empty,
   );
 
+  const problems = mockDiscordProblems();
+  const extensionConfig = createMockExtensionConfig({ overview, emit, problems });
+  const discordStatus = createMockDiscordStatus({
+    emit,
+    problems,
+    config: async () => (await extensionConfig.extensionConfig('lapis-discord')).value,
+  });
+
   const { setGroupMood, ...sync } = createMockSync({ games: () => games, emit, empty });
 
   return afterLoad(ready, {
@@ -150,7 +159,13 @@ export function createMockApi(mode: MockMode): LapisApi {
     ...createMockSetup({ games: () => games, game, emit }),
     ...createMockScripts({ game, emit }),
     ...installs,
-    ...createMockExtensionConfig({ overview, emit, problems: mockDiscordProblems() }),
+    ...extensionConfig,
+    ...discordStatus.api,
+    setExtensionConfig: async (id, value) => {
+      const stored = await extensionConfig.setExtensionConfig(id, value);
+      await discordStatus.configSet(id);
+      return stored;
+    },
     ...createMockGameSettings({ game }),
     ...createMockHostSettings(),
     ...createMockStorage({ games: () => games, saves: () => saves }),

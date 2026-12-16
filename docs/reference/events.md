@@ -309,14 +309,14 @@ The launcher has two Tauri event channels, both Rust to window. No other `emit(`
 - **Since**: `0.4.0`
 - **Payload**: `id: string`, `method: string`, `params: unknown`
 - **Emitted by**: engine crate (core v0.1.0-beta.9). A notification of an extension's process that the engine does not handle itself.
-- **Consumed by**: nothing yet; the Devices & Remotes UI and the stores follow.
-- **Notes**: Mock: Not emitted by the mock.
+- **Consumed by**: `stores/discord.svelte.ts`: `statusChanged` of `lapis-discord` updates the status chip in Settings > Discord (`discord_status` shape).
+- **Notes**: Mock: `mock-discord.ts` emits `statusChanged` for `lapis-discord` after a config save changes what is shown.
 
 ### `engine-event.extensionProcessChanged`
 
 - **Since**: `0.4.0`
 - **Payload**: `id: string`, `state: starting | running | backoff | failed | stopped`, `restarts: number`, `message?: string`
 - **Emitted by**: engine crate (core v0.1.0-beta.9). The long-lived process of a Remote or Service extension changed state.
-- **Consumed by**: nothing yet; the Devices & Remotes UI and the stores follow.
+- **Consumed by**: `stores/discord.svelte.ts` (`processChanged`): when `lapis-discord` starts or stops, the status chip in Settings > Discord asks the extension again, if it was shown. Nothing else yet.
 - **Notes**: Mock: `mock-sync.ts` (`addRemote`, `removeRemote`).
 

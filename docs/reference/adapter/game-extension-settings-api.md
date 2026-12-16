@@ -6,6 +6,10 @@ One extension's settings for one game: the keys the game sets itself. Any key a 
 
 The bundled `lapis-discord` service (kind `Service`) keeps its defaults in its extension config and a game's overrides here. Every option is a key of `DiscordSettings` (`src/lib/discord-types.ts`; defaults in `discord-defaults.ts`, labels and explanations in `discord-options.ts`). The window reads a stored object with `parseDiscordSettings` / `parseDiscordOverrides` (`discord-parse.ts`), which drop unknown keys and bad values, and works out what the profile shows with `previewModel` (`discord-preview.ts`). The section appears in Settings only while the registry lists an enabled `lapis-discord`; Edit Game gets a Discord tab (shown only then) from `DiscordGameTab`, a controlled editor of the draft `EditDraft.discord` (`null` while unread or unavailable); the dialog saves it as the part `Discord settings` with its Save button, like every other tab. Game detail's Play menu launches with the run attribute `{ private: 'true' }`.
 
+The stored format is `lapis-discord`'s own schemas, and core refuses a save that breaks them, so the window keeps to them: `smallImageText` defaults to `Lapis` and `largeImageText` to `{title}`; `applicationId` is empty or 17 to 20 digits and exists only per game (it is never read from or written to the defaults config, `defaultsPayload`); custom button links start with `https://` (the hint names the button); each `steamKeys` entry is at most 64 characters; `memberList` may be `appName`. Options the extension has beyond the common ones sit under Advanced (`largeImageText`, and for one game `applicationId`). `{achievements}` previews as `12/40` and leaves no text for a game without achievements (`achievementsText`; the case table is `scripts/tests/discord-achievements.test.ts`, which the extension mirrors).
+
+Settings > Discord shows a status chip from `discordStatus` (`Connected · showing`, `Connected · hidden`, `Discord not running`; `Extension not running` or `not installed` when it cannot be asked), read when the section opens and updated on `statusChanged`. A problem is a row, with a fix by exact code: `discord.application-id-missing` opens the preview game (Edit > Discord > Advanced sets its application id); `discord.library-missing` opens Extensions when `lapis-discord` lacks the `library` permission and says "Update Lapis" when it has it; `discord.invalid-setting` and unknown codes show the message only. The store is `stores/discord.svelte.ts`, the wording in `discord-status.ts`.
+
 A refused write (`extension.invalidGameSettings`) carries `data.paths`; Edit Game names the failing fields in the part's message. The Discord store re-reads on `gameExtensionSettingsChanged` and `extensionConfigChanged`.
 
 ### `gameExtensionSettings`
@@ -43,3 +47,15 @@ A refused write (`extension.invalidGameSettings`) carries `data.paths`; Edit Gam
 - **Live**: [`effective_game_extension_settings`](../commands/game_extension_settings.md#effective_game_extension_settings)
 - **Mock**: The game's own keys (the mock has no extension schema to merge).
 - **Notes**: For previews; nothing in the window calls it yet.
+
+### `discordStatus`
+
+- **Since**: `0.4.0`
+- **Signature**: `discordStatus(): Promise<DiscordStatus>`
+- **Params**: None.
+- **Result**: `{ discord: 'connected' | 'disconnected', showing: boolean, problem?: { code, message }, extension: 'running' | 'notRunning' | 'notInstalled' }`.
+- **Errors**: Live: a missing or stopped extension is a state (`extension`), not an error; any other failure rejects with an `EngineError`. Mock: none.
+- **Events**: None. `extensionNotification` with `method: 'statusChanged'` and the same shape (without `extension`) follows.
+- **Live**: [`discord_status`](../commands/discord_status.md#discord_status)
+- **Mock**: Connected and showing while the config's `enabled` is not `false` and `privacy` is not `off`, otherwise connected and hidden; with `?discord=no-app-id` it is disconnected with the problem `discord.application-id-missing`. A config save that changes the status emits `statusChanged`.
+- **Notes**: Source: `src/lib/discord-types.ts` (`DiscordStatusApi`); live: `adapter/tauri-discord.ts`; mock: `adapter/mock-discord.ts`.

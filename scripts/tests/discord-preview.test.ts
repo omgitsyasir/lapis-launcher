@@ -83,7 +83,7 @@ test('hideAdult hides nsfw and adult tags, even over a rule', () => {
 test('template tokens', () => {
   const line = { preset: 'custom' as const, template: '{title} | {platform} {device} | {playtime} | {session} | {achievements} | {field:score}' };
   const m = previewModel(settings({ line1: line, steamFields: 'keys', steamKeys: ['score'] }), sample());
-  assert.equal(m.line1, 'Hades | Windows Desktop | 2h 15m | 12:34 | 3 of 20 achievements | 12');
+  assert.equal(m.line1, 'Hades | Windows Desktop | 2h 15m | 12:34 | 3/20 | 12');
   assert.equal(previewModel(settings({ line2: { preset: 'playtime', template: '' } }), sample()).line2, '2h 15m played');
   assert.equal(previewModel(settings({ line2: { preset: 'none', template: '' } }), sample()).line2, null);
 });
@@ -173,7 +173,8 @@ test('images fall back to the Lapis logo', () => {
   assert.equal(noIcon.largeImage.kind, 'lapis');
   assert.equal(noIcon.largeImage.url, null);
   assert.equal(previewModel(settings({ smallImage: 'none' }), sample()).smallImage, null);
-  assert.equal(previewModel(settings({ smallImage: 'platform' }), sample()).smallImage?.text, 'Windows');
+  assert.equal(previewModel(settings({ smallImage: 'platform', smallImageText: '' }), sample()).smallImage?.text, 'Windows');
+  assert.equal(previewModel(settings({ smallImage: 'platform' }), sample()).smallImage?.text, 'Lapis');
   assert.equal(previewModel(settings({ smallImageText: 'Playing on {device}' }), sample()).smallImage?.text, 'Playing on Desktop');
 });
 

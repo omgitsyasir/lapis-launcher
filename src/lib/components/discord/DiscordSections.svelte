@@ -2,6 +2,7 @@
   import { GROUP_TITLES, GROUPS, optionsOf, type DiscordGroup } from '../../discord-options';
   import type { DiscordForm } from '../../discord-types';
   import SettingsSection from '../patterns/SettingsSection.svelte';
+  import AdvancedGroup from './AdvancedGroup.svelte';
   import CardGroup from './CardGroup.svelte';
   import HideGroup from './HideGroup.svelte';
   import NameGroup from './NameGroup.svelte';
@@ -17,7 +18,7 @@
   const shown = $derived(GROUPS.filter((group) => optionsOf(group, form.mode).length > 0));
 
   const note = (group: DiscordGroup) =>
-    group === 'name' && form.mode === 'defaults'
+    group === 'advanced' && form.mode === 'defaults'
       ? 'A game can carry its own Discord application id in Edit Game.'
       : undefined;
 </script>
@@ -38,6 +39,8 @@
       <TimerImagesGroup {form} />
     {:else if group === 'name'}
       <NameGroup {form} />
+    {:else if group === 'advanced'}
+      <AdvancedGroup {form} />
     {:else}
       <OutsideGroup {form} />
     {/if}

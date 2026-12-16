@@ -52,5 +52,6 @@ export const OPTION_ICONS: Record<DiscordKey, IconComponent> = {
   clickable: MousePointerClick,
   name: IdCard,
   applicationId: Layers,
+  largeImageText: Type,
   browsing: Library,
 };

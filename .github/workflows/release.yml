@@ -93,6 +93,8 @@ jobs:
           LAPIS_OAUTH_ONEDRIVE_CLIENT_SECRET: ${{ secrets.LAPIS_OAUTH_ONEDRIVE_CLIENT_SECRET }}
           LAPIS_OAUTH_DROPBOX_CLIENT_ID: ${{ vars.LAPIS_OAUTH_DROPBOX_CLIENT_ID }}
           LAPIS_OAUTH_DROPBOX_CLIENT_SECRET: ${{ secrets.LAPIS_OAUTH_DROPBOX_CLIENT_SECRET }}
+          # Build-time Discord application id for Rich Presence; absent stays empty and no id is sent.
+          LAPIS_DISCORD_APP_ID: ${{ vars.LAPIS_DISCORD_APP_ID }}
         with:
           tagName: v__VERSION__
           releaseName: Lapis Launcher v__VERSION__

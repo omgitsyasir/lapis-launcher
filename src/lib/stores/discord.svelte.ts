@@ -1,9 +1,10 @@
 import { api, toEngineError } from '../api';
-import { defaultDiscord } from '../discord-defaults';
+import { defaultDiscord, defaultsPayload } from '../discord-defaults';
 import { parseDiscordOverrides, parseDiscordSettings } from '../discord-parse';
 import { effectiveOf } from '../effective';
 import { EXAMPLE_SAMPLE, sampleFromGame } from '../discord-sample';
-import type { DiscordOverrides, DiscordSample, DiscordSettings } from '../discord-types';
+import { parseDiscordStatus } from '../discord-status';
+import type { DiscordOverrides, DiscordSample, DiscordSettings, DiscordStatus } from '../discord-types';
 import type { EngineError } from '../types';
 import { library } from './library.svelte';
 import { providers } from './providers.svelte';
@@ -19,6 +20,8 @@ class DiscordStore {
   error = $state<EngineError | null>(null);
   /** The extension's standing problem, such as a missing application id. */
   problem = $state<Pick<EngineError, 'code' | 'message'> | null>(null);
+  /** The extension's live status; `null` until Settings > Discord has asked. */
+  status = $state<DiscordStatus | null>(null);
   #sampleId = $state<string | null>(null);
   sample = $state<DiscordSample>(EXAMPLE_SAMPLE);
 
@@ -57,7 +60,7 @@ class DiscordStore {
     this.defaults = next;
     this.#later('defaults', async () => {
       try {
-        const saved = await api.setExtensionConfig(DISCORD_ID, $state.snapshot(this.defaults) as unknown as Record<string, unknown>);
+        const saved = await api.setExtensionConfig(DISCORD_ID, defaultsPayload($state.snapshot(this.defaults) as DiscordSettings));
         this.#stored = parseDiscordSettings(saved.value);
         this.error = null;
       } catch (caught) {
@@ -65,6 +68,26 @@ class DiscordStore {
         this.error = toEngineError(caught);
       }
     });
+  }
+
+  /** Asks the extension, when Settings > Discord opens. */
+  async loadStatus(): Promise<void> {
+    try {
+      this.status = await api.discordStatus();
+    } catch {
+      // The chip stays as it was; the settings below still work.
+    }
+  }
+
+  /** `extensionNotification` `statusChanged` of `lapis-discord`, in the shape of `status`. */
+  statusChanged(extensionId: string, params: unknown): void {
+    const next = extensionId.toLowerCase() === DISCORD_ID ? parseDiscordStatus(params) : null;
+    if (next) this.status = next;
+  }
+
+  /** The extension's process started or stopped: asked again if the chip is showing. */
+  processChanged(extensionId: string): void {
+    if (extensionId.toLowerCase() === DISCORD_ID && this.status !== null) void this.loadStatus();
   }
 
   async overrides(gameId: string): Promise<DiscordOverrides> {

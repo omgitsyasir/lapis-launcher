@@ -24,8 +24,11 @@ const minutes = (max: number): Check<number | null> => (value) => {
   return ok ? value : undefined;
 };
 
+const STEAM_KEY_MAX = 64;
+const APPLICATION_ID = /^(\d{17,20})?$/;
 const PRIVACY = ['full', 'gameOnly', 'generic', 'off'] as const;
 const PRESETS = ['title', 'status', 'achievements', 'playtime', 'none', 'custom'] as const;
+const HTTPS = /^https:\/\/\S+/i;
 const BUTTONS = ['none', 'store', 'website', 'pcgamingwiki', 'custom'] as const;
 
 function rule(value: unknown): PrivacyRule | undefined {
@@ -50,7 +53,7 @@ function button(value: unknown): ButtonChoice | undefined {
   if (kind !== 'custom') return { kind };
   const label = text(32)(value.label);
   const url = text(512)(value.url);
-  return label !== undefined && url !== undefined ? { kind, label, url } : undefined;
+  return label !== undefined && url !== undefined && (url === '' || HTTPS.test(url)) ? { kind, label, url } : undefined;
 }
 
 const CHECKS: { [K in keyof DiscordSettings]: Check<DiscordSettings[K]> } = {
@@ -63,13 +66,14 @@ const CHECKS: { [K in keyof DiscordSettings]: Check<DiscordSettings[K]> } = {
   hideAdult: bool,
   hideUnfocused: bool,
   idleHideMinutes: minutes(1440),
-  memberList: oneOf('name', 'line1', 'line2'),
+  memberList: oneOf('name', 'appName', 'line1', 'line2'),
   line1: line,
   line2: line,
   steamFields: oneOf('none', 'status', 'keys'),
   steamKeys: (value) =>
     Array.isArray(value)
-      ? [...new Set(value.filter((item): item is string => typeof item === 'string' && item.trim() !== ''))]
+      ? [...new Set(value.filter((item): item is string =>
+        typeof item === 'string' && item.trim() !== '' && [...item].length <= STEAM_KEY_MAX))]
       : undefined,
   unresolved: oneOf('hide', 'fallback', 'raw'),
   fallbackText: text(64),
@@ -79,6 +83,7 @@ const CHECKS: { [K in keyof DiscordSettings]: Check<DiscordSettings[K]> } = {
   largeImage: oneOf('cover', 'hero', 'icon', 'logo'),
   smallImage: oneOf('lapis', 'platform', 'device', 'none'),
   smallImageText: text(128),
+  largeImageText: text(128),
   clickable: oneOf('off', 'title', 'line2', 'art'),
   buttons: (value) => {
     if (!Array.isArray(value)) return undefined;
@@ -86,7 +91,7 @@ const CHECKS: { [K in keyof DiscordSettings]: Check<DiscordSettings[K]> } = {
     return [first ?? { kind: 'none' }, second ?? { kind: 'none' }];
   },
   name: oneOf('game', 'lapis'),
-  applicationId: (value) => (typeof value === 'string' && /^\d{0,32}$/.test(value) ? value : undefined),
+  applicationId: (value) => (typeof value === 'string' && APPLICATION_ID.test(value) ? value : undefined),
   browsing: bool,
 };
 
@@ -95,7 +100,7 @@ function parseKeys(raw: unknown, perGame: boolean): DiscordOverrides {
   const found: Record<string, unknown> = {};
   for (const key of Object.keys(CHECKS) as (keyof DiscordSettings)[]) {
     if (!(key in raw)) continue;
-    if (perGame && OPTIONS[key].only === 'defaults') continue;
+    if (OPTIONS[key].only === (perGame ? 'defaults' : 'game')) continue;
     const checked = (CHECKS[key] as Check<unknown>)(raw[key]);
     if (checked !== undefined) found[key] = checked;
   }
@@ -106,7 +111,8 @@ function parseKeys(raw: unknown, perGame: boolean): DiscordOverrides {
  *  browsing belong to the defaults); the rest is dropped. */
 export const parseDiscordOverrides = (raw: unknown): DiscordOverrides => parseKeys(raw, true);
 
-/** Every option: what the object holds, the default for the rest. */
+/** Every option: what the object holds, the default for the rest. The application id is per
+ *  game, so it is never read from the defaults. */
 export function parseDiscordSettings(raw: unknown): DiscordSettings {
   return structuredClone({ ...DEFAULT_DISCORD, ...parseKeys(raw, false) });
 }

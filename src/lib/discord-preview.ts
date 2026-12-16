@@ -50,6 +50,15 @@ export function formatClock(seconds: number): string {
   return hours > 0 ? `${hours}:${rest}` : rest;
 }
 
+/** `{achievements}` as the extension renders it, "12/40"; `null` when the game has none (no
+ *  total, 0/0, or counts that are not whole numbers). */
+export function achievementsText(counts: Partial<DiscordSample['achievements']> | undefined): string | null {
+  const unlocked = counts?.unlocked;
+  const total = counts?.total;
+  const whole = (n: unknown): n is number => typeof n === 'number' && Number.isInteger(n) && n >= 0;
+  return whole(unlocked) && whole(total) && total > 0 ? `${unlocked}/${total}` : null;
+}
+
 const isToken = (value: string) => value.startsWith('#');
 
 /** A token's text, or `null` when the game cannot give it. `raw` is the unlocalised value;
@@ -70,10 +79,8 @@ function tokenValue(
     case 'status':
       return allowed('status') ? unlocalised(sample.status) : { value: null, raw: null, filtered: true };
     case 'achievements': {
-      const { unlocked, total } = sample.achievements;
-      return total > 0
-        ? { value: `${unlocked} of ${total} achievements`, raw: null }
-        : { value: null, raw: null, empty: true };
+      const text = achievementsText(sample.achievements);
+      return text ? { value: text, raw: null } : { value: null, raw: null, empty: true };
     }
     case 'playtime': return { value: formatMinutes(sample.playtimeMinutes), raw: null };
     case 'session': return { value: formatClock(sample.sessionSeconds), raw: null };
@@ -149,7 +156,7 @@ function buttonOf(choice: ButtonChoice, sample: DiscordSample): PreviewButton | 
   if (choice.kind === 'custom') {
     const label = choice.label?.trim();
     const url = choice.url?.trim();
-    return label && url && /^https?:\/\//i.test(url) ? { label, url } : null;
+    return label && url && /^https:\/\//i.test(url) ? { label, url } : null;
   }
   const link = LINKS[choice.kind];
   const url = link.url(sample);
@@ -163,12 +170,15 @@ const LARGE_URL = {
   logo: (s: DiscordSample) => s.logoUrl,
 } as const;
 
-function largeImage(settings: DiscordSettings, sample: DiscordSample, withGame: boolean): PreviewImage {
+function largeImage(settings: DiscordSettings, sample: DiscordSample, withGame: boolean, custom: boolean): PreviewImage {
   const url = withGame ? LARGE_URL[settings.largeImage](sample) : null;
+  // The hover text template applies at the Full level only; otherwise it is the title.
+  const hover = custom && settings.largeImageText.trim()
+    ? renderTemplate(settings.largeImageText, { ...settings, unresolved: 'hide' }, sample)
+    : null;
+  const text = withGame ? hover || sample.title : 'Lapis';
   // A game without that artwork shows the Lapis logo.
-  return url
-    ? { kind: settings.largeImage, url, text: sample.title }
-    : { kind: 'lapis', url: null, text: withGame ? sample.title : 'Lapis' };
+  return url ? { kind: settings.largeImage, url, text } : { kind: 'lapis', url: null, text };
 }
 
 /** `platformOnly` is Game only: the platform icon, whatever the choice, unless it is off. */
@@ -219,7 +229,7 @@ export function previewModel(settings: DiscordSettings, sample: DiscordSample): 
     line1,
     line2,
     timer,
-    largeImage: largeImage(settings, sample, !generic),
+    largeImage: largeImage(settings, sample, !generic, full),
     smallImage: generic ? null : smallImage(settings, sample, !full),
     buttons,
     party,

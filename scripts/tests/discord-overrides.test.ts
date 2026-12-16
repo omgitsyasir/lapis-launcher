@@ -40,20 +40,20 @@ test('every option has a label, a hint and a place on screen', () => {
   }
   assert.ok(optionsOf('outside', 'defaults').includes('browsing'));
   assert.ok(!optionsOf('outside', 'game').includes('browsing'));
-  assert.ok(optionsOf('name', 'game').includes('applicationId'));
-  assert.ok(!optionsOf('name', 'defaults').includes('applicationId'));
+  assert.ok(optionsOf('advanced', 'game').includes('applicationId'));
+  assert.ok(!optionsOf('advanced', 'defaults').includes('applicationId'));
 });
 
 test('sections are in screen order and every option is in one', () => {
   assert.deepEqual(GROUPS.map((g) => GROUP_TITLES[g]), [
-    'Visibility', 'Hide automatically', 'Rules', 'Card', 'Status text', 'Images & timer', 'Name', 'Outside games',
+    'Visibility', 'Hide automatically', 'Rules', 'Card', 'Status text', 'Images & timer', 'Name', 'Advanced', 'Outside games',
   ]);
   assert.deepEqual(optionsOf('hide', 'defaults'), ['hideAdult', 'hideUnfocused', 'idleHideMinutes']);
   assert.deepEqual(optionsOf('hide', 'game'), ['hideUnfocused', 'idleHideMinutes']);
   assert.deepEqual(optionsOf('card', 'game'), ['line1', 'line2', 'buttons']);
   assert.deepEqual(optionsOf('rules', 'game'), []);
   assert.deepEqual(optionsOf('outside', 'game'), []);
-  const placed = GROUPS.flatMap((g) => optionsOf(g, 'defaults')).concat(optionsOf('name', 'game').filter((k) => k === 'applicationId'));
+  const placed = GROUPS.flatMap((g) => optionsOf(g, 'defaults')).concat(optionsOf('advanced', 'game').filter((k) => k === 'applicationId'));
   assert.deepEqual([...placed].sort(), [...Object.keys(OPTIONS)].sort());
 });
 

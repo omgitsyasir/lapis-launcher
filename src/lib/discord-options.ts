@@ -3,10 +3,10 @@
 
 import type { DiscordKey, DiscordSettings } from './discord-types';
 
-export type DiscordGroup = 'visibility' | 'hide' | 'rules' | 'card' | 'status' | 'imagesTimer' | 'name' | 'outside';
+export type DiscordGroup = 'visibility' | 'hide' | 'rules' | 'card' | 'status' | 'imagesTimer' | 'name' | 'advanced' | 'outside';
 
 /** Sections in screen order. */
-export const GROUPS: DiscordGroup[] = ['visibility', 'hide', 'rules', 'card', 'status', 'imagesTimer', 'name', 'outside'];
+export const GROUPS: DiscordGroup[] = ['visibility', 'hide', 'rules', 'card', 'status', 'imagesTimer', 'name', 'advanced', 'outside'];
 
 export const GROUP_TITLES: Record<DiscordGroup, string> = {
   visibility: 'Visibility',
@@ -16,6 +16,7 @@ export const GROUP_TITLES: Record<DiscordGroup, string> = {
   status: 'Status text',
   imagesTimer: 'Images & timer',
   name: 'Name',
+  advanced: 'Advanced',
   outside: 'Outside games',
 };
 
@@ -48,9 +49,10 @@ export const OPTIONS: Record<DiscordKey, OptionInfo> = {
   largeImage: { group: 'imagesTimer', label: 'Large image', hint: 'The artwork on the card. A game without it shows the Lapis logo.' },
   smallImage: { group: 'imagesTimer', label: 'Small image', hint: 'The badge on the corner of the large image.' },
   smallImageText: { group: 'imagesTimer', label: 'Small image hover text', hint: 'Shown when someone points at the badge. Tokens work here.' },
+  largeImageText: { group: 'advanced', label: 'Large image hover text', hint: 'Shown when someone points at the artwork. Tokens work here.' },
   clickable: { group: 'imagesTimer', label: 'Clickable', hint: 'Which part of the card links to the first button.' },
   name: { group: 'name', label: 'Show the game\'s name', hint: 'Discord shows "Playing <game>" or "Playing Lapis".' },
-  applicationId: { group: 'name', label: 'Discord application id', hint: 'This game\'s own Discord application, so its name and art come from there.', only: 'game' },
+  applicationId: { group: 'advanced', label: 'Discord application id', hint: 'This game\'s own Discord application (17 to 20 digits), so its name and art come from there.', only: 'game' },
   browsing: { group: 'outside', label: 'Browsing library', hint: 'Show "Browsing library" while the launcher is idle and no game runs.', only: 'defaults' },
 };
 
@@ -68,6 +70,7 @@ export const PRIVACY_CHOICES: Choice<DiscordSettings['privacy']>[] = [
 
 export const MEMBER_CHOICES: Choice<DiscordSettings['memberList']>[] = [
   { value: 'name', label: 'Game title' },
+  { value: 'appName', label: 'Application name' },
   { value: 'line1', label: 'Line 1' },
   { value: 'line2', label: 'Line 2' },
 ];
@@ -168,6 +171,7 @@ export function describeValue<K extends DiscordKey>(key: K, settings: DiscordSet
     case 'largeImage': return nameOf(LARGE_CHOICES, settings.largeImage);
     case 'smallImage': return nameOf(SMALL_CHOICES, settings.smallImage);
     case 'smallImageText': return settings.smallImageText || 'None';
+    case 'largeImageText': return settings.largeImageText || 'Game title';
     case 'clickable': return nameOf(CLICKABLE_CHOICES, settings.clickable);
     case 'buttons': {
       const kinds = settings.buttons.filter((b) => b.kind !== 'none').map((b) => nameOf(BUTTON_CHOICES, b.kind));

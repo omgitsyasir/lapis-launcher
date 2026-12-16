@@ -3,7 +3,7 @@
 
 export type PrivacyLevel = 'full' | 'gameOnly' | 'generic' | 'off';
 export type RuleKind = 'tag' | 'collection';
-export type MemberSource = 'name' | 'line1' | 'line2';
+export type MemberSource = 'name' | 'appName' | 'line1' | 'line2';
 export type LinePreset = 'title' | 'status' | 'achievements' | 'playtime' | 'none' | 'custom';
 export type SteamFields = 'none' | 'status' | 'keys';
 export type UnresolvedPolicy = 'hide' | 'fallback' | 'raw';
@@ -60,12 +60,15 @@ export interface DiscordSettings {
   largeImage: LargeImage;
   smallImage: SmallImage;
   smallImageText: string;
+  /** Hover text of the large image; tokens work. */
+  largeImageText: string;
   clickable: Clickable;
   // Buttons (at most two, only others see them)
   buttons: [ButtonChoice, ButtonChoice];
   // Name
   name: NameMode;
-  /** A Discord application id of this game's own; per game only, empty uses Lapis's. */
+  /** A Discord application id of this game's own: empty or 17 to 20 digits. Per game only,
+   *  never written to the defaults; empty uses Lapis's. */
   applicationId: string;
   // Outside games (defaults only)
   browsing: boolean;
@@ -142,4 +145,19 @@ export interface DiscordForm {
   collections: string[];
   set<K extends DiscordKey>(key: K, value: DiscordSettings[K]): void;
   reset(key: DiscordKey): void;
+}
+
+/** What `lapis-discord` says about itself (`status`, and `statusChanged` without `extension`). */
+export interface DiscordStatus {
+  discord: 'connected' | 'disconnected';
+  /** Whether a presence is on Discord now. */
+  showing: boolean;
+  problem?: { code: string; message: string };
+  /** `notRunning` or `notInstalled` when the extension could not be asked. */
+  extension: 'running' | 'notRunning' | 'notInstalled';
+}
+
+export interface DiscordStatusApi {
+  /** Asks `lapis-discord` for its status; a missing or stopped extension is a state, not an error. */
+  discordStatus(): Promise<DiscordStatus>;
 }
