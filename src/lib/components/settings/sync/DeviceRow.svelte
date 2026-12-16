@@ -21,9 +21,11 @@
     onunlink: () => void;
     onremove: () => void;
     onfinish: () => void;
+    /** Only looking: no menu and no Remove; Finish linking stays. */
+    readonly?: boolean;
   };
 
-  let { device, remotes, now, busy, error, onunlink, onremove, onfinish }: Props = $props();
+  let { device, remotes, now, busy, error, onunlink, onremove, onfinish, readonly = false }: Props = $props();
 
   const ICONS: Record<string, IconComponent> = { windows: Monitor, macos: Apple, linux: Terminal };
 
@@ -55,7 +57,7 @@
     </h4>
     <p class="muted">{subtitle}</p>
   </div>
-  {#if !device.linking}
+  {#if !device.linking && !readonly}
     <RowMenu
       label={`Actions for ${device.name}`}
       {entries}
@@ -65,7 +67,9 @@
   {#if device.linking}
     <div class="note">
       <ProblemRow message="Linking did not finish." fixLabel="Finish linking" onfix={onfinish} />
-      <Button size="sm" variant="ghost" disabled={busy} onclick={onremove}>Remove</Button>
+      {#if !readonly}
+        <Button size="sm" variant="ghost" disabled={busy} onclick={onremove}>Remove</Button>
+      {/if}
     </div>
   {/if}
   {#if error}

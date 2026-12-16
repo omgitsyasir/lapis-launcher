@@ -4,11 +4,13 @@
   import { p2pErrorText } from '../../p2p-errors';
   import { extensions } from '../../stores/extensions.svelte';
   import { p2p } from '../../stores/p2p.svelte';
+  import { sync } from '../../stores/sync.svelte';
   import { ui } from '../../stores/ui.svelte';
   import Button from '../ui/Button.svelte';
   import Pill from '../ui/Pill.svelte';
   import Network from 'lucide-svelte/icons/network';
   import Activity from 'lucide-svelte/icons/activity';
+  import MonitorSmartphone from 'lucide-svelte/icons/monitor-smartphone';
   import Smartphone from 'lucide-svelte/icons/smartphone';
   import Hash from 'lucide-svelte/icons/hash';
   import Tag from 'lucide-svelte/icons/tag';
@@ -49,7 +51,7 @@
   <SettingsRow
     title="Peer-to-peer"
     icon={Network}
-    description="Pair with friends and send games and extensions between your devices. This runs a background network service."
+    description="Pair with friends and send them games and extensions. Your own devices are in Devices & sync. This runs a background network service."
   >
     {#snippet control()}
       {#if !installed}
@@ -63,6 +65,15 @@
           onchange={(next) => void p2p.setEnabled(next)}
         />
       {/if}
+    {/snippet}
+  </SettingsRow>
+  <SettingsRow
+    title="Your own devices"
+    icon={MonitorSmartphone}
+    description="Linking your own computers and handhelds is separate from friends. It lives in Devices & sync."
+  >
+    {#snippet control()}
+      <Button onclick={() => sync.openSettings()}>Open Devices & sync</Button>
     {/snippet}
   </SettingsRow>
   <SettingsRow title="Status" icon={Activity} description={status?.detail ?? 'Whether the service is running.'}>

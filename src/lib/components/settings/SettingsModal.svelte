@@ -6,6 +6,7 @@
   import { p2p } from '../../stores/p2p.svelte';
   import { processor } from '../../stores/processor.svelte';
   import { scripts } from '../../stores/scripts.svelte';
+  import { sync } from '../../stores/sync.svelte';
   import { ui } from '../../stores/ui.svelte';
   import { theme } from '../../theme/theme.svelte';
   import PreviewPane from '../discord/PreviewPane.svelte';
@@ -62,6 +63,13 @@
     if (!scripts.wanted) return;
     scripts.wanted = false;
     current = 'scripts';
+    query = '';
+  });
+
+  $effect(() => {
+    if (!sync.settingsWanted) return;
+    sync.settingsWanted = false;
+    current = 'sync';
     query = '';
   });
 

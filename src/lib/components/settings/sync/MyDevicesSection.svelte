@@ -9,13 +9,13 @@
   import { groupHeader } from '../../../sync-group';
   import type { ChipTone, DeviceRowData } from '../../../sync-logic';
   import EmptyState from '../../patterns/EmptyState.svelte';
-  import Notice from '../../patterns/Notice.svelte';
   import ProblemRow from '../../patterns/ProblemRow.svelte';
   import SettingsSection from '../../patterns/SettingsSection.svelte';
   import StatusChip from '../../patterns/StatusChip.svelte';
   import Button from '../../ui/Button.svelte';
   import ConfirmDialog from './ConfirmDialog.svelte';
   import DeviceRow from './DeviceRow.svelte';
+  import P2pOffNotice from './P2pOffNotice.svelte';
 
   type Props = { now: number; onadd: () => void };
 
@@ -45,7 +45,7 @@
   const remove = async () => (removing ? sync.removeDevice(removing) : null);
 </script>
 
-<SettingsSection title="My devices" description="Your own computers and handhelds. Friends are in the Friends view.">
+<SettingsSection title="My devices" description="Your own computers and handhelds. They get your saves, achievements and playtime. Friends are on the Friends page.">
   {#if header}
     <div class="status">
       <StatusChip tone={header.tone} icon={CHIP_ICONS[header.tone]} label={header.label} />
@@ -82,8 +82,7 @@
   <div class="add">
     <Button icon={Plus} onclick={onadd}>Add my device</Button>
     {#if !p2p.running}
-      <Notice tone="info" role="note">Linking devices needs peer-to-peer.</Notice>
-      <Button size="sm" onclick={() => p2p.openSettings()}>Open P2P settings</Button>
+      <P2pOffNotice />
     {/if}
   </div>
 </SettingsSection>

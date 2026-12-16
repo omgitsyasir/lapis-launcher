@@ -1,13 +1,18 @@
 <script lang="ts">
+  import { onlyFriends } from '../../friends-logic';
   import { connectionLabel, isOnline } from '../../p2p-status';
   import { p2pErrorText } from '../../p2p-errors';
   import { p2p } from '../../stores/p2p.svelte';
+  import { sync } from '../../stores/sync.svelte';
   import type { EngineError } from '../../types';
   import Button from '../ui/Button.svelte';
   import Card from '../ui/Card.svelte';
   import Pill from '../ui/Pill.svelte';
+  import EmptyState from '../patterns/EmptyState.svelte';
   import Notice from '../patterns/Notice.svelte';
 
+  /** Restricted peers only; a device still being linked belongs to My devices. */
+  let friends = $derived(onlyFriends(p2p.friends, sync.paired));
   let renaming = $state<string | null>(null);
   let draft = $state('');
   let error = $state<EngineError | null>(null);
@@ -22,11 +27,11 @@
 
 <Card>
   <h2>Friends</h2>
-  {#if p2p.friends.length === 0}
-    <p class="muted">No friends yet. Pair a device above.</p>
+  {#if friends.length === 0}
+    <EmptyState text="No friends yet" hint="Add a friend above to share games with them." />
   {:else}
     <ul>
-      {#each p2p.friends as friend (friend.deviceId)}
+      {#each friends as friend (friend.deviceId)}
         <li>
           <div class="who">
             {#if renaming === friend.deviceId}

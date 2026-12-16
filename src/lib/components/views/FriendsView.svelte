@@ -3,15 +3,23 @@
   import { onMount } from 'svelte';
   import { copyText, p2pStatusPill } from '../../p2p-status';
   import { p2p } from '../../stores/p2p.svelte';
+  import { sync } from '../../stores/sync.svelte';
+  import { ui } from '../../stores/ui.svelte';
   import Button from '../ui/Button.svelte';
   import Card from '../ui/Card.svelte';
   import Pill from '../ui/Pill.svelte';
   import FriendList from './FriendList.svelte';
+  import FriendsDevicesNote from './FriendsDevicesNote.svelte';
+  import FriendsTabs from './FriendsTabs.svelte';
   import IncomingOffers from './IncomingOffers.svelte';
+  import MyDevicesTab from './MyDevicesTab.svelte';
   import OutgoingOffers from './OutgoingOffers.svelte';
   import PairingCard from './PairingCard.svelte';
 
-  onMount(() => void p2p.start().then(() => p2p.refreshStatus().catch(() => undefined)));
+  onMount(() => {
+    void sync.start();
+    void p2p.start().then(() => p2p.refreshStatus().catch(() => undefined));
+  });
 
   let status = $derived(p2p.status);
   let shown = $derived(p2pStatusPill(status));
@@ -20,7 +28,10 @@
 <div class="head">
   <h1>Friends</h1>
 </div>
-{#if !p2p.running}
+<FriendsTabs value={ui.friendsTab} onchange={(next) => (ui.friendsTab = next)} />
+{#if ui.friendsTab === 'devices'}
+  <MyDevicesTab />
+{:else if !p2p.running}
   <Card>
     <h2>Peer-to-peer is not running</h2>
     <p><Pill tone={shown.tone}>{shown.label}</Pill></p>
@@ -48,6 +59,7 @@
         </p>
       {/if}
     </Card>
+    <FriendsDevicesNote />
     <PairingCard />
     <FriendList />
     <IncomingOffers />
@@ -57,7 +69,7 @@
 
 <style>
   .head {
-    margin-bottom: 1rem;
+    margin-bottom: var(--space-3);
   }
 
   .stack {

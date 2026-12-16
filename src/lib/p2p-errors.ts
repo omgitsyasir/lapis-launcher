@@ -6,7 +6,7 @@ const FRIENDLY: Record<string, string> = {
   'p2p.wrong-code': 'That code or link did not work. Check it and try again.',
   'p2p.not-friend': 'That device is not one of your friends.',
   'p2p.notADeviceCode': 'This is a friend code. To add a friend, use the Friends view.',
-  'p2p.deviceCode': 'This code links your own device. Open Settings › Devices.',
+  'p2p.deviceCode': 'This code links your own device, not a friend. Add it in Devices & sync.',
   'p2p.notADevicePair': 'That device was not paired as one of yours.',
   'sync.remoteNotFound': 'That sync remote does not exist.',
   'p2p.not-shareable': 'This cannot be shared.',

@@ -1,3 +1,4 @@
+import type { FriendsTab } from '../friends-logic';
 import { prefs } from './prefs.svelte';
 
 export type Section = 'recent' | 'all' | 'installed';
@@ -29,6 +30,8 @@ class UiStore {
   drawerOpen = $state(prefs.values.drawerOnStartup ?? drawerFitsWindow());
   drawerTab = $state<DrawerTab>('transfers');
   settingsOpen = $state(false);
+  /** The tab the Friends page shows; it survives leaving and coming back. */
+  friendsTab = $state<FriendsTab>('friends');
   searchFocus = $state(0);
 
   view = $derived(this.#history[this.#index]!);

@@ -34,6 +34,8 @@ class SyncStore {
   /** Errors by place: `sync`, `device`, `devices`, `group`, `remotes`, `remote:<id>`, `link:<id>`. */
   errors = $state<Record<string, EngineError>>({});
   pending = $state<Record<string, true>>({});
+  /** Something elsewhere asked for Settings › Devices & sync. */
+  settingsWanted = $state(false);
   #started = false;
 
   /** The clouds and folders; the device group has its own place under My devices. */
@@ -268,6 +270,12 @@ class SyncStore {
 
   cancelSignIn(remoteId: string): void {
     delete this.signingIn[remoteId];
+  }
+
+  /** Opens Settings at Devices & sync. */
+  openSettings(): void {
+    this.settingsWanted = true;
+    ui.settingsOpen = true;
   }
 
   /** Leaves Settings for the Extensions page. */

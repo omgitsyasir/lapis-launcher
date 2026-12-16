@@ -1,8 +1,10 @@
 <script lang="ts">
   import Copy from 'lucide-svelte/icons/copy';
+  import { isDeviceCodeError } from '../../friends-logic';
   import { copyText } from '../../p2p-status';
   import { p2pErrorText } from '../../p2p-errors';
   import { p2p } from '../../stores/p2p.svelte';
+  import { sync } from '../../stores/sync.svelte';
   import type { EngineError } from '../../types';
   import Button from '../ui/Button.svelte';
   import Card from '../ui/Card.svelte';
@@ -35,8 +37,8 @@
 </script>
 
 <Card>
-  <h2>Pair a friend</h2>
-  <p class="muted">Both devices must confirm each other. A friend can only receive what you send them.</p>
+  <h2>Add a friend</h2>
+  <p class="muted">Share games with a friend. Friends only get what you send them.</p>
   <div class="buttons">
     <Button disabled={p2p.isPending('pair-start')} onclick={() => void p2p.startPairing('code')}>
       Get a pairing code
@@ -70,7 +72,7 @@
   {/if}
 
   <form onsubmit={pair}>
-    <h3>Enter a code or link</h3>
+    <h3>Enter a friend's code or link</h3>
     <input bind:value={entry} required placeholder="Code or lapis://pair link" aria-label="Pairing code or link" />
     <input bind:value={name} placeholder="Friend name (optional)" aria-label="Friend name" />
     <Button variant="primary" type="submit" disabled={p2p.isPending('pair-accept') || !entry.trim()}>
@@ -79,6 +81,11 @@
   </form>
   {#if error}
     <Notice tone="error">{p2pErrorText(error)}</Notice>
+    {#if isDeviceCodeError(error)}
+      <div class="buttons">
+        <Button size="sm" onclick={() => sync.openSettings()}>Open Devices &amp; sync</Button>
+      </div>
+    {/if}
   {/if}
 </Card>
 
