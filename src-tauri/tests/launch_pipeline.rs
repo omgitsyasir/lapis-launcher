@@ -15,7 +15,7 @@ use support::{install_emulator, Test, EMU_ID};
 use uuid::Uuid;
 
 #[tokio::test(flavor = "multi_thread")]
-async fn an_emulator_binds_writes_its_files_and_clears() -> Test {
+async fn an_emulator_binds_without_files_and_clears() -> Test {
     let bed = Bed::new().await?;
     let outcome = async {
         let game = bed.game("emu", &["bin/steam_api64.dll"]).await?;
