@@ -100,7 +100,7 @@ Syncing, remotes and devices (core v0.1.0-beta.9). Thin wrappers on the engine i
 - **Errors**: `sync.notAnAlias`
 - **Events**: `gameChanged`
 - **Example**: `splitAlias(aliasId` -> `invoke('split_alias', ...)`
-- **Notes**: Undoes the merge of two records of one game on every device. Needs core `0.1.0-beta.10` (rev `78b8dd6`).
+- **Notes**: Undoes the merge of two records of one game on every device. Needs core `0.1.0-beta.10`.
 
 ### `pending_actions`
 

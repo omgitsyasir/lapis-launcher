@@ -1,6 +1,6 @@
 # storage commands
 
-Data & storage: sizes and the three clean-up actions. Thin wrappers on the engine in `src-tauri/src/commands/storage.rs` (core `0.1.0-beta.10`, pinned at rev `78b8dd6`). Errors are `EngineError { code, message, data? }`; `EngineState::engine()` fails with the engine's startup error if the engine did not open. The Settings page Data & storage uses them (`StoragePanel`, `stores/storage.svelte.ts`); the adapter is `adapter/tauri-storage.ts`.
+Data & storage: sizes and the three clean-up actions. Thin wrappers on the engine in `src-tauri/src/commands/storage.rs` (core `0.1.0-beta.10`). Errors are `EngineError { code, message, data? }`; `EngineState::engine()` fails with the engine's startup error if the engine did not open. The Settings page Data & storage uses them (`StoragePanel`, `stores/storage.svelte.ts`); the adapter is `adapter/tauri-storage.ts`.
 
 ### `storage_usage`
 

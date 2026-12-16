@@ -122,7 +122,7 @@ The mock is stateful and in memory. `sample` (and `auto`) has three remotes, all
 - **Events**: `gameChanged`
 - **Live**: [`split_alias`](../commands/sync.md#split_alias)
 - **Mock**: Removes the alias from the game that has it, adds a not installed record under the alias id, emits `gameChanged` for both and returns the new record; any other id is `sync.notAnAlias`.
-- **Notes**: Undoes the merge of two records of one game on every device. Needs core `0.1.0-beta.10` (rev `78b8dd6`).
+- **Notes**: Undoes the merge of two records of one game on every device. Needs core `0.1.0-beta.10`.
 
 ### `pendingActions`
 
