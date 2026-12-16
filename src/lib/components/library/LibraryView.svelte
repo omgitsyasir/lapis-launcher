@@ -5,6 +5,7 @@
   import Library from 'lucide-svelte/icons/library';
   import type { GameView } from '../../game';
   import { allHidden } from '../../library-empty';
+  import { ENTRANCE_WINDOW_MS, entranceKey, staggerStep } from '../../stagger';
   import { library } from '../../stores/library.svelte';
   import { setupFlow } from '../../stores/setup-flow.svelte';
   import { ui, type Filter, type Section, type Sort } from '../../stores/ui.svelte';
@@ -66,6 +67,26 @@
 
   let grid = $state<HTMLElement>();
 
+  // The entrance plays once per view, filter or sort; scrolling and data refreshes keep it quiet.
+  let key = $derived(entranceKey({ section, filter: ui.filter, sort: ui.sort }));
+  let settled = $state<string | null>(null);
+  let entering = $derived(settled !== key);
+  // The cards present when this entrance began; a later refresh does not animate new ones in.
+  let entranceIds = new Set<string>();
+  let entranceKeyNow = '';
+  function inEntrance(id: string): boolean {
+    if (entranceKeyNow !== key) {
+      entranceKeyNow = key;
+      entranceIds = new Set(games.map((game) => game.id));
+    }
+    return entranceIds.has(id);
+  }
+  $effect(() => {
+    const current = key;
+    const timer = setTimeout(() => (settled = current), ENTRANCE_WINDOW_MS);
+    return () => clearTimeout(timer);
+  });
+
   function onkeydown(event: KeyboardEvent): void {
     const tiles = [...(grid?.querySelectorAll<HTMLButtonElement>('[data-tile]') ?? [])];
     const index = tiles.indexOf(event.currentTarget as HTMLButtonElement);
@@ -96,13 +117,16 @@
 </header>
 
 {#if games.length}
-  <ul bind:this={grid}>
-    {#each games as game (game.id)}
-      <li>
-        <GameTile {game} {onkeydown} onopen={() => ui.go({ kind: 'game', id: game.id })} />
-      </li>
-    {/each}
-  </ul>
+  {#key key}
+    <ul bind:this={grid}>
+      {#each games as game, index (game.id)}
+        {@const step = entering && inEntrance(game.id) ? staggerStep(index) : null}
+        <li class:rise={step !== null} style:--step={step}>
+          <GameTile {game} {onkeydown} onopen={() => ui.go({ kind: 'game', id: game.id })} />
+        </li>
+      {/each}
+    </ul>
+  {/key}
 {:else if inSection.length === 0 && allHidden(library.games, ui.showHidden)}
   <EmptyLibrary
     icon={EyeOff}
@@ -140,6 +164,19 @@
 
   li {
     min-width: 0;
+  }
+
+  /* Fade and rise in; backwards fill so the resting transform stays free for the hover lift. */
+  .rise {
+    animation: rise var(--motion-base) var(--ease-out) backwards;
+    animation-delay: calc(var(--step) * var(--motion-fast) * 0.25);
+  }
+
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(0.75rem);
+    }
   }
 
   .empty {
