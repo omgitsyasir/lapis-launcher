@@ -52,6 +52,15 @@ Compositions of the six primitives; screens use them instead of ad-hoc markup.
 - `Notice`: `tone` error | warn | info, optionally with an engine error rendered as `message (code)`; error is `role="alert"`, others `role="status"`. `boxed` draws a bordered panel.
 - `EmptyState`: empty and loading lines, `.muted`. Wording: sentence case, ends with a full stop.
 - `SectionHeader`: title (h2/h3), optional description, and an actions slot.
+- `SettingsSection`: small uppercase label (optional description) over a rounded `Card`; `SettingsRow`s inside get hairline dividers between them, none after the last. `SettingsRow` (primitive) takes an optional `icon` (square tile), title, one-sentence description and the control; outside a section it keeps its own bottom hairline (`divided`, default true).
+- `StatusChip`: `tone` installed | neutral | syncing | warn | emulator | error, icon plus text, tinted background and border; `compact` is icon-only for library cards; `onclick` makes it a `<button>`. Syncing spins; a change of tone pulses (into installed) or shakes (into warn) once.
+- `IconTile`: coloured icon square (`tone` amber..pink), value, label, optional `progress` 0..1 bar, for "At a glance".
+- `SaveBar`: springs up inside its positioned container when `dirty`; "You have unsaved changes", Discard (ghost), Save (primary), `busy`. Escape never discards.
+- `ProblemRow`: warning row with one friendly sentence and an optional fix button; the engine code sits behind a "Details" disclosure only.
+- `BrandIcon`: monochrome brand mark from `assets/brands/` drawn in `currentColor` (lucide has no brands); `size` like lucide.
+- `Skeleton`: shaded loading block (`width`, `height`, `radius`, or `text`) with a sheen that runs only while it is rendered.
+- Tone tokens: `--tone-amber|green|blue|teal|violet|pink`, fixed (never tinted by artwork); light presets lower `--l-tone` to stay readable. `--text-label` and `--label-tracking` size the uppercase section labels.
+- Motion tokens: `--motion-fast` 120ms, `--motion-base` 200ms, `--motion-slow` 750ms, `--motion-spin`, and `--ease-standard`, `--ease-out`, `--ease-spring` (slight overshoot). Animate only `transform` and `opacity`; nothing loops while idle; `prefers-reduced-motion` zeroes the durations and stops animations (`base.css`). `.pop` is a scale-pop utility for picked swatches and chips.
 - Tokens and utilities: spacing `--space-1`..`--space-6`, text `--text-xs`/`--text-sm`; `.hint` (small muted help text) and `.list-row` (hairline-separated row) in `base.css`. Checkbox and radio inputs use the accent colour.
 - Footer order: Cancel (`ghost`) first, secondary actions next, the single `primary` action last.
 - Breadcrumbs use `›` ("Settings › Identity").

@@ -33,7 +33,7 @@
     height: 1rem;
     border-radius: 999px;
     background: var(--text-primary);
-    transition: transform 150ms ease;
+    transition: transform var(--motion-base) var(--ease-spring);
   }
 
   .toggle:disabled {

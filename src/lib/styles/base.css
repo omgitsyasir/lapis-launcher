@@ -134,7 +134,28 @@ ul {
   background: oklch(var(--l-accent) var(--swatch-c) var(--swatch-h));
 }
 
+/* Scale pop on pick (swatches, theme chips): add the class when the choice is made. */
+.pop {
+  animation: pop var(--motion-base) var(--ease-spring);
+}
+
+@keyframes pop {
+  from {
+    transform: scale(0.92);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  :root:root {
+    --motion-fast: 0ms;
+    --motion-base: 0ms;
+    --motion-slow: 0ms;
+    --motion-spin: 0ms;
+  }
+
   *,
   *::before,
   *::after,

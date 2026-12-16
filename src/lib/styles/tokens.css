@@ -18,6 +18,18 @@
   --space-6: 1.5rem;
   --text-xs: 0.75rem;
   --text-sm: 0.8125rem;
+  /* Small uppercase section labels. */
+  --text-label: 0.6875rem;
+  --label-tracking: 0.07em;
+
+  /* Motion: components use only these. Zeroed under prefers-reduced-motion (base.css). */
+  --motion-fast: 120ms;
+  --motion-base: 200ms;
+  --motion-slow: 750ms;
+  --motion-spin: 1200ms;
+  --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
 
   --font-inter: 'Inter Variable', system-ui, sans-serif;
   --font-oxanium: 'Oxanium Variable', system-ui, sans-serif;
@@ -80,6 +92,14 @@
   --ambient-tint: oklch(0.46 clamp(0.08, var(--ambient-c, var(--accent-c)), 0.19) var(--ambient-h, var(--accent-h)));
   --ambient-layer: radial-gradient(ellipse 90% 70% at 35% 0%, color-mix(in oklab, var(--ambient-tint) var(--ambient-mix), transparent), transparent 78%);
   --active-bar: var(--accent);
+
+  /* Fixed tones for chips and tiles: never tinted by artwork. A preset may lower --l-tone (light ones do) so they stay readable. */
+  --tone-amber: oklch(var(--l-tone, 0.78) 0.15 75);
+  --tone-green: oklch(var(--l-tone, 0.78) 0.15 150);
+  --tone-blue: oklch(var(--l-tone, 0.78) 0.14 255);
+  --tone-teal: oklch(var(--l-tone, 0.78) 0.11 190);
+  --tone-violet: oklch(var(--l-tone, 0.78) 0.15 300);
+  --tone-pink: oklch(var(--l-tone, 0.78) 0.16 350);
 
   --scrim: color-mix(in oklab, var(--bg-canvas) 70%, transparent);
   --shadow-color: color-mix(in oklab, var(--bg-canvas) 40%, transparent);
