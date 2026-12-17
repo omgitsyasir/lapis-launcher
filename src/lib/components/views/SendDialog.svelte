@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { deviceLabel } from '../../device-label';
   import { p2pErrorText } from '../../p2p-errors';
   import { p2p } from '../../stores/p2p.svelte';
   import { p2pOffers } from '../../stores/p2p-offers.svelte';
@@ -49,7 +50,7 @@
         {#each p2p.friends as friend (friend.deviceId)}
           <label>
             <input type="checkbox" bind:group={chosen} value={friend.deviceId} />
-            {friend.name}
+            {deviceLabel(friend.name, friend.deviceId)}
           </label>
         {/each}
       </fieldset>

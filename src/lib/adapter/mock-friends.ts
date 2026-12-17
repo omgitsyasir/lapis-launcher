@@ -1,6 +1,7 @@
 // The mock's friends: the cast of mock/friend-people.ts, with the engine's error codes and the
 // events it emits (contract P9-core-03 and the host-facing details). In memory.
 
+import { devicesFor } from '../mock/friend-send.ts';
 import { FIXTURE_CREATED_AT } from '../mock/identity-fixtures.ts';
 import { avatarFor, friendDocs } from '../mock/friend-docs.ts';
 import {
@@ -17,6 +18,7 @@ import type { UserIdentityApi } from '../user-identity-types';
 import {
   DEFAULT_ACCEPT_MS, DEFAULT_EVENT_MS, scheduleFriendEvents, type FriendsOptions, type FriendsScene,
 } from './mock-friend-events.ts';
+import { NO_SEND } from './mock-friend-send.ts';
 import { codePoints, createMockProfile } from './mock-profile.ts';
 
 export interface MockFriendsOptions {
@@ -54,7 +56,7 @@ export function createMockFriendsStack(init: MockFriendsOptions): { api: MockFri
   const now = init.now ?? Date.now;
   const options: FriendsOptions = {
     empty: false, incoming: false, collision: false, collisionKeep: false, rotation: false,
-    live: false, noTransport: false, eventMs: DEFAULT_EVENT_MS, acceptMs: DEFAULT_ACCEPT_MS,
+    live: false, noTransport: false, send: NO_SEND, eventMs: DEFAULT_EVENT_MS, acceptMs: DEFAULT_ACCEPT_MS,
     ...init.options,
   };
   const records = new Map<string, Entry>();
@@ -109,9 +111,7 @@ export function createMockFriendsStack(init: MockFriendsOptions): { api: MockFri
       ...(game ? { inGame: { ...game } } : {}),
       addedAtMs: record.addedAtMs,
       ...(record.rotation ? { pendingRotation: { ...record.rotation } } : {}),
-      devices: record.state === 'friend'
-        ? [{ deviceId: `device-${record.person.key}`, transportIds: [{ kind: 'p2p', id: `p2p-${record.person.key}` }] }]
-        : [],
+      devices: devicesFor(record.person.key, record.state, options.send),
     };
   }
 

@@ -1,9 +1,12 @@
 <script lang="ts">
   import FolderOpen from 'lucide-svelte/icons/folder-open';
   import { api, toEngineError } from '../../api';
+  import { deviceLabel } from '../../device-label';
+  import { cleanText } from '../../friend-rows';
   import { formatBytes } from '../../format';
   import { describeP2pError, p2pErrorText } from '../../p2p-errors';
   import type { IncomingOffer } from '../../p2p-types';
+  import { friendSend } from '../../stores/friend-send.svelte';
   import { p2pOffers } from '../../stores/p2p-offers.svelte';
   import { ui } from '../../stores/ui.svelte';
   import type { EngineError } from '../../types';
@@ -16,7 +19,12 @@
   let folder = $state('');
   let pickError = $state<EngineError | null>(null);
 
+  // The sender is whoever our own friends list says holds this device id; the offer's text is only text.
+  let friend = $derived(friendSend.senderOf(offer.from.deviceId));
+  let sender = $derived(deviceLabel(offer.from.name, offer.from.deviceId));
   let summary = $derived(offer.summary);
+  let gameTitle = $derived(cleanText(summary?.title ?? '') || 'Unnamed game');
+  let extensionName = $derived(cleanText(summary?.displayName ?? '') || cleanText(summary?.id ?? ''));
   let busy = $derived(p2pOffers.isPending(offer.offerId));
   let failure = $derived(p2pOffers.errors[offer.offerId] ?? null);
   let progress = $derived(p2pOffers.progress[offer.offerId]);
@@ -33,7 +41,13 @@
 </script>
 
 <li>
-  <h3>{offer.from.name} offers {noun}</h3>
+  <h3>
+    {friend ? friend.label : sender} offers {noun}
+    {#if friend}<Pill tone="accent">Friend</Pill>{/if}
+  </h3>
+  {#if offer.state === 'pending'}
+    <p class="muted">Nothing is downloaded until you accept.</p>
+  {/if}
   {#if offer.state === 'invalid'}
     <p role="alert">
       This offer is invalid.
@@ -46,17 +60,17 @@
     {#if summary}
       <p>
         {#if offer.kind === 'game'}
-          <strong>{summary.title ?? 'Unnamed game'}</strong>
+          <strong>{gameTitle}</strong>
           {#if summary.sizeBytes !== undefined}
             <span class="muted">{formatBytes(summary.sizeBytes)}</span>
           {/if}
         {:else}
-          <strong>{summary.displayName ?? summary.id}</strong>
-          <span class="mono muted">{summary.id} {summary.version}</span>
+          <strong>{extensionName}</strong>
+          <span class="mono muted">{cleanText(summary.id ?? '')} {cleanText(summary.version ?? '')}</span>
         {/if}
       </p>
     {/if}
-    <p class="muted">From {offer.from.name}</p>
+    <p class="muted">From {sender}</p>
 
     {#if offer.state === 'pending'}
       <div class="buttons">

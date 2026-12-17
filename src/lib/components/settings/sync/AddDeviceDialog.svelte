@@ -1,6 +1,7 @@
 <script lang="ts">
   import Keyboard from 'lucide-svelte/icons/keyboard';
   import QrCode from 'lucide-svelte/icons/qr-code';
+  import { deviceLabel } from '../../../device-label';
   import type { DeviceLinkResult } from '../../../p2p-types';
   import { p2p } from '../../../stores/p2p.svelte';
   import { sync } from '../../../stores/sync.svelte';
@@ -35,7 +36,7 @@
   }
 
   function linked(link: DeviceLinkResult): void {
-    finish(link.promoted ? `Linked ${link.device.name}.` : `Paired with ${link.device.name}.`, link);
+    finish(link.promoted ? `Linked ${deviceLabel(link.device.name, link.device.deviceId)}.` : `Paired with ${deviceLabel(link.device.name, link.device.deviceId)}.`, link);
   }
 
   function toP2p(): void {

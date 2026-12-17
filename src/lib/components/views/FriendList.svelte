@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { deviceLabel } from '../../device-label';
   import { onlyFriends } from '../../friends-logic';
   import { connectionLabel, isOnline } from '../../p2p-status';
   import { p2pErrorText } from '../../p2p-errors';
@@ -48,7 +49,7 @@
                 <Button size="sm" onclick={() => (renaming = null)}>Cancel</Button>
               </form>
             {:else}
-              <h3>{friend.name}</h3>
+              <h3>{deviceLabel(friend.name, friend.deviceId)}</h3>
             {/if}
             <Pill tone={isOnline(friend.state) ? 'installed' : 'neutral'}>{connectionLabel(friend.state)}</Pill>
             <span class="mono muted">
@@ -56,7 +57,7 @@
             </span>
           </div>
           {#if removing === friend.deviceId}
-            <p>Remove {friend.name}? Everything you offered them is withdrawn, and you must pair again.</p>
+            <p>Remove {deviceLabel(friend.name, friend.deviceId)}? Everything you offered them is withdrawn, and you must pair again.</p>
             <div class="buttons">
               <Button
                 size="sm"

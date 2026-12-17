@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Send from 'lucide-svelte/icons/send';
+  import { friendSend } from '../../stores/friend-send.svelte';
   import { friendView, type FriendProfileTab } from '../../stores/friend-view.svelte';
   import Dialog from '../patterns/Dialog.svelte';
   import Button from '../ui/Button.svelte';
@@ -7,6 +9,7 @@
   import FriendAvatar from './FriendAvatar.svelte';
   import ProfileFacts from './ProfileFacts.svelte';
   import RotationNotice from './RotationNotice.svelte';
+  import SendGameDialog from './SendGameDialog.svelte';
 
   const TABS: { id: FriendProfileTab; label: string }[] = [
     { id: 'profile', label: 'Profile' },
@@ -72,8 +75,12 @@
   {/if}
   {#snippet footer()}
     <Button variant="ghost" onclick={() => friendView.close()}>Close</Button>
+    {#if row?.state === 'friend'}
+      <Button icon={Send} onclick={() => friendSend.open({ friendId: row.userId })}>Send a game</Button>
+    {/if}
   {/snippet}
 </Dialog>
+<SendGameDialog mode="friend" />
 
 <style>
   .head {

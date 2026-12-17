@@ -3,6 +3,7 @@
   import CircleAlert from 'lucide-svelte/icons/circle-alert';
   import CloudOff from 'lucide-svelte/icons/cloud-off';
   import Plus from 'lucide-svelte/icons/plus';
+  import { deviceLabel } from '../../../device-label';
   import { p2p } from '../../../stores/p2p.svelte';
   import { sync } from '../../../stores/sync.svelte';
   import type { IconComponent } from '../../../icon';
@@ -38,7 +39,7 @@
   function askRemove(device: DeviceRowData): void {
     removing = device;
     confirm?.open(
-      `${device.name} will stop receiving your saves, achievements and playtime. Its past changes stay.`,
+      `${deviceLabel(device.name, device.p2pDeviceId ?? device.engineDeviceId ?? device.key)} will stop receiving your saves, achievements and playtime. Its past changes stay.`,
     );
   }
 

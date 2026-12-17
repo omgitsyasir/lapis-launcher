@@ -1,10 +1,16 @@
+import { tick } from 'svelte';
 import { api, toEngineError } from '../api';
+import { cleanText } from '../friend-rows';
+import { friendForOffer } from '../friend-send';
 import { describeP2pError } from '../p2p-errors';
 import type { IncomingOffer, OutgoingOffer, P2pEvent } from '../p2p-types';
 import type { EngineError } from '../types';
 import { activity } from './activity.svelte';
 import { extensions } from './extensions.svelte';
+import { friends } from './friends.svelte';
+import { toasts } from './toasts.svelte';
 import { transfers } from './transfers.svelte';
+import { ui } from './ui.svelte';
 
 /** Nothing here runs on its own: every accept, install and send waits for a click. */
 class P2pOffersStore {
@@ -42,11 +48,31 @@ class P2pOffersStore {
     for (const offer of this.incoming) {
       if (this.#seen && !this.#known.has(offer.offerId)) {
         const what = offer.kind === 'game' ? 'a game' : 'an extension';
-        activity.add('info', 'p2p', `${offer.from.name} offers ${what}`);
+        activity.add('info', 'p2p', `${cleanText(offer.from.name)} offers ${what}`);
+        this.#tellAboutFriend(offer, what);
       }
       this.#known.add(offer.offerId);
     }
     this.#seen = true;
+  }
+
+  /** A new offer from a friend's device raises a toast; it only points at the offer, nothing is accepted. */
+  #tellAboutFriend(offer: IncomingOffer, what: string): void {
+    const friend = friendForOffer(offer.from.deviceId, friends.list);
+    if (friend?.state !== 'friend') return;
+    const name = friends.rows.find((row) => row.userId === friend.userId)?.label ?? 'A friend';
+    toasts.push(`${name} wants to send you ${what}`, 'info', {
+      label: 'Review',
+      run: async () => {
+        ui.friendsTab = 'friends';
+        ui.go({ kind: 'friends' });
+        // The offers sit at the end of a long page: bring them into view and move focus there.
+        await tick();
+        const heading = document.getElementById('offers-for-you');
+        heading?.scrollIntoView({ block: 'start' });
+        heading?.focus({ preventScroll: true });
+      },
+    });
   }
 
   async readOutgoing(): Promise<void> {

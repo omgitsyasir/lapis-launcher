@@ -5,7 +5,8 @@
 </script>
 
 <Card>
-  <h2>Offers for you</h2>
+  <!-- The offer toast's Review scrolls here and moves focus to this heading. -->
+  <h2 id="offers-for-you" tabindex="-1">Offers for you</h2>
   {#if p2pOffers.incoming.length === 0}
     <p class="muted">Nothing offered right now. Nothing is accepted or installed without your click.</p>
   {:else}

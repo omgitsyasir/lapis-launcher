@@ -28,6 +28,7 @@ import { createMockSearch } from './mock-search';
 import { createMockSetup } from './mock-setup';
 import { createMockFriendsStack } from './mock-friends';
 import { friendsOptionsFromSearch } from './mock-friend-events';
+import { sendSeeds } from './mock-friend-send';
 import { createMockUserIdentity, identityOptionsFromSearch } from './mock-user-identity';
 import { localAccountId } from '../store-id-migration';
 import { mockUpdates } from './mock-updates';
@@ -137,9 +138,12 @@ export function createMockApi(mode: MockMode): LapisApi {
     },
     () => games.some((item) => item.state === 'Running'),
   );
+  const search = typeof window === 'undefined' ? '' : window.location.search;
+  const friendOptions = friendsOptionsFromSearch(search);
   const p2p = createMockP2p(
     { games: () => games, game, jobs: () => jobs, overview, emit, installFile: installs.installExtensionFile },
     empty,
+    sendSeeds(friendOptions.send),
   );
 
   const problems = mockDiscordProblems();
@@ -150,7 +154,6 @@ export function createMockApi(mode: MockMode): LapisApi {
     config: async () => (await extensionConfig.extensionConfig('lapis-discord')).value,
   });
 
-  const search = typeof window === 'undefined' ? '' : window.location.search;
   const { api: userIdentity } = createMockUserIdentity({
     emit,
     games: () => games,
@@ -163,7 +166,7 @@ export function createMockApi(mode: MockMode): LapisApi {
     details: () => details,
     identity: userIdentity,
     ownSteamAccountId: async () => localAccountId(await play.api.getIdentity().catch(() => null)) ?? '',
-    options: friendsOptionsFromSearch(search),
+    options: friendOptions,
   });
   const { setGroupMood, ...sync } = createMockSync({ games: () => games, emit, empty });
 

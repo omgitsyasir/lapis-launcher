@@ -9,6 +9,7 @@ import type {
   EngineError, EngineEvent, ExtensionsOverview, GameEntity, InstalledExtension, TransferJob,
 } from '../types';
 import { createMockDevices, isDeviceCode } from './mock-p2p-devices.ts';
+import { NO_SEND_SEEDS, type SendSeeds } from './mock-friend-send.ts';
 import { createMockOffers } from './mock-p2p-offers.ts';
 
 const START_MS = 1000;
@@ -40,6 +41,8 @@ const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 export function createMockP2p(
   host: P2pHost,
   empty: boolean,
+  /** The send scenes of `?friends=`; none by default. */
+  seeds: SendSeeds = NO_SEND_SEEDS,
 ): {
   api: P2pApi;
   sync: () => void;
@@ -54,7 +57,7 @@ export function createMockP2p(
   let paired = 0;
   let sessionCount = 0;
   let starting: ReturnType<typeof setTimeout> | null = null;
-  const friends: Friend[] = empty ? [] : mockFriends();
+  const friends: Friend[] = empty ? [] : [...mockFriends(), ...seeds.friends];
 
   const extension = () => host.overview.extensions.find((item) => item.id === 'lapis-p2p');
   const emitP2p = (event: P2pEvent) =>
@@ -88,6 +91,11 @@ export function createMockP2p(
   function change(next: P2pState): void {
     state = next;
     shareable();
+    if (next === 'running' && !empty) {
+      // Offers that arrive after load; each comes once, the first time the service runs.
+      const late = seeds.late.splice(0);
+      if (late.length) setTimeout(() => late.forEach(arrive), seeds.lateMs);
+    }
     emitP2p({ type: 'statusChanged', status: status() });
   }
 
@@ -108,7 +116,12 @@ export function createMockP2p(
   }
 
   const context: P2pContext = { host, friends, emitP2p, requireRunning };
-  const { forgetFriend, ...offerApi } = createMockOffers(context, empty ? [] : mockIncoming());
+  // A send scene starts with the service switched on; `sync()` runs it on the first status read.
+  const switchedOn = extension();
+  if (seeds.enabled && !empty && switchedOn) switchedOn.enabled = true;
+  const { forgetFriend, arrive, ...offerApi } = createMockOffers(
+    context, empty ? [] : [...mockIncoming(), ...seeds.incoming], empty ? [] : seeds.outgoing, seeds.stepMs,
+  );
   const { peerPaired: devicePaired, forgetFriend: forgetDevice, forgotten, ...deviceApi } =
     createMockDevices(context, empty);
 

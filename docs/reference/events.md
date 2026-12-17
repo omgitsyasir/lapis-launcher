@@ -278,7 +278,7 @@ The launcher has two Tauri event channels, both Rust to window. No other `emit(`
 - **Payload**: none (`type` only)
 - **Emitted by**: `outgoing.rs` `save_records`; `watch.rs` (`resync`; daemon `transfer.completed`/`transfer.failed` for outgoing; `transfer.accepted`/`transfer.progress` for outgoing).
 - **Consumed by**: `p2p-offers.svelte.ts` `apply` -> `readOutgoing()`.
-- **Notes**: Outgoing `transfer.accepted`/`transfer.progress` are rate limited to once per `PROGRESS_EVERY` in `watch.rs`. Mock: `mock-p2p-offers.ts`.
+- **Notes**: Outgoing `transfer.accepted`/`transfer.progress` are rate limited to once per `PROGRESS_EVERY` in `watch.rs`. Mock: `mock-p2p-offers.ts`; a game upload now runs on to 100% (`bytesDone === bytesTotal`), and the `sending` and `sent` flags seed a share (see [friends-api.md](adapter/friends-api.md)). The launcher shows 'Sending N%' while `bytesDone < bytesTotal` and a 'Sent' pill at 100%.
 
 ### `p2p-event.extensionProgress`
 

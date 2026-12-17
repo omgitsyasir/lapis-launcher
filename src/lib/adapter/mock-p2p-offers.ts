@@ -19,12 +19,25 @@ export type MockOffers = Pick<
   P2pApi,
   | 'p2pOfferGame' | 'p2pOfferExtension' | 'p2pWithdraw' | 'p2pOutgoing' | 'p2pIncoming'
   | 'p2pAccept' | 'p2pDecline' | 'p2pInstallGame' | 'p2pInstallExtension' | 'pickLibraryFolder'
-> & { forgetFriend: (deviceId: string) => void };
+> & {
+  forgetFriend: (deviceId: string) => void;
+  /** An offer that arrives while the launcher runs; it stays pending. */
+  arrive: (offer: IncomingOffer) => void;
+};
 
-export function createMockOffers(context: P2pContext, seed: IncomingOffer[]): MockOffers {
+/** `stepMs` paces a seeded share that is still moving; it starts when the service first answers. */
+export function createMockOffers(
+  context: P2pContext,
+  seed: IncomingOffer[],
+  outgoingSeed: OutgoingOffer[] = [],
+  stepMs = SEND_MS * 4,
+): MockOffers {
   const { host, friends, emitP2p, requireRunning } = context;
   const incoming: IncomingOffer[] = seed;
-  const outgoing: OutgoingOffer[] = [];
+  const outgoing: OutgoingOffer[] = structuredClone(outgoingSeed);
+  let moving = outgoing.flatMap((share) =>
+    share.friends.filter((item) => (item.bytesDone ?? 0) < (item.bytesTotal ?? 0)).map((item) => [share, item.deviceId] as const),
+  );
   let jobCount = 0;
 
   const offer = (id: string) =>
@@ -40,7 +53,7 @@ export function createMockOffers(context: P2pContext, seed: IncomingOffer[]): Mo
       const friend = friends.find((item) => item.deviceId === deviceId);
       if (!friend) return failP2p('p2p.not-friend', 'That device is not one of your friends.');
       return {
-        deviceId, name: friend.name, bytesDone: null, bytesTotal: null,
+        deviceId, name: friend.name || null, bytesDone: null, bytesTotal: null,
         offeredAt: new Date(now).toISOString(), expiresAt: new Date(now + WEEK_MS).toISOString(),
       };
     });
@@ -59,12 +72,15 @@ export function createMockOffers(context: P2pContext, seed: IncomingOffer[]): Mo
     if (first && share.kind === 'game') void upload(target, first.deviceId);
   }
 
-  async function upload(target: OutgoingOffer, deviceId: string): Promise<void> {
-    for (const part of [0.2, 0.45, 0.7]) {
-      await wait(RECEIVE_MS);
+  /** Runs the share on to 100%: a share that is sent stays listed until it expires or is withdrawn. */
+  async function upload(
+    target: OutgoingOffer, deviceId: string, parts = [0.2, 0.45, 0.7, 1], pause = RECEIVE_MS,
+  ): Promise<void> {
+    for (const part of parts) {
+      await wait(pause);
       const friend = target.friends.find((item) => item.deviceId === deviceId);
       if (!friend || !outgoing.includes(target)) return;
-      friend.bytesTotal = 6_400_000_000;
+      friend.bytesTotal ??= 6_400_000_000;
       friend.bytesDone = Math.round(friend.bytesTotal * part);
       emitP2p({ type: 'outgoingChanged' });
     }
@@ -122,6 +138,10 @@ export function createMockOffers(context: P2pContext, seed: IncomingOffer[]): Mo
   }
 
   return {
+    arrive: (offer) => {
+      incoming.push(structuredClone(offer));
+      emitP2p({ type: 'incomingChanged' });
+    },
     pickLibraryFolder: async () => PICKED_FOLDER,
     forgetFriend: (deviceId) => {
       for (const share of outgoing) share.friends = share.friends.filter((f) => f.deviceId !== deviceId);
@@ -167,6 +187,8 @@ export function createMockOffers(context: P2pContext, seed: IncomingOffer[]): Mo
     },
     p2pOutgoing: async () => {
       requireRunning();
+      for (const [share, deviceId] of moving) void upload(share, deviceId, [0.7, 0.9, 1], stepMs);
+      moving = [];
       return structuredClone(
         outgoing.map((item) => {
           const game = item.gameId ? host.games().find((entry) => entry.id === item.gameId) : undefined;

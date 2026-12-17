@@ -1,6 +1,8 @@
 // What `?friends=` asks of the mock, and the timers that deliver it. Timers have a `dispose()`
 // like mock-join-approval.ts; `eventMs` keeps tests from waiting.
 
+import { sendFlagsFromSearch, type SendFlags } from './mock-friend-send.ts';
+
 export interface FriendsOptions {
   /** No friends at all. */
   empty: boolean;
@@ -16,6 +18,8 @@ export interface FriendsOptions {
   live: boolean;
   /** `createInvite` and `acceptInvite` fail with `friends.noTransport`. */
   noTransport: boolean;
+  /** The send scenes (`send-one` to `sent`); all false by default. */
+  send: SendFlags;
   /** Delay of the scripted events; default 2 s (`live` waits half as long again). */
   eventMs: number;
   /** Delay before an accepted invite becomes a friend; default 3 s. */
@@ -35,6 +39,7 @@ export function friendsOptionsFromSearch(search: string): FriendsOptions {
     rotation: flags.has('rotation'),
     live: flags.has('live'),
     noTransport: flags.has('no-transport'),
+    send: sendFlagsFromSearch(search),
     eventMs: DEFAULT_EVENT_MS,
     acceptMs: DEFAULT_ACCEPT_MS,
   };

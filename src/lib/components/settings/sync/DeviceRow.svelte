@@ -4,6 +4,7 @@
   import Smartphone from 'lucide-svelte/icons/smartphone';
   import Terminal from 'lucide-svelte/icons/terminal';
   import type { IconComponent } from '../../../icon';
+  import { deviceLabel } from '../../../device-label';
   import { memberText } from '../../../sync-group';
   import { lastSyncedText, osLabel, viaText, type DeviceRowData } from '../../../sync-logic';
   import type { RemoteDto } from '../../../sync-types';
@@ -26,6 +27,7 @@
   };
 
   let { device, remotes, now, busy, error, onunlink, onremove, onfinish, readonly = false }: Props = $props();
+  const label = $derived(deviceLabel(device.name, device.p2pDeviceId ?? device.engineDeviceId ?? device.key));
 
   const ICONS: Record<string, IconComponent> = { windows: Monitor, macos: Apple, linux: Terminal };
 
@@ -52,14 +54,14 @@
   <span class="tile" aria-hidden="true"><Icon size="1.125rem" strokeWidth={1.5} /></span>
   <div class="text">
     <h4>
-      {device.name}
+      {label}
       {#if device.online}<span class="dot" role="img" aria-label="Online" title="Online"></span>{/if}
     </h4>
     <p class="muted">{subtitle}</p>
   </div>
   {#if !device.linking && !readonly}
     <RowMenu
-      label={`Actions for ${device.name}`}
+      label={`Actions for ${label}`}
       {entries}
       onpick={(id) => (id === 'unlink' ? onunlink() : onremove())}
     />

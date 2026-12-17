@@ -1,17 +1,27 @@
 <script lang="ts">
   import { formatBytes, formatDate } from '../../format';
+  import { deviceLabel } from '../../device-label';
   import { p2pErrorText } from '../../p2p-errors';
+  import { friendSend } from '../../stores/friend-send.svelte';
   import { p2pOffers } from '../../stores/p2p-offers.svelte';
   import Button from '../ui/Button.svelte';
   import Card from '../ui/Card.svelte';
   import Pill from '../ui/Pill.svelte';
   import Notice from '../patterns/Notice.svelte';
+
+  /** The friend's label when our friends list holds this device, else what the daemon calls it. */
+  const recipient = (friend: { deviceId: string; name: string | null }): string =>
+    friendSend.senderOf(friend.deviceId)?.label ?? deviceLabel(friend.name, friend.deviceId);
+  const sent = (friend: { bytesDone: number | null; bytesTotal: number | null }): boolean =>
+    friend.bytesTotal !== null && friend.bytesDone === friend.bytesTotal;
+  const percent = (friend: { bytesDone: number | null; bytesTotal: number | null }): number =>
+    friend.bytesTotal ? Math.floor(((friend.bytesDone ?? 0) / friend.bytesTotal) * 100) : 0;
 </script>
 
 <Card>
   <h2>What you offered</h2>
   {#if p2pOffers.outgoing.length === 0}
-    <p class="muted">You have not offered anything. Use Send to friend on a game or an extension.</p>
+    <p class="muted">You have not offered anything. Use Send to friend on a game or an extension, or Send a game on a friend's profile.</p>
   {:else}
     <ul>
       {#each p2pOffers.outgoing as offer (offer.share)}
@@ -37,14 +47,19 @@
           <ul class="friends">
             {#each offer.friends as friend (friend.deviceId)}
               <li>
-                <span>{friend.name ?? friend.deviceId}</span>
+                <span>{recipient(friend)}</span>
                 <span class="muted">offered {formatDate(friend.offeredAt)}, expires {formatDate(friend.expiresAt)}</span>
                 {#if friend.bytesTotal}
                   <progress
                     max={friend.bytesTotal}
                     value={friend.bytesDone ?? 0}
-                    aria-label="Upload to {friend.name ?? friend.deviceId}"
+                    aria-label="Upload to {recipient(friend)}"
                   ></progress>
+                  {#if sent(friend)}
+                    <Pill tone="installed">Sent</Pill>
+                  {:else}
+                    <span class="muted">Sending {percent(friend)}%</span>
+                  {/if}
                   <span class="mono muted">{formatBytes(friend.bytesDone ?? 0)} / {formatBytes(friend.bytesTotal)}</span>
                 {/if}
                 <Button

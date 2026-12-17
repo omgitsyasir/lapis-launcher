@@ -107,7 +107,7 @@ Peer-to-peer sharing through the `lapis-p2p` extension. Source: `src/lib/p2p-typ
 - **Errors**: Live: rejects with an `EngineError` (`{code, message}`). Mock: `p2p.daemon-unavailable` unless the service is running (mock; live behaviour TODO).
 - **Events**: None.
 - **Live**: [`p2p_friends`](../commands/p2p.md#p2p_friends) with no args
-- **Mock**: Seeded by `mockFriends()` (empty in `empty` mode).
+- **Mock**: Seeded by `mockFriends()` (empty in `empty` mode). Under a `?friends=` send flag (see [friends-api.md](friends-api.md)) the list also holds the scene's devices: `TQF3K7M-LW2RXPA-9CBNH4D-ZE6Y1GU` (`connected-lan`, or `disconnected` for `send-offline`, `dialing` for `send-nopath`), `HX2PL9A-8MVKD3Q-RT5ZW7N-CJ4B6YE` (`relayed`, only `send-many`) and `ORL5VBN-2KQJ8TX-M3HD9WF-PY7AC6R` (`disconnected`). Their names are empty, as a certificate carries none, so the launcher shows `Unnamed device · <first 7 characters of the id>` (`device-label.ts`). Pip Lanternwright has no entry on purpose. A send flag also starts the extension switched on.
 - **Notes**: None.
 
 ### `p2pRenameFriend`
@@ -143,7 +143,7 @@ Peer-to-peer sharing through the `lapis-p2p` extension. Source: `src/lib/p2p-typ
 - **Errors**: Live: rejects with an `EngineError` (`{code, message}`). Codes: p2p.game-running, p2p.overlay-present, p2p.not-shareable, p2p.files-changed. Mock: the same codes, `p2p.not-friend` for an unknown recipient, and `p2p.daemon-unavailable` unless the service is running (mock; live behaviour TODO).
 - **Events**: Mock: `outgoingChanged` (repeatedly while the upload progresses).
 - **Live**: [`p2p_offer_game`](../commands/p2p_offers.md#p2p_offer_game) with `{ gameId, friendIds }`
-- **Mock**: Waits 900 ms; the game `neon-courier` always fails with `p2p.files-changed`. Simulates upload to the first recipient (6.4 GB total, three steps 1 s apart).
+- **Mock**: Waits 900 ms; the game `neon-courier` always fails with `p2p.files-changed`. Simulates upload to the first recipient (6.4 GB total, four steps 1 s apart: 20%, 45%, 70% and now 100%, so a sent share shows `bytesDone === bytesTotal` and stays listed until withdrawn). The recipient's `name` is `null` when the daemon holds none. The launcher's friend dialog calls this once per friend with the one chosen device's p2p id; it adds no method.
 - **Notes**: None.
 
 ### `p2pOfferExtension`
@@ -179,7 +179,7 @@ Peer-to-peer sharing through the `lapis-p2p` extension. Source: `src/lib/p2p-typ
 - **Errors**: Live: rejects with an `EngineError` (`{code, message}`). Mock: `p2p.daemon-unavailable` unless the service is running (mock; live behaviour TODO).
 - **Events**: None.
 - **Live**: [`p2p_outgoing`](../commands/p2p_offers.md#p2p_outgoing) with no args
-- **Mock**: A game share shows `withdrawn` while the game is Running or has an emulator applied.
+- **Mock**: A game share shows `withdrawn` while the game is Running or has an emulator applied. With `?friends=sending` a share of `tidewake` to `TQF3K7M-LW2RXPA-9CBNH4D-ZE6Y1GU` starts at 45% and, from the first read once the service runs, steps to 70%, 90% and 100% (4 s apart); with `?friends=sent` it is already at 100%.
 - **Notes**: None.
 
 ### `p2pIncoming`
@@ -191,7 +191,7 @@ Peer-to-peer sharing through the `lapis-p2p` extension. Source: `src/lib/p2p-typ
 - **Errors**: Live: rejects with an `EngineError` (`{code, message}`). Mock: `p2p.daemon-unavailable` unless the service is running (mock; live behaviour TODO).
 - **Events**: None.
 - **Live**: [`p2p_incoming`](../commands/p2p_offers.md#p2p_incoming) with no args
-- **Mock**: Seeded by `mockIncoming()` (empty in `empty` mode).
+- **Mock**: Seeded by `mockIncoming()` (empty in `empty` mode). With `?friends=offer` a pending game offer `offer-friend-game-1` from `TQF3K7M-LW2RXPA-9CBNH4D-ZE6Y1GU` ("Tamsin's desktop", "Moorhen Meadow", 2.1 GB) is added. With `?friends=offer-later` a second one, `offer-friend-game-2` ("Heron Hollow"), is delivered with `incomingChanged` 3 s after the service first runs. Nothing accepts either: it stays `pending` until `p2pAccept`, and an installed received game is `Installed`, never `Running`.
 - **Notes**: None.
 
 ### `p2pAccept`
