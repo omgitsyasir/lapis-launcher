@@ -9,7 +9,7 @@
   /** The settings in force, for the defaults or for the game being edited. */
   let { settings, pick = true }: { settings: DiscordSettings; pick?: boolean } = $props();
 
-  const model = $derived(previewModel(settings, discord.sample));
+  const model = $derived(previewModel(settings, discord.sample, discord.presence));
 </script>
 
 <div class="pane">

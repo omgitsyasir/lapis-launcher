@@ -131,3 +131,25 @@ test('effective value and setOverride accept proxied values', () => {
   const next = setOverride({}, 'rules', new Proxy([{ kind: 'collection' as const, value: 'x', privacy: 'generic' as const }], {}));
   assert.equal(next.rules?.[0]?.kind, 'collection');
 });
+
+test('values the lapis-discord schemas accept are not dropped on read', () => {
+  const long = 'x'.repeat(512);
+  const read = parseDiscordSettings({
+    fallbackText: long,
+    smallImageText: long,
+    largeImageText: long,
+    line1: { preset: 'custom', template: long },
+    rules: [{ kind: 'tag', value: 'y'.repeat(128), privacy: 'off' }],
+    idleHideMinutes: 5000,
+    achievementFlashSeconds: 900,
+  });
+  assert.equal(read.fallbackText, long);
+  assert.equal(read.smallImageText, long);
+  assert.equal(read.largeImageText, long);
+  assert.equal(read.line1.template, long);
+  assert.equal(read.rules.length, 1);
+  assert.equal(read.idleHideMinutes, 5000);
+  assert.equal(read.achievementFlashSeconds, 900);
+  assert.equal(parseDiscordSettings({ fallbackText: 'x'.repeat(513) }).fallbackText, 'In game');
+  assert.equal(parseDiscordSettings({ idleHideMinutes: 0 }).idleHideMinutes, null);
+});

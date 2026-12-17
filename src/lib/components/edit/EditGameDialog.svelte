@@ -73,8 +73,8 @@
     }
   }
 
-  // The Discord overrides load once the feature is available, even when the registry
-  // arrives after the dialog opened.
+  // The Discord overrides load once the feature is available, even when the extension
+  // list arrives after the dialog opened.
   let discordTried = false;
   $effect(() => {
     if (discord.available && draft && original && !discordTried) void loadDiscord();

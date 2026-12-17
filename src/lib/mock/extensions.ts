@@ -15,7 +15,7 @@ function extension(
     version: '1.0.0',
     folder: `extensions/${id}/1.0.0`,
     permissions: ['network', 'gameFiles'],
-    provides: [provides],
+    provides: provides ? [provides] : [],
     problem: null,
     installedAt: '2026-11-01T00:00:00Z',
   };
@@ -28,7 +28,8 @@ export function mockExtensions(): ExtensionsOverview {
       extension('lapis-emu-steam', 'Steam emulator', 'Overlay', true, 'bundled', 'overlay:steam-emulator'),
       extension('lapis-hud', 'In-game HUD', 'Companion', true, 'bundled', 'companion:hud'),
       extension('lapis-meta-steam', 'Steam metadata', 'MetadataProvider', true, 'bundled', 'metadata:steam'),
-      extension('lapis-discord', 'Discord presence', 'Service', true, 'bundled', 'service:discord'),
+      // Like the real package: a service that provides no capability key, so it is never in the registry.
+      extension('lapis-discord', 'Discord presence', 'Service', true, 'bundled', ''),
       extension('lapis-emu-epic', 'Epic emulator', 'Overlay', false, 'folder', 'overlay:epic-emulator'),
       extension('lapis-meta-igdb', 'IGDB metadata', 'MetadataProvider', true, 'github', 'metadata:igdb'),
       extension('lapis-remote-store', 'Cloud remote store', 'Remote', true, 'bundled', 'remote:store'),

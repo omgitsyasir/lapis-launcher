@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="116" height="20" role="img" aria-label="license: MPL-2.0">
+  <title>license: MPL-2.0</title>
+  <rect width="116" height="20" rx="3" fill="#2f3542"/>
+  <path d="M54 0h59a3 3 0 0 1 3 3v14a3 3 0 0 1-3 3H54z" fill="#6741a5"/>
+  <g fill="#fff" font-family="Verdana,DejaVu Sans,sans-serif" font-size="11" text-anchor="middle">
+    <text x="27" y="14" textLength="40" lengthAdjust="spacingAndGlyphs">license</text>
+    <text x="85" y="14" textLength="50" lengthAdjust="spacingAndGlyphs">MPL-2.0</text>
+  </g>
+</svg>

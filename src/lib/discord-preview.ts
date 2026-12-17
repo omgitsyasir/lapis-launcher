@@ -1,6 +1,8 @@
 // What the Discord profile card and member-list line show for one game, from the settings.
 // Mirrors what `lapis-discord` does with the same settings. Pure.
 
+import { resolveDisplay } from './discord-presence-text.ts';
+import type { PresenceTables } from './discord-presence-text.ts';
 import type {
   ButtonChoice, DiscordSample, DiscordSettings, PreviewButton, PreviewImage, PreviewModel,
   PrivacyLevel, TextLine,
@@ -60,6 +62,7 @@ export function achievementsText(counts: Partial<DiscordSample['achievements']> 
 }
 
 const isToken = (value: string) => value.startsWith('#');
+const STATUS_DISPLAY = 'steam_display';
 
 /** A token's text, or `null` when the game cannot give it. `raw` is the unlocalised value;
  *  `filtered` means the Steam-fields setting keeps the game from giving it at all. */
@@ -67,17 +70,22 @@ function tokenValue(
   name: string,
   settings: DiscordSettings,
   sample: DiscordSample,
+  presence: PresenceTables | null,
 ): { value: string | null; raw: string | null; filtered?: boolean; empty?: boolean } {
   const allowed = (key: string) =>
     settings.steamFields === 'status' ? key === 'status'
     : settings.steamFields === 'keys' ? settings.steamKeys.includes(key)
     : false;
-  const unlocalised = (value: string | null) =>
-    value === null || isToken(value) ? { value: null, raw: value } : { value, raw: null };
+  // Only the status (the game's `steam_display`) is a token; any other `#` is literal text.
+  const unlocalised = (value: string | null, display: boolean) => {
+    if (value === null || !isToken(value)) return { value, raw: null };
+    const text = display ? resolveDisplay(value, { ...sample.steamFields, [STATUS_DISPLAY]: value }, presence) : null;
+    return { value: text, raw: text === null ? value : null };
+  };
   switch (name) {
     case 'title': return { value: sample.title, raw: null };
     case 'status':
-      return allowed('status') ? unlocalised(sample.status) : { value: null, raw: null, filtered: true };
+      return allowed('status') ? unlocalised(sample.status, true) : { value: null, raw: null, filtered: true };
     case 'achievements': {
       const text = achievementsText(sample.achievements);
       return text ? { value: text, raw: null } : { value: null, raw: null, empty: true };
@@ -89,7 +97,7 @@ function tokenValue(
     default: {
       const key = name.slice('field:'.length);
       return allowed(key)
-        ? unlocalised(sample.steamFields[key] ?? null)
+        ? unlocalised(sample.steamFields[key] ?? null, key.toLowerCase() === STATUS_DISPLAY)
         : { value: null, raw: null, filtered: true };
     }
   }
@@ -118,10 +126,11 @@ export function renderTemplate(
   template: string,
   settings: DiscordSettings,
   sample: DiscordSample,
+  presence: PresenceTables | null = null,
 ): string | null {
   let missing = false;
   const filled = template.replace(TOKEN, (whole, name: string) => {
-    const { value, raw, filtered, empty } = tokenValue(name, settings, sample);
+    const { value, raw, filtered, empty } = tokenValue(name, settings, sample, presence);
     if (value !== null && value !== '') return value;
     if (empty || value === '') return GONE;
     if (settings.unresolved === 'raw' && !filtered) return raw ?? whole;
@@ -139,10 +148,15 @@ const PRESET_TEMPLATES: Record<string, string> = {
   playtime: '{playtime} played',
 };
 
-function renderLine(line: TextLine, settings: DiscordSettings, sample: DiscordSample): string | null {
+function renderLine(
+  line: TextLine,
+  settings: DiscordSettings,
+  sample: DiscordSample,
+  presence: PresenceTables | null,
+): string | null {
   if (line.preset === 'none') return null;
   const template = line.preset === 'custom' ? line.template : PRESET_TEMPLATES[line.preset];
-  return renderTemplate(template ?? '', settings, sample);
+  return renderTemplate(template ?? '', settings, sample, presence);
 }
 
 const LINKS = {
@@ -170,11 +184,17 @@ const LARGE_URL = {
   logo: (s: DiscordSample) => s.logoUrl,
 } as const;
 
-function largeImage(settings: DiscordSettings, sample: DiscordSample, withGame: boolean, custom: boolean): PreviewImage {
+function largeImage(
+  settings: DiscordSettings,
+  sample: DiscordSample,
+  presence: PresenceTables | null,
+  withGame: boolean,
+  custom: boolean,
+): PreviewImage {
   const url = withGame ? LARGE_URL[settings.largeImage](sample) : null;
   // The hover text template applies at the Full level only; otherwise it is the title.
   const hover = custom && settings.largeImageText.trim()
-    ? renderTemplate(settings.largeImageText, { ...settings, unresolved: 'hide' }, sample)
+    ? renderTemplate(settings.largeImageText, { ...settings, unresolved: 'hide' }, sample, presence)
     : null;
   const text = withGame ? hover || sample.title : 'Lapis';
   // A game without that artwork shows the Lapis logo.
@@ -182,12 +202,17 @@ function largeImage(settings: DiscordSettings, sample: DiscordSample, withGame: 
 }
 
 /** `platformOnly` is Game only: the platform icon, whatever the choice, unless it is off. */
-function smallImage(settings: DiscordSettings, sample: DiscordSample, platformOnly: boolean): PreviewImage | null {
+function smallImage(
+  settings: DiscordSettings,
+  sample: DiscordSample,
+  presence: PresenceTables | null,
+  platformOnly: boolean,
+): PreviewImage | null {
   if (settings.smallImage === 'none') return null;
   const kind = platformOnly ? 'platform' : settings.smallImage;
   const fallback = { lapis: 'Lapis', platform: sample.platform, device: sample.device }[kind];
   const hover = !platformOnly && settings.smallImageText.trim()
-    ? renderTemplate(settings.smallImageText, { ...settings, unresolved: 'hide' }, sample)
+    ? renderTemplate(settings.smallImageText, { ...settings, unresolved: 'hide' }, sample, presence)
     : null;
   return { kind, url: null, text: hover || fallback };
 }
@@ -198,7 +223,12 @@ const hiddenModel = (reason: string): PreviewModel => ({
   party: null, clickable: 'off',
 });
 
-export function previewModel(settings: DiscordSettings, sample: DiscordSample): PreviewModel {
+/** `presence` is the game's token table (`presenceText`), `null` when it has none. */
+export function previewModel(
+  settings: DiscordSettings,
+  sample: DiscordSample,
+  presence: PresenceTables | null = null,
+): PreviewModel {
   if (!settings.enabled) return hiddenModel('Discord presence is turned off.');
   const { level, reason } = privacyFor(settings, sample);
   if (level === 'off') return hiddenModel(reason ?? 'Hidden: the privacy level is Off.');
@@ -208,8 +238,8 @@ export function previewModel(settings: DiscordSettings, sample: DiscordSample): 
   const name = generic ? 'a game' : settings.name === 'game' ? sample.title : 'Lapis';
   // Discord shows the name already, so a line that repeats it is left out.
   const unique = (text: string | null) => (text !== null && same(text, name) ? null : text);
-  const line1 = full ? unique(renderLine(settings.line1, settings, sample)) : null;
-  const rendered2 = full ? unique(renderLine(settings.line2, settings, sample)) : null;
+  const line1 = full ? unique(renderLine(settings.line1, settings, sample, presence)) : null;
+  const rendered2 = full ? unique(renderLine(settings.line2, settings, sample, presence)) : null;
   // "Total playtime as text" shows no clock; it joins line 2 instead (Full only).
   const total = full && settings.timer === 'total' ? `${playedText(sample.playtimeMinutes)} played` : null;
   const line2 = total ? (rendered2 ? `${rendered2} \u00b7 ${total}` : total) : rendered2;
@@ -229,8 +259,8 @@ export function previewModel(settings: DiscordSettings, sample: DiscordSample): 
     line1,
     line2,
     timer,
-    largeImage: largeImage(settings, sample, !generic, full),
-    smallImage: generic ? null : smallImage(settings, sample, !full),
+    largeImage: largeImage(settings, sample, presence, !generic, full),
+    smallImage: generic ? null : smallImage(settings, sample, presence, !full),
     buttons,
     party,
     clickable: full ? settings.clickable : 'off',

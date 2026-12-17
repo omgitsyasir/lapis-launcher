@@ -4,6 +4,7 @@ import UserRound from 'lucide-svelte/icons/user-round';
 import Gamepad2 from 'lucide-svelte/icons/gamepad-2';
 import ScrollText from 'lucide-svelte/icons/scroll-text';
 import Network from 'lucide-svelte/icons/network';
+import Wifi from 'lucide-svelte/icons/wifi';
 import LibraryBig from 'lucide-svelte/icons/library-big';
 import Puzzle from 'lucide-svelte/icons/puzzle';
 import Cpu from 'lucide-svelte/icons/cpu';
@@ -50,6 +51,7 @@ export const SECTIONS: SettingsSectionDef[] = [
   { id: 'sync', label: 'Devices & sync', icon: MonitorSmartphone, group: 'connections', keywords: 'devices device sync remotes cloud google drive onedrive dropbox s3 webdav folder nas passphrase encryption', subtitle: 'Keep your saves, playtime and library the same on all your devices.' },
   { id: 'discord', label: 'Discord', icon: MessageSquare, brand: 'discord', group: 'connections', preview: 'discord', keywords: 'discord presence rich status privacy activity', subtitle: 'What your Discord profile shows while you play. A game can override any of this in Edit Game.' },
   { id: 'p2p', label: 'P2P', icon: Network, group: 'connections', keywords: 'peer friends pairing p2p', subtitle: 'Pair with friends and send them games.' },
+  { id: 'connection', label: 'Connection', icon: Wifi, group: 'connections', keywords: 'connection stun nat upnp ipv6 relay discovery firewall port reach friends', subtitle: 'How friends and your other devices reach this PC.' },
   { id: 'extensions', label: 'Extensions', icon: Puzzle, group: 'connections', keywords: 'providers metadata steam api key', subtitle: 'Settings for metadata providers.' },
   { id: 'downloads', label: 'Downloads', icon: Download, group: 'connections', keywords: 'bandwidth transfers', subtitle: 'How downloads and transfers behave.' },
   { id: 'storage', label: 'Data & storage', icon: HardDrive, group: 'other', keywords: 'disk space cache size clean data storage', subtitle: 'What Lapis keeps on this device.' },

@@ -6,6 +6,7 @@ import { open } from '@tauri-apps/plugin-dialog';
 import { tauriAchievements } from './tauri-achievements';
 import { tauriCompat } from './tauri-compat';
 import { tauriConfigPaths } from './tauri-config-paths';
+import { tauriConnection } from './tauri-connection';
 import { tauriDiscord } from './tauri-discord';
 import { tauriFriends } from './tauri-friends';
 import { tauriP2p } from './tauri-p2p';
@@ -18,6 +19,7 @@ import { assetUrl, withUrls } from './tauri-urls';
 
 export const tauriApi: LapisApi = {
   ...tauriP2p,
+  ...tauriConnection,
   ...tauriSync,
   ...tauriCompat,
   ...tauriAchievements,

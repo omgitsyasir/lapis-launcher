@@ -25,6 +25,11 @@ const minutes = (max: number): Check<number | null> => (value) => {
 };
 
 const STEAM_KEY_MAX = 64;
+// Read limits follow the `lapis-discord` schemas (templates and texts 512, rule value 128, minutes
+// and seconds any whole number from 1), so a value the extension accepts is never dropped here.
+// The inputs keep their tighter limits for what the launcher writes.
+const TEXT_MAX = 512;
+const WHOLE_MAX = Number.MAX_SAFE_INTEGER;
 const APPLICATION_ID = /^(\d{17,20})?$/;
 const PRIVACY = ['full', 'gameOnly', 'generic', 'off'] as const;
 const PRESETS = ['title', 'status', 'achievements', 'playtime', 'none', 'custom'] as const;
@@ -35,14 +40,14 @@ function rule(value: unknown): PrivacyRule | undefined {
   if (!isObject(value)) return undefined;
   const kind = oneOf('tag', 'collection')(value.kind);
   const privacy = oneOf(...PRIVACY)(value.privacy);
-  const name = text(64)(value.value);
+  const name = text(128)(value.value);
   return kind && privacy && name?.trim() ? { kind, value: name.trim(), privacy } : undefined;
 }
 
 function line(value: unknown): TextLine | undefined {
   if (!isObject(value)) return undefined;
   const preset = oneOf(...PRESETS)(value.preset);
-  const template = value.template === undefined ? '' : text(128)(value.template);
+  const template = value.template === undefined ? '' : text(TEXT_MAX)(value.template);
   return preset && template !== undefined ? { preset, template } : undefined;
 }
 
@@ -65,7 +70,7 @@ const CHECKS: { [K in keyof DiscordSettings]: Check<DiscordSettings[K]> } = {
   },
   hideAdult: bool,
   hideUnfocused: bool,
-  idleHideMinutes: minutes(1440),
+  idleHideMinutes: minutes(WHOLE_MAX),
   memberList: oneOf('name', 'appName', 'line1', 'line2'),
   line1: line,
   line2: line,
@@ -76,14 +81,14 @@ const CHECKS: { [K in keyof DiscordSettings]: Check<DiscordSettings[K]> } = {
         typeof item === 'string' && item.trim() !== '' && [...item].length <= STEAM_KEY_MAX))]
       : undefined,
   unresolved: oneOf('hide', 'fallback', 'raw'),
-  fallbackText: text(64),
-  achievementFlashSeconds: minutes(300),
+  fallbackText: text(TEXT_MAX),
+  achievementFlashSeconds: minutes(WHOLE_MAX),
   party: bool,
   timer: oneOf('session', 'none', 'total'),
   largeImage: oneOf('cover', 'hero', 'icon', 'logo'),
   smallImage: oneOf('lapis', 'platform', 'device', 'none'),
-  smallImageText: text(128),
-  largeImageText: text(128),
+  smallImageText: text(TEXT_MAX),
+  largeImageText: text(TEXT_MAX),
   clickable: oneOf('off', 'title', 'line2', 'art'),
   buttons: (value) => {
     if (!Array.isArray(value)) return undefined;

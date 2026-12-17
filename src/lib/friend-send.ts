@@ -101,9 +101,10 @@ export function planChip(plan: Pick<SendPlan, 'verdict' | 'reason'>): { label: s
   return VERDICT_CHIP[plan.verdict];
 }
 
-/** Whether Settings can help: peer-to-peer is off, or a known device could not be reached. */
-export function settingsCanHelp(plan: Pick<SendPlan, 'verdict' | 'reason'>): boolean {
-  return plan.verdict === 'p2p-off' || (plan.verdict === 'no-path' && plan.reason === 'not-connected');
+/** The Settings page that can help: P2P when it is off, Connection when a known device could not be reached. */
+export function settingsTarget(plan: Pick<SendPlan, 'verdict' | 'reason'>): 'p2p' | 'connection' | null {
+  if (plan.verdict === 'p2p-off') return 'p2p';
+  return plan.verdict === 'no-path' && plan.reason === 'not-connected' ? 'connection' : null;
 }
 
 /** Friends who can be sent to now first; the order is otherwise kept. */

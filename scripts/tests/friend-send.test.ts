@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { friendForOffer, planChip, sendableFirst, sendPlan, settingsCanHelp } from '../../src/lib/friend-send.ts';
+import { friendForOffer, planChip, sendableFirst, sendPlan, settingsTarget } from '../../src/lib/friend-send.ts';
 import type { FriendDto, FriendState } from '../../src/lib/friends-types.ts';
 import type { Friend } from '../../src/lib/p2p-types.ts';
 
@@ -122,14 +122,19 @@ test('nothing accepts for the user: one call of p2pAccept, one of p2pOffers.acce
   assert.ok(!/setTimeout|setInterval|\$effect/.test(row));
 });
 
-test('a missing address is neutral and Settings is offered only where it can help', () => {
+test('a missing address is neutral, not a path problem', () => {
   assert.deepEqual(planChip({ verdict: 'no-path', reason: 'no-address' }), { label: 'No address yet', tone: 'neutral' });
   assert.equal(planChip({ verdict: 'no-path', reason: 'not-connected' }).label, 'No direct path');
   assert.equal(planChip({ verdict: 'offline', reason: null }).label, 'No device connected');
-  assert.equal(settingsCanHelp({ verdict: 'no-path', reason: 'no-address' }), false);
-  assert.equal(settingsCanHelp({ verdict: 'no-path', reason: 'not-connected' }), true);
-  assert.equal(settingsCanHelp({ verdict: 'p2p-off', reason: null }), true);
-  assert.equal(settingsCanHelp({ verdict: 'offline', reason: null }), false);
+});
+
+test('settingsTarget: p2p off opens P2P, a failed direct path opens Connection, other states open nothing', () => {
+  assert.equal(settingsTarget({ verdict: 'p2p-off', reason: null }), 'p2p');
+  assert.equal(settingsTarget({ verdict: 'no-path', reason: 'not-connected' }), 'connection');
+  assert.equal(settingsTarget({ verdict: 'no-path', reason: 'no-address' }), null);
+  for (const verdict of ['ready', 'pick', 'offline'] as const) {
+    assert.equal(settingsTarget({ verdict, reason: null }), null);
+  }
 });
 
 test('friends who can be sent to come first, the rest keep their order', () => {

@@ -83,7 +83,7 @@ async fn finish(env: &Env, started: &mut Started) -> Result<Ready, StartError> {
         .await
         .map_err(other)?;
     check_capabilities(&report).map_err(|e| StartError::Incompatible(e.0))?;
-    let types = json!({"types": ["daemon.*", "peer.*", "pair.*", "transfer.*"]});
+    let types = json!({"types": ["daemon.*", "peer.*", "pair.*", "transfer.*", "nat.*"]});
     link.call("v1.events.subscribe", types, timeout)
         .await
         .map_err(other)?;

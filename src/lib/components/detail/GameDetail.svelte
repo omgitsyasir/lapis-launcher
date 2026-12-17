@@ -59,6 +59,8 @@
     return all.filter((tab) => tab.show);
   });
   let dlcCount = $derived(Math.max(details?.dlc.length ?? 0, game?.dlc.length ?? 0));
+  // Row lists stay readable at their old width; the overview and the media grid use the full width.
+  const LISTS: string[] = ['achievements', 'dlc', 'versions'];
   let current = $derived(tabs.some((tab) => tab.id === selected) ? selected : 'overview');
 </script>
 
@@ -72,7 +74,7 @@
       <ActionBar {game} {details} onresolve={() => conflicts.open(game.id)} />
       <DetailTabs {tabs} selected={current} onselect={(tab) => (selected = tab)} />
       <div
-        class={['panel', current === 'saves' && 'narrow']}
+        class={['panel', current === 'saves' && 'narrow', LISTS.includes(current) && 'lists']}
         id="detail-panel"
         role="tabpanel"
         aria-labelledby="detail-tab-{current}"
@@ -100,14 +102,15 @@
 {/if}
 
 <style>
-  /* Below the hero, content stops at 1240px, left-aligned; Saves & Launch at 880px. */
-  .content {
-    max-width: 77.5rem;
-  }
-
+  /* Below the hero, the tabs and the Overview span the hero's width (the Overview adds a third
+   * column when wide); row lists stop at 1240px and Saves & Launch at 880px, left-aligned. */
   .panel {
     display: grid;
     gap: 0.75rem;
+  }
+
+  .lists {
+    max-width: 77.5rem;
   }
 
   .narrow {

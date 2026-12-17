@@ -19,12 +19,23 @@
     onsave,
     ondiscard,
   }: Props = $props();
+
+  let height = $state(0);
 </script>
 
 <!-- Place inside a positioned container; Escape is deliberately not handled, so it never discards. -->
 <!-- Announced when the bar appears; the bar itself is inert while hidden. -->
 <span class="sr-only" role="status">{dirty ? message : ''}</span>
-<div class={['bar', dirty && 'show']} role="region" aria-label="Unsaved changes" inert={!dirty}>
+<!-- While shown, room is kept under the content for the bar, so it never covers the last row.
+     The container must not fix its own height to 0 for this to take effect. -->
+<div class="reserve" aria-hidden="true" style:--bar-height="{dirty ? height : 0}px" class:show={dirty}></div>
+<div
+  class={['bar', dirty && 'show']}
+  role="region"
+  aria-label="Unsaved changes"
+  inert={!dirty}
+  bind:offsetHeight={height}
+>
   <span class="msg">{message}</span>
   <Button variant="ghost" disabled={busy} onclick={ondiscard}>Discard</Button>
   <Button variant="primary" disabled={busy || saveDisabled} aria-busy={busy} onclick={onsave}>
@@ -33,6 +44,15 @@
 </div>
 
 <style>
+  .reserve {
+    height: 0;
+  }
+
+  .reserve.show {
+    /* The bar, its gap to the edge and the same gap above it. */
+    height: calc(var(--bar-height) + var(--space-5) * 2);
+  }
+
   .bar {
     position: absolute;
     left: 50%;

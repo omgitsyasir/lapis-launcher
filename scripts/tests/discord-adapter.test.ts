@@ -44,7 +44,9 @@ test('the mock has a bundled, enabled Discord service whose config holds every o
   assert.equal(found?.source, 'bundled');
   const overview = mockExtensions();
   const api = createMockExtensionConfig({ overview, emit: () => {} });
-  assert.ok(mockRegistry(overview).service.some((entry) => entry.extensionId === 'lapis-discord'));
+  // Like core: a service without a capability key is installed but never in the registry.
+  assert.deepEqual(found?.provides, []);
+  assert.ok(!mockRegistry(overview).service.some((entry) => entry.extensionId === 'lapis-discord'));
   assert.deepEqual(parseDiscordSettings((await api.extensionConfig('lapis-discord')).value), defaultDiscord());
   const next = { ...defaultDiscord(), privacy: 'generic' as const, idleHideMinutes: 15, browsing: true };
   const stored = await api.setExtensionConfig('lapis-discord', next);

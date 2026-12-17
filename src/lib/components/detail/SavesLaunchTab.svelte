@@ -47,7 +47,7 @@
     <ProcessorSection {game} />
     {#if details}<StoreSaveInfo {details} kind="launch" />{/if}
   </SettingsSection>
-  <!-- A zero-height strip stuck to the bottom of the scroll area, so the bar springs up at the
+  <!-- A strip stuck to the bottom of the scroll area, so the bar springs up at the
        window's edge however far the tab is scrolled. -->
   <div class="dock" bind:this={dock}>
     <SaveBar
@@ -66,9 +66,9 @@
     outline: none;
   }
 
+  /* Its height is the bar's reserve: none while hidden, room for the bar while shown. */
   .dock {
     position: sticky;
     bottom: 0;
-    height: 0;
   }
 </style>

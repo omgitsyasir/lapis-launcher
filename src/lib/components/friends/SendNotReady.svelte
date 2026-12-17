@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { settingsCanHelp, type NoPathReason, type Verdict } from '../../friend-send';
+  import { settingsTarget, type NoPathReason, type Verdict } from '../../friend-send';
+  import { connection } from '../../stores/connection.svelte';
   import { friendSend } from '../../stores/friend-send.svelte';
   import { p2p } from '../../stores/p2p.svelte';
   import Notice from '../patterns/Notice.svelte';
@@ -8,13 +9,10 @@
   /** Why a friend cannot be sent to now. `name` is the cleaned label of the friend. */
   let { name, verdict, reason }: { name: string; verdict: Verdict; reason: NoPathReason | null } = $props();
 
-  // The one place that links to the P2P settings. When Settings > Connection (P9-02) merges, the
-  // label and the call below are the only lines that change.
-  const SETTINGS_LABEL = 'Open Settings > P2P';
-  const openSettings = (): void => {
-    friendSend.close();
-    p2p.openSettings();
-  };
+  const SETTINGS = {
+    p2p: { label: 'Open Settings > P2P', open: () => p2p.openSettings() },
+    connection: { label: 'Open Settings > Connection', open: () => connection.openSettings() },
+  } as const;
 
   const text = $derived.by(() => {
     if (verdict === 'p2p-off') return 'Peer-to-peer is off on this PC, so nothing can be sent.';
@@ -26,13 +24,19 @@
     }
     return `Lapis has no peer-to-peer address for ${name}'s devices yet, so there is nothing to send to.`;
   });
-  const helps = $derived(settingsCanHelp({ verdict, reason }));
+  const target = $derived(settingsTarget({ verdict, reason }));
+  const link = $derived(target ? SETTINGS[target] : null);
+
+  const openSettings = (open: () => void): void => {
+    friendSend.close();
+    open();
+  };
 </script>
 
 <div class="block">
-  <Notice tone={helps ? 'warn' : 'info'}>{text}</Notice>
-  {#if helps}
-    <Button size="sm" onclick={openSettings}>{SETTINGS_LABEL}</Button>
+  <Notice tone={link ? 'warn' : 'info'}>{text}</Notice>
+  {#if link}
+    <Button size="sm" onclick={() => openSettings(link.open)}>{link.label}</Button>
   {/if}
 </div>
 

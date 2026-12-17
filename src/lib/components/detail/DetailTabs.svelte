@@ -33,9 +33,14 @@
   let mark = $state({ x: 0, w: 0 });
   let ready = $state(false);
 
+  // Sub-pixel boxes, relative to the list's content (its scroll included), so the bar covers the
+  // whole tab: icon, label and count.
   function measure(): void {
     const tab = list?.querySelector<HTMLElement>(`#detail-tab-${selected}`);
-    if (tab) mark = { x: tab.offsetLeft, w: tab.offsetWidth };
+    if (!list || !tab) return;
+    const box = tab.getBoundingClientRect();
+    const from = list.getBoundingClientRect();
+    mark = { x: box.left - from.left + list.scrollLeft - list.clientLeft, w: box.width };
   }
 
   // Re-measures when the selection or the tab set changes, and when the list is resized.
@@ -47,11 +52,20 @@
     return () => cancelAnimationFrame(frame);
   });
 
+  // A tab's own width can change without the list changing (a web font or a count arriving), so
+  // every tab is watched too; fonts that finish loading re-measure once more.
   $effect(() => {
+    void tabs;
     if (!list) return;
     const observer = new ResizeObserver(measure);
     observer.observe(list);
-    return () => observer.disconnect();
+    for (const tab of list.querySelectorAll<HTMLElement>('[role="tab"]')) observer.observe(tab);
+    let live = true;
+    void document.fonts?.ready.then(() => live && measure());
+    return () => {
+      live = false;
+      observer.disconnect();
+    };
   });
 
   function onkeydown(event: KeyboardEvent): void {
@@ -103,7 +117,9 @@
     overflow-x: auto;
     /* Room inside the scroller so focus rings are not clipped. */
     padding: var(--space-1);
-    border-bottom: 1px solid var(--border-subtle);
+    /* The divider is drawn inside the scroller (a border would sit outside it, where the bar is
+     * clipped), so the bar at bottom 0 lies exactly on it. */
+    box-shadow: inset 0 -1px 0 var(--border-subtle);
     /* No scrollbar between the tabs and the divider; the tabs still scroll and take arrow keys. */
     scrollbar-width: none;
   }

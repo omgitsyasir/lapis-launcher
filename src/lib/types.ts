@@ -7,7 +7,7 @@ import type { GameProcessor, ProcessorApi } from './processor-types';
 import type { EngineEvent } from './engine-event-types';
 import type { SaveLineageEntry } from './save-types';
 import type { LaunchAction, LibraryEditApi, SavePathRule } from './edit-types';
-import type { DiscordStatusApi } from './discord-types';
+import type { DiscordPresenceApi, DiscordStatusApi } from './discord-types';
 import type { ExtensionConfigApi, ExtensionInstallApi, GameExtensionSettingsApi } from './extension-types';
 import type { AchievementSource, AchievementSourcesApi } from './achievement-types';
 import type { ConfigPathRule, ConfigPathsApi } from './config-path-types';
@@ -16,6 +16,7 @@ import type { RunAttributesApi } from './run-attributes-types';
 import type { StorageApi } from './storage-types';
 import type { GameSync, SyncApi } from './sync-types';
 import type { GameSetupApi, SetupStatus } from './install-types';
+import type { ConnectionApi } from './connection-types';
 import type { P2pApi } from './p2p-types';
 import type { ScriptsApi, GameScripts } from './script-types';
 import type { SearchApi } from './search-types';
@@ -241,7 +242,7 @@ export interface EngineStatus {
 export interface PlaytimeDay { date: string; minutes: number }
 
 export interface LapisApi
-  extends LibraryEditApi, ExtensionInstallApi, ExtensionConfigApi, GameExtensionSettingsApi, DiscordStatusApi, PlayApi, P2pApi, UpdateApi, SearchApi, UserDetailsApi,
+  extends LibraryEditApi, ExtensionInstallApi, ExtensionConfigApi, GameExtensionSettingsApi, DiscordStatusApi, DiscordPresenceApi, PlayApi, P2pApi, ConnectionApi, UpdateApi, SearchApi, UserDetailsApi,
     GameSetupApi, ScriptsApi, CompatApi, VersionApi, ProcessorApi, RegistryApi, AchievementSourcesApi, ConfigPathsApi, HostSettingsApi, StorageApi, RunAttributesApi, SyncApi, UserIdentityApi, ProfileApi, FriendsApi {
   status(): Promise<EngineStatus>;
   listGames(): Promise<GameEntity[]>;

@@ -7,6 +7,7 @@ import { mockStartupReport } from '../mock/startup';
 import { mockPlaytime } from '../mock/stats';
 import { createMockCompat, seedCompat } from './mock-compat';
 import { createMockDiscordStatus } from './mock-discord';
+import { createMockPresenceText } from './mock-presence-text';
 import { createMockDetails, withEffective } from './mock-details';
 import { createMockAcquire } from './mock-acquire';
 import { createMockAchievements } from './mock-achievements';
@@ -20,17 +21,14 @@ import { createMockStorage } from './mock-storage';
 import { seedGameSync } from './mock-game-sync';
 import { createMockSync } from './mock-sync';
 import { createMockInstalls } from './mock-installs';
+import { createMockConnection } from './mock-connection';
 import { createMockP2p } from './mock-p2p';
 import { createMockProcessor } from './mock-processor';
 import { createMockPlay } from './mock-play';
 import { createMockScripts } from './mock-scripts';
 import { createMockSearch } from './mock-search';
 import { createMockSetup } from './mock-setup';
-import { createMockFriendsStack } from './mock-friends';
-import { friendsOptionsFromSearch } from './mock-friend-events';
-import { sendSeeds } from './mock-friend-send';
-import { createMockUserIdentity, identityOptionsFromSearch } from './mock-user-identity';
-import { localAccountId } from '../store-id-migration';
+import { createMockP9 } from './mock-p9';
 import { mockUpdates } from './mock-updates';
 import { createMockVersions, seedVersions } from './mock-versions';
 import type {
@@ -138,13 +136,17 @@ export function createMockApi(mode: MockMode): LapisApi {
     },
     () => games.some((item) => item.state === 'Running'),
   );
-  const search = typeof window === 'undefined' ? '' : window.location.search;
-  const friendOptions = friendsOptionsFromSearch(search);
+  // The user identity, the profile and friends.
+  const p9 = createMockP9({
+    emit, games: () => games, details: () => details, steamIdentity: () => play.api.getIdentity(),
+  });
   const p2p = createMockP2p(
     { games: () => games, game, jobs: () => jobs, overview, emit, installFile: installs.installExtensionFile },
     empty,
-    sendSeeds(friendOptions.send),
+    p9.send,
   );
+
+  const connection = createMockConnection({ running: p2p.running });
 
   const problems = mockDiscordProblems();
   const extensionConfig = createMockExtensionConfig({ overview, emit, problems });
@@ -154,20 +156,6 @@ export function createMockApi(mode: MockMode): LapisApi {
     config: async () => (await extensionConfig.extensionConfig('lapis-discord')).value,
   });
 
-  const { api: userIdentity } = createMockUserIdentity({
-    emit,
-    games: () => games,
-    ...identityOptionsFromSearch(search),
-  });
-  // The profile and friends sit on the identity; its `setProfileName` also names the profile.
-  const { api: friends } = createMockFriendsStack({
-    emit,
-    games: () => games,
-    details: () => details,
-    identity: userIdentity,
-    ownSteamAccountId: async () => localAccountId(await play.api.getIdentity().catch(() => null)) ?? '',
-    options: friendOptions,
-  });
   const { setGroupMood, ...sync } = createMockSync({ games: () => games, emit, empty });
 
   return afterLoad(ready, {
@@ -183,6 +171,7 @@ export function createMockApi(mode: MockMode): LapisApi {
     ...installs,
     ...extensionConfig,
     ...discordStatus.api,
+    ...createMockPresenceText({ games: () => games, game }),
     setExtensionConfig: async (id, value) => {
       const stored = await extensionConfig.setExtensionConfig(id, value);
       await discordStatus.configSet(id);
@@ -194,8 +183,16 @@ export function createMockApi(mode: MockMode): LapisApi {
     ...runAttributes.api,
     ...createMockAcquire({ overview, games: () => games, jobs: () => jobs, emit, move }),
     ...p2p.api,
-    ...userIdentity,
-    ...friends,
+    ...p9.api,
+    ...connection.api,
+    subscribeP2p: async (handler) => {
+      const stopP2p = await p2p.api.subscribeP2p(handler);
+      const stopConnection = connection.listen(handler);
+      return () => {
+        stopP2p();
+        stopConnection();
+      };
+    },
     ...sync,
     // The device group follows the pairing service: off is offline, a moved daemon needs "Repair".
     p2pSetEnabled: async (enabled) => {

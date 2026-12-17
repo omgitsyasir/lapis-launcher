@@ -46,4 +46,30 @@
       grid-template-columns: minmax(0, 1fr);
     }
   }
+
+  /* Wide: Recent activity moves up into a third column. 84rem is About's ~36rem minimum plus
+   * two 23rem cards and the gaps, measured on the overview itself, so the rails count. */
+  @container overview (min-width: 84rem) {
+    .overview {
+      grid-template-columns: minmax(0, 1fr) 23rem 23rem;
+      grid-template-areas: 'about glance recent';
+    }
+
+    .main {
+      display: contents;
+    }
+
+    /* By name, not position: the About card can render a lightbox next to it. */
+    .main > :global([aria-label='About']) {
+      grid-area: about;
+    }
+
+    .overview > :global([aria-label='At a glance']) {
+      grid-area: glance;
+    }
+
+    .main > :global([aria-label='Recent activity']) {
+      grid-area: recent;
+    }
+  }
 </style>

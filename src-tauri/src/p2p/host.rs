@@ -13,6 +13,7 @@ use tokio::task::JoinHandle;
 use uuid::Uuid;
 
 use super::checks::{eligible, EXTENSION_ID};
+use super::connection_host::ConnectionRuntime;
 use super::inbox::IncomingOffer;
 use super::offers_store::OfferStore;
 use super::prod::{ProdHooks, ProdSpawner, SystemClock};
@@ -49,6 +50,7 @@ pub enum P2pEvent {
     },
     IncomingChanged,
     OutgoingChanged,
+    ConnectionChanged,
     ExtensionProgress {
         offer_id: String,
         bytes_done: u64,
@@ -117,6 +119,7 @@ pub struct Inner {
     pub options: Options,
     pub emit: Emit,
     pub supervisor: Supervisor,
+    pub connection: Arc<ConnectionRuntime>,
     pub store: OfferStore,
     /// The host is the only writer of the daemon's `shares`; edits take turns.
     pub shares: Mutex<()>,
@@ -144,13 +147,15 @@ impl P2pHost {
     pub fn start(engine: LapisEngine, data_dir: PathBuf, options: Options, emit: Emit) -> Self {
         let paths = Paths::new(data_dir);
         let store = OfferStore::new(&paths.data_dir);
-        let spawner = Arc::new(ProdSpawner::new(paths.clone()));
+        let connection = Arc::new(ConnectionRuntime::default());
+        let spawner = Arc::new(ProdSpawner::new(paths.clone(), Arc::clone(&connection)));
         let inner = Arc::new_cyclic(|weak| Inner {
             supervisor: Supervisor::spawn(
                 Arc::new(SystemClock::new()),
                 spawner,
                 Arc::new(ProdHooks::new(weak.clone())),
             ),
+            connection,
             engine,
             store,
             paths,

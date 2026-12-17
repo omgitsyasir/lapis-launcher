@@ -161,3 +161,27 @@ export interface DiscordStatusApi {
   /** Asks `lapis-discord` for its status; a missing or stopped extension is a state, not an error. */
   discordStatus(): Promise<DiscordStatus>;
 }
+
+/** A table of token texts in one language (`PresenceTableDto` of core). */
+export interface PresenceTableDto {
+  language: string;
+  tokens: Record<string, string>;
+}
+
+/** What a metadata provider has for showing a game in a status line (`PresenceTextDto` of
+ *  core, since 0.1.0-beta.10). Untrusted display text: show it as plain text only. */
+export interface PresenceTextDto {
+  provider: string;
+  /** `steam-rich-presence` is the one format `lapis-discord` reads. */
+  format: string;
+  language: string;
+  tokens: Record<string, string>;
+  fallback?: PresenceTableDto;
+  fetchedAtMs: number;
+  maxAgeSeconds: number;
+}
+
+export interface DiscordPresenceApi {
+  /** The token texts of a game in a language (a BCP 47 tag); `null` when no provider has any. */
+  presenceText(gameId: string, language: string): Promise<PresenceTextDto | null>;
+}
