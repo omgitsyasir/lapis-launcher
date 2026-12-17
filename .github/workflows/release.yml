@@ -1,6 +1,7 @@
 # Drafts only: this workflow creates a DRAFT release; publishing it is a manual step.
 # The `manifest` job then rewrites latest.json to public download URLs and validates it.
 # latest.json (the updater manifest) resolves only after the draft is published as a full release.
+# A version with a pre-release part (0.4.0-beta.1) makes a prerelease, which the updater skips.
 # It refuses to run until a real updater public key is committed (see docs/RELEASING.md).
 name: release
 
@@ -55,6 +56,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
 
       - name: Check the release is ready
+        id: ready
         shell: pwsh
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
@@ -75,6 +77,8 @@ jobs:
           if ([string]::IsNullOrEmpty($env:TAURI_SIGNING_PRIVATE_KEY)) {
             throw 'TAURI_SIGNING_PRIVATE_KEY is not set in the release environment.'
           }
+          $pre = if ($pkg.Contains('-')) { 'true' } else { 'false' }
+          "prerelease=$pre" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
 
       - name: Fetch bundled extensions
         run: node scripts/release/fetch-extensions.ts
@@ -101,7 +105,7 @@ jobs:
           releaseBody: |
             Lapis Launcher v__VERSION__. The Windows build is not code-signed, so SmartScreen may warn: choose More info, then Run anyway.
           releaseDraft: true
-          prerelease: false
+          prerelease: ${{ steps.ready.outputs.prerelease }}
           uploadUpdaterJson: true
           updaterJsonPreferNsis: true
           args: --config src-tauri/tauri.release.conf.json

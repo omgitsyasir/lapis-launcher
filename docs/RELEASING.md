@@ -48,9 +48,12 @@ Settings > Environments > New environment `release`:
    (see [bundled extensions](reference/bundled-extensions.md)).
 6. Open the draft release and check it has: the NSIS `setup.exe` and its `.sig`, the
    `.AppImage` and its `.sig`, the `.deb`, and `latest.json`.
-7. Publish the draft as a full release: NOT a pre-release, and not left as a draft. The updater
-   reads `releases/latest/download/latest.json`, which only resolves for the latest published
-   non-prerelease release.
+7. Publish the draft; never leave it a draft. A plain version (`0.4.0`) is a full release. A
+   version with a pre-release part (`0.4.0-beta.1`, tag `v0.4.0-beta.1`) is drafted as a
+   prerelease by the workflow: publish it as one. The updater reads
+   `releases/latest/download/latest.json`, which only resolves for the latest published full
+   release, so the updater never offers a beta: testers install it by hand, and nobody on a
+   full release is moved onto one.
 
 To run the script locally, download `latest.json` from the draft, save the release's assets as
 `assets.json` (`gh api repos/<owner>/<repo>/releases --jq '.[] | select(.tag_name=="v0.3.0") | [.assets[] | {id, name}]'`),
