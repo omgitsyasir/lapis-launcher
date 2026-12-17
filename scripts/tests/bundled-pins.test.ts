@@ -25,7 +25,7 @@ test('parsePins accepts the committed pin file', () => {
 
 test('lapis-discord is pinned to the release whose presence-text rules the launcher vendors', () => {
   const discord = parsePins(realFile).find((p) => p.id === 'lapis-discord');
-  assert.equal(discord?.tag, 'lapis-discord-v0.1.0-beta.2');
+  assert.equal(discord?.tag, 'lapis-discord-v0.1.0-beta.3');
 });
 
 test('parsePins rejects bad input', () => {

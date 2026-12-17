@@ -1,4 +1,4 @@
-// Fixture: omgitsyasir/lapis-extensions-official fixtures/discord/token-cases.json @ lapis-discord-v0.1.0-beta.2, sha256 a968ff0010c407461b4148a56b654feeda3bcc42359ef018bf5d4c9c1c57f5ee (LF line ends).
+// Fixture: omgitsyasir/lapis-extensions-official fixtures/discord/token-cases.json @ lapis-discord-v0.1.0-beta.3, sha256 a968ff0010c407461b4148a56b654feeda3bcc42359ef018bf5d4c9c1c57f5ee (LF line ends).
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
