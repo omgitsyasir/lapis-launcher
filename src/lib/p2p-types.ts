@@ -121,6 +121,7 @@ export type P2pEvent =
   | { type: 'pairing'; ok: boolean; message: string }
   | { type: 'incomingChanged' }
   | { type: 'outgoingChanged' }
+  | { type: 'connectionChanged' }
   | { type: 'extensionProgress'; offerId: string; bytesDone: number; bytesTotal: number };
 
 export interface P2pApi {

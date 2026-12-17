@@ -13,8 +13,8 @@ The window never talks to the engine directly. It calls `api`, an object typed a
 
 ## Files
 
-- Live: `src/lib/adapter/tauri.ts` (core, registry and transfers, library edit, extensions, play, updates, search, user details, setup, scripts), `tauri-p2p.ts` (P2pApi), `tauri-compat.ts` (CompatApi, ProcessorApi, VersionApi), `tauri-achievements.ts` (AchievementSourcesApi), `tauri-discord.ts` (GameExtensionSettingsApi, DiscordStatusApi, DiscordPresenceApi), `tauri-sync.ts` (SyncApi); `tauri.ts` itself refuses `HostSettingsApi` and `StorageApi`.
-- Mock: `src/lib/adapter/mock.ts` composes `mock-edit.ts`, `mock-details.ts`, `mock-compat.ts`, `mock-processor.ts`, `mock-versions.ts`, `mock-setup.ts`, `mock-scripts.ts`, `mock-installs.ts`, `mock-extension-config.ts`, `mock-game-settings.ts`, `mock-discord.ts` (with `mock-presence-text.ts`), `mock-host-settings.ts`, `mock-storage.ts`, `mock-p2p.ts` (with `mock-p2p-offers.ts`), `mock-play.ts` (with `mock-emulator.ts`), `mock-achievements.ts`, `mock-search.ts`, `mock-acquire.ts` (registry and enqueue; the registry is `src/lib/mock/registry.ts`) and `mock-sync.ts` (with `mock-sync-seed.ts`) and `mock-updates.ts`.
+- Live: `src/lib/adapter/tauri.ts` (core, registry and transfers, library edit, extensions, play, updates, search, user details, setup, scripts), `tauri-p2p.ts` (P2pApi), `tauri-connection.ts` (ConnectionApi), `tauri-compat.ts` (CompatApi, ProcessorApi, VersionApi), `tauri-achievements.ts` (AchievementSourcesApi), `tauri-discord.ts` (GameExtensionSettingsApi, DiscordStatusApi, DiscordPresenceApi), `tauri-sync.ts` (SyncApi); `tauri.ts` itself refuses `HostSettingsApi` and `StorageApi`.
+- Mock: `src/lib/adapter/mock.ts` composes `mock-edit.ts`, `mock-details.ts`, `mock-compat.ts`, `mock-processor.ts`, `mock-versions.ts`, `mock-setup.ts`, `mock-scripts.ts`, `mock-installs.ts`, `mock-extension-config.ts`, `mock-game-settings.ts`, `mock-discord.ts` (with `mock-presence-text.ts`), `mock-host-settings.ts`, `mock-storage.ts`, `mock-p2p.ts` (with `mock-p2p-offers.ts`), `mock-connection.ts` (a stub), `mock-play.ts` (with `mock-emulator.ts`), `mock-achievements.ts`, `mock-search.ts`, `mock-acquire.ts` (registry and enqueue; the registry is `src/lib/mock/registry.ts`) and `mock-sync.ts` (with `mock-sync-seed.ts`) and `mock-updates.ts`.
 
 ## Interface docs
 
@@ -26,6 +26,7 @@ Each file documents every method of one interface, one `###` heading per method.
 - [extension-config-api.md](extension-config-api.md): `ExtensionConfigApi`.
 - [play-api.md](play-api.md): `PlayApi`.
 - [p2p-api.md](p2p-api.md): `P2pApi`.
+- [connection-api.md](connection-api.md): `ConnectionApi` (reachability settings and status of the peer-to-peer daemon).
 - [update-api.md](update-api.md): `UpdateApi`.
 - [sync-api.md](sync-api.md): `SyncApi` (sync, remotes, devices, save nodes, pending actions).
 - [search-api.md](search-api.md): `SearchApi`.

@@ -21,6 +21,7 @@ import { createMockStorage } from './mock-storage';
 import { seedGameSync } from './mock-game-sync';
 import { createMockSync } from './mock-sync';
 import { createMockInstalls } from './mock-installs';
+import { createMockConnection } from './mock-connection';
 import { createMockP2p } from './mock-p2p';
 import { createMockProcessor } from './mock-processor';
 import { createMockPlay } from './mock-play';
@@ -139,6 +140,8 @@ export function createMockApi(mode: MockMode): LapisApi {
     empty,
   );
 
+  const connection = createMockConnection({ running: p2p.running });
+
   const problems = mockDiscordProblems();
   const extensionConfig = createMockExtensionConfig({ overview, emit, problems });
   const discordStatus = createMockDiscordStatus({
@@ -174,6 +177,15 @@ export function createMockApi(mode: MockMode): LapisApi {
     ...runAttributes.api,
     ...createMockAcquire({ overview, games: () => games, jobs: () => jobs, emit, move }),
     ...p2p.api,
+    ...connection.api,
+    subscribeP2p: async (handler) => {
+      const stopP2p = await p2p.api.subscribeP2p(handler);
+      const stopConnection = connection.listen(handler);
+      return () => {
+        stopP2p();
+        stopConnection();
+      };
+    },
     ...sync,
     // The device group follows the pairing service: off is offline, a moved daemon needs "Repair".
     p2pSetEnabled: async (enabled) => {

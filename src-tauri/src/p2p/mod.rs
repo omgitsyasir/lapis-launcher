@@ -3,6 +3,13 @@
 
 mod baseline;
 pub mod checks;
+pub mod connection_edit;
+pub mod connection_host;
+pub mod connection_ipv6;
+pub mod connection_settings;
+pub mod connection_start;
+pub mod connection_status;
+pub mod connection_validate;
 pub mod daemon_file;
 mod device_code;
 pub mod device_pairing;
@@ -31,6 +38,7 @@ mod process_unix;
 #[cfg(windows)]
 mod process_windows;
 mod prod;
+mod prod_hooks;
 mod receive;
 pub mod rpc;
 mod rpc_error;
@@ -53,6 +61,8 @@ mod offer_tests;
 mod role_guard_tests;
 #[cfg(test)]
 mod supervisor_fakes;
+#[cfg(test)]
+mod supervisor_restart_tests;
 
 use std::sync::Mutex;
 use std::time::Duration;

@@ -27,7 +27,7 @@ fn tampered() -> Result<(Scratch, Target), Box<dyn std::error::Error>> {
 async fn a_tampered_daemon_file_is_never_run_by_any_path() -> Result<(), Box<dyn std::error::Error>>
 {
     let (scratch, target) = tampered()?;
-    let spawner = ProdSpawner::new(Paths::new(scratch.0.join("data")));
+    let spawner = ProdSpawner::new(Paths::new(scratch.0.join("data")), Default::default());
     // A run would fail differently (it is not an executable); a hash check names the manifest.
     let mismatch = |e: &str| e.contains("does not match its manifest");
     let prepared = spawner.prepare(&target).await;

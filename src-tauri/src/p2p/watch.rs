@@ -95,7 +95,12 @@ impl P2pHost {
                     format!("Paired with {name}.")
                 };
                 // Only a session started as a device pair is ever promoted.
-                let message = self.on_device_paired(link, &data).await.unwrap_or(paired);
+                let device = self.on_device_paired(link, &data).await;
+                if device.is_none() {
+                    // A new friend gets the helping grants at once.
+                    self.reconcile_grants(link).await;
+                }
+                let message = device.unwrap_or(paired);
                 self.emit(P2pEvent::Pairing { ok: true, message });
                 self.emit(P2pEvent::FriendsChanged);
             }
@@ -109,6 +114,7 @@ impl P2pHost {
             "peer.connected" | "peer.disconnected" | "peer.introduced" | "peer.unintroduced" => {
                 self.emit(P2pEvent::FriendsChanged);
             }
+            "nat.changed" => self.emit(P2pEvent::ConnectionChanged),
             "events.dropped" => self.resync(link).await,
             _ => {}
         }
@@ -141,6 +147,7 @@ async fn status_loop(host: P2pHost) {
 
 async fn daemon_loop(host: P2pHost, link: Arc<dyn Link>, mut events: mpsc::Receiver<Value>) {
     host.resync(&*link).await;
+    host.reconcile_grants(&*link).await;
     host.ensure_sync_config().await;
     host.sweep().await;
     let mut last_progress = Instant::now();

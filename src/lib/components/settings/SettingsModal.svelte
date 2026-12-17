@@ -8,6 +8,7 @@
   import Button from '../ui/Button.svelte';
   import AppearancePanel from './AppearancePanel.svelte';
   import AboutPanel from './AboutPanel.svelte';
+  import ConnectionPanel from './ConnectionPanel.svelte';
   import DiscordPanel from './DiscordPanel.svelte';
   import DownloadsPanel from './DownloadsPanel.svelte';
   import GeneralPanel from './GeneralPanel.svelte';
@@ -109,6 +110,8 @@
                 <SyncPanel />
               {:else if current === 'p2p'}
                 <P2pPanel />
+              {:else if current === 'connection'}
+                <ConnectionPanel />
               {:else if current === 'saves'}
                 <SavesPanel />
               {:else if current === 'discord'}
