@@ -4,12 +4,12 @@
 
 **A local-first launcher for the games already on your PC, with your saves on storage you control.**
 
-[![Beta v0.4.1-beta.1](docs/assets/readme/badge-release.svg)](https://github.com/omgitsyasir/lapis-launcher/releases/tag/v0.4.1-beta.1)
+[![Beta v0.5.0-beta.1](docs/assets/readme/badge-release.svg)](https://github.com/omgitsyasir/lapis-launcher/releases/tag/v0.5.0-beta.1)
 ![Windows and Linux](docs/assets/readme/badge-platforms.svg)
 [![License MPL-2.0](docs/assets/readme/badge-license.svg)](LICENSE)
 [![verify](https://github.com/omgitsyasir/lapis-launcher/actions/workflows/verify.yml/badge.svg?branch=dev)](https://github.com/omgitsyasir/lapis-launcher/actions/workflows/verify.yml)
 
-[Download the beta](https://github.com/omgitsyasir/lapis-launcher/releases/tag/v0.4.1-beta.1) · [What it does](#what-it-does) · [Privacy](PRIVACY.md) · [Build from source](#build-from-source)
+[Download the beta](https://github.com/omgitsyasir/lapis-launcher/releases/tag/v0.5.0-beta.1) · [What it does](#what-it-does) · [Privacy](PRIVACY.md) · [Build from source](#build-from-source)
 
 <img src="docs/assets/readme/library.webp" alt="The Lapis library: a grid of games with their install state and playtime" width="900">
 
@@ -35,7 +35,7 @@
 <td valign="top"><b>Your own remote</b><br>Google Drive, S3-compatible storage, WebDAV, or a folder or NAS. That includes an S3 or WebDAV server you host.</td>
 </tr>
 <tr>
-<td valign="top"><b>Send games to friends</b><br>Pair with a friend by code or invite link, then send them an installed game. They decide whether to take it.</td>
+<td valign="top"><b>Friends</b><br>Add friends by invite link, see who is online, compare stats, and send them games or extensions. They decide whether to take what you send.</td>
 <td valign="top"><b>Discord Rich Presence</b><br>Show what you are playing, with a preview and per-game overrides. On by default, easy to turn off.</td>
 </tr>
 <tr>
@@ -72,17 +72,11 @@
 
 ## Coming next
 
-Planned, and **not in the current beta**. The beta already has a simple friend list (pair by code or
-invite link, then send games and extensions); these build on it:
-
-- Friend requests and friend profiles
-- Presence: see what friends are playing
-- Stat comparison with friends
-- Co-op connections between friends over the internet
+Planned, and **not in the current beta**: co-op connections between friends over the internet.
 
 ## Install
 
-Get **[v0.4.1-beta.1](https://github.com/omgitsyasir/lapis-launcher/releases/tag/v0.4.1-beta.1)**.
+Get **[v0.5.0-beta.1](https://github.com/omgitsyasir/lapis-launcher/releases/tag/v0.5.0-beta.1)**.
 It is a beta that you install by hand; the built-in updater does not offer beta builds.
 
 | Platform | File | Good to know |
@@ -90,8 +84,12 @@ It is a beta that you install by hand; the built-in updater does not offer beta 
 | Windows (x64) | `x64-setup.exe` | Not code-signed: if SmartScreen warns, choose **More info**, then **Run anyway**. Installs per user. |
 | Linux (x86_64) | `.AppImage` or `.deb` | The `.deb` never updates itself. |
 
-OneDrive and Dropbox sign-in are not available in this build. See the release notes for the other
-known limits.
+Known limits of this beta:
+
+- Offering a game you added from disk yourself fails.
+- Friends has not been tried between two separate machines or over the internet.
+- Your identity belongs to one install: it does not sync between devices and has no recovery kit.
+- OneDrive and Dropbox sign-in are not available.
 
 ## Build from source
 
