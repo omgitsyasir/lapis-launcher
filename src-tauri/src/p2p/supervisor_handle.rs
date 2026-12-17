@@ -12,6 +12,7 @@ use super::supervisor_types::*;
 pub enum Command {
     Reconcile(Option<Target>),
     Retry,
+    Restart,
     DeviceName(String),
     Shutdown(oneshot::Sender<()>),
 }
@@ -50,6 +51,11 @@ impl Supervisor {
     /// Starts again after a failure or an incompatible daemon.
     pub fn retry(&self) {
         let _ = self.commands.send(Command::Retry);
+    }
+
+    /// Stops the daemon and starts it again (a no-op while nothing should run).
+    pub fn restart(&self) {
+        let _ = self.commands.send(Command::Restart);
     }
 
     /// The name the daemon announces to friends, used at the next start.

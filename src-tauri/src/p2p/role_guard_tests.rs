@@ -119,3 +119,54 @@ fn only_device_pairing_sends_a_role() {
         "{ALLOWED} must hold the role call"
     );
 }
+
+/// The production text of every connection file and the connection commands, by file name.
+fn connection_sources() -> Vec<(String, String)> {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let mut files = Vec::new();
+    for folder in ["p2p", "commands"] {
+        sources(&root.join(folder), &mut files);
+    }
+    files
+        .iter()
+        .filter(|p| !is_test_file(p))
+        .filter_map(|p| {
+            let name = p.file_name()?.to_str()?.to_owned();
+            let ours = name.starts_with("connection_") || name == "p2p_connection.rs";
+            let text = std::fs::read_to_string(p).ok()?;
+            ours.then(|| (name, production(&text).to_owned()))
+        })
+        .collect()
+}
+
+#[test]
+fn no_connection_file_sends_a_role_and_only_connection_edit_sets_config() {
+    let all = connection_sources();
+    assert!(all.len() >= 8, "found only {} connection files", all.len());
+    for (name, text) in &all {
+        assert!(!text.contains(ROLE_METHOD), "{name} names v1.peer.role");
+        let sets = text.contains("\"v1.config.set\"");
+        assert_eq!(sets, name == "connection_edit.rs", "{name} v1.config.set");
+    }
+}
+
+#[test]
+fn connection_edit_names_no_other_override_and_no_role() {
+    let all = connection_sources();
+    let edit = all.iter().find(|(name, _)| name == "connection_edit.rs");
+    let text = edit.map(|(_, t)| t.as_str()).unwrap_or_default();
+    assert!(text.contains("canDiscover") && text.contains("canRelay"));
+    for forbidden in [
+        "canExit",
+        "allowLAN",
+        "autoAcceptTransfers",
+        "autoAccept",
+        "introducer",
+        "\"role\"",
+    ] {
+        assert!(
+            !text.contains(forbidden),
+            "connection_edit.rs names {forbidden}"
+        );
+    }
+}

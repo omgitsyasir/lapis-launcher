@@ -104,6 +104,13 @@ impl Actor {
                     self.begin().await;
                 }
             }
+            Command::Restart => {
+                if self.target.is_some() {
+                    self.stop_running().await;
+                    self.failures = 0;
+                    self.begin().await;
+                }
+            }
             Command::DeviceName(name) => {
                 self.status.send_modify(|s| s.device_name = Some(name));
             }

@@ -18,6 +18,7 @@ pub mod installs;
 pub mod library;
 pub mod metadata;
 pub mod p2p;
+pub mod p2p_connection;
 pub mod p2p_devices;
 pub mod p2p_offers;
 pub mod play;
