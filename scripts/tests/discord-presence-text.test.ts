@@ -92,3 +92,20 @@ test('a real game shows a status token only when its table has one', () => {
   const both = { format: 'steam-rich-presence', tokens: { ...lobby.tokens, [STEAM_STATUS_TOKEN]: 'x' } };
   assert.equal(withTableStatus(plain, both).status, STEAM_STATUS_TOKEN);
 });
+
+test('an empty token text is found: nested it adds nothing, alone it is unresolved', () => {
+  const tables: PresenceTables = {
+    format: 'steam-rich-presence',
+    tokens: { '#Outer': 'A{#Empty}B', '#Empty': '', '#Blank': '  ' },
+    fallback: { tokens: { '#Empty': 'from fallback', '#Blank': 'from fallback' } },
+  };
+  assert.equal(resolveDisplay('#Outer', {}, tables), 'AB');
+  assert.equal(resolveDisplay('#Empty', {}, tables), null);
+  assert.equal(resolveDisplay('#Blank', {}, tables), null);
+});
+
+test('a name is trimmed, then every leading # is stripped, with no second trim', () => {
+  const tables: PresenceTables = { format: 'steam-rich-presence', tokens: { '# x': 'spaced', '#x': 'tight' } };
+  assert.equal(resolveDisplay('  ##x ', {}, tables), 'tight');
+  assert.equal(resolveDisplay('# x', {}, tables), 'spaced');
+});

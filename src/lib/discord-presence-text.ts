@@ -105,7 +105,9 @@ class Resolver {
   token(name: string, depth: number, path: string[]): string | null {
     if (name === '' || depth > MAX_DEPTH || path.includes(name)) return UNRESOLVED;
     const text = this.language.get(name) ?? this.fallback.get(name);
-    if (text === undefined || text.trim() === '') return UNRESOLVED;
+    // An empty text is still found: it adds nothing, so `A{#Empty}B` gives `AB`, and the fallback
+    // table is not tried. Only a final status that is empty after trimming is unresolved.
+    if (text === undefined) return UNRESOLVED;
     return this.expand(text, depth, [...path, name]);
   }
 
