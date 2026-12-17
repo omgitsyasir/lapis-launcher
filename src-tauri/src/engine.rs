@@ -6,6 +6,7 @@ use lapis_engine::{EngineConfig, EngineError, LapisEngine, StartupReport};
 use tauri::{AppHandle, Emitter, Manager, Runtime};
 
 use crate::bundled_dir::pick_bundled_dir;
+use crate::data_dir::{pick_data_dir, OVERRIDE_VAR};
 use crate::events::{forward, EVENT_NAME};
 use crate::legacy_provider_key::{migrate, read_legacy};
 
@@ -47,16 +48,16 @@ impl EngineState {
     }
 }
 
+/// A release build refuses a set `LAPIS_DATA_DIR` instead of opening the real data.
 fn data_dir<R: Runtime>(app: &AppHandle<R>) -> Result<PathBuf, EngineError> {
-    #[cfg(debug_assertions)]
-    if let Some(dir) = std::env::var_os("LAPIS_DATA_DIR").filter(|dir| !dir.is_empty()) {
-        return Ok(PathBuf::from(dir));
-    }
-    app.path().app_data_dir().map_err(|error| EngineError {
-        code: "internal",
-        message: format!("no app data folder: {error}"),
-        notices: Vec::new(),
-        data: None,
+    let requested = std::env::var_os(OVERRIDE_VAR);
+    pick_data_dir(requested, cfg!(debug_assertions), || {
+        app.path().app_data_dir().map_err(|error| EngineError {
+            code: "internal",
+            message: format!("no app data folder: {error}"),
+            notices: Vec::new(),
+            data: None,
+        })
     })
 }
 

@@ -69,6 +69,11 @@ is produced. `just bundle` first fetches the pinned official extensions so the i
 them; `just fetch-extensions` does only that step (see
 [bundled extensions](reference/bundled-extensions.md)).
 
+A release build always opens the real data folder (`%APPDATA%\dev.lapis.launcher` on Windows).
+To try a build on a scratch folder, use a debug build (`pnpm tauri build --debug --no-bundle`)
+with `LAPIS_DATA_DIR` set. A release build started with `LAPIS_DATA_DIR` set opens nothing and
+shows why, so it never falls back to the real data by surprise.
+
 ## 6. Known limits
 
 - The Windows installer is unsigned: SmartScreen shows "More info > Run anyway".

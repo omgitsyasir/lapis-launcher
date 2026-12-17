@@ -1,6 +1,7 @@
 mod artwork_paths;
 mod bundled_dir;
 mod commands;
+mod data_dir;
 mod details_dto;
 mod details_map;
 mod details_media;
