@@ -27,3 +27,7 @@ The host id is fixed in Rust (`lapis-launcher`), never sent by the window. The t
 - **Live**: [`set_host_settings`](../commands/host_settings.md#set_host_settings) with `{ changes }`; a `null` removes the key.
 - **Mock**: Applies the changes to the in-memory map (a `null` removes the key) and returns a copy of it.
 - **Notes**: While the toggle is on, every appearance change is written through this method.
+
+## Keys the launcher writes
+
+- `friends.toastsInGame` (bool, default on): whether core sends friend notices (a friend coming online, a request) to the running game's HUD. The launcher writes it from Settings > Identity > Notifications, core reads it, and the HUD has no setting of its own. Only an exact `false` turns it off (`friend-settings.ts`).

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   adoptStoreId, applyProgress, applyReport, beginAttempt, decideStoreId, embeddedWarning, emptyRun,
-  failedText, gameRunningText, localAccountId, migrationRows, overallProgress, reconcileStoreId, userSteam,
+  failedText, gameRunningText, localAccountId, migrationRows, overallProgress, reconcileStoreId, runMigration, userSteam,
   type MigrationApi,
 } from '../../src/lib/store-id-migration.ts';
 import type { MigrationPlan, MigrationReport } from '../../src/lib/store-id-migration-types.ts';
@@ -111,6 +111,7 @@ function fake(local: string | null, plans: MigrationPlan) {
     storeIds: async () => user('42'),
     planStoreIdMigration: async () => plans,
     migrateStoreId: async () => failedReport,
+    setStoreId: async (_namespace, id) => void calls.push(`id:${id}`),
     setStoreIdentity: async (input) => void calls.push(`store:${input.accountId}`),
     getIdentity: async () => {
       if (!emulator) throw new Error('none');
@@ -151,4 +152,22 @@ test('a plan with games waits: nothing is set until it completes', async () => {
   const result = await reconcileStoreId(api);
   assert.equal(result.kind, 'pending');
   assert.deepEqual(calls, []);
+});
+
+test('runMigration with alsoSetStoreId sets the id once, after the move and before the identity; not without it', async () => {
+  const done: MigrationReport = { ...failedReport, complete: true, games: failedReport.games.map((game) => ({ ...game, step: 'done', error: undefined })) };
+  for (const flag of [true, false]) {
+    const { api, calls } = fake('7', plan);
+    const order: string[] = [];
+    const wrapped: MigrationApi = {
+      ...api,
+      migrateStoreId: async () => (order.push('migrate'), done),
+      setStoreId: async (_namespace, id) => void order.push(`setStoreId:${id}`),
+      setStoreIdentity: async (input) => (order.push('identity'), api.setStoreIdentity(input)),
+    };
+    const outcome = await runMigration(wrapped, plan, { accountId: '42', steamId64: steamId64FromAccountId(42) }, flag);
+    assert.equal(outcome.kind, 'done');
+    assert.deepEqual(order, flag ? ['migrate', 'setStoreId:42', 'identity'] : ['migrate', 'identity']);
+    assert.equal(calls.some((call) => call.startsWith('id:')), false);
+  }
 });

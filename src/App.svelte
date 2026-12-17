@@ -21,6 +21,7 @@
   import SearchView from './lib/components/views/SearchView.svelte';
   import StatsView from './lib/components/views/StatsView.svelte';
   import { startEngine } from './lib/stores/engine-events';
+  import { friends } from './lib/stores/friends.svelte';
   import { joinApproval } from './lib/stores/join-approval.svelte';
   import { library } from './lib/stores/library.svelte';
   import { p2p } from './lib/stores/p2p.svelte';
@@ -48,7 +49,10 @@
   onMount(() => {
     void startEngine();
     void p2p.start();
-    void userIdentity.load().then(() => joinApproval.refresh());
+    void userIdentity.load().then(() => {
+      void joinApproval.refresh();
+      void friends.start();
+    });
   });
 </script>
 

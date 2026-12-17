@@ -296,6 +296,62 @@ The launcher has two Tauri event channels, both Rust to window. No other `emit(`
 - **Consumed by**: nothing yet; the Devices & Remotes UI and the stores follow.
 - **Notes**: Mock: `mock-sync.ts` (`syncNow`).
 
+### `engine-event.friendChanged`
+
+- **Since**: `0.4.0`
+- **Payload**: `userId: string`, `state: 'outgoing' | 'incoming' | 'friend' | 'blocked' | 'none'`
+- **Emitted by**: engine crate when a friend record changes. Removal and unblock say `none` (the record is gone). Not wired yet in the live build.
+- **Consumed by**: `engine-events.ts` -> `friends.apply(event)`, which reads the list again.
+- **Notes**: Mock: every call that changes a record, and an accepted invite (`outgoing`, then `friend` 3 s later).
+
+### `engine-event.friendRequestReceived`
+
+- **Since**: `0.4.0`
+- **Payload**: `userId: string`, `displayName?: string`
+- **Emitted by**: engine crate when an unknown user says hello. Not wired yet in the live build.
+- **Consumed by**: `engine-events.ts` -> `friends.apply(event)`: reads the list and documents, and shows one toast "<name> wants to be friends" with a Review button, unless that user was already incoming.
+- **Notes**: Mock: `?friends=incoming`, 2 s after load.
+
+### `engine-event.friendDocumentsChanged`
+
+- **Since**: `0.4.0`
+- **Payload**: `userId: string`, `kinds: string[]`
+- **Emitted by**: engine crate when a friend's profile, presence or stats document is replaced by a newer one. Not wired yet in the live build.
+- **Consumed by**: `engine-events.ts` -> `friends.apply(event)`, which reads their documents again.
+- **Notes**: Mock: `?friends=live`.
+
+### `engine-event.friendPresenceChanged`
+
+- **Since**: `0.4.0`
+- **Payload**: `userId: string`, `online: boolean`, `inGame?: {canonicalId, name}`
+- **Emitted by**: engine crate on every change of `online` or `inGame`, going offline included. Not wired yet in the live build.
+- **Consumed by**: `engine-events.ts` -> `friends.apply(event)`, which patches the friend in place.
+- **Notes**: Mock: `?friends=live`. The HUD gets a narrower notice (offline to online and new games only), gated by the host setting `friends.toastsInGame`.
+
+### `engine-event.storeIdCollision`
+
+- **Since**: `0.4.0`
+- **Payload**: `namespace: string`, `friendUserId: string`, `shouldChange: boolean`
+- **Emitted by**: engine crate when a friend's store id equals ours. Not wired yet in the live build.
+- **Consumed by**: `engine-events.ts` -> `friends.apply(event)`, which keeps it in `friends.collisions`.
+- **Notes**: Mock: `?friends=collision` and `collision-keep`.
+
+### `engine-event.identityRotationSeen`
+
+- **Since**: `0.4.0`
+- **Payload**: `oldUserId: string`, `newUserId: string`
+- **Emitted by**: engine crate when a friend announces a new user key. Not wired yet in the live build.
+- **Consumed by**: `engine-events.ts` -> `friends.apply(event)`, which reads the list; the rotation is on `FriendDto.pendingRotation`.
+- **Notes**: Mock: `?friends=rotation`.
+
+### `engine-event.friendRotated`
+
+- **Since**: `0.4.0`
+- **Payload**: `oldUserId: string`, `newUserId: string`
+- **Emitted by**: engine crate after `accept_rotation`, once the record has the new user id. Not wired yet in the live build.
+- **Consumed by**: `engine-events.ts` -> `friends.apply(event)`, which reads the list, the new friend's documents and the collisions again.
+- **Notes**: Mock: `acceptRotation`.
+
 ### `engine-event.conflictDetected`
 
 - **Since**: `0.4.0`

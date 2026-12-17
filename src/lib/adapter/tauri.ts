@@ -7,6 +7,7 @@ import { tauriAchievements } from './tauri-achievements';
 import { tauriCompat } from './tauri-compat';
 import { tauriConfigPaths } from './tauri-config-paths';
 import { tauriDiscord } from './tauri-discord';
+import { tauriFriends } from './tauri-friends';
 import { tauriP2p } from './tauri-p2p';
 import { tauriStorage } from './tauri-storage';
 import { tauriSync } from './tauri-sync';
@@ -24,6 +25,7 @@ export const tauriApi: LapisApi = {
   ...tauriDiscord,
   ...tauriStorage,
   ...tauriUserIdentity,
+  ...tauriFriends,
   hostSettings: () => invoke('host_settings'),
   setHostSettings: (changes) => invoke('set_host_settings', { changes }),
   runAttributes: (gameId) => invoke('run_attributes', { gameId }),

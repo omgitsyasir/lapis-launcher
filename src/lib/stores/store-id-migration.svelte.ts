@@ -1,10 +1,13 @@
 import { api, toEngineError } from '../api';
+import { STEAM_NAMESPACE } from '../store-id';
+import { planSteamChange } from '../store-id-change';
 import {
-  applyProgress, applyReport, beginAttempt, emptyRun, failedText, gameRunningText, migrationRows,
+  adoptStoreId, applyProgress, applyReport, beginAttempt, emptyRun, failedText, gameRunningText, migrationRows,
   overallProgress, reconcileStoreId, runMigration, type MigrationRun, type UserSteam,
 } from '../store-id-migration';
 import type { MigrationPlan } from '../store-id-migration-types';
 import type { EngineEvent } from '../types';
+import { friends } from './friends.svelte';
 import { library } from './library.svelte';
 import { toasts } from './toasts.svelte';
 import { userIdentity } from './user-identity.svelte';
@@ -26,6 +29,8 @@ class StoreIdMigrationStore {
   /** A failure that is not a per-game one (the engine refused, say). */
   problem = $state<string | null>(null);
   run = $state<MigrationRun>(emptyRun());
+  /** Why the dialog is open: a join found different ids, or the user changed the Steam id. */
+  reason = $state<'join' | 'change'>('join');
   #reconciling = false;
 
   rows = $derived(
@@ -47,6 +52,7 @@ class StoreIdMigrationStore {
       if (result.kind === 'pending') {
         this.pending = result.plan;
         this.#user = result.user;
+        this.reason = 'join';
         this.run = emptyRun();
         this.dialogOpen = true;
       }
@@ -68,6 +74,25 @@ class StoreIdMigrationStore {
     this.dialogOpen = true;
   }
 
+  /** A Steam ID64 the user typed or generated: applied at once when no saves move, else the dialog. */
+  async change(steamId64: string): Promise<{ kind: 'same' | 'invalid' | 'applied' | 'pending'; message?: string }> {
+    const planned = await planSteamChange(api, steamId64);
+    if (planned.kind === 'same' || planned.kind === 'invalid') return planned;
+    if (planned.kind === 'pending') {
+      this.pending = planned.plan;
+      this.#user = planned.user;
+      this.reason = 'change';
+      this.run = emptyRun();
+      this.dialogOpen = true;
+      return { kind: 'pending' };
+    }
+    await api.setStoreId(STEAM_NAMESPACE, planned.user.accountId);
+    await adoptStoreId(api, planned.user);
+    toasts.push('Your Steam ID was changed.', 'info');
+    void friends.refreshCollisions();
+    return { kind: 'applied' };
+  }
+
   /** "Later": the plan stays and shows as a notice; no store identity is set. */
   postpone(): void {
     this.dialogOpen = false;
@@ -79,12 +104,14 @@ class StoreIdMigrationStore {
     this.running = true;
     this.problem = null;
     this.run = beginAttempt(this.run);
-    const outcome = await runMigration(api, this.pending, this.#user);
+    const outcome = await runMigration(api, this.pending, this.#user, this.reason === 'change');
     this.running = false;
     if (outcome.kind === 'done') {
       this.pending = null;
       this.dialogOpen = false;
-      toasts.push('Your saves now use your new Steam ID.', 'info');
+      const changed = this.reason === 'change';
+      toasts.push(changed ? 'Your Steam ID was changed.' : 'Your saves now use your new Steam ID.', 'info');
+      if (changed) void friends.refreshCollisions();
     } else if (outcome.kind === 'running') {
       this.run = { ...this.run, blocked: outcome.gameIds };
       this.problem = gameRunningText(outcome.gameIds.map((id) => library.find(id)?.title ?? id));

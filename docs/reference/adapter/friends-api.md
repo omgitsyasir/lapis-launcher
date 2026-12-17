@@ -1,0 +1,170 @@
+# FriendsApi
+
+Friends, their documents and invites (P9-launcher-01a: the data layer; the Friends page is P9-launcher-01b). Source: `src/lib/friends-types.ts`; live: `adapter/tauri-friends.ts`; mock: `adapter/mock-friends.ts` (with `mock-friend-events.ts`, `mock/friend-people.ts`, `mock/friend-docs.ts`); state in `stores/friends.svelte.ts`, `stores/friend-actions.svelte.ts` and `stores/friend-avatars.svelte.ts`. Spec: contract `p9-identity-friends.md` (P9-core-03 and the host-facing details). Times are epoch milliseconds.
+
+Live: every method rejects `identity.unavailable` until the P9 core pin.
+
+Mock URL flags (`?friends=`, a comma list; unknown values are ignored; default is the 8-person cast): `empty` (no friends at all), `incoming` (a request from "Sorrel Vane" arrives 2 s after load), `collision` and `collision-keep` (2 s after load the second "Wren Alderfield" turns out to share my Steam id; `shouldChange` true or false), `rotation` (2 s after load "Pip Lanternwright" announces a key rotation), `live` (3 s after load the offline Wren comes online), `no-transport` (`createInvite` and `acceptInvite` fail with `friends.noTransport`). `?mock=empty` gives friends with no game data and no invented game names. The only invite that works is the payload `lapis-friend-fennick-dray` (`MOCK_INVITE_PAYLOAD`), raw or as the link text of `inviteText()`.
+
+## What the contract left open, and how it was settled
+
+The shapes follow the contract's "host-facing details" section. Two choices are the launcher's own:
+
+- **No QR code.** No QR encoder exists in the repo, adding one needs a new dependency or about 250 hand-written lines, and the receiving side has no scanner (the webview has no barcode API on desktop), so a QR would only reach a phone that cannot open it. The invite is the link text core makes.
+- **Mock-only rules.** `setFriendNickname` refuses more than 64 code points with `document.invalid` (`/nickname`); core does not say. `acceptFriend` on a person who is not `incoming` does nothing.
+
+### `friends`
+
+- **Since**: `0.4.0`
+- **Signature**: `friends(): Promise<FriendDto[]>`
+- **Params**: None.
+- **Result**: `[{userId, fingerprint, state, nickname?, displayName?, avatarHash?, online, lastSeenMs?, inGame?, addedAtMs, pendingRotation?, devices}]`; `state` is `outgoing`, `incoming`, `friend` or `blocked`.
+- **Errors**: `identity.none`.
+- **Events**: `friendChanged`, `friendPresenceChanged`.
+- **Live**: core `friends()`; not wired, rejects `identity.unavailable`.
+- **Mock**: The cast of `mock/friend-people.ts` (8 people), or none with `?friends=empty`.
+- **Notes**: `online` follows core's 5-minute direct-contact rule. `devices` comes from the friend's certificates (no names). Everything a view shows goes through `friend-rows.ts`.
+
+### `friendDocuments`
+
+- **Since**: `0.4.0`
+- **Signature**: `friendDocuments(userId: string): Promise<FriendDocuments>`
+- **Params**: `userId`.
+- **Result**: `{profile?, presence?, stats?, updatedAtMs?, viaRelay}`. A pending friend (`outgoing` or `incoming`) has the `profile` from their `hello` and nothing else.
+- **Errors**: `friends.unknown`, `friends.blocked`, `identity.none`.
+- **Events**: `friendDocumentsChanged` when they change.
+- **Live**: core `friend_documents(user_id)`; not wired, rejects `identity.unavailable`.
+- **Mock**: Built from the library's real games: the game they play is an installed one, their stats list about two thirds of the library, `rare` comes from real achievement percentages. An empty library gives no game and no stats games.
+- **Notes**: Names are untrusted text and colours untrusted values; `friend-rows.ts` cleans them.
+
+### `createInvite`
+
+- **Since**: `0.4.0`
+- **Signature**: `createInvite(ttlSeconds: number): Promise<Invite>`
+- **Params**: `ttlSeconds`: 60 to 604800 (7 days).
+- **Result**: `{inviteId, payload, text, expiresAtMs}`. `text` is core's link form `lapis://friend?v=1&i=<base64url(payload)>`; the window never builds it.
+- **Errors**: `invite.invalid` with `data.paths: ["/ttlSeconds"]`, `friends.noTransport`, `identity.none`.
+- **Events**: None.
+- **Live**: core `create_invite(ttl_seconds)`; not wired, rejects `identity.unavailable`.
+- **Mock**: `payload` is `lapis-friend-own-<n>`. `?friends=no-transport` fails with `friends.noTransport`.
+- **Notes**: There is no QR code: no QR encoder exists in the repo, adding one needs a new dependency or about 250 hand-written lines, and the receiving side has no scanner (the webview has no barcode API on desktop), so a QR would only reach a phone that cannot open it.
+
+### `invites`
+
+- **Since**: `0.4.0`
+- **Signature**: `invites(): Promise<InviteSummary[]>`
+- **Params**: None.
+- **Result**: `[{inviteId, createdAtMs, expiresAtMs}]`, the open invites.
+- **Errors**: `identity.none`.
+- **Events**: None.
+- **Live**: core `invites()`; not wired, rejects `identity.unavailable`.
+- **Mock**: The invites made in this session that have not run out.
+- **Notes**: Invites sync to the user's own devices.
+
+### `cancelInvite`
+
+- **Since**: `0.4.0`
+- **Signature**: `cancelInvite(inviteId: string): Promise<void>`
+- **Params**: `inviteId`.
+- **Result**: Nothing.
+- **Errors**: `identity.none`.
+- **Events**: None.
+- **Live**: core `cancel_invite(invite_id)`; not wired, rejects `identity.unavailable`.
+- **Mock**: Forgets the invite.
+- **Notes**: A `hello` that later carries the cancelled secret becomes `incoming`.
+
+### `acceptInvite`
+
+- **Since**: `0.4.0`
+- **Signature**: `acceptInvite(textOrPayload: string): Promise<string>`
+- **Params**: `textOrPayload`: the link text or the raw payload.
+- **Result**: The inviter's user id.
+- **Errors**: `invite.expired`, `invite.used`, `invite.invalid`, `friends.blocked`, `friends.noTransport`, `identity.none`.
+- **Events**: `friendChanged` (`outgoing`, then `friend`).
+- **Live**: core `accept_invite(payload)`; not wired, rejects `identity.unavailable`.
+- **Mock**: The one payload that works is `lapis-friend-fennick-dray` (`MOCK_INVITE_PAYLOAD`), raw or as its link text. It adds "Fennick Dray" as `outgoing` and 3 seconds later as `friend`. A payload containing `expired` gives `invite.expired`, one containing `used` gives `invite.used`, an own invite or anything else gives `invite.invalid`.
+- **Notes**: A second accept of the working payload gives `invite.used`.
+
+### `acceptFriend`
+
+- **Since**: `0.4.0`
+- **Signature**: `acceptFriend(userId: string): Promise<void>`
+- **Params**: `userId` of an `incoming` friend.
+- **Result**: Nothing.
+- **Errors**: `friends.unknown`, `identity.none`.
+- **Events**: `friendChanged` (`friend`).
+- **Live**: core `accept_friend(user_id)`; not wired, rejects `identity.unavailable`.
+- **Mock**: Moves an incoming person to `friend`.
+- **Notes**: Both sides have to accept.
+
+### `removeFriend`
+
+- **Since**: `0.4.0`
+- **Signature**: `removeFriend(userId: string): Promise<void>`
+- **Params**: `userId`.
+- **Result**: Nothing.
+- **Errors**: `friends.unknown`, `identity.none`.
+- **Events**: `friendChanged` with `state: "none"`.
+- **Live**: core `remove_friend(user_id)`; not wired, rejects `identity.unavailable`.
+- **Mock**: Deletes the record.
+- **Notes**: Core deletes their documents, revokes our token for them and tells them.
+
+### `blockFriend`
+
+- **Since**: `0.4.0`
+- **Signature**: `blockFriend(userId: string): Promise<void>`
+- **Params**: `userId`.
+- **Result**: Nothing.
+- **Errors**: `friends.unknown`, `identity.none`.
+- **Events**: `friendChanged` (`blocked`).
+- **Live**: core `block(user_id)`; not wired, rejects `identity.unavailable`.
+- **Mock**: Sets the state to `blocked`.
+- **Notes**: A blocked user's messages are dropped without an answer.
+
+### `unblockFriend`
+
+- **Since**: `0.4.0`
+- **Signature**: `unblockFriend(userId: string): Promise<void>`
+- **Params**: `userId` of a blocked person.
+- **Result**: Nothing.
+- **Errors**: `friends.unknown`, `identity.none`.
+- **Events**: `friendChanged` with `state: "none"`.
+- **Live**: core `unblock(user_id)`; not wired, rejects `identity.unavailable`.
+- **Mock**: Deletes the record.
+- **Notes**: The record is deleted as if they were never known; a later `hello` from them is `incoming`.
+
+### `setFriendNickname`
+
+- **Since**: `0.4.0`
+- **Signature**: `setFriendNickname(userId: string, nickname: string | null): Promise<void>`
+- **Params**: `userId`; `nickname`: trimmed, empty or `null` clears it.
+- **Result**: Nothing.
+- **Errors**: `friends.unknown`, `document.invalid` (mock: over 64 code points, `data.paths: ["/nickname"]`), `identity.none`.
+- **Events**: `friendChanged` in the mock.
+- **Live**: core `set_nickname(user_id, nickname?)`; not wired, rejects `identity.unavailable`.
+- **Mock**: Keeps the nickname on the record.
+- **Notes**: A nickname is the row's label; it ends the need for a fingerprint next to a shared name.
+
+### `storeIdCollisions`
+
+- **Since**: `0.4.0`
+- **Signature**: `storeIdCollisions(): Promise<StoreIdCollision[]>`
+- **Params**: None.
+- **Result**: `[{namespace, friendUserId, shouldChange}]`. `shouldChange` is true for the user whose device list has the later `createdAtMs`; on equal dates, the larger user id.
+- **Errors**: `identity.none`.
+- **Events**: `storeIdCollision`.
+- **Live**: core `store_id_collisions()`; not wired, rejects `identity.unavailable`.
+- **Mock**: Compares this device's Steam account id with each friend's profile `storeIds`. `?friends=collision` gives the second Wren my id and an older device list (`shouldChange` true); `collision-keep` a newer one (false). Changing the Steam id clears it.
+- **Notes**: Core compares only `id`, by equality.
+
+### `acceptRotation`
+
+- **Since**: `0.4.0`
+- **Signature**: `acceptRotation(oldUserId: string): Promise<void>`
+- **Params**: `oldUserId`: the friend's current id, which has a `pendingRotation`.
+- **Result**: Nothing.
+- **Errors**: `friends.unknown`, `identity.none`.
+- **Events**: `friendRotated`.
+- **Live**: core `accept_rotation(old_user_id)`; not wired, rejects `identity.unavailable`.
+- **Mock**: Re-keys the record to the new id and keeps the nickname. Only Pip Lanternwright has a pending rotation, with `?friends=rotation`.
+- **Notes**: `FriendDto.pendingRotation` survives restarts. After this, `userId` is the new id.

@@ -153,7 +153,7 @@ export const failedText = (failed: number): string =>
 
 export type MigrationApi = Pick<
   UserIdentityApi,
-  'storeIds' | 'planStoreIdMigration' | 'migrateStoreId' | 'setStoreIdentity'
+  'storeIds' | 'planStoreIdMigration' | 'migrateStoreId' | 'setStoreIdentity' | 'setStoreId'
 > &
   Pick<PlayApi, 'getIdentity' | 'setIdentity'>;
 
@@ -214,10 +214,13 @@ export async function runMigration(
   api: MigrationApi,
   plan: MigrationPlan,
   user: UserSteam,
+  alsoSetStoreId = false,
 ): Promise<MigrateOutcome> {
   try {
     const report = await api.migrateStoreId(plan.namespace, plan.old, plan.new);
     if (!report.complete) return failure(report, 'Some saves could not be moved.');
+    // A hand-made change: the user's synced store id moves too (after a join it already has).
+    if (alsoSetStoreId) await api.setStoreId(STEAM_NAMESPACE, user.accountId);
     await adoptStoreId(api, user);
     return { kind: 'done' };
   } catch (caught) {

@@ -6,7 +6,7 @@ import type { UserIdentityApi } from '../user-identity-types';
 
 export const IDENTITY_UNAVAILABLE = 'identity.unavailable';
 
-const unavailable = (): Promise<never> =>
+export const unavailable = (): Promise<never> =>
   Promise.reject({
     code: IDENTITY_UNAVAILABLE,
     message: 'This version of Lapis has no user identity yet.',

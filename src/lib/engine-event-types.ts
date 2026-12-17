@@ -4,6 +4,8 @@ import type { MigrationStep } from './store-id-migration-types';
 import type { ProcessorRecord, ProcessorTrigger } from './processor-types';
 import type { StorageUsage } from './storage-types';
 import type { Dataset, ExtensionProcessState, SyncEventError, SyncEventState } from './sync-types';
+import type { FriendState } from './friends-types';
+import type { GameRef } from './profile-types';
 import type { IdentityState, InitialDataset } from './user-identity-types';
 import type { GameState, LaunchNotice, TransferJob } from './types';
 
@@ -70,6 +72,13 @@ export type EngineEvent =
       done: number;
       total: number;
     }
+  | { type: 'friendChanged'; userId: string; state: FriendState | 'none' }
+  | { type: 'friendRequestReceived'; userId: string; displayName?: string }
+  | { type: 'friendDocumentsChanged'; userId: string; kinds: string[] }
+  | { type: 'friendPresenceChanged'; userId: string; online: boolean; inGame?: GameRef }
+  | { type: 'storeIdCollision'; namespace: string; friendUserId: string; shouldChange: boolean }
+  | { type: 'identityRotationSeen'; oldUserId: string; newUserId: string }
+  | { type: 'friendRotated'; oldUserId: string; newUserId: string }
   | { type: 'conflictDetected'; conflictId: string; dataset: Dataset; gameId: string }
   | { type: 'conflictResolved'; conflictId: string; gameId: string; saveId: string; byDeviceId: string }
   | { type: 'saveFetchProgress'; gameId: string; saveId: string; bytesDone: number; bytesTotal: number }

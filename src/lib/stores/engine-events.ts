@@ -9,10 +9,12 @@ import { details } from './details.svelte';
 import { discord } from './discord.svelte';
 import { extensionConfig } from './extension-config.svelte';
 import { extensions } from './extensions.svelte';
+import { friends } from './friends.svelte';
 import { joinApproval } from './join-approval.svelte';
 import { library } from './library.svelte';
 import { pendingActions } from './pending-actions.svelte';
 import { processor } from './processor.svelte';
+import { profile } from './profile.svelte';
 import { providers } from './providers.svelte';
 import { storeIdMigration } from './store-id-migration.svelte';
 import { saveNodes } from './save-nodes.svelte';
@@ -128,6 +130,8 @@ function apply(event: EngineEvent): void {
       userIdentity.changed(event.state);
       void joinApproval.refresh();
       void storeIdMigration.maybeReconcile();
+      void friends.start();
+      profile.reloadIfLoaded();
       break;
     case 'initialSyncComplete':
       userIdentity.datasetArrived(event.dataset);
@@ -135,6 +139,15 @@ function apply(event: EngineEvent): void {
       break;
     case 'joinRequested':
       void joinApproval.requested(event);
+      break;
+    case 'friendChanged':
+    case 'friendRequestReceived':
+    case 'friendDocumentsChanged':
+    case 'friendPresenceChanged':
+    case 'storeIdCollision':
+    case 'identityRotationSeen':
+    case 'friendRotated':
+      void friends.apply(event);
       break;
     case 'storeIdMigrationProgress':
       storeIdMigration.progress(event);
@@ -173,6 +186,7 @@ function apply(event: EngineEvent): void {
       break;
     case 'hostSettingsChanged':
       void theme.hostChanged(event.host);
+      void profile.hostChanged(event.host);
       break;
     case 'storageUsageChanged':
       storage.measured(event.usage);

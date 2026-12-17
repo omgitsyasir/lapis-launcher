@@ -26,7 +26,10 @@ import { createMockPlay } from './mock-play';
 import { createMockScripts } from './mock-scripts';
 import { createMockSearch } from './mock-search';
 import { createMockSetup } from './mock-setup';
+import { createMockFriendsStack } from './mock-friends';
+import { friendsOptionsFromSearch } from './mock-friend-events';
 import { createMockUserIdentity, identityOptionsFromSearch } from './mock-user-identity';
+import { localAccountId } from '../store-id-migration';
 import { mockUpdates } from './mock-updates';
 import { createMockVersions, seedVersions } from './mock-versions';
 import type {
@@ -147,10 +150,20 @@ export function createMockApi(mode: MockMode): LapisApi {
     config: async () => (await extensionConfig.extensionConfig('lapis-discord')).value,
   });
 
+  const search = typeof window === 'undefined' ? '' : window.location.search;
   const { api: userIdentity } = createMockUserIdentity({
     emit,
     games: () => games,
-    ...identityOptionsFromSearch(typeof window === 'undefined' ? '' : window.location.search),
+    ...identityOptionsFromSearch(search),
+  });
+  // The profile and friends sit on the identity; its `setProfileName` also names the profile.
+  const { api: friends } = createMockFriendsStack({
+    emit,
+    games: () => games,
+    details: () => details,
+    identity: userIdentity,
+    ownSteamAccountId: async () => localAccountId(await play.api.getIdentity().catch(() => null)) ?? '',
+    options: friendsOptionsFromSearch(search),
   });
   const { setGroupMood, ...sync } = createMockSync({ games: () => games, emit, empty });
 
@@ -179,6 +192,7 @@ export function createMockApi(mode: MockMode): LapisApi {
     ...createMockAcquire({ overview, games: () => games, jobs: () => jobs, emit, move }),
     ...p2p.api,
     ...userIdentity,
+    ...friends,
     ...sync,
     // The device group follows the pairing service: off is offline, a moved daemon needs "Repair".
     p2pSetEnabled: async (enabled) => {

@@ -13,6 +13,12 @@
     migration.blocked.length > 0 ? 'Try again' : migration.failed.length > 0 ? 'Retry' : 'Move my saves',
   );
 
+  const lede = $derived(
+    migration.reason === 'change'
+      ? 'You changed your Steam ID. Saves are renamed to match, and a snapshot is taken first.'
+      : 'Your account uses a different Steam ID than this device did. Saves are renamed to match, and a snapshot is taken first.',
+  );
+
   onMount(() => dialog?.show());
 </script>
 
@@ -20,7 +26,7 @@
   bind:this={dialog}
   size="lg"
   title="Move your saves to your new Steam ID"
-  lede="Your account uses a different Steam ID than this device did. Saves are renamed to match, and a snapshot is taken first."
+  {lede}
   oncancel={(event) => migration.running && event.preventDefault()}
   onclose={() => migration.postpone()}
 >
