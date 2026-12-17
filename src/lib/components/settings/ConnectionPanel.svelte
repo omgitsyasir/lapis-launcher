@@ -178,9 +178,9 @@
     padding: 0.875rem var(--space-4);
   }
 
+  /* Its height is the SaveBar's reserve: none while hidden, room for the bar while shown. */
   .dock {
     position: sticky;
     bottom: 0;
-    height: 0;
   }
 </style>
