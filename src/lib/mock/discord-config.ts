@@ -7,7 +7,7 @@ const flag: ConfigProperty = { type: 'boolean' };
 const choice = (...values: string[]): ConfigProperty => ({ type: 'string', enum: values });
 const line: ConfigProperty = { type: 'object' };
 // A whole number or null (never), which a single `type` cannot say: only the range is checked.
-const minutes = (maximum: number): ConfigProperty => ({ minimum: 1, maximum });
+const minutes: ConfigProperty = { minimum: 1 };
 
 /** `?discord=no-app-id` makes the mock report that no Discord application id is configured. */
 export function mockDiscordProblems(): Record<string, { code: string; message: string }> {
@@ -26,21 +26,21 @@ export const DISCORD_CONFIG_SCHEMA: ConfigSchema = {
     rules: { type: 'array' },
     hideAdult: flag,
     hideUnfocused: flag,
-    idleHideMinutes: minutes(1440),
+    idleHideMinutes: minutes,
     memberList: choice('name', 'appName', 'line1', 'line2'),
     line1: line,
     line2: line,
     steamFields: choice('none', 'status', 'keys'),
     steamKeys: { type: 'array' },
     unresolved: choice('hide', 'fallback', 'raw'),
-    fallbackText: { type: 'string', maxLength: 64 },
-    achievementFlashSeconds: minutes(300),
+    fallbackText: { type: 'string', maxLength: 512 },
+    achievementFlashSeconds: minutes,
     party: flag,
     timer: choice('session', 'none', 'total'),
     largeImage: choice('cover', 'hero', 'icon', 'logo'),
     smallImage: choice('lapis', 'platform', 'device', 'none'),
-    smallImageText: { type: 'string', maxLength: 128 },
-    largeImageText: { type: 'string', maxLength: 128 },
+    smallImageText: { type: 'string', maxLength: 512 },
+    largeImageText: { type: 'string', maxLength: 512 },
     clickable: choice('off', 'title', 'line2', 'art'),
     buttons: { type: 'array' },
     name: choice('game', 'lapis'),

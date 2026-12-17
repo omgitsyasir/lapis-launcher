@@ -7,6 +7,7 @@ mod support;
 
 use std::path::{Path, PathBuf};
 
+use lapis_domain::{ExtensionKind, Permission};
 use lapis_engine::{CapabilityDto, OverlayRole, RegistryDto};
 use lapis_launcher_lib::emulator_binding::candidates;
 use support::bed::Bed;
@@ -27,6 +28,7 @@ fn expected(id: &str) -> Option<(&'static str, Option<Overlay>)> {
         "lapis-p2p-sync" => ("remote", None),
         "lapis-remote-store" => ("remote", None),
         "lapis-hud" => ("companion", None),
+        "lapis-discord" => ("service", None),
         "lapis-emu-steam" => (
             "overlay",
             Some(Overlay {
@@ -90,6 +92,31 @@ async fn every_bundled_extension_installs_into_its_registry_slot() -> Test {
                 .await?;
             bed.engine.set_enabled(id, true).await?;
             let registry = bed.engine.registry().await?;
+            if kind == "service" {
+                // A service provides no capability key, so it is not in a registry slot: it is
+                // an enabled, sound record of kind Service with the permissions it asks for.
+                let all = bed.engine.extensions().await?;
+                let record = all
+                    .extensions
+                    .iter()
+                    .find(|e| e.id.eq_ignore_ascii_case(id))
+                    .ok_or(format!("{id} is not installed"))?;
+                assert_eq!(record.kind, ExtensionKind::Service, "{id}: kind");
+                assert!(
+                    record.enabled && record.problem.is_none(),
+                    "{id}: not usable"
+                );
+                assert!(
+                    tag.ends_with(&record.version),
+                    "{id}: installed {} but pinned {tag}",
+                    record.version
+                );
+                assert!(
+                    record.permissions.contains(&Permission::Library),
+                    "{id}: library permission"
+                );
+                continue;
+            }
             let entry = slot(&registry, kind)
                 .iter()
                 .find(|e| e.extension_id.eq_ignore_ascii_case(id))

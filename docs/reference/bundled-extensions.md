@@ -59,7 +59,7 @@ removed.
 
 ## Bumping a pin
 
-Edit `tag` in the JSON, run `just fetch-extensions`, commit the JSON. `src-tauri/tests/bundled_extensions.rs` then installs every fetched zip into a real engine and checks it against its expectation: the registry slot (metadata, acquisition, companion, overlay, remote), the installed version matching the pin, and for `lapis-emu-steam` role `emulator`, `emulates: steam`, `prepare: true` and a usable emulator candidate (what the bind UI offers). A new pin needs an entry in that test's `expected` table, or it fails. Without the fetched zips the test skips locally and fails when `CI` is set.
+Edit `tag` in the JSON, run `just fetch-extensions`, commit the JSON. `src-tauri/tests/bundled_extensions.rs` then installs every fetched zip into a real engine and checks it against its expectation: the registry slot (metadata, acquisition, companion, overlay, remote), the installed version matching the pin, and for `lapis-emu-steam` role `emulator`, `emulates: steam`, `prepare: true` and a usable emulator candidate (what the bind UI offers). A service such as `lapis-discord` provides no capability key, so it is checked as an installed, enabled record of kind `Service` with the `library` permission instead of a registry slot. A new pin needs an entry in that test's `expected` table, or it fails. Without the fetched zips the test skips locally and fails when `CI` is set.
 
 ## CI
 
@@ -83,7 +83,8 @@ folder installs nothing and is not an error.
 
 | Id | Repo | Tag |
 | :-- | :-- | :-- |
-| `lapis-meta-steam` | `omgitsyasir/lapis-extensions-official` | `lapis-meta-steam-v0.6.0-beta.1` |
+| `lapis-meta-steam` | `omgitsyasir/lapis-extensions-official` | `lapis-meta-steam-v0.7.0-beta.1` |
+| `lapis-discord` | `omgitsyasir/lapis-extensions-official` | `lapis-discord-v0.1.0-beta.1` |
 | `lapis-p2p` | `omgitsyasir/lapis-extensions-official` | `lapis-p2p-v0.2.0-beta.1` |
 | `lapis-p2p-sync` | `omgitsyasir/lapis-extensions-official` | `lapis-p2p-sync-v0.1.0-beta.2` |
 | `lapis-remote-store` | `omgitsyasir/lapis-extensions-official` | `lapis-remote-store-v0.1.0-beta.2` |
