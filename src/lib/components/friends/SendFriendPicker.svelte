@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { planChip, sendableFirst } from '../../friend-send';
+  import { sendableFirst, VERDICT_CHIP } from '../../friend-send';
   import { friendSend, type SendTarget } from '../../stores/friend-send.svelte';
   import EmptyState from '../patterns/EmptyState.svelte';
   import Pill from '../ui/Pill.svelte';
@@ -16,7 +16,7 @@
   <fieldset>
     <legend>Send to whom?</legend>
     {#each ordered as target (target.row.userId)}
-      {@const status = planChip(target.plan)}
+      {@const status = VERDICT_CHIP[target.plan.verdict]}
       <div class="friend">
         <label class={['option', !sendable(target) && 'off']}>
           <input

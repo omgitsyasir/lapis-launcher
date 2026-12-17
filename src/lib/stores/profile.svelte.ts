@@ -1,7 +1,7 @@
 import { api, toEngineError } from '../api';
 import { encodeAvatarFile } from '../avatar-canvas';
 import { avatarMime } from '../avatar-check';
-import { TOASTS_IN_GAME_KEY, toastsChange, toastsInGame } from '../friend-settings';
+import { createToastsSwitch } from '../friend-settings';
 import type { DeviceVisibility, IdentitySettings, MyDocuments, ProfileInput, RelaySettings } from '../profile-types';
 import type { EngineError } from '../types';
 import { friendAvatars } from './friend-avatars.svelte';
@@ -10,7 +10,12 @@ import { friendAvatars } from './friend-avatars.svelte';
 class ProfileStore {
   docs = $state<MyDocuments | null>(null);
   settings = $state<IdentitySettings | null>(null);
-  toastsInGame = $state(true);
+  /** Null while core has no friend settings (or before the first read): the section is hidden. */
+  toastsInGame = $state<boolean | null>(null);
+  /** Why the switch could not be read; the section then shows this instead of hiding. */
+  toastsError = $state<EngineError | null>(null);
+  /** Read apart from the profile, so a core without friend settings does not fail the page. */
+  #toasts = createToastsSwitch(api, this, toEngineError);
   loading = $state(false);
   loaded = $state(false);
   error = $state<EngineError | null>(null);
@@ -25,10 +30,10 @@ class ProfileStore {
     this.loading = true;
     this.error = null;
     try {
-      const [docs, settings, host] = await Promise.all([api.myDocuments(), api.identitySettings(), api.hostSettings()]);
+      void this.#toasts.read();
+      const [docs, settings] = await Promise.all([api.myDocuments(), api.identitySettings()]);
       this.docs = docs;
       this.settings = settings;
-      this.toastsInGame = toastsInGame(host);
       this.loaded = true;
       const hash = docs.profile?.avatar?.hash ?? null;
       friendAvatars.pin(hash);
@@ -44,16 +49,6 @@ class ProfileStore {
   /** The identity changed: read again, but only if the page has been read before. */
   reloadIfLoaded(): void {
     if (this.loaded) void this.load();
-  }
-
-  /** The `hostSettingsChanged` event: the toast switch may have changed on another device. */
-  async hostChanged(_host: string): Promise<void> {
-    if (!this.loaded) return;
-    try {
-      this.toastsInGame = toastsInGame(await api.hostSettings());
-    } catch {
-      // The switch keeps what it shows.
-    }
   }
 
   saveProfile(input: ProfileInput): Promise<EngineError | null> {
@@ -100,10 +95,7 @@ class ProfileStore {
   }
 
   setToastsInGame(on: boolean): Promise<EngineError | null> {
-    return this.#act('toasts', async () => {
-      const stored = await api.setHostSettings(toastsChange(on));
-      this.toastsInGame = TOASTS_IN_GAME_KEY in stored ? toastsInGame(stored) : on;
-    });
+    return this.#act('toasts', () => this.#toasts.write(on));
   }
 
   #dropLocal(): void {

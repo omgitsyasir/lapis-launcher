@@ -61,7 +61,7 @@ test('the default cast: 8 people, counts per state, distinct fingerprints, the t
 });
 
 test('every cast and invented id starts with four distinct characters, not the fixture user', () => {
-  const keys = [...CAST.map((person) => person.key), 'sorrel', 'fennick', 'pip-new'];
+  const keys = [...CAST.map((person) => person.key), 'sorrel', 'fennick', 'pip-new', 'pip-newer'];
   const heads = keys.map((key) => id(key).slice(0, 4));
   assert.equal(new Set([...heads, 'k7q4']).size, keys.length + 1);
 });
@@ -252,4 +252,45 @@ test('the wizard name shows on the profile, and the stack has no hard-coded id r
   const { api } = rig();
   await api.setProfileName('Wizard Name');
   assert.equal((await api.myDocuments()).profile?.displayName, 'Wizard Name');
+});
+
+test('rotation race: the first accept is rotationMismatch, the re-read shows the new id, the second accept re-keys the friend', async () => {
+  assert.deepEqual(
+    [friendsOptionsFromSearch('?friends=rotation-race').rotation, friendsOptionsFromSearch('?friends=rotation-race').rotationRace],
+    [true, true],
+  );
+  const { api, of } = rig({ rotation: true, rotationRace: true });
+  await wait(40);
+  const pending = async () => (await api.friends()).find((item) => item.userId === id('pip'))!.pendingRotation!.newUserId;
+  const first = await pending();
+  assert.equal(first, id('pip-new'));
+  await refused(api.acceptRotation(id('pip'), first), 'friends.rotationMismatch');
+  const second = await pending();
+  assert.equal(second, id('pip-newer'));
+  await api.acceptRotation(id('pip'), second);
+  assert.equal(of('friendRotated').length, 1);
+  const after = await api.friends();
+  assert.equal(after.some((item) => item.userId === id('pip')), false);
+  assert.equal(after.find((item) => item.userId === id('pip-newer'))?.pendingRotation, undefined);
+});
+
+test('?friends=transport-fail: both invite calls are friends.transportFailed, retryable or not by the flag', async () => {
+  for (const [flag, data] of [
+    ['transport-fail', { code: 'friends.busy', retryable: true }],
+    ['transport-fail-pair', { code: 'friends.pair-failed', retryable: false }],
+  ] as const) {
+    const { api } = rig({ transportFail: friendsOptionsFromSearch(`?friends=${flag}`).transportFail });
+    for (const call of [api.createInvite(120), api.acceptInvite(MOCK_INVITE_PAYLOAD)]) {
+      await assert.rejects(call, { code: 'friends.transportFailed', data });
+    }
+    assert.deepEqual(await api.invites(), []);
+  }
+});
+
+test('friend settings: toasts are on by default and keep what is set', async () => {
+  const { api } = rig();
+  assert.deepEqual(await api.friendSettings(), { toastsInGame: true });
+  await api.setFriendSettings({ toastsInGame: false });
+  await api.setFriendSettings({});
+  assert.deepEqual(await api.friendSettings(), { toastsInGame: false });
 });

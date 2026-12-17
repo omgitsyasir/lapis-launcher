@@ -200,7 +200,6 @@ function apply(event: EngineEvent): void {
       break;
     case 'hostSettingsChanged':
       void theme.hostChanged(event.host);
-      void profile.hostChanged(event.host);
       break;
     case 'storageUsageChanged':
       storage.measured(event.usage);

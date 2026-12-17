@@ -8,7 +8,7 @@
   const plan = $derived(target.plan);
   const userId = $derived(target.row.userId);
   const reachable = (device: SendDevice): boolean => device.reach === 'direct' || device.reach === 'relayed';
-  const chipText = (device: SendDevice): string => device.connection ?? 'Not known';
+  const chipText = (device: SendDevice): string => device.connection;
 </script>
 
 {#snippet chip(device: SendDevice)}

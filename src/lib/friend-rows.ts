@@ -20,6 +20,9 @@ export const safeAccent = (value: unknown): string | null => (isAccent(value) ? 
 
 export type Presence = 'online' | 'inGame' | 'away';
 
+/** What "online" means: core's rule, shown on the presence text. */
+export const ONLINE_HINT = 'Connected now, or heard from in the last 5 minutes';
+
 /**
  * The ONE constant that sets list order. This order is the conductor's ruling: in game first
  * (it surfaces "join them" moments), then online, then offline by last seen.
@@ -75,7 +78,7 @@ function rowFor(friend: FriendDto, docs: FriendDocuments | undefined, now: numbe
     showFingerprint: friend.state === 'incoming' || friend.state === 'outgoing',
     statusText: cleanText(profile?.statusText ?? ''),
     accent: safeAccent(profile?.accent),
-    avatarHash: friend.avatarHash ?? profile?.avatar?.hash ?? null,
+    avatarHash: friend.avatarHash ?? profile?.avatarHash ?? null,
     pendingRotation: rotation ? { newUserId: rotation.newUserId, atMs: rotation.atMs } : null,
     presence,
     game,

@@ -342,7 +342,7 @@ The launcher has two Tauri event channels, both Rust to window. No other `emit(`
 - **Payload**: `userId: string`, `online: boolean`, `inGame?: {canonicalId, name}`
 - **Emitted by**: engine crate on every change of `online` or `inGame`, going offline included. Not in core before 0.1.0-beta.12.
 - **Consumed by**: `engine-events.ts` -> `friends.apply(event)`, which patches the friend in place.
-- **Notes**: Mock: `?friends=live`. The HUD gets a narrower notice (offline to online and new games only), gated by the host setting `friends.toastsInGame`.
+- **Notes**: Mock: `?friends=live`. The HUD gets a narrower notice (offline to online and new games only), gated by core's friend settings (`friend_settings`, `toastsInGame`).
 
 ### `engine-event.storeIdCollision`
 

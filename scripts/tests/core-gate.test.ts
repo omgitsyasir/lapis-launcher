@@ -3,12 +3,13 @@ import { test } from 'node:test';
 import { createMockP9 } from '../../src/lib/adapter/mock-p9.ts';
 import { BETA12_ONLY, gateBeta12, needsBeta12 } from '../../src/lib/core-gate.ts';
 
-test('BETA12_ONLY names exactly the 15 beta.12 calls', () => {
+test('BETA12_ONLY names exactly the 17 beta.12 calls', () => {
   assert.deepEqual([...BETA12_ONLY].sort(), [
     'acceptFriend', 'acceptInvite', 'blockFriend', 'cancelInvite', 'createInvite', 'friends', 'invites',
-    'migrateStoreId', 'planStoreIdMigration', 'removeFriend', 'setFriendNickname', 'setStoreId',
-    'storeIdCollisions', 'storeIds', 'unblockFriend',
-  ]);
+    'friendSettings', 'migrateStoreId', 'planStoreIdMigration', 'removeFriend', 'setFriendNickname',
+    'setFriendSettings', 'setStoreId', 'storeIdCollisions', 'storeIds', 'unblockFriend',
+  ].sort());
+  assert.equal(BETA12_ONLY.length, 17);
 });
 
 test('a gated method rejects lapis.needsCore with data.needs 0.1.0-beta.12 and calls nothing', async () => {

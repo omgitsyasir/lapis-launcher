@@ -1,6 +1,8 @@
 // What `?friends=` asks of the mock, and the timers that deliver it. Timers have a `dispose()`
 // like mock-join-approval.ts; `eventMs` keeps tests from waiting.
 
+import { userIdFor } from '../mock/friend-people.ts';
+import type { EngineError } from '../types';
 import { sendFlagsFromSearch, type SendFlags } from './mock-friend-send.ts';
 
 export interface FriendsOptions {
@@ -14,10 +16,14 @@ export interface FriendsOptions {
   collisionKeep: boolean;
   /** Pip Lanternwright announces a key rotation. */
   rotation: boolean;
+  /** The same, and another key replaces it between the list read and the accept. */
+  rotationRace: boolean;
   /** The offline Wren comes online. */
   live: boolean;
   /** `createInvite` and `acceptInvite` fail with `friends.noTransport`. */
   noTransport: boolean;
+  /** `createInvite` and `acceptInvite` fail with `friends.transportFailed`, retryable (`busy`) or not. */
+  transportFail: 'busy' | 'pair' | null;
   /** The send scenes (`send-one` to `sent`); all false by default. */
   send: SendFlags;
   /** Delay of the scripted events; default 2 s (`live` waits half as long again). */
@@ -36,13 +42,31 @@ export function friendsOptionsFromSearch(search: string): FriendsOptions {
     incoming: flags.has('incoming'),
     collision: flags.has('collision'),
     collisionKeep: flags.has('collision-keep'),
-    rotation: flags.has('rotation'),
+    rotation: flags.has('rotation') || flags.has('rotation-race'),
+    rotationRace: flags.has('rotation-race'),
     live: flags.has('live'),
     noTransport: flags.has('no-transport'),
+    transportFail: flags.has('transport-fail-pair') ? 'pair' : flags.has('transport-fail') ? 'busy' : null,
     send: sendFlagsFromSearch(search),
     eventMs: DEFAULT_EVENT_MS,
     acceptMs: DEFAULT_ACCEPT_MS,
   };
+}
+
+/** What `createInvite` and `acceptInvite` fail with when the flags ask for it. */
+export function failTransport({ noTransport, transportFail }: FriendsOptions): void {
+  if (noTransport) throw { code: 'friends.noTransport', message: 'No friends extension is running.' } satisfies EngineError;
+  if (!transportFail) return;
+  const data =
+    transportFail === 'busy'
+      ? { code: 'friends.busy', retryable: true }
+      : { code: 'friends.pair-failed', retryable: false };
+  throw { code: 'friends.transportFailed', message: 'The friends extension failed.', data } satisfies EngineError;
+}
+
+/** `rotation-race`: the announced key is replaced by a newer one the window has not read. */
+export function replaceRotation(record: { rotation?: { newUserId: string; atMs: number } }, atMs: number): void {
+  if (record.rotation?.newUserId === userIdFor('pip-new')) record.rotation = { newUserId: userIdFor('pip-newer'), atMs };
 }
 
 /** What the timers do; the mock's friends implement it. */

@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { MAX_COMPARE_ROWS, compareStats, formatSeconds } from '../../src/lib/friend-compare.ts';
-import type { StatsDoc, StatsGame } from '../../src/lib/profile-types.ts';
+import type { FriendStatsDoc } from '../../src/lib/friends-types.ts';
+import type { StatsGame } from '../../src/lib/profile-types.ts';
 
-const doc = (games: StatsGame[]): StatsDoc => ({ version: 1, issuedAtMs: 0, totalSeconds: 0, games, recent: [] });
+const doc = (games: StatsGame[]): FriendStatsDoc => ({
+  version: '1', issuedAtMs: 0, totalSeconds: 0, games, recent: [], receivedAtMs: 0,
+});
 const game = (canonicalId: string, seconds: number, extra: Partial<StatsGame> = {}): StatsGame => ({
   canonicalId, name: canonicalId.toUpperCase(), seconds, ...extra,
 });

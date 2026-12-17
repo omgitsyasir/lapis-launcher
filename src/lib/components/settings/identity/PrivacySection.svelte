@@ -62,16 +62,21 @@
     {/snippet}
   </SettingsRow>
 </SettingsSection>
-<SettingsSection title="Notifications">
-  <SettingsRow title="Friend toasts in games" icon={Bell} description="Show a small notice inside the game when a friend comes online or sends a request.">
-    {#snippet control()}
-      <Toggle
-        label="Friend toasts in games"
-        checked={profile.toastsInGame}
-        disabled={profile.busy.toasts}
-        onchange={(on) => void run(profile.setToastsInGame(on))}
-      />
-    {/snippet}
-  </SettingsRow>
-</SettingsSection>
+{#if profile.toastsInGame !== null || profile.toastsError}
+  <SettingsSection title="Notifications">
+    <SettingsRow title="Friend toasts in games" icon={Bell} description="Show a small notice inside the game when a friend comes online or sends a request.">
+      {#snippet control()}
+        {#if profile.toastsInGame !== null}
+          <Toggle
+            label="Friend toasts in games"
+            checked={profile.toastsInGame}
+            disabled={profile.busy.toasts}
+            onchange={(on) => void run(profile.setToastsInGame(on))}
+          />
+        {/if}
+      {/snippet}
+    </SettingsRow>
+    {#if profile.toastsError}<Notice tone="error">{friendErrorText(profile.toastsError)}</Notice>{/if}
+  </SettingsSection>
+{/if}
 {#if problem}<Notice tone="error">{friendErrorText(problem)}</Notice>{/if}

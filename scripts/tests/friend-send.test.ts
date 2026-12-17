@@ -2,16 +2,16 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { friendForOffer, planChip, sendableFirst, sendPlan, settingsTarget } from '../../src/lib/friend-send.ts';
+import { friendForOffer, sendableFirst, sendPlan, settingsTarget, VERDICT_CHIP } from '../../src/lib/friend-send.ts';
 import type { FriendDto, FriendState } from '../../src/lib/friends-types.ts';
 import type { Friend } from '../../src/lib/p2p-types.ts';
 
 type Transport = { kind: string; id: string };
 
-function friend(userId: string, devices: Transport[][], state: FriendState = 'friend'): FriendDto {
+function friend(userId: string, devices: Transport[][], state: FriendState = 'friend', direct: boolean[] = []): FriendDto {
   return {
     userId, fingerprint: userId.slice(0, 4).toUpperCase(), state, online: true, addedAtMs: 0,
-    devices: devices.map((transportIds, at) => ({ deviceId: `${userId}-device-${at + 1}`, transportIds })),
+    devices: devices.map((transportIds, at) => ({ deviceId: `${userId}-device-${at + 1}`, transportIds, direct: direct[at] ?? true })),
   };
 }
 
@@ -50,21 +50,51 @@ test('offline: every known device disconnected', () => {
   assert.equal(plan.reason, null);
 });
 
-test('no-path/no-address: the daemon does not hold the id, or there is no p2p id at all', () => {
-  const unknown = sendPlan(friend('a', [p2p('x')]), [daemon('other', 'connected-lan')], true);
-  assert.deepEqual([unknown.verdict, unknown.reason, unknown.devices[0]?.reach, unknown.devices[0]?.p2pId], ['no-path', 'no-address', 'unknown', null]);
-  const bare = sendPlan(friend('a', [[{ kind: 'nostr', id: 'n1' }]]), [], true);
-  assert.deepEqual([bare.verdict, bare.reason], ['no-path', 'no-address']);
+test('no device of the friend is a peer here: elsewhere, no settings link', () => {
+  const cases = [
+    friend('a', [p2p('x')]),
+    friend('a', [p2p('x')], 'friend', [false]),
+    friend('a', [[{ kind: 'nostr', id: 'other' }]]),
+    friend('a', []),
+  ];
+  for (const who of cases) {
+    const plan = sendPlan(who, [daemon('other', 'connected-lan')], true);
+    assert.deepEqual([plan.verdict, plan.reason, plan.devices.length], ['elsewhere', null, 0]);
+    assert.equal(settingsTarget(plan), null);
+    assert.equal(VERDICT_CHIP[plan.verdict].label, 'Not from this PC');
+  }
 });
 
-test('no-path/not-connected: known and still dialing', () => {
+test('only direct devices are offered', () => {
+  const peers = [daemon('x', 'connected-lan'), daemon('y', 'connected-lan')];
+  const plan = sendPlan(friend('a', [p2p('x'), p2p('y')], 'friend', [false, true]), peers, true);
+  assert.equal(plan.verdict, 'ready');
+  assert.deepEqual(plan.devices.map((device) => device.p2pId), ['y']);
+  assert.deepEqual(plan.reachable.map((device) => device.p2pId), ['y']);
+});
+
+test('a peer here that is not direct yet: offline', () => {
+  for (const state of ['connected-lan', 'dialing', 'disconnected']) {
+    const plan = sendPlan(friend('a', [p2p('x')], 'friend', [false]), [daemon('x', state)], true);
+    assert.deepEqual([plan.verdict, plan.reason, plan.devices.length], ['offline', null, 0]);
+    assert.equal(settingsTarget(plan), null);
+  }
+  // A direct device that is merely disconnected does not turn a not-yet-direct one into a path problem.
+  const mixed = sendPlan(friend('a', [p2p('x'), p2p('y')], 'friend', [true, false]), [daemon('x', 'disconnected'), daemon('y', 'dialing')], true);
+  assert.equal(mixed.verdict, 'offline');
+});
+
+test('a direct device without a path: not-connected with the Connection link', () => {
   const plan = sendPlan(friend('a', [p2p('x')]), [daemon('x', 'dialing')], true);
   assert.deepEqual([plan.verdict, plan.reason, plan.devices[0]?.reach], ['no-path', 'not-connected', 'connecting']);
+  assert.equal(settingsTarget(plan), 'connection');
+  assert.equal(VERDICT_CHIP[plan.verdict].label, 'No direct path');
 });
 
-test('no devices at all is no-path with no address', () => {
-  const plan = sendPlan(friend('a', []), [daemon('x', 'connected-lan')], true);
-  assert.deepEqual([plan.verdict, plan.reason, plan.devices.length], ['no-path', 'no-address', 0]);
+test('p2p off still opens Settings > P2P', () => {
+  const plan = sendPlan(friend('a', []), [], false);
+  assert.equal(plan.verdict, 'p2p-off');
+  assert.equal(settingsTarget(plan), 'p2p');
 });
 
 test('transport kinds other than p2p are ignored', () => {
@@ -122,19 +152,11 @@ test('nothing accepts for the user: one call of p2pAccept, one of p2pOffers.acce
   assert.ok(!/setTimeout|setInterval|\$effect/.test(row));
 });
 
-test('a missing address is neutral, not a path problem', () => {
-  assert.deepEqual(planChip({ verdict: 'no-path', reason: 'no-address' }), { label: 'No address yet', tone: 'neutral' });
-  assert.equal(planChip({ verdict: 'no-path', reason: 'not-connected' }).label, 'No direct path');
-  assert.equal(planChip({ verdict: 'offline', reason: null }).label, 'No device connected');
-});
-
-test('settingsTarget: p2p off opens P2P, a failed direct path opens Connection, other states open nothing', () => {
-  assert.equal(settingsTarget({ verdict: 'p2p-off', reason: null }), 'p2p');
-  assert.equal(settingsTarget({ verdict: 'no-path', reason: 'not-connected' }), 'connection');
-  assert.equal(settingsTarget({ verdict: 'no-path', reason: 'no-address' }), null);
-  for (const verdict of ['ready', 'pick', 'offline'] as const) {
+test('settingsTarget: the states without a fix in Settings open nothing', () => {
+  for (const verdict of ['ready', 'pick', 'offline', 'elsewhere'] as const) {
     assert.equal(settingsTarget({ verdict, reason: null }), null);
   }
+  assert.equal(VERDICT_CHIP.offline.label, 'No device connected');
 });
 
 test('friends who can be sent to come first, the rest keep their order', () => {

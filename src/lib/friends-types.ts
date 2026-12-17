@@ -1,13 +1,16 @@
 // The friend shapes of contract p9-identity-friends.md (P9-core-03 and the host-facing details
 // of P9-core-02/03). Times are epoch milliseconds. The user's own documents are in profile-types.ts.
 
-import type { GameRef, PresenceDoc, ProfileDoc, StatsDoc } from './profile-types';
+import type { GameRef, PresenceDoc, StatsDoc } from './profile-types';
+import type { StoreIdEntry } from './user-identity-types';
 
 export type FriendState = 'outgoing' | 'incoming' | 'friend' | 'blocked';
 
 export interface FriendDevice {
   deviceId: string;
   transportIds: { kind: string; id: string }[];
+  /** This PC has seen one of these transports since it started; only then is a game sent there. */
+  direct: boolean;
 }
 
 export interface FriendDto {
@@ -18,7 +21,10 @@ export interface FriendDto {
   nickname?: string;
   displayName?: string;
   avatarHash?: string;
-  /** From a direct message in the last 5 minutes. */
+  /**
+   * Any transport reported connected, or a verified message received in the last 5 minutes; only a
+   * friend can be online.
+   */
   online: boolean;
   lastSeenMs?: number;
   inGame?: GameRef;
@@ -28,11 +34,33 @@ export interface FriendDto {
   devices: FriendDevice[];
 }
 
+/** A friend's profile as core sends it: the avatar is a hash, and there is no `relay`. */
+export interface FriendProfileDoc {
+  version: string;
+  issuedAtMs: number;
+  displayName: string;
+  statusText: string;
+  avatarHash?: string;
+  accent?: string;
+  storeIds: StoreIdEntry[];
+  receivedAtMs: number;
+}
+
+export interface FriendPresenceDoc {
+  state?: PresenceDoc['state'];
+  game?: GameRef;
+  lastSeenMs: number;
+  devices?: PresenceDoc['devices'];
+  receivedAtMs: number;
+}
+
+export type FriendStatsDoc = StatsDoc & { receivedAtMs: number };
+
 export interface FriendDocuments {
   /** A pending friend has the profile from their `hello` and nothing else. */
-  profile?: ProfileDoc;
-  presence?: PresenceDoc;
-  stats?: StatsDoc;
+  profile?: FriendProfileDoc;
+  presence?: FriendPresenceDoc;
+  stats?: FriendStatsDoc;
   updatedAtMs?: number;
   viaRelay: boolean;
 }
@@ -55,6 +83,12 @@ export interface StoreIdCollision {
   namespace: string;
   friendUserId: string;
   shouldChange: boolean;
+}
+
+/** Core's engine settings for friends; device-local. */
+export interface FriendSettings {
+  /** Friend notices on the running game's HUD. On by default. */
+  toastsInGame: boolean;
 }
 
 export const MIN_INVITE_TTL_SECONDS = 60;
@@ -90,4 +124,8 @@ export interface FriendsApi {
    * one the user was shown. Errors: `friends.unknown`, `friends.rotationMismatch`.
    */
   acceptRotation(oldUserId: string, newUserId: string): Promise<void>;
+  /** Core `friend_settings()`. */
+  friendSettings(): Promise<FriendSettings>;
+  /** Core `set_friend_settings(changes)`. */
+  setFriendSettings(changes: Partial<FriendSettings>): Promise<void>;
 }

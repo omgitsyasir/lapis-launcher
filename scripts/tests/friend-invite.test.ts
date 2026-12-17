@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import {
-  DEFAULT_INVITE_TTL_SECONDS, INVITE_TTL_OPTIONS, MAX_INVITE_CHARS, expiryText, parseInvite,
+  DEFAULT_INVITE_TTL_SECONDS, INVITE_TTL_OPTIONS, MAX_INVITE_CHARS, createInviteSender, expiryText, parseInvite,
 } from '../../src/lib/friend-invite.ts';
 import { MAX_INVITE_TTL_SECONDS, MIN_INVITE_TTL_SECONDS } from '../../src/lib/friends-types.ts';
 
@@ -41,4 +42,36 @@ test('expiryText counts down and then says Expired', () => {
   assert.equal(expiryText(now + 7 * 86_400_000, now), 'Expires in 7 d');
   assert.equal(expiryText(now, now), 'Expired');
   assert.equal(expiryText(now - 5, now), 'Expired');
+});
+
+test('accept dialog forgets the invite secret on close', async () => {
+  const calls: string[] = [];
+  const sender = createInviteSender(async (input) => void calls.push(input), () => false);
+  await sender.send('secret');
+  await sender.retry();
+  sender.forget();
+  assert.equal(sender.retry(), undefined);
+  assert.deepEqual(calls, ['secret', 'secret']);
+  const dialog = readFileSync('src/lib/components/friends/AcceptInviteDialog.svelte', 'utf8');
+  assert.match(dialog, /onclose=\{forget\}/);
+  assert.match(dialog, /function forget\(\)[^}]*text = '';[^}]*sender\.forget\(\);/);
+});
+
+test('accept dialog Try again sends once on a double click', () => {
+  let busy = false;
+  let calls = 0;
+  const sender = createInviteSender(() => new Promise<void>(() => void calls++), () => busy);
+  void sender.send('code');
+  calls = 0;
+  const click = () => {
+    const call = sender.retry();
+    busy = true;
+    return call;
+  };
+  assert.ok(click());
+  assert.equal(click(), undefined);
+  assert.equal(calls, 1);
+  const dialog = readFileSync('src/lib/components/friends/AcceptInviteDialog.svelte', 'utf8');
+  assert.match(dialog, /\(\) => friendInvites\.busy/);
+  assert.match(dialog, /settle\(sender\.retry\(\)\)/);
 });

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  PRESENCE_ORDER, cleanText, fingerprintOf, groupRows, rowsFrom, safeAccent, sortFriendRows,
+  ONLINE_HINT, PRESENCE_ORDER, cleanText, fingerprintOf, groupRows, rowsFrom, safeAccent, sortFriendRows,
 } from '../../src/lib/friend-rows.ts';
 import type { FriendDocuments, FriendDto, FriendState } from '../../src/lib/friends-types.ts';
 import { ACCENT_SWATCHES } from '../../src/lib/styles/accents.ts';
@@ -49,7 +49,7 @@ test('incoming and outgoing always show a fingerprint; a nickname ends the share
 });
 
 test('no profile yet reads New friend; names come from the dto or the profile document', () => {
-  const docs = { aaaa1: { viaRelay: false, profile: { displayName: 'From doc', statusText: 'hi\u202e', storeIds: [], relay: { profile: true, stats: true }, version: 1, issuedAtMs: 1, accent: 'red' } } };
+  const docs = { aaaa1: { viaRelay: false, profile: { displayName: 'From doc', statusText: 'hi\u202e', storeIds: [], version: '1', issuedAtMs: 1, receivedAtMs: 1, accent: 'red' } } };
   const rows = rowsOf([dto('zzzz9'), dto('aaaa1')], docs);
   assert.equal(rows[0]!.name, 'New friend');
   assert.equal(rows[1]!.name, 'From doc');
@@ -96,4 +96,26 @@ test('groupRows splits by state', () => {
 test('a pending rotation reaches the row', () => {
   const [row] = rowsOf([dto('aaaa1', { pendingRotation: { newUserId: 'newid', atMs: 5 } })]);
   assert.deepEqual(row!.pendingRotation, { newUserId: 'newid', atMs: 5 });
+});
+
+test('ONLINE_HINT wording', () => {
+  assert.equal(ONLINE_HINT, 'Connected now, or heard from in the last 5 minutes');
+});
+
+test('a friend profile with avatarHash and receivedAtMs maps to the row', () => {
+  const docs: Record<string, FriendDocuments> = {
+    aaaa1: {
+      viaRelay: false,
+      updatedAtMs: NOW,
+      profile: {
+        version: '1', issuedAtMs: 1, displayName: 'Pip', statusText: 'hi', avatarHash: 'abc', storeIds: [], receivedAtMs: NOW,
+      },
+      presence: { lastSeenMs: NOW - HOUR, devices: [{ type: 'laptop', state: 'offline' }], receivedAtMs: NOW },
+    },
+  };
+  const [row] = rowsOf([dto('aaaa1')], docs);
+  assert.deepEqual(
+    [row!.name, row!.avatarHash, row!.statusText, row!.lastSeenMs, row!.updatedAtMs, row!.deviceTypes],
+    ['Pip', 'abc', 'hi', NOW - HOUR, NOW, ['laptop']],
+  );
 });

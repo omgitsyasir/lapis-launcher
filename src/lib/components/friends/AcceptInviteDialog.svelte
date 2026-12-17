@@ -1,15 +1,21 @@
 <script lang="ts">
-  import { friendErrorText } from '../../friend-errors';
+  import { friendErrorText, transportFailedView } from '../../friend-errors';
+  import { createInviteSender } from '../../friend-invite';
   import { friendInvites } from '../../stores/friend-invites.svelte';
   import { sync } from '../../stores/sync.svelte';
   import type { EngineError } from '../../types';
   import Dialog from '../patterns/Dialog.svelte';
   import Notice from '../patterns/Notice.svelte';
+  import ProblemRow from '../patterns/ProblemRow.svelte';
   import Button from '../ui/Button.svelte';
 
   let dialog = $state<ReturnType<typeof Dialog>>();
   let text = $state('');
   let error = $state<EngineError | null>(null);
+  const sender = createInviteSender(
+    (input) => friendInvites.accept(input),
+    () => friendInvites.busy,
+  );
 
   export function show(): void {
     text = '';
@@ -17,10 +23,18 @@
     dialog?.show();
   }
 
-  async function add(): Promise<void> {
+  async function settle(call: Promise<EngineError | null> | undefined): Promise<void> {
+    if (!call) return;
     error = null;
-    error = await friendInvites.accept(text);
+    error = await call;
     if (!error) dialog?.close();
+  }
+
+  /** The invite text is a one-time secret: nothing keeps it once the dialog is closed. */
+  function forget(): void {
+    text = '';
+    error = null;
+    sender.forget();
   }
 </script>
 
@@ -29,12 +43,13 @@
   size="md"
   title="Add with a code"
   lede="Paste the link or code a friend sent you."
+  onclose={forget}
 >
   <form
     id="accept-invite"
     onsubmit={(event) => {
       event.preventDefault();
-      void add();
+      void settle(sender.send(text));
     }}
   >
     <label>
@@ -42,7 +57,15 @@
       <textarea class="mono" rows="3" bind:value={text} spellcheck="false" autocomplete="off"></textarea>
     </label>
   </form>
-  {#if error}
+  {#if error?.code === 'friends.transportFailed'}
+    {@const view = transportFailedView(error)}
+    <ProblemRow
+      message={view.text}
+      code={view.detail ?? undefined}
+      fixLabel={view.retry ? 'Try again' : undefined}
+      onfix={() => void settle(sender.retry())}
+    />
+  {:else if error}
     <Notice tone="error">{friendErrorText(error)}</Notice>
     {#if error.code === 'friends.noTransport'}
       <div>

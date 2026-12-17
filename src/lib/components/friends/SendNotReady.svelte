@@ -19,10 +19,10 @@
     if (verdict === 'offline') {
       return `None of ${name}'s devices is connected right now. Nothing is queued; try again once one of them connects.`;
     }
-    if (reason === 'not-connected') {
-      return `A direct connection to ${name}'s devices could not be made. A router, firewall or VPN on either side is the usual cause.`;
+    if (verdict === 'elsewhere') {
+      return `Send from the PC you added ${name} on. This PC has no direct connection to ${name}'s devices.`;
     }
-    return `Lapis has no peer-to-peer address for ${name}'s devices yet, so there is nothing to send to.`;
+    return `A direct connection to ${name}'s devices could not be made. A router, firewall or VPN on either side is the usual cause.`;
   });
   const target = $derived(settingsTarget({ verdict, reason }));
   const link = $derived(target ? SETTINGS[target] : null);

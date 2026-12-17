@@ -81,10 +81,10 @@ export function friendDocs(
     issuedAtMs: now,
     displayName: person.name,
     statusText: person.status,
-    ...(art ? { avatar: { hash: art.hash, format: 'png' as const, size: art.bytes.length } } : {}),
+    ...(art ? { avatarHash: art.hash } : {}),
     accent: ACCENT_SWATCHES[person.accent % ACCENT_SWATCHES.length]?.hex,
     storeIds: [{ namespace: 'steam', id: options.steamId ?? String(1_000_000 + (fnv(userIdFor(person.key)) % 3_000_000_000)) }],
-    relay: { profile: true, stats: true },
+    receivedAtMs: now,
   };
   if (person.state === 'incoming' || person.state === 'outgoing') return { profile, viaRelay: false };
   const online = options.online ?? person.online;
@@ -92,14 +92,13 @@ export function friendDocs(
   return {
     profile,
     presence: {
-      version: '1',
-      issuedAtMs: now,
       state: game ? 'inGame' : 'online',
       ...(game ? { game: { canonicalId: game.canonicalId, name: game.title } } : {}),
       lastSeenMs: online ? now : now - (person.seenAgoMs ?? 0),
       devices: [{ type: person.key.length % 2 ? 'desktop' : 'laptop', state: online ? 'online' : 'offline' }],
+      receivedAtMs: now,
     },
-    stats: statsFor(person.key, games, details, now),
+    stats: { ...statsFor(person.key, games, details, now), receivedAtMs: now },
     updatedAtMs: now,
     viaRelay: person.viaRelay,
   };

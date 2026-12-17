@@ -1,17 +1,28 @@
 <script lang="ts">
   import { DEFAULT_INVITE_TTL_SECONDS, INVITE_TTL_OPTIONS, expiryText } from '../../friend-invite';
-  import { friendErrorText } from '../../friend-errors';
+  import { friendErrorText, transportFailedView } from '../../friend-errors';
   import { copyText } from '../../p2p-status';
   import { friendInvites } from '../../stores/friend-invites.svelte';
   import { friends } from '../../stores/friends.svelte';
   import { sync } from '../../stores/sync.svelte';
   import Dialog from '../patterns/Dialog.svelte';
   import Notice from '../patterns/Notice.svelte';
+  import ProblemRow from '../patterns/ProblemRow.svelte';
   import Button from '../ui/Button.svelte';
 
   let dialog = $state<ReturnType<typeof Dialog>>();
   let ttl = $state(DEFAULT_INVITE_TTL_SECONDS);
   let copied = $state<'link' | 'code' | null>(null);
+  /** The engine call made last, so Try again repeats exactly it. */
+  let lastCall: () => Promise<void> = async () => {};
+
+  function run(call: () => Promise<void>): void {
+    lastCall = call;
+    void call();
+  }
+
+  const create = (seconds: number): void => run(() => friendInvites.create(seconds));
+  const cancel = (inviteId: string): void => run(() => friendInvites.cancel(inviteId));
 
   export function show(): void {
     friendInvites.reset();
@@ -66,14 +77,22 @@
           {#each friendInvites.open as invite (invite.inviteId)}
             <li>
               <span class="hint">{expiryText(invite.expiresAtMs, friends.now)}.</span>
-              <Button size="sm" onclick={() => friendInvites.cancel(invite.inviteId)}>Cancel</Button>
+              <Button size="sm" onclick={() => cancel(invite.inviteId)}>Cancel</Button>
             </li>
           {/each}
         </ul>
       </div>
     {/if}
   {/if}
-  {#if error}
+  {#if error?.code === 'friends.transportFailed'}
+    {@const view = transportFailedView(error)}
+    <ProblemRow
+      message={view.text}
+      code={view.detail ?? undefined}
+      fixLabel={view.retry ? 'Try again' : undefined}
+      onfix={() => void lastCall()}
+    />
+  {:else if error}
     <Notice tone="error">{friendErrorText(error)}</Notice>
     {#if error.code === 'friends.noTransport'}
       <div>
@@ -92,10 +111,10 @@
   {#snippet footer()}
     <Button variant="ghost" onclick={() => dialog?.close()}>Close</Button>
     {#if created}
-      <Button onclick={() => friendInvites.cancel(created.inviteId)}>Cancel this invite</Button>
+      <Button onclick={() => cancel(created.inviteId)}>Cancel this invite</Button>
       <Button variant="primary" onclick={() => friendInvites.reset()}>Make another</Button>
     {:else}
-      <Button variant="primary" disabled={friendInvites.busy} onclick={() => friendInvites.create(ttl)}>
+      <Button variant="primary" disabled={friendInvites.busy} onclick={() => create(ttl)}>
         Create invite
       </Button>
     {/if}

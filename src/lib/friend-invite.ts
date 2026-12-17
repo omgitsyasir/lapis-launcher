@@ -38,3 +38,22 @@ export function expiryText(expiresMs: number, now: number): string {
   if (left < 48 * HOUR) return `Expires in ${Math.floor(left / HOUR)} h`;
   return `Expires in ${Math.floor(left / (24 * HOUR))} d`;
 }
+
+/** The accept dialog's memory of what it last sent, which holds the invite's one-time secret. */
+export function createInviteSender<T>(accept: (input: string) => Promise<T>, busy: () => boolean) {
+  let sent = '';
+  const send = (input: string): Promise<T> | undefined => {
+    if (busy()) return undefined;
+    sent = input;
+    return accept(input);
+  };
+  return {
+    /** Undefined while a call is running: nothing was sent. */
+    send,
+    /** Repeats the last call, even if the box was edited since. */
+    retry: (): Promise<T> | undefined => (sent === '' ? undefined : send(sent)),
+    forget(): void {
+      sent = '';
+    },
+  };
+}

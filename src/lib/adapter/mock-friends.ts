@@ -4,21 +4,19 @@
 import { devicesFor } from '../mock/friend-send.ts';
 import { FIXTURE_CREATED_AT } from '../mock/identity-fixtures.ts';
 import { avatarFor, friendDocs } from '../mock/friend-docs.ts';
-import {
-  CAST, FENNICK, MOCK_INVITE_PAYLOAD, SORREL, inviteFrom, inviteText, userIdFor, type Person,
-} from '../mock/friend-people.ts';
-import {
-  MAX_INVITE_TTL_SECONDS, MIN_INVITE_TTL_SECONDS,
-  type FriendDocuments, type FriendDto, type FriendState, type FriendsApi, type InviteSummary, type StoreIdCollision,
-} from '../friends-types.ts';
+import { CAST, FENNICK, MOCK_INVITE_PAYLOAD, SORREL, inviteFrom, userIdFor, type Person } from '../mock/friend-people.ts';
+import type { FriendDocuments, FriendDto, FriendState, FriendsApi, StoreIdCollision } from '../friends-types';
 import type { GameDetails } from '../media-types';
 import { MAX_NAME_CHARS, type ProfileApi } from '../profile-types.ts';
 import type { EngineError, EngineEvent, GameEntity } from '../types';
 import type { UserIdentityApi } from '../user-identity-types';
 import {
-  DEFAULT_ACCEPT_MS, DEFAULT_EVENT_MS, scheduleFriendEvents, type FriendsOptions, type FriendsScene,
+  DEFAULT_ACCEPT_MS, DEFAULT_EVENT_MS, failTransport, replaceRotation, scheduleFriendEvents,
+  type FriendsOptions, type FriendsScene,
 } from './mock-friend-events.ts';
+import { createMockInvites } from './mock-friend-invites.ts';
 import { NO_SEND } from './mock-friend-send.ts';
+import { createMockFriendSettings } from './mock-friend-settings.ts';
 import { codePoints, createMockProfile } from './mock-profile.ts';
 
 export interface MockFriendsOptions {
@@ -56,13 +54,11 @@ export function createMockFriendsStack(init: MockFriendsOptions): { api: MockFri
   const now = init.now ?? Date.now;
   const options: FriendsOptions = {
     empty: false, incoming: false, collision: false, collisionKeep: false, rotation: false,
-    live: false, noTransport: false, send: NO_SEND, eventMs: DEFAULT_EVENT_MS, acceptMs: DEFAULT_ACCEPT_MS,
+    rotationRace: false, live: false, noTransport: false, transportFail: null, send: NO_SEND, eventMs: DEFAULT_EVENT_MS, acceptMs: DEFAULT_ACCEPT_MS,
     ...init.options,
   };
   const records = new Map<string, Entry>();
   const timers = new Set<ReturnType<typeof setTimeout>>();
-  const open = new Map<string, InviteSummary & { payload: string }>();
-  let invitesMade = 0;
 
   const enroll = (person: Person, state: FriendState = person.state): Entry => {
     const record: Entry = {
@@ -196,32 +192,11 @@ export function createMockFriendsStack(init: MockFriendsOptions): { api: MockFri
       const docs = docsOf(record);
       return record.state === 'friend' ? docs : { ...(docs.profile ? { profile: docs.profile } : {}), viaRelay: false };
     },
-    createInvite: async (ttlSeconds) => {
-      await needReady();
-      if (ttlSeconds < MIN_INVITE_TTL_SECONDS || ttlSeconds > MAX_INVITE_TTL_SECONDS) {
-        fail('invite.invalid', 'An invitation lasts from 1 minute to 7 days.', { paths: ['/ttlSeconds'] });
-      }
-      if (options.noTransport) fail('friends.noTransport', 'No friends extension is running.');
-      invitesMade += 1;
-      const payload = `lapis-friend-own-${invitesMade}`;
-      const createdAtMs = now();
-      const summary = { inviteId: `invite-${invitesMade}`, createdAtMs, expiresAtMs: createdAtMs + ttlSeconds * 1000 };
-      open.set(summary.inviteId, { ...summary, payload });
-      return { inviteId: summary.inviteId, payload, text: inviteText(payload), expiresAtMs: summary.expiresAtMs };
-    },
-    invites: async () => {
-      await needReady();
-      return [...open.values()]
-        .filter((item) => item.expiresAtMs > now())
-        .map(({ inviteId, createdAtMs, expiresAtMs }) => ({ inviteId, createdAtMs, expiresAtMs }));
-    },
-    cancelInvite: async (inviteId) => {
-      await needReady();
-      open.delete(inviteId);
-    },
+    ...createMockInvites({ options, needReady, now }),
+    ...createMockFriendSettings(),
     acceptInvite: async (textOrPayload) => {
       await needReady();
-      if (options.noTransport) fail('friends.noTransport', 'No friends extension is running.');
+      failTransport(options);
       const payload = inviteFrom(textOrPayload);
       if (payload?.includes('expired')) fail('invite.expired', 'That invitation has expired.');
       if (payload?.includes('used')) fail('invite.used', 'That invitation was already used.');
@@ -278,6 +253,7 @@ export function createMockFriendsStack(init: MockFriendsOptions): { api: MockFri
     acceptRotation: async (oldUserId, newUserId) => {
       await needReady();
       const record = known(oldUserId);
+      if (options.rotationRace) replaceRotation(record, now());
       const pending = record.rotation ?? fail('friends.unknown', 'No key change is waiting for that person.');
       if (pending.newUserId !== newUserId) fail('friends.rotationMismatch', 'Their new ID is not the one shown.');
       records.delete(oldUserId);

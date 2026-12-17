@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { createMockFriendSettings } from '../../src/lib/adapter/mock-friend-settings.ts';
 import { codePoints, createMockProfile } from '../../src/lib/adapter/mock-profile.ts';
 import { checkAvatar } from '../../src/lib/avatar-check.ts';
+import { gateBeta12 } from '../../src/lib/core-gate.ts';
+import { createToastsSwitch, readToastsInGame, writeToastsInGame, type ToastsTarget } from '../../src/lib/friend-settings.ts';
 import { ACCENT_SWATCHES } from '../../src/lib/styles/accents.ts';
 import { avatarPng } from '../../src/lib/styles/avatar-art.ts';
 import type { GameEntity } from '../../src/lib/types.ts';
@@ -88,4 +92,82 @@ test('setName (the wizard) shows in myDocuments', async () => {
   const { api, setName } = rig();
   setName('  Kit  ');
   assert.equal((await api.myDocuments()).profile?.displayName, 'Kit');
+});
+
+test('toastsInGame is read and written through friend settings, not host settings', async () => {
+  const calls: string[] = [];
+  const settings = createMockFriendSettings();
+  const api = {
+    friendSettings: () => (calls.push('friendSettings'), settings.friendSettings()),
+    setFriendSettings: (changes: { toastsInGame?: boolean }) => (calls.push('setFriendSettings'), settings.setFriendSettings(changes)),
+  };
+  assert.equal(await readToastsInGame(api), true);
+  await writeToastsInGame(api, false);
+  assert.equal(await readToastsInGame(api), false);
+  assert.deepEqual(calls, ['friendSettings', 'setFriendSettings', 'friendSettings']);
+  // The store (runes, so not importable here) goes through the switch and never the host store.
+  const store = readFileSync(new URL('../../src/lib/stores/profile.svelte.ts', import.meta.url), 'utf8');
+  assert.ok(store.includes('createToastsSwitch(api, this,') && store.includes('#toasts.read()') && store.includes('#toasts.write(on)'));
+  assert.ok(!/hostSettings|setHostSettings|hostChanged/i.test(store));
+});
+
+test('needsCore hides the setting and the profile still loads', async () => {
+  const { api } = rig();
+  const gated = gateBeta12({ ...api, ...createMockFriendSettings() });
+  assert.equal(await readToastsInGame(gated), null);
+  assert.equal((await gated.myDocuments()).profile?.displayName, 'Player');
+  assert.equal((await gated.identitySettings()).deviceVisibility, 'type');
+  // Any other failure is not read as "no setting".
+  await assert.rejects(
+    readToastsInGame({ friendSettings: () => Promise.reject({ code: 'identity.none', message: 'x' }) }),
+    { code: 'identity.none' },
+  );
+});
+
+const toasts = () => ({ toastsInGame: true, toastsError: null }) as ToastsTarget;
+const asError = (caught: unknown) => caught as { code: string; message: string };
+
+test('a late toasts read does not undo the flip', async () => {
+  const answers: ((value: { toastsInGame: boolean }) => void)[] = [];
+  let written = () => {};
+  const target = toasts();
+  const toggle = createToastsSwitch(
+    {
+      friendSettings: () => new Promise((resolve) => answers.push(resolve)),
+      setFriendSettings: () => new Promise<void>((resolve) => (written = resolve)),
+    },
+    target,
+    asError,
+  );
+  const before = toggle.read();
+  const write = toggle.write(false);
+  const during = toggle.read();
+  answers[1]!({ toastsInGame: true });
+  await during;
+  written();
+  await write;
+  answers[0]!({ toastsInGame: true });
+  await before;
+  assert.equal(target.toastsInGame, false);
+});
+
+test('a failed toasts read keeps the section and its error; needsCore alone hides it', async () => {
+  let code = 'engine.unavailable';
+  const target: ToastsTarget = { toastsInGame: null, toastsError: null };
+  const toggle = createToastsSwitch(
+    { friendSettings: () => Promise.reject({ code, message: 'x' }), setFriendSettings: async () => {} },
+    target,
+    asError,
+  );
+  await toggle.read();
+  assert.deepEqual([target.toastsInGame, target.toastsError?.code], [null, 'engine.unavailable']);
+  target.toastsInGame = false;
+  await toggle.read();
+  assert.equal(target.toastsInGame, false);
+  code = 'lapis.needsCore';
+  await toggle.read();
+  assert.deepEqual([target.toastsInGame, target.toastsError], [null, null]);
+  const section = readFileSync('src/lib/components/settings/identity/PrivacySection.svelte', 'utf8');
+  assert.match(section, /toastsInGame !== null \|\| profile\.toastsError/);
+  assert.match(section, /friendErrorText\(profile\.toastsError\)/);
 });

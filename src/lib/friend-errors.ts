@@ -1,5 +1,6 @@
 // Friendly wording for the friends and profile errors, and the field errors of a refused document.
 
+import { fingerprintOf } from './friend-rows.ts';
 import type { EngineError } from './types';
 
 const TEXT: Record<string, string> = {
@@ -24,9 +25,49 @@ const TEXT: Record<string, string> = {
   'identity.unavailable': 'This version of Lapis has no user identity yet.',
 };
 
+export interface TransportFailedView {
+  text: string;
+  /** Whether trying again can help. */
+  retry: boolean;
+  /** The extension's own code, for Details only. */
+  detail: string | null;
+}
+
+/** `friends.transportFailed` with core's `data {code, retryable}`. */
+export function transportFailedView(error: { data?: unknown }): TransportFailedView {
+  const data = error.data as { code?: unknown; retryable?: unknown } | null | undefined;
+  const retry = data?.retryable === true;
+  return {
+    text: retry
+      ? 'Could not reach your friend right now. Try again in a moment.'
+      : 'The friends extension could not do this.',
+    retry,
+    detail: typeof data?.code === 'string' ? data.code : null,
+  };
+}
+
+/** A pending rotation that was replaced while the user was reading the earlier one. */
+export const rotationChangedText = (name: string, newUserId: string): string =>
+  `${name}'s new ID changed again, to ${fingerprintOf(newUserId)}. Check it with them, then accept.`;
+
+/** What a refused rotation says. It names a new ID only when the list, read again, shows one other
+ * than the ID that was sent; a failed re-read still shows the old one. */
+export function rotationErrorText(
+  name: string,
+  sentUserId: string | undefined,
+  pendingUserId: string,
+  error: Pick<EngineError, 'code' | 'message'> & { data?: unknown },
+): string {
+  const changed = error.code === 'friends.rotationMismatch' && pendingUserId !== sentUserId;
+  return changed ? rotationChangedText(name, pendingUserId) : friendErrorText(error);
+}
+
 /** The wording for an error; anything unlisted keeps the engine's own message. */
-export const friendErrorText = (error: Pick<EngineError, 'code' | 'message'>): string =>
-  error.code === 'avatar.unreadable' && error.message ? error.message : (TEXT[error.code] ?? error.message);
+export function friendErrorText(error: Pick<EngineError, 'code' | 'message'> & { data?: unknown }): string {
+  if (error.code === 'friends.transportFailed') return transportFailedView(error).text;
+  if (error.code === 'avatar.unreadable' && error.message) return error.message;
+  return TEXT[error.code] ?? error.message;
+}
 
 const FIELD_TEXT: Record<string, string> = {
   '/displayName': 'A name is 1 to 64 characters.',

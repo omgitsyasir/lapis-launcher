@@ -4,7 +4,6 @@ import { tauriFriends } from '../../src/lib/adapter/tauri-friends.ts';
 import { tauriProfile } from '../../src/lib/adapter/tauri-profile.ts';
 import { BETA12_ONLY } from '../../src/lib/core-gate.ts';
 import { documentFieldErrors, friendErrorText } from '../../src/lib/friend-errors.ts';
-import { TOASTS_IN_GAME_KEY, toastsChange, toastsInGame } from '../../src/lib/friend-settings.ts';
 
 const calls: [string, unknown][] = [];
 const answers = new Map<string, unknown>();
@@ -71,6 +70,27 @@ test('myDocuments and friendDocuments drop null fields', async () => {
   });
 });
 
+test("friendDocuments maps core's friend profile, presence and stats (nulls dropped)", async () => {
+  const stats = { version: '7', issuedAtMs: 1, totalSeconds: 60, games: [], recent: [], receivedAtMs: 9 };
+  answers.set('friend_documents', {
+    profile: {
+      version: '5', issuedAtMs: 1, displayName: 'Pip', statusText: '', avatarHash: 'abc', accent: null,
+      storeIds: [], receivedAtMs: 9,
+    },
+    presence: { state: null, game: null, lastSeenMs: 3, devices: [{ type: 'desktop', name: null, state: 'online' }], receivedAtMs: 9 },
+    stats,
+    updatedAtMs: 9,
+    viaRelay: true,
+  });
+  assert.deepEqual(await tauriFriends.friendDocuments('u'), {
+    profile: { version: '5', issuedAtMs: 1, displayName: 'Pip', statusText: '', avatarHash: 'abc', storeIds: [], receivedAtMs: 9 },
+    presence: { lastSeenMs: 3, devices: [{ type: 'desktop', state: 'online' }], receivedAtMs: 9 },
+    stats,
+    updatedAtMs: 9,
+    viaRelay: true,
+  });
+});
+
 test('acceptRotation sends the old and the new id', async () => {
   await tauriFriends.acceptRotation('old', 'new');
   assert.deepEqual(calls, [['accept_rotation', { oldUserId: 'old', newUserId: 'new' }]]);
@@ -79,7 +99,7 @@ test('acceptRotation sends the old and the new id', async () => {
 test('beta.12 friend calls reject lapis.needsCore without invoking', async () => {
   const live = tauriFriends as unknown as Record<string, () => Promise<unknown>>;
   const gated = BETA12_ONLY.filter((name) => name in live);
-  assert.equal(gated.length, 11);
+  assert.equal(gated.length, 13);
   for (const name of gated) {
     await assert.rejects(live[name]!(), (error: { code: string }) => error.code === 'lapis.needsCore', name);
   }
@@ -107,13 +127,4 @@ test('documentFieldErrors maps data.paths to messages and ignores the rest', () 
   assert.deepEqual(Object.keys(found), ['/displayName', '/accent']);
   assert.deepEqual(documentFieldErrors({ code: 'document.invalid' }), {});
   assert.deepEqual(documentFieldErrors({ code: 'x', data: { paths: 'no' } }), {});
-});
-
-test('the in-game toast switch is on unless exactly false', () => {
-  assert.equal(TOASTS_IN_GAME_KEY, 'friends.toastsInGame');
-  assert.equal(toastsInGame({}), true);
-  assert.equal(toastsInGame({ [TOASTS_IN_GAME_KEY]: true }), true);
-  assert.equal(toastsInGame({ [TOASTS_IN_GAME_KEY]: false }), false);
-  assert.equal(toastsInGame({ [TOASTS_IN_GAME_KEY]: 0 }), true);
-  assert.deepEqual(toastsChange(false), { 'friends.toastsInGame': false });
 });

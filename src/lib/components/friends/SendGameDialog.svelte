@@ -1,7 +1,7 @@
 <script lang="ts">
   import { tick } from 'svelte';
   import { cleanText } from '../../friend-rows';
-  import { planChip } from '../../friend-send';
+  import { VERDICT_CHIP } from '../../friend-send';
   import { p2pErrorText } from '../../p2p-errors';
   import { friendSend } from '../../stores/friend-send.svelte';
   import { library } from '../../stores/library.svelte';
@@ -65,7 +65,7 @@
           <p class="hint">{target.row.lastSeenText}</p>
         </div>
         {#if !sendable}
-          {@const chip = planChip(target.plan)}
+          {@const chip = VERDICT_CHIP[target.plan.verdict]}
           <Pill tone={chip.tone}>{chip.label}</Pill>
         {/if}
       </div>

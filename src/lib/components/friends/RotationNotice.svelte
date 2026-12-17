@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { friendErrorText } from '../../friend-errors';
+  import { rotationErrorText } from '../../friend-errors';
   import type { FriendRow } from '../../friend-rows';
   import { friendActions } from '../../stores/friend-actions.svelte';
   import Notice from '../patterns/Notice.svelte';
@@ -24,7 +24,11 @@
         Accept new identity
       </Button>
     </div>
-    {#if error}<Notice tone="error">{friendErrorText(error)}</Notice>{/if}
+    {#if error}
+      <Notice tone="error">
+        {rotationErrorText(row.label, friendActions.rotationSent[row.userId], shown, error)}
+      </Notice>
+    {/if}
   </div>
 {/if}
 

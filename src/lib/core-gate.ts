@@ -24,6 +24,8 @@ export const BETA12_ONLY = [
   'unblockFriend',
   'setFriendNickname',
   'storeIdCollisions',
+  'friendSettings',
+  'setFriendSettings',
 ] as const;
 
 export const needsBeta12 = (): Promise<never> =>

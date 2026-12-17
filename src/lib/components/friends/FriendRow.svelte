@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { FriendRow } from '../../friend-rows';
+  import { ONLINE_HINT, type FriendRow } from '../../friend-rows';
   import { friendView } from '../../stores/friend-view.svelte';
   import { friends } from '../../stores/friends.svelte';
   import Pill from '../ui/Pill.svelte';
@@ -25,7 +25,9 @@
     {#if row.nickname}<span class="hint real">{row.name}</span>{/if}
     <span class="status">
       <span class={['dot', row.presence]} aria-hidden="true"></span>
-      <span class={['presence', row.presence]}>{row.lastSeenText}</span>
+      <span class={['presence', row.presence]} title={row.presence === 'away' ? undefined : ONLINE_HINT}>
+        {row.lastSeenText}
+      </span>
       {#if row.statusText}<span class="muted clamp">{row.statusText}</span>{/if}
     </span>
   </span>

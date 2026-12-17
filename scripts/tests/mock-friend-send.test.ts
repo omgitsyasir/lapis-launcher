@@ -70,7 +70,7 @@ test('sendFlagsFromSearch: known flags, unknown ones ignored, mixed with the oth
 });
 
 test('devices per flag: Tamsin has one device, two with send-many; no flag keeps the old shape', async () => {
-  assert.deepEqual((await tamsin({}))?.devices, [{ deviceId: 'device-tamsin', transportIds: [{ kind: 'p2p', id: 'p2p-tamsin' }] }]);
+  assert.deepEqual((await tamsin({}))?.devices, [{ deviceId: 'device-tamsin', transportIds: [{ kind: 'p2p', id: 'p2p-tamsin' }], direct: true }]);
   const one = await tamsin({ sendOne: true });
   assert.deepEqual(one?.devices.map((item) => item.transportIds[0]?.id), ['TQF3K7M-LW2RXPA-9CBNH4D-ZE6Y1GU']);
   const many = await tamsin({ sendMany: true });
@@ -93,15 +93,19 @@ test('the daemon list and the verdicts follow each scene', async () => {
     const found = list.find((item) => item.userId === userIdFor(who))!;
     return sendPlan(found, await rig.api.p2pFriends(), true);
   };
-  const [one, many, offline, dialing, pip] = await Promise.all([
+  const [one, many, offline, dialing, pip, orla, wren] = await Promise.all([
     verdict({ sendOne: true }, 'tamsin'), verdict({ sendMany: true }, 'tamsin'), verdict({ sendOffline: true }, 'tamsin'),
-    verdict({ sendNopath: true }, 'tamsin'), verdict({ sendNopath: true }, 'pip'),
+    verdict({ sendNopath: true }, 'tamsin'), verdict({ sendOne: true }, 'pip'), verdict({ sendOne: true }, 'orla'),
+    verdict({ sendOne: true }, 'wren-a'),
   ]);
   assert.equal(one.verdict, 'ready');
   assert.deepEqual([many.verdict, many.reachable.map((item) => item.reach)], ['pick', ['direct', 'relayed']]);
   assert.equal(offline.verdict, 'offline');
   assert.deepEqual([dialing.verdict, dialing.reason], ['no-path', 'not-connected']);
-  assert.deepEqual([pip.verdict, pip.reason], ['no-path', 'no-address']);
+  assert.equal(pip.verdict, 'elsewhere');
+  // Orla is direct and disconnected; Wren's device is a peer here that has not been seen directly.
+  assert.deepEqual([orla.verdict, orla.devices.length], ['offline', 1]);
+  assert.deepEqual([wren.verdict, wren.devices.length], ['offline', 0]);
 });
 
 test('no send flag: the daemon list and offers are what they were, and the service stays off', async () => {
@@ -193,4 +197,42 @@ test('offer-later: a new friend offer arrives after the service runs, raises the
   const store = readFileSync('src/lib/stores/p2p-offers.svelte.ts', 'utf8');
   assert.match(store, /this\.#seen && !this\.#known\.has\(offer\.offerId\)[\s\S]*#tellAboutFriend/);
   assert.ok(!/p2pAccept|\.accept\(/.test(store.slice(store.indexOf('#tellAboutFriend(offer'), store.indexOf('async readOutgoing'))));
+});
+
+test('the send flow never manages friend peers', async () => {
+  const { api } = await p2pRig({ sendMany: true });
+  const called: string[] = [];
+  const spied = new Proxy(api, {
+    get: (target, key) => {
+      const value = Reflect.get(target, key);
+      if (typeof value !== 'function') return value;
+      return (...args: unknown[]) => {
+        called.push(String(key));
+        return value.apply(target, args);
+      };
+    },
+  });
+  const before = (await api.p2pFriends()).map((item) => [item.deviceId, item.role]);
+  const friends = friendsRig({ sendMany: true });
+  const list = await friends.api.friends();
+  friends.dispose();
+  const running = (await spied.p2pStatus()).state === 'running';
+  const peers = await spied.p2pFriends();
+  const plan = sendPlan(list.find((item) => item.userId === userIdFor('tamsin'))!, peers, running);
+  await spied.p2pOfferGame('tidewake', [plan.reachable[0]!.p2pId]);
+  await spied.p2pOutgoing();
+  assert.deepEqual(called, ['p2pStatus', 'p2pFriends', 'p2pOfferGame', 'p2pOutgoing']);
+  assert.deepEqual((await api.p2pFriends()).map((item) => [item.deviceId, item.role]), before);
+  // The store and dialogs cannot run under node, so their sources are held to the same rule.
+  const flow = [
+    'friend-send.ts', 'stores/friend-send.svelte.ts', 'components/friends/SendGameDialog.svelte',
+    'components/friends/SendFriendPicker.svelte', 'components/friends/SendDevicePicker.svelte',
+    'components/friends/SendGamePicker.svelte', 'components/friends/SendNotReady.svelte', 'components/views/SendDialog.svelte',
+  ];
+  const manages = /api\.p2p(Pair|Device|Remove|Rename|Forget)|p2p\.(startPairing|accept|renameFriend|removeFriend|forgetDevice)\b|forgetDevice\(|removeFriend\(/;
+  for (const path of flow) assert.ok(!manages.test(readFileSync(`src/lib/${path}`, 'utf8')), path);
+  const store = readFileSync('src/lib/stores/p2p-offers.svelte.ts', 'utf8');
+  const offer = store.slice(store.indexOf('offerGame ='), store.indexOf('offerExtension ='));
+  assert.match(offer, /api\.p2pOfferGame/);
+  assert.ok(!manages.test(offer));
 });

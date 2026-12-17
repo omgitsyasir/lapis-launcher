@@ -62,6 +62,12 @@ export const CAST: Person[] = [
   { key: 'odette', name: 'Odette Fennimore', state: 'blocked', online: false, inGame: false, seenAgoMs: 40 * DAY, viaRelay: false, status: '', accent: 7, avatar: false, deviceListMs: Date.UTC(2026, 0, 8) },
 ];
 
+/**
+ * Whose devices this PC has seen since it started (`FriendDto.devices[].direct`). The others are
+ * either peers here but not seen yet (the first Wren) or not peers of this PC (Pip, the second Wren).
+ */
+export const SEEN_DIRECT: ReadonlySet<string> = new Set(['tamsin', 'orla', 'fennick']);
+
 /** Arrives as an incoming request with `?friends=incoming`. */
 export const SORREL: Person = {
   key: 'sorrel', name: 'Sorrel Vane', state: 'incoming', online: false, inGame: false, seenAgoMs: null,

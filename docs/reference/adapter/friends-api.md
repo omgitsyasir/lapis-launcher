@@ -1,10 +1,10 @@
 # FriendsApi
 
-Friends, their documents and invites (P9-launcher-01a: the data layer; the Friends page is P9-launcher-01b). Source: `src/lib/friends-types.ts`; live: `adapter/tauri-friends.ts`; mock: `adapter/mock-friends.ts` (with `mock-friend-events.ts`, `mock/friend-people.ts`, `mock/friend-docs.ts`); state in `stores/friends.svelte.ts`, `stores/friend-actions.svelte.ts` and `stores/friend-avatars.svelte.ts`. Spec: contract `p9-identity-friends.md` (P9-core-03 and the host-facing details). Times are epoch milliseconds.
+Friends, their documents and invites (P9-launcher-01a: the data layer; the Friends page is P9-launcher-01b). Source: `src/lib/friends-types.ts`; live: `adapter/tauri-friends.ts`; mock: `adapter/mock-friends.ts` (with `mock-friend-events.ts`, `mock-friend-invites.ts`, `mock-friend-settings.ts`, `mock/friend-people.ts`, `mock/friend-docs.ts`); state in `stores/friends.svelte.ts`, `stores/friend-actions.svelte.ts` and `stores/friend-avatars.svelte.ts`. Spec: contract `p9-identity-friends.md` (P9-core-03 and the host-facing details). Times are epoch milliseconds.
 
 Live: `friendDocuments` and `acceptRotation` invoke their commands; every other method invokes nothing and rejects `{code: 'lapis.needsCore', data: {needs: '0.1.0-beta.12'}}` until that core pin (`core-gate.ts`).
 
-Mock URL flags (`?friends=`, a comma list; unknown values are ignored; default is the 8-person cast): `empty` (no friends at all), `incoming` (a request from "Sorrel Vane" arrives 2 s after load), `collision` and `collision-keep` (2 s after load the second "Wren Alderfield" turns out to share my Steam id; `shouldChange` true or false), `rotation` (2 s after load "Pip Lanternwright" announces a key rotation), `live` (3 s after load the offline Wren comes online and Tamsin Quillfeather goes offline, so the list re-sorts both by event), `no-transport` (`createInvite` and `acceptInvite` fail with `friends.noTransport`). A paired device with no name is shown everywhere as `Unnamed device · <first 7 characters of its id>` (`device-label.ts`). Send flags (P9-launcher-01c; any of them starts `lapis-p2p` switched on, running about 1 s after load, and gives Tamsin Quillfeather the p2p device `TQF3K7M-LW2RXPA-9CBNH4D-ZE6Y1GU` and Orla Brindlecombe a disconnected one; no method or event was added): `send-one` (Tamsin has one device on the local network; the baseline of every send flag), `send-many` (a second device `HX2PL9A-8MVKD3Q-RT5ZW7N-CJ4B6YE` through a relay, so the sender must pick), `send-offline` (her one device is disconnected), `send-nopath` (her device keeps dialing and Pip Lanternwright has no daemon entry), `offer` (a pending game offer from Tamsin's device waits for Accept or Decline; it never accepts itself), `offer-later` (a second pending game offer, "Heron Hollow", arrives about 3 s after the service runs, so the "wants to send you a game" toast fires; the toast's Review opens the Friends page scrolled to "Offers for you" and focuses it; the offer waits for a click), `sending` (a share of `tidewake` to Tamsin at 45% that runs on to 100%), `sent` (the same share at 100%). If several scenes are named, `send-nopath` replaces `send-offline`, which replaces `send-many`. With none of them the friends, their devices and the daemon's list are unchanged. `?mock=empty` gives friends with no game data and no invented game names. The only invite that works is the payload `lapis-friend-fennick-dray` (`MOCK_INVITE_PAYLOAD`), raw or as the link text of `inviteText()`.
+Mock URL flags (`?friends=`, a comma list; unknown values are ignored; default is the 8-person cast): `empty` (no friends at all), `incoming` (a request from "Sorrel Vane" arrives 2 s after load), `collision` and `collision-keep` (2 s after load the second "Wren Alderfield" turns out to share my Steam id; `shouldChange` true or false), `rotation` (2 s after load "Pip Lanternwright" announces a key rotation), `live` (3 s after load the offline Wren comes online and Tamsin Quillfeather goes offline, so the list re-sorts both by event), `no-transport` (`createInvite` and `acceptInvite` fail with `friends.noTransport`), `rotation-race` (as `rotation`, and another new key replaces the pending one between the list read and the accept), `transport-fail` (`createInvite` and `acceptInvite` fail with `friends.transportFailed`, `data: {code: 'friends.busy', retryable: true}`), `transport-fail-pair` (the same with `{code: 'friends.pair-failed', retryable: false}`). A paired device with no name is shown everywhere as `Unnamed device · <first 7 characters of its id>` (`device-label.ts`). Send flags (P9-launcher-01c; any of them starts `lapis-p2p` switched on, running about 1 s after load, and gives Tamsin Quillfeather the p2p device `TQF3K7M-LW2RXPA-9CBNH4D-ZE6Y1GU` (direct), Orla Brindlecombe a disconnected direct one, and the first Wren Alderfield a disconnected one this PC has not seen directly; Pip Lanternwright and the second Wren have no p2p peer on this PC; no method or event was added): `send-one` (Tamsin has one device on the local network; the baseline of every send flag), `send-many` (a second device `HX2PL9A-8MVKD3Q-RT5ZW7N-CJ4B6YE` through a relay, so the sender must pick), `send-offline` (her one device is disconnected), `send-nopath` (her device keeps dialing), `offer` (a pending game offer from Tamsin's device waits for Accept or Decline; it never accepts itself), `offer-later` (a second pending game offer, "Heron Hollow", arrives about 3 s after the service runs, so the "wants to send you a game" toast fires; the toast's Review opens the Friends page scrolled to "Offers for you" and focuses it; the offer waits for a click), `sending` (a share of `tidewake` to Tamsin at 45% that runs on to 100%), `sent` (the same share at 100%). If several scenes are named, `send-nopath` replaces `send-offline`, which replaces `send-many`. With none of them the friends, their devices and the daemon's list are unchanged. `?mock=empty` gives friends with no game data and no invented game names. The only invite that works is the payload `lapis-friend-fennick-dray` (`MOCK_INVITE_PAYLOAD`), raw or as the link text of `inviteText()`.
 
 ## What the contract left open, and how it was settled
 
@@ -33,14 +33,16 @@ Components in `components/friends/` read only `FriendRow` views and the stores; 
 - **Events**: `friendChanged`, `friendPresenceChanged`.
 - **Live**: none: `lapis.needsCore` until core 0.1.0-beta.12 (`core-gate.ts`).
 - **Mock**: The cast of `mock/friend-people.ts` (8 people), or none with `?friends=empty`.
-- **Notes**: `online` follows core's 5-minute direct-contact rule. `devices` comes from the friend's certificates (no names). Everything a view shows goes through `friend-rows.ts`.
+- **Notes**: `online`: any transport reported connected, or a verified message received in the last 5 minutes; only a friend can be online. The presence text says so on hover (`ONLINE_HINT`, "Connected now, or heard from in the last 5 minutes"). `devices` comes from the friend's certificates (no names). Everything a view shows goes through `friend-rows.ts`.
+- **`FriendDevice`**: `{deviceId, transportIds: [{kind, id}], direct}`. `direct` is true when this PC has seen one of the entry's transports since start.
+- **Sending a game** (`friend-send.ts`, `sendPlan`): only a device that is `direct` and whose `p2p` id is a peer of this PC is offered. The launcher never pairs, promotes or forgets a friend's peer. Verdicts, in order: `p2p-off` (link to Settings > P2P); `ready` or `pick` (one or several of those devices connected now); `elsewhere` (no device of the friend is a p2p peer of this PC: "Send from the PC you added <name> on. This PC has no direct connection to <name>'s devices.", no link); `offline` (none connected now, or the only peers here are not direct yet); `no-path` with reason `not-connected` (a direct device the daemon cannot reach; link to Settings > Connection).
 
 ### `friendDocuments`
 
 - **Since**: `0.4.0`
 - **Signature**: `friendDocuments(userId: string): Promise<FriendDocuments>`
 - **Params**: `userId`.
-- **Result**: `{profile?, presence?, stats?, updatedAtMs?, viaRelay}`. A pending friend (`outgoing` or `incoming`) has the `profile` from their `hello` and nothing else.
+- **Result**: `{profile?, presence?, stats?, updatedAtMs?, viaRelay}`. `profile` is `{version, issuedAtMs, displayName, statusText, avatarHash?, accent?, storeIds, receivedAtMs}`; `presence` is `{state?, game?, lastSeenMs, devices?, receivedAtMs}`; `stats` is the stats document plus `receivedAtMs`. A pending friend (`outgoing` or `incoming`) has the `profile` from their `hello` and nothing else.
 - **Errors**: `friends.unknown`, `friends.blocked`, `identity.none`.
 - **Events**: `friendDocumentsChanged` when they change.
 - **Live**: `friend_documents` `{userId}`; core's null fields are left out (`tauri-documents-map.ts`).
@@ -53,7 +55,7 @@ Components in `components/friends/` read only `FriendRow` views and the stores; 
 - **Signature**: `createInvite(ttlSeconds: number): Promise<Invite>`
 - **Params**: `ttlSeconds`: 60 to 604800 (7 days).
 - **Result**: `{inviteId, payload, text, expiresAtMs}`. `text` is core's link form `lapis://friend?v=1&i=<base64url(payload)>`; the window never builds it.
-- **Errors**: `invite.invalid` with `data.paths: ["/ttlSeconds"]`, `friends.noTransport`, `identity.none`. Live: `lapis.needsCore`.
+- **Errors**: `invite.invalid` with `data.paths: ["/ttlSeconds"]`, `friends.noTransport`, `friends.transportFailed` with `data: {code, retryable}` (the extension's own code; retryable offers trying again, the code is shown only as a detail: `transportFailedView` in `friend-errors.ts`), `identity.none`. Live: `lapis.needsCore`.
 - **Events**: None.
 - **Live**: none: `lapis.needsCore` until core 0.1.0-beta.12 (`core-gate.ts`).
 - **Mock**: `payload` is `lapis-friend-own-<n>`. `?friends=no-transport` fails with `friends.noTransport`.
@@ -89,7 +91,7 @@ Components in `components/friends/` read only `FriendRow` views and the stores; 
 - **Signature**: `acceptInvite(textOrPayload: string): Promise<string>`
 - **Params**: `textOrPayload`: the link text or the raw payload.
 - **Result**: The inviter's user id.
-- **Errors**: `invite.expired`, `invite.used`, `invite.invalid`, `friends.blocked`, `friends.noTransport`, `identity.none`. Live: `lapis.needsCore`.
+- **Errors**: `invite.expired`, `invite.used`, `invite.invalid`, `friends.blocked`, `friends.noTransport`, `friends.transportFailed` with `data: {code, retryable}` (the extension's own code; retryable offers trying again, the code is shown only as a detail: `transportFailedView` in `friend-errors.ts`), `identity.none`. Live: `lapis.needsCore`.
 - **Events**: `friendChanged` (`outgoing`, then `friend`).
 - **Live**: none: `lapis.needsCore` until core 0.1.0-beta.12 (`core-gate.ts`).
 - **Mock**: The one payload that works is `lapis-friend-fennick-dray` (`MOCK_INVITE_PAYLOAD`), raw or as its link text. It adds "Fennick Dray" as `outgoing` and 3 seconds later as `friend`. A payload containing `expired` gives `invite.expired`, one containing `used` gives `invite.used`, an own invite or anything else gives `invite.invalid`.
@@ -173,8 +175,32 @@ Components in `components/friends/` read only `FriendRow` views and the stores; 
 - **Signature**: `acceptRotation(oldUserId: string, newUserId: string): Promise<void>`
 - **Params**: `oldUserId`: the friend's current id, which has a `pendingRotation`. `newUserId`: the `pendingRotation.newUserId` the user was shown.
 - **Result**: Nothing.
-- **Errors**: `friends.unknown` (no rotation pending), `friends.rotationMismatch` (the pending one names another new id; nothing changes), `identity.none`.
+- **Errors**: `friends.unknown` (no rotation pending), `friends.rotationMismatch` (the pending one names another new id; nothing changes: the window reads the list again, shows the newly pending fingerprint and accepts that one on the next click; if the re-read fails or still shows the id that was sent, the window shows the error instead of claiming a change), `identity.none`.
 - **Events**: `friendRotated`.
 - **Live**: `accept_rotation` `{oldUserId, newUserId}`.
-- **Mock**: Re-keys the record to the new id and keeps the nickname. Only Pip Lanternwright has a pending rotation, with `?friends=rotation`.
+- **Mock**: Re-keys the record to the new id and keeps the nickname. Only Pip Lanternwright has a pending rotation, with `?friends=rotation`; `rotation-race` replaces it just before the first accept.
 - **Notes**: `FriendDto.pendingRotation` survives restarts. After this, `userId` is the new id.
+
+### `friendSettings`
+
+- **Since**: `0.4.0`
+- **Signature**: `friendSettings(): Promise<FriendSettings>`
+- **Params**: None.
+- **Result**: `{toastsInGame}`: whether core sends friend notices (a friend coming online, a request) to the running game's HUD. Default `true`.
+- **Errors**: Live: `lapis.needsCore`.
+- **Events**: None.
+- **Live**: none: `lapis.needsCore` until core 0.1.0-beta.12 (`core-gate.ts`).
+- **Mock**: In memory, `true` until changed (`mock-friend-settings.ts`).
+- **Notes**: Core's engine setting `friends.toastsInGame`, local to the device. Settings > Identity > Notifications hides while this answers `lapis.needsCore`; any other failure keeps the section and shows the error, and a read that overlaps a change is ignored (`friend-settings.ts`); the HUD has no setting of its own.
+
+### `setFriendSettings`
+
+- **Since**: `0.4.0`
+- **Signature**: `setFriendSettings(changes: Partial<FriendSettings>): Promise<void>`
+- **Params**: `changes`: `{toastsInGame?}`; a missing field is left as it is.
+- **Result**: Nothing.
+- **Errors**: Live: `lapis.needsCore`.
+- **Events**: None.
+- **Live**: none: `lapis.needsCore` until core 0.1.0-beta.12 (`core-gate.ts`).
+- **Mock**: Applies the change to the in-memory settings.
+- **Notes**: The launcher writes nothing about this to the host settings.

@@ -14,5 +14,8 @@ export function withoutNulls<T>(value: T): T {
 /** `my_documents`: profile, presence, publishedAtMs and what is inside them may be null. */
 export const toMyDocuments = (wire: unknown): MyDocuments => withoutNulls(wire as MyDocuments);
 
-/** `friend_documents`: profile, presence, stats, updatedAtMs and what is inside them may be null. */
+/**
+ * `friend_documents`: profile (avatar as `avatarHash`), presence, stats (each with `receivedAtMs`),
+ * updatedAtMs and what is inside them may be null.
+ */
 export const toFriendDocuments = (wire: unknown): FriendDocuments => withoutNulls(wire as FriendDocuments);

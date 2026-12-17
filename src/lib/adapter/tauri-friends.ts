@@ -21,4 +21,6 @@ export const tauriFriends: FriendsApi = {
   setFriendNickname: needsBeta12,
   storeIdCollisions: needsBeta12,
   acceptRotation: (oldUserId, newUserId) => invoke('accept_rotation', { oldUserId, newUserId }),
+  friendSettings: needsBeta12,
+  setFriendSettings: needsBeta12,
 };
