@@ -63,7 +63,7 @@ export function createMockProfile(options: MockProfileOptions): {
       await needReady();
       const at = now();
       const profile: ProfileDoc = {
-        version,
+        version: String(version),
         issuedAtMs: Date.parse(FIXTURE_CREATED_AT),
         displayName,
         statusText,
@@ -74,7 +74,7 @@ export function createMockProfile(options: MockProfileOptions): {
       };
       return structuredClone({
         profile,
-        presence: { version, issuedAtMs: at, state: 'online' as const, lastSeenMs: at },
+        presence: { version: String(version), issuedAtMs: at, state: 'online' as const, lastSeenMs: at },
         stats: ownStats(options.games(), options.details(), at),
         publishedAtMs: at,
       });

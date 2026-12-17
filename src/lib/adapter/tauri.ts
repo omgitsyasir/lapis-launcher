@@ -10,6 +10,7 @@ import { tauriConnection } from './tauri-connection';
 import { tauriDiscord } from './tauri-discord';
 import { tauriFriends } from './tauri-friends';
 import { tauriP2p } from './tauri-p2p';
+import { tauriProfile } from './tauri-profile';
 import { tauriStorage } from './tauri-storage';
 import { tauriSync } from './tauri-sync';
 import { tauriUserIdentity } from './tauri-user-identity';
@@ -27,6 +28,7 @@ export const tauriApi: LapisApi = {
   ...tauriDiscord,
   ...tauriStorage,
   ...tauriUserIdentity,
+  ...tauriProfile,
   ...tauriFriends,
   hostSettings: () => invoke('host_settings'),
   setHostSettings: (changes) => invoke('set_host_settings', { changes }),

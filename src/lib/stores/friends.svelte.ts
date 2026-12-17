@@ -1,6 +1,7 @@
 import { SvelteMap } from 'svelte/reactivity';
 import { api, toEngineError } from '../api';
 import { cleanText, groupRows, rowsFrom } from '../friend-rows';
+import { friendsAvailability, type FriendsAvailability } from '../friends-availability';
 import type { FriendDocuments, FriendDto, StoreIdCollision } from '../friends-types';
 import type { EngineError, EngineEvent } from '../types';
 import { friendAvatars } from './friend-avatars.svelte';
@@ -22,6 +23,8 @@ class FriendsStore {
   collisions = $state<StoreIdCollision[]>([]);
   loaded = $state(false);
   error = $state<EngineError | null>(null);
+  /** `later` while core has no friends calls: the page says so and nothing else is read. */
+  availability = $state<FriendsAvailability>('ready');
   now = $state(Date.now());
   #starting = false;
 
@@ -44,6 +47,7 @@ class FriendsStore {
     this.#starting = true;
     try {
       await this.refreshList();
+      if (this.availability === 'later') return;
       await this.#readAll();
       await this.refreshCollisions();
     } finally {
@@ -55,12 +59,20 @@ class FriendsStore {
     try {
       this.list = await api.friends();
       this.error = null;
+      this.availability = 'ready';
       this.now = Date.now();
       const ids = new Set(this.list.map((item) => item.userId));
       for (const userId of [...this.docs.keys()]) if (!ids.has(userId)) this.docs.delete(userId);
       this.#avatars();
     } catch (caught) {
-      this.error = toEngineError(caught);
+      const failed = toEngineError(caught);
+      this.availability = friendsAvailability(failed);
+      this.error = this.availability === 'later' ? null : failed;
+      if (this.availability === 'later') {
+        this.list = [];
+        this.docs.clear();
+        this.collisions = [];
+      }
     } finally {
       this.loaded = true;
     }
@@ -90,6 +102,7 @@ class FriendsStore {
 
   /** One of the engine's friend events. */
   async apply(event: FriendEvent): Promise<void> {
+    if (this.availability === 'later') return;
     switch (event.type) {
       case 'friendChanged': {
         const before = new Map(this.list.map((item) => [item.userId, item.state]));

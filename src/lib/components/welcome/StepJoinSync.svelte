@@ -1,6 +1,8 @@
 <script lang="ts">
   import Check from 'lucide-svelte/icons/check';
   import { onMount } from 'svelte';
+  import { joinDatasets } from '../../friends-availability';
+  import { friends } from '../../stores/friends.svelte';
   import { userIdentity } from '../../stores/user-identity.svelte';
   import type { InitialDataset } from '../../user-identity-types';
   import Button from '../ui/Button.svelte';
@@ -8,25 +10,30 @@
 
   let { ondone }: { ondone: () => void } = $props();
 
-  const DATASETS: { id: InitialDataset; label: string }[] = [
-    { id: 'identity', label: 'Your identity and profile' },
-    { id: 'library', label: 'Your library' },
-    { id: 'saves', label: 'Your saves' },
-    { id: 'friends', label: 'Your friends' },
-  ];
+  const LABELS: Record<InitialDataset, string> = {
+    identity: 'Your identity and profile',
+    library: 'Your library',
+    saves: 'Your saves',
+    friends: 'Your friends',
+  };
 
-  onMount(() => void userIdentity.readInitialSync());
+  onMount(() => {
+    void userIdentity.readInitialSync();
+    void friends.start();
+  });
 
-  const finished = $derived(DATASETS.every(({ id }) => userIdentity.arrived.includes(id)));
+  // Friends get a row only where core has them; otherwise the screen could never finish.
+  const datasets = $derived(joinDatasets(friends.availability !== 'later'));
+  const finished = $derived(datasets.every((id) => userIdentity.arrived.includes(id)));
 </script>
 
 <p role="status">{finished ? 'Done. This device is you.' : 'Syncing your library…'}</p>
 <ul>
-  {#each DATASETS as { id, label } (id)}
+  {#each datasets as id (id)}
     {@const arrived = userIdentity.arrived.includes(id)}
     <li class:arrived>
       <span class="mark" aria-hidden="true">{#if arrived}<Check size="1rem" strokeWidth={2} />{/if}</span>
-      <span>{label}</span>
+      <span>{LABELS[id]}</span>
       <span class="sr-only">{arrived ? 'done' : 'waiting'}</span>
     </li>
   {/each}

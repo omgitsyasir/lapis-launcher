@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  adoptStoreId, applyProgress, applyReport, beginAttempt, decideStoreId, embeddedWarning, emptyRun,
+  adoptStoreId, applyProgress, applyReport, beginAttempt, compareStoreIds, decideStoreId, embeddedWarning, emptyRun,
   failedText, gameRunningText, localAccountId, migrationRows, overallProgress, reconcileStoreId, runMigration, userSteam,
   type MigrationApi,
 } from '../../src/lib/store-id-migration.ts';
 import type { MigrationPlan, MigrationReport } from '../../src/lib/store-id-migration-types.ts';
+import { gateBeta12 } from '../../src/lib/core-gate.ts';
 import { steamId64FromAccountId } from '../../src/lib/store-id.ts';
 import type { UserStoreIds } from '../../src/lib/user-identity-types.ts';
 
@@ -170,4 +171,42 @@ test('runMigration with alsoSetStoreId sets the id once, after the move and befo
     assert.deepEqual(order, flag ? ['migrate', 'setStoreId:42', 'identity'] : ['migrate', 'identity']);
     assert.equal(calls.some((call) => call.startsWith('id:')), false);
   }
+});
+
+function restartApi() {
+  const writes: string[] = [];
+  const api = {
+    storeIds: async () => user('42'),
+    getIdentity: async () => ({
+      accountName: 'A', steamId64: steamId64FromAccountId(7), language: 'english', generated: false,
+    }),
+    planStoreIdMigration: async () => plan,
+    setStoreIdentity: async () => void writes.push('setStoreIdentity'),
+    setIdentity: async () => void writes.push('setIdentity'),
+  } as unknown as MigrationApi;
+  return { api, writes };
+}
+
+test('a postponed plan is found again after a restart as a notice, not a dialog', async () => {
+  const { api, writes } = restartApi();
+  const joined = await compareStoreIds(api, 'join');
+  assert.ok(joined.kind === 'pending' && joined.dialog);
+  // "Later" writes nothing, so the data still says the same after a restart.
+  const again = await compareStoreIds(api, 'restore');
+  assert.ok(again.kind === 'pending');
+  assert.equal(again.dialog, false);
+  assert.deepEqual(again.plan, plan);
+  assert.deepEqual(writes, []);
+});
+
+test('needsCore leaves the join unsettled and shows nothing', async () => {
+  const { api, writes } = restartApi();
+  assert.deepEqual(await compareStoreIds(gateBeta12(api), 'join'), { kind: 'later' });
+  assert.deepEqual(await compareStoreIds(gateBeta12(api), 'restore'), { kind: 'later' });
+  // Only the plan refused (the ids were readable) is the same answer.
+  const planOnly = { ...api, planStoreIdMigration: gateBeta12(api).planStoreIdMigration };
+  assert.deepEqual(await compareStoreIds(planOnly, 'join'), { kind: 'later' });
+  assert.deepEqual(writes, []);
+  const failing = { ...api, storeIds: async () => Promise.reject({ code: 'internal', message: 'x' }) };
+  await assert.rejects(compareStoreIds(failing, 'join'));
 });

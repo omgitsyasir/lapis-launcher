@@ -1,6 +1,6 @@
 use lapis_engine::StoreIdentity;
 
-use super::{merge, StoreIdentityInput};
+use super::{checked, merge, StoreIdentityInput};
 
 fn input(user_id: &str, account_id: Option<&str>) -> StoreIdentityInput {
     StoreIdentityInput {
@@ -43,4 +43,31 @@ fn merge_without_a_current_identity_builds_one() {
             display_name: None,
         }
     );
+}
+
+#[test]
+fn a_steam_user_id_must_be_a_steam_id64_and_fills_the_account_id() {
+    let account_of = |input| checked(input).map(|out| out.account_id);
+    let filled = account_of(input("76561197960265770", None));
+    assert!(matches!(filled, Ok(Some(ref account)) if account == "42"));
+    // A given account id is kept.
+    let kept = account_of(input("76561197960265770", Some("7")));
+    assert!(matches!(kept, Ok(Some(ref account)) if account == "7"));
+    // Not digits, account 0, below the base, past 32 bits, a sign.
+    for bad in [
+        "new",
+        "",
+        "76561197960265728",
+        "42",
+        "76561202255233024",
+        "+76561197960265770",
+    ] {
+        let refused = checked(input(bad, Some("42")));
+        assert!(matches!(refused, Err(ref e) if e.code == "identity.invalid"));
+    }
+    let other = StoreIdentityInput {
+        platform: "epic".to_owned(),
+        ..input("abc", None)
+    };
+    assert!(matches!(checked(other), Ok(ref out) if out.account_id.is_none()));
 }

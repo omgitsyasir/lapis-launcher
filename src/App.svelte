@@ -51,6 +51,7 @@
     void p2p.start();
     void userIdentity.load().then(() => {
       void joinApproval.refresh();
+      void storeIdMigration.restore();
       void friends.start();
     });
   });

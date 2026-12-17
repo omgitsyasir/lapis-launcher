@@ -2,7 +2,7 @@
 
 The user's own profile documents and privacy settings (P9-launcher-01a, the Identity page). Source: `src/lib/profile-types.ts`; live: `adapter/tauri-friends.ts`; mock: `adapter/mock-profile.ts` (composed by `adapter/mock-friends.ts`); state in `stores/profile.svelte.ts`. Spec: contract `p9-identity-friends.md` (P9-core-02 and its host-facing details). Times are epoch milliseconds.
 
-Live: every method rejects with `{code: 'identity.unavailable', ...}` until the P9 core pin. The Identity page then shows only the Steam account section, as before.
+Live: one command per method (`adapter/tauri-profile.ts`, `commands/user_documents.rs`). A document's `version` is core's hybrid logical clock as text.
 
 Mock: `?identity=none|ready` (default `ready`); every call answers `identity.none` when the identity is not ready. `?mock=empty` gives an empty library, so the user's stats have no games. The wizard's `setProfileName` also sets the profile name here.
 
@@ -14,7 +14,7 @@ Mock: `?identity=none|ready` (default `ready`); every call answers `identity.non
 - **Result**: `{profile?, presence?, stats, publishedAtMs?}`. `stats` is always there once the identity is ready; `profile` is absent until `set_profile`.
 - **Errors**: `identity.none`.
 - **Events**: None.
-- **Live**: core `my_documents()`; not wired, rejects `identity.unavailable`.
+- **Live**: `my_documents` `{}`; core's null fields are left out (`tauri-documents-map.ts`).
 - **Mock**: The profile is seeded as "Player" (so the page has something to show); `stats` is built from the library's real playtime and unlocked achievements.
 - **Notes**: Times are epoch milliseconds.
 
@@ -26,7 +26,7 @@ Mock: `?identity=none|ready` (default `ready`); every call answers `identity.non
 - **Result**: Nothing.
 - **Errors**: `document.invalid` with `data.paths` (`/displayName`: empty after trim or over 64 code points; `/statusText`: over 140; `/accent`: not `#rrggbb` lower-case), `identity.none`.
 - **Events**: None.
-- **Live**: core `set_profile(ProfileInput)`; not wired, rejects `identity.unavailable`.
+- **Live**: `set_profile` `{input}`.
 - **Mock**: The same checks, lengths counted in code points (an emoji counts 1).
 - **Notes**: The window refuses the same cases before it calls.
 
@@ -38,7 +38,7 @@ Mock: `?identity=none|ready` (default `ready`); every call answers `identity.non
 - **Result**: `{hash, format, size, width, height}`.
 - **Errors**: `avatar.invalid`, `identity.none`.
 - **Events**: None.
-- **Live**: core `set_avatar(bytes)`; not wired, rejects `identity.unavailable`.
+- **Live**: `set_avatar` `{bytes}` (a plain number array).
 - **Mock**: Runs the same header checks (`avatar-check.ts`); the hash is FNV, not BLAKE3.
 - **Notes**: Core checks magic bytes, size and header dimensions without decoding. The window re-encodes with a canvas (`avatar-canvas.ts`, `avatar-fit.ts`): WebP first, PNG when the webview cannot encode WebP.
 
@@ -50,7 +50,7 @@ Mock: `?identity=none|ready` (default `ready`); every call answers `identity.non
 - **Result**: Nothing.
 - **Errors**: `identity.none`.
 - **Events**: None.
-- **Live**: core `clear_avatar()`; not wired, rejects `identity.unavailable`.
+- **Live**: `clear_avatar` `{}`.
 - **Mock**: Drops the avatar from the profile.
 - **Notes**: "Remove photo" on the Identity page.
 
@@ -62,7 +62,7 @@ Mock: `?identity=none|ready` (default `ready`); every call answers `identity.non
 - **Result**: The bytes of any avatar core holds, our own and a friend's.
 - **Errors**: `avatar.unknown`, `identity.none`.
 - **Events**: None.
-- **Live**: core `avatar(hash)`; not wired, rejects `identity.unavailable`.
+- **Live**: `avatar` `{hash}`; the raw `ArrayBuffer` answer becomes a `Uint8Array`.
 - **Mock**: Our own avatar, or a friend's generated PNG.
 - **Notes**: Replaces `friend_avatar`. The window checks the bytes again (`checkAvatar`) before it makes an object URL (`stores/friend-avatars.svelte.ts`).
 
@@ -74,7 +74,7 @@ Mock: `?identity=none|ready` (default `ready`); every call answers `identity.non
 - **Result**: `{deviceVisibility: 'type' | 'name' | 'hidden', relay: {profile, stats}}`.
 - **Errors**: `identity.none`.
 - **Events**: None.
-- **Live**: core `identity_settings()`; not wired, rejects `identity.unavailable`.
+- **Live**: `identity_settings` `{}`.
 - **Mock**: Starts as `type` with both relay switches on.
 - **Notes**: `relay` lives only here; core copies it into the published `profile.relay`.
 
@@ -86,6 +86,6 @@ Mock: `?identity=none|ready` (default `ready`); every call answers `identity.non
 - **Result**: The settings after the change.
 - **Errors**: `identity.none`.
 - **Events**: None.
-- **Live**: core `set_identity_settings({deviceVisibility?, relay?})`; not wired, rejects `identity.unavailable`.
+- **Live**: `set_identity_settings` `{input}` (`{deviceVisibility?, relay?}`).
 - **Mock**: Merges into memory.
 - **Notes**: The Privacy section applies each switch at once.

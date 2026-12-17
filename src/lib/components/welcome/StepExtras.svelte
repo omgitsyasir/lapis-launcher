@@ -2,6 +2,7 @@
   import MessageSquare from 'lucide-svelte/icons/message-square';
   import MonitorSmartphone from 'lucide-svelte/icons/monitor-smartphone';
   import Users from 'lucide-svelte/icons/users';
+  import { friends } from '../../stores/friends.svelte';
   import { sync } from '../../stores/sync.svelte';
   import { ui } from '../../stores/ui.svelte';
   import { openDiscordSettings } from '../settings/section-requests.svelte';
@@ -25,9 +26,11 @@
   <button type="button" onclick={() => go(() => sync.openSettings())}>
     <IconTile icon={MonitorSmartphone} tone="teal" value="Sync" label="Add a cloud or folder to keep devices in step." />
   </button>
-  <button type="button" onclick={() => go(() => ui.go({ kind: 'friends' }))}>
-    <IconTile icon={Users} tone="pink" value="Friends" label="Invite friends with a link or code." />
-  </button>
+  {#if friends.availability !== 'later'}
+    <button type="button" onclick={() => go(() => ui.go({ kind: 'friends' }))}>
+      <IconTile icon={Users} tone="pink" value="Friends" label="Invite friends with a link or code." />
+    </button>
+  {/if}
 </div>
 <WelcomeActions>
   <Button variant="primary" onclick={ondone}>Finish</Button>

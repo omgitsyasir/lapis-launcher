@@ -2,12 +2,13 @@
 // adapter interface. Not the emulator's Steam identity (`Identity` in play-types.ts).
 
 import type { MigrationPlan, MigrationReport } from './store-id-migration-types';
+import type { DeviceDto } from './sync-types';
 
-export interface UserDevice {
-  deviceId: string;
-  name?: string;
-  os?: string;
-}
+/** Core's `DeviceDto`, its null times left out: a device with a live certificate. */
+export type UserDevice = Omit<DeviceDto, 'lastSeenAt' | 'lastSyncAt'> & {
+  lastSeenAt?: string;
+  lastSyncAt?: string;
+};
 
 export type IdentityState =
   | { state: 'none' }
@@ -95,7 +96,7 @@ export interface UserIdentityApi {
   setStoreId(namespace: string, id: string): Promise<void>;
   /** Core `set_store_identity(StoreIdentity)`. */
   setStoreIdentity(input: StoreIdentityInput): Promise<void>;
-  /** Which datasets of a fresh join have arrived (core initial sync status). */
+  /** Which datasets of a fresh join have arrived; live, core has none for `friends`. */
   initialSyncStatus(): Promise<InitialSyncStatus[]>;
   /**
    * Core `approve_join(request_id, code)`. Errors: `join.codeMismatch` (first wrong code),

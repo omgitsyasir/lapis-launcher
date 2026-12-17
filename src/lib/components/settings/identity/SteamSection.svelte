@@ -24,6 +24,8 @@
   let idProblem = $state<string | null>(null);
 
   const ready = $derived(userIdentity.state?.state === 'ready');
+  // Saves follow a new ID only with an identity and a core that can move them.
+  const movesSaves = $derived(ready && storeIdMigration.canMove);
   const intro = $derived(
     [
       "Written to the Steam emulator's configs.user.ini when a game starts, and used for save paths that name the account ({StoreUserId}). If you have no Steam account, a fake ID is made for you once and kept.",
@@ -118,7 +120,7 @@
 </SettingsSection>
 {#if confirmingNew}
   <Notice tone="warn">
-    {#if ready}
+    {#if movesSaves}
       Your save folders are renamed to match, and a snapshot is taken first.
     {:else}
       A new ID starts a new save folder for emulated games; saves made under the old ID are not

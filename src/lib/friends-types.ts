@@ -85,6 +85,9 @@ export interface FriendsApi {
   setFriendNickname(userId: string, nickname: string | null): Promise<void>;
   /** Core `store_id_collisions()`. */
   storeIdCollisions(): Promise<StoreIdCollision[]>;
-  /** Core `accept_rotation(old_user_id)`: re-keys the record to the new user id. */
-  acceptRotation(oldUserId: string): Promise<void>;
+  /**
+   * Core `accept_rotation(old_user_id, new_user_id)`: re-keys the record to the new user id, the
+   * one the user was shown. Errors: `friends.unknown`, `friends.rotationMismatch`.
+   */
+  acceptRotation(oldUserId: string, newUserId: string): Promise<void>;
 }

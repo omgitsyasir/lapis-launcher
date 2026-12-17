@@ -34,7 +34,8 @@ export interface AvatarInfo extends AvatarRef {
 }
 
 export interface ProfileDoc {
-  version: number;
+  /** Core's hybrid logical clock, as text. */
+  version: string;
   issuedAtMs: number;
   displayName: string;
   statusText: string;
@@ -50,7 +51,7 @@ export interface GameRef {
 }
 
 export interface PresenceDoc {
-  version: number;
+  version: string;
   issuedAtMs: number;
   state: 'online' | 'inGame';
   game?: GameRef;
@@ -68,7 +69,7 @@ export interface StatsGame {
 }
 
 export interface StatsDoc {
-  version: number;
+  version: string;
   issuedAtMs: number;
   totalSeconds: number;
   games: StatsGame[];

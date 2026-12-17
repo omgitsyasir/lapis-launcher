@@ -51,7 +51,7 @@ function statsFor(owner: string, games: GameEntity[], details: Map<string, GameD
   list.sort((a, b) => b.seconds - a.seconds);
   const recent = [...list].sort((a, b) => (b.lastPlayedMs ?? 0) - (a.lastPlayedMs ?? 0)).slice(0, MAX_RECENT);
   return {
-    version: 1,
+    version: '1',
     issuedAtMs: now,
     totalSeconds: list.reduce((sum, game) => sum + game.seconds, 0),
     games: list,
@@ -77,7 +77,7 @@ export function friendDocs(
   if (person.noDocuments) return { viaRelay: false };
   const art = avatarFor(person);
   const profile: NonNullable<FriendDocuments['profile']> = {
-    version: 1,
+    version: '1',
     issuedAtMs: now,
     displayName: person.name,
     statusText: person.status,
@@ -92,7 +92,7 @@ export function friendDocs(
   return {
     profile,
     presence: {
-      version: 1,
+      version: '1',
       issuedAtMs: now,
       state: game ? 'inGame' : 'online',
       ...(game ? { game: { canonicalId: game.canonicalId, name: game.title } } : {}),
@@ -130,7 +130,7 @@ export function ownStats(games: GameEntity[], details: Map<string, GameDetails>,
   });
   const recent = [...list].sort((a, b) => (b.lastPlayedMs ?? 0) - (a.lastPlayedMs ?? 0)).slice(0, MAX_RECENT);
   return {
-    version: 1,
+    version: '1',
     issuedAtMs: now,
     totalSeconds: list.reduce((sum, game) => sum + game.seconds, 0),
     games: list,

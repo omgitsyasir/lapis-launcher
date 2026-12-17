@@ -33,10 +33,14 @@
     if (!expired || problem) return;
     void api.completeJoin(request.requestId).then(
       (state) => {
-        if (state.state === 'ready') userIdentity.changed(state);
-        else problem = identityErrorText({ code: 'identity.joinExpired', message: 'This request expired.' });
+        if (state.state === 'ready') return userIdentity.changed(state);
+        userIdentity.joinExpired();
+        problem = identityErrorText({ code: 'identity.joinExpired', message: 'This request expired.' });
       },
-      (caught) => (problem = identityErrorText(toEngineError(caught))),
+      (caught) => {
+        userIdentity.joinExpired();
+        problem = identityErrorText(toEngineError(caught));
+      },
     );
   });
 </script>

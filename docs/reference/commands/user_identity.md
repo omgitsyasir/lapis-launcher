@@ -101,7 +101,7 @@ Calls that need an identity fail with `identity.none` when this device has none,
 - **Since**: `0.4.0`
 - **Params**: `input`: `StoreIdentityInput`, `input` (`{ platform, userId, accountId? }`)
 - **Result**: `null`
-- **Errors**: `saves.invalidIdentity` (unknown platform, or an id that cannot be part of a path)
+- **Errors**: `identity.invalid` (a `steam` `userId` that is not the Steam ID64 of a personal account), `saves.invalidIdentity` (unknown platform, or an id that cannot be part of a path)
 - **Events**: none
 - **Example**: ``invoke('set_store_identity', { input })``
-- **Notes**: Reads `store_identity(platform)` and writes it with the new ids (`user_store_identity::merge`), so the display name is kept; an absent `accountId` clears the old one. When there is none, one is built. These are the values behind `{StoreUserId}` and `{StoreAccountId}`; for `steam` the same record is the emulator's [identity](identity.md).
+- **Notes**: Reads `store_identity(platform)` and writes it with the new ids (`user_store_identity::merge`), so the display name is kept; an absent `accountId` clears the old one, except for `steam`, where it is derived from the Steam ID64. When there is none, one is built. These are the values behind `{StoreUserId}` and `{StoreAccountId}`; for `steam` the same record is the emulator's [identity](identity.md).

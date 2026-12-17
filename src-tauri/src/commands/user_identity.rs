@@ -7,7 +7,7 @@ use lapis_engine::{EngineError, IdentityState, JoinRequestDto, JoinRequestInfo, 
 use tauri::State;
 
 use crate::engine::EngineState;
-use crate::user_store_identity::{merge, StoreIdentityInput};
+use crate::user_store_identity::{checked, merge, StoreIdentityInput};
 
 #[tauri::command]
 pub async fn user_identity(state: State<'_, EngineState>) -> Result<IdentityState, EngineError> {
@@ -78,6 +78,7 @@ pub async fn set_store_identity(
     state: State<'_, EngineState>,
     input: StoreIdentityInput,
 ) -> Result<(), EngineError> {
+    let input = checked(input)?;
     let engine = state.engine()?;
     let current = engine.store_identity(&input.platform).await?;
     engine.set_store_identity(merge(current, input)).await

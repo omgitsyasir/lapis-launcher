@@ -40,9 +40,10 @@
 
   onMount(() => dialog?.show());
 
-  // The other device approved: the identity is ready, and the first data is on its way.
+  // The other device approved: the identity is ready, and the first data is on its way. After a
+  // restart the grant can also arrive while the connect step is showing.
   $effect(() => {
-    if (step === 'wait' && userIdentity.state?.state === 'ready') step = 'syncing';
+    if ((step === 'wait' || step === 'connect') && userIdentity.state?.state === 'ready') step = 'syncing';
   });
 
   function withdraw(): void {
@@ -91,6 +92,7 @@
   {:else if step === 'restore'}
     <StepRestore onback={back} ondone={() => (step = 'games')} />
   {:else if step === 'connect'}
+    {#if userIdentity.joinNotice}<Notice tone="warn" boxed>{userIdentity.joinNotice}</Notice>{/if}
     <StepJoinConnect
       onback={back}
       onsent={(sent) => {

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { friendErrorText } from '../../friend-errors';
+  import { FRIENDS_LATER_TEXT } from '../../friends-availability';
   import { friends } from '../../stores/friends.svelte';
   import EmptyState from '../patterns/EmptyState.svelte';
   import Notice from '../patterns/Notice.svelte';
@@ -16,6 +17,7 @@
   let invite = $state<ReturnType<typeof InviteDialog>>();
   let accept = $state<ReturnType<typeof AcceptInviteDialog>>();
   const list = $derived(friends.groups.friends);
+  const later = $derived(friends.availability === 'later');
 
   // "Last seen 3 d ago" stays right while the page is open.
   $effect(() => {
@@ -27,15 +29,19 @@
 <section class="panel">
   <SectionHeader title="Friends">
     {#snippet actions()}
-      <Button onclick={() => accept?.show()}>Add with a code</Button>
-      <Button variant="primary" onclick={() => invite?.show()}>Invite a friend</Button>
+      {#if !later}
+        <Button onclick={() => accept?.show()}>Add with a code</Button>
+        <Button variant="primary" onclick={() => invite?.show()}>Invite a friend</Button>
+      {/if}
     {/snippet}
   </SectionHeader>
 
   {#if friends.error}
     <Notice tone="error">{friendErrorText(friends.error)}</Notice>
   {/if}
-  {#if !friends.loaded}
+  {#if later}
+    <Notice tone="info" role="note">{FRIENDS_LATER_TEXT}</Notice>
+  {:else if !friends.loaded}
     <div class="loading" role="status" aria-label="Loading friends">
       <Skeleton height="3.5rem" />
       <Skeleton height="3.5rem" />

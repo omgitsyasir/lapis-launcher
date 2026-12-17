@@ -94,7 +94,10 @@ export function createMockUserIdentity(options: MockIdentityOptions): {
     fingerprint: FIXTURE_USER_ID.slice(0, 4).toUpperCase(),
     createdAt: FIXTURE_CREATED_AT,
     deviceId: FIXTURE_DEVICE_ID,
-    devices: [{ deviceId: FIXTURE_DEVICE_ID, name: 'This device', os: 'Windows' }, FIXTURE_OTHER_DEVICE],
+    devices: [
+      { deviceId: FIXTURE_DEVICE_ID, name: 'This device', os: 'Windows', isThisDevice: true, via: [] },
+      { ...FIXTURE_OTHER_DEVICE, isThisDevice: false, via: [] },
+    ],
   });
   let current: IdentityState = options.initial === 'ready' ? readyState() : { state: 'none' };
 
@@ -123,7 +126,7 @@ export function createMockUserIdentity(options: MockIdentityOptions): {
 
   const becomeReady = (): IdentityState => {
     current = readyState();
-    emit({ type: 'identityChanged', state: structuredClone(current) });
+    emit({ type: 'identityChanged', state: current.state });
     return structuredClone(current);
   };
   const needNone = (): void => {

@@ -35,3 +35,34 @@ test('P9 Rust commands never log, unwrap or Debug a secret', () => {
     assert.deepEqual(debugSecretStructs(source), [], file);
   }
 });
+
+const TS_FILES = [
+  'src/lib/adapter/tauri-user-identity.ts',
+  'src/lib/adapter/tauri-profile.ts',
+  'src/lib/base64url.ts',
+  'src/lib/join-resume.ts',
+  'src/lib/stores/user-identity.svelte.ts',
+  'src/lib/components/welcome/StepKit.svelte',
+  'src/lib/components/welcome/StepRestore.svelte',
+  'src/lib/components/welcome/StepJoinWait.svelte',
+  'src/lib/components/settings/identity/KitDialog.svelte',
+  'src/lib/components/welcome/ApproveJoinDialog.svelte',
+];
+
+const STORES_VALUE = /\b(?:remember|setHostSettings|(?:local|session)Storage\.setItem)\s*\(([^;]*)/g;
+const TS_SECRET = /\b(passphrase|kit|kitText|text|code|joinKey)\b/i;
+
+/** The arguments of the persisting calls that name a secret. */
+const persisted = (source: string): string[] =>
+  [...source.matchAll(STORES_VALUE)].map(([, args]) => args).filter((args) => TS_SECRET.test(args));
+
+test('P9 TS adapters and stores never log or persist a secret', () => {
+  assert.equal(persisted("remember('k', passphrase);").length, 1);
+  assert.equal(persisted('localStorage.setItem(KEY, request.joinKey);').length, 1);
+  assert.equal(persisted('await api.setHostSettings({ [KEY]: kit.text });').length, 1);
+  for (const file of TS_FILES) {
+    const source = readFileSync(join(ROOT, file), 'utf8');
+    assert.doesNotMatch(source, /\bconsole\./, file);
+    assert.deepEqual(persisted(source), [], file);
+  }
+});

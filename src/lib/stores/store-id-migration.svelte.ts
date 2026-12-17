@@ -1,9 +1,9 @@
 import { api, toEngineError } from '../api';
 import { STEAM_NAMESPACE } from '../store-id';
-import { planSteamChange } from '../store-id-change';
+import { planSteamChange, saveLocalSteamId } from '../store-id-change';
 import {
-  adoptStoreId, applyProgress, applyReport, beginAttempt, emptyRun, failedText, gameRunningText, migrationRows,
-  overallProgress, reconcileStoreId, runMigration, type MigrationRun, type UserSteam,
+  adoptStoreId, applyProgress, applyReport, beginAttempt, compareStoreIds, emptyRun, failedText, gameRunningText,
+  migrationRows, overallProgress, runMigration, type MigrationRun, type UserSteam,
 } from '../store-id-migration';
 import type { MigrationPlan } from '../store-id-migration-types';
 import type { EngineEvent } from '../types';
@@ -31,6 +31,8 @@ class StoreIdMigrationStore {
   run = $state<MigrationRun>(emptyRun());
   /** Why the dialog is open: a join found different ids, or the user changed the Steam id. */
   reason = $state<'join' | 'change'>('join');
+  /** False once core says it cannot compare or move store ids yet. */
+  canMove = $state(true);
   #reconciling = false;
 
   rows = $derived(
@@ -45,21 +47,43 @@ class StoreIdMigrationStore {
   /** After a join, once the identity is ready and its dataset has arrived: compare and adopt or ask. */
   async maybeReconcile(): Promise<void> {
     const ready = userIdentity.state?.state === 'ready';
-    if (this.#reconciling || !userIdentity.joining || !ready || !userIdentity.arrived.includes('identity')) return;
+    if (!userIdentity.joining || !ready || !userIdentity.arrived.includes('identity')) return;
+    if (await this.#compare('join')) userIdentity.joinSettled();
+  }
+
+  /**
+   * On load and when the identity changes: a move that was postponed (or cut off by a restart) is
+   * found again from the data and shown as a notice. A join still settling asks as usual.
+   */
+  async restore(): Promise<void> {
+    if (userIdentity.state?.state !== 'ready') return;
+    if (userIdentity.joining) {
+      await userIdentity.readInitialSync();
+      return this.maybeReconcile();
+    }
+    if (!this.pending) await this.#compare('restore');
+  }
+
+  /** True once the ids have been compared (adopted, planned, or nothing to do). */
+  async #compare(reason: 'join' | 'restore'): Promise<boolean> {
+    if (this.#reconciling) return false;
     this.#reconciling = true;
     try {
-      const result = await reconcileStoreId(api);
+      const result = await compareStoreIds(api, reason);
+      this.canMove = result.kind !== 'later';
       if (result.kind === 'pending') {
         this.pending = result.plan;
         this.#user = result.user;
         this.reason = 'join';
         this.run = emptyRun();
-        this.dialogOpen = true;
+        this.problem = null;
+        this.dialogOpen = result.dialog;
       }
-      userIdentity.joinSettled();
+      return result.kind !== 'later';
     } catch (caught) {
       // The old id keeps launching; try again on the next event.
       this.problem = toEngineError(caught).message;
+      return false;
     } finally {
       this.#reconciling = false;
     }
@@ -78,6 +102,16 @@ class StoreIdMigrationStore {
   async change(steamId64: string): Promise<{ kind: 'same' | 'invalid' | 'applied' | 'pending'; message?: string }> {
     const planned = await planSteamChange(api, steamId64);
     if (planned.kind === 'same' || planned.kind === 'invalid') return planned;
+    if (planned.kind === 'local') {
+      this.canMove = false;
+      try {
+        await saveLocalSteamId(api, planned.user);
+      } catch (caught) {
+        return { kind: 'invalid', message: toEngineError(caught).message };
+      }
+      toasts.push('Your Steam ID was changed.', 'info');
+      return { kind: 'applied' };
+    }
     if (planned.kind === 'pending') {
       this.pending = planned.plan;
       this.#user = planned.user;

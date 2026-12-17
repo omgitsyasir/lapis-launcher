@@ -49,6 +49,8 @@ export interface SyncStatus {
   lastSyncAt: string | null;
   conflicts: number;
   missingBlobs: number;
+  /** Per dataset: its first full pull has finished on this device (core 0.1.0-beta.11). */
+  initialPullDone?: Record<string, boolean>;
   remotes: RemoteDto[];
 }
 

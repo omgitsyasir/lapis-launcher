@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createMockUserIdentity, identityOptionsFromSearch } from '../../src/lib/adapter/mock-user-identity.ts';
+import { gateBeta12 } from '../../src/lib/core-gate.ts';
+import { isSettling, pendingJoin, rememberJoin, resumeJoin, type JoinStorage } from '../../src/lib/join-resume.ts';
 import { FIXTURE_KIT_TEXT, FIXTURE_PASSPHRASE } from '../../src/lib/mock/identity-fixtures.ts';
+import { claimStoreId } from '../../src/lib/store-id-change.ts';
+import { accountIdFromUserId, steamId64FromAccountId } from '../../src/lib/store-id.ts';
 import type { EngineEvent } from '../../src/lib/types.ts';
 
 const code = (promise: Promise<unknown>) =>
@@ -118,4 +122,57 @@ test('join=expire: never approved, completeJoin says joinExpired', async () => {
   assert.equal(events.length, 0);
   await wait(request.expiresAtMs - Date.now() + 20);
   assert.equal(await code(api.completeJoin(request.requestId)), 'identity.joinExpired');
+});
+
+test('identityChanged carries only the state kind', async () => {
+  const { api, events } = rig();
+  await api.createIdentity();
+  assert.deepEqual(events, [{ type: 'identityChanged', state: 'ready' }]);
+});
+
+// `?core=beta11`: the same mock with the beta.12 calls refused.
+function beta11(joinExpires = false) {
+  const made = rig('none', joinExpires);
+  const values = new Map<string, string>();
+  const storage: JoinStorage = {
+    getItem: (key) => values.get(key) ?? null,
+    setItem: (key, value) => void values.set(key, value),
+    removeItem: (key) => void values.delete(key),
+  };
+  return { ...made, api: gateBeta12(made.api), storage };
+}
+
+test("core=beta11: I'm new finishes with the store id skipped and no error", async () => {
+  const { api, peek } = beta11();
+  const made = await api.createIdentity();
+  assert.ok(made.state === 'ready');
+  await api.setProfileName('Sam');
+  const steam = { accountName: 'Sam', steamId64: steamId64FromAccountId(7), language: 'english', generated: true };
+  await claimStoreId({ ...api, getIdentity: async () => steam }, made.userId);
+  const accountId = accountIdFromUserId(made.userId);
+  assert.deepEqual(peek(), {
+    profileName: 'Sam',
+    storeIds: [],
+    storeIdentity: { platform: 'steam', userId: steamId64FromAccountId(accountId), accountId: String(accountId) },
+  });
+});
+
+test('core=beta11: a restart during a join completes when the grant arrived', async () => {
+  const { api, storage } = beta11();
+  rememberJoin(storage, await api.beginJoin());
+  await wait(40);
+  const resumed = await resumeJoin(api, storage, Date.now());
+  assert.ok(resumed.kind === 'ready' && resumed.state.state === 'ready');
+  assert.equal(pendingJoin(storage), null);
+  assert.ok(isSettling(storage, resumed.state.userId));
+});
+
+test('core=beta11: a restart after expiry asks for a new code', async () => {
+  const { api, storage } = beta11(true);
+  const request = await api.beginJoin();
+  rememberJoin(storage, request);
+  await wait(request.expiresAtMs - Date.now() + 20);
+  assert.deepEqual(await resumeJoin(api, storage, Date.now()), { kind: 'lost' });
+  assert.equal(pendingJoin(storage), null);
+  assert.notEqual((await api.beginJoin()).requestId, undefined);
 });

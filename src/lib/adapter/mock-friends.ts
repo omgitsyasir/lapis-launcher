@@ -275,11 +275,11 @@ export function createMockFriendsStack(init: MockFriendsOptions): { api: MockFri
       await needReady();
       return collisions();
     },
-    acceptRotation: async (oldUserId) => {
+    acceptRotation: async (oldUserId, newUserId) => {
       await needReady();
       const record = known(oldUserId);
-      if (!record.rotation) fail('friends.unknown', 'No key change is waiting for that person.');
-      const newUserId = record.rotation?.newUserId ?? oldUserId;
+      const pending = record.rotation ?? fail('friends.unknown', 'No key change is waiting for that person.');
+      if (pending.newUserId !== newUserId) fail('friends.rotationMismatch', 'Their new ID is not the one shown.');
       records.delete(oldUserId);
       record.userId = newUserId;
       record.rotation = undefined;

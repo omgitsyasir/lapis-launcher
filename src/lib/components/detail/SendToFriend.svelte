@@ -18,6 +18,8 @@
   let checking = $derived(p2pOffers.isPending(`send:${game.id}`));
   // With an identity and at least one friend the friend picker opens; otherwise the paired devices do.
   let toFriends = $derived(userIdentity.state?.state === 'ready' && friends.groups.friends.length > 0);
+  // An identity on a core without friends calls: no send button until they exist.
+  let later = $derived(userIdentity.state?.state === 'ready' && friends.availability === 'later');
 
   function open(): void {
     if (toFriends) friendSend.open({ gameId: game.id });
@@ -25,7 +27,7 @@
   }
 </script>
 
-{#if game.canShareP2P && p2p.running}
+{#if game.canShareP2P && p2p.running && !later}
   <Button icon={Send} disabled={running || checking} onclick={open}>
     {checking ? 'Checking files…' : 'Send to friend'}
   </Button>

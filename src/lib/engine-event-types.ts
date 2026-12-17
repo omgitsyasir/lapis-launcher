@@ -6,7 +6,7 @@ import type { StorageUsage } from './storage-types';
 import type { Dataset, ExtensionProcessState, SyncEventError, SyncEventState } from './sync-types';
 import type { FriendState } from './friends-types';
 import type { GameRef } from './profile-types';
-import type { IdentityState, InitialDataset } from './user-identity-types';
+import type { InitialDataset } from './user-identity-types';
 import type { GameState, LaunchNotice, TransferJob } from './types';
 
 export interface ExitSummary {
@@ -61,8 +61,11 @@ export type EngineEvent =
       datasets?: Dataset[];
       error?: SyncEventError;
     }
-  | { type: 'identityChanged'; state: IdentityState }
-  | { type: 'initialSyncComplete'; dataset: InitialDataset }
+  // Core sends the kind only: the identity itself is read again.
+  | { type: 'identityChanged'; state: 'none' | 'ready' }
+  // Core sends it for every dataset; the window waits on the `InitialDataset` ones.
+  | { type: 'initialSyncComplete'; dataset: InitialDataset | Dataset | 'joinMailbox' }
+  | { type: 'deviceRevoked'; deviceId: string }
   | { type: 'joinRequested'; requestId: string; deviceId: string; name: string; os: string }
   | {
       type: 'storeIdMigrationProgress';

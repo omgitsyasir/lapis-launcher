@@ -1,6 +1,10 @@
 import { api, toEngineError } from '../api';
 import { IDENTITY_UNAVAILABLE } from '../adapter/tauri-user-identity';
-import { STEAM_NAMESPACE, chooseStoreId } from '../store-id';
+import {
+  JOIN_LOST_TEXT, clearSettling, forgetJoin, isSettling, joinArrived, pendingJoin, rememberJoin, resumeJoin,
+  type JoinStorage,
+} from '../join-resume';
+import { claimStoreId } from '../store-id-change';
 import type { EngineError } from '../types';
 import type { IdentityState, InitialDataset, JoinRequest } from '../user-identity-types';
 import { library } from './library.svelte';
@@ -14,6 +18,13 @@ export type WelcomeGate = 'wizard' | 'prompt' | 'finish' | 'none';
 const STATUS_KEY = 'lapis.welcome';
 /** Host settings key: when the user made a recovery kit (ISO date). */
 export const KIT_MADE_KEY = 'identity.recoveryKitMadeAt';
+
+/** Looked up per call: merely naming `localStorage` can throw. */
+const joinStorage: JoinStorage = {
+  getItem: (key) => localStorage.getItem(key),
+  setItem: (key, value) => localStorage.setItem(key, value),
+  removeItem: (key) => localStorage.removeItem(key),
+};
 
 function readStatus(): WelcomeStatus {
   try {
@@ -44,8 +55,14 @@ class UserIdentityStore {
   startAt = $state<WelcomePath | null>(null);
   /** Datasets of a fresh join that have arrived. */
   arrived = $state<InitialDataset[]>([]);
-  /** A join this window started is still settling: the store id is compared once it has arrived. */
+  /** This identity came from a join whose store id is not compared yet; kept across restarts. */
   joining = $state(false);
+  /** Why the wizard reopened: a restart lost the join it was waiting for. */
+  joinNotice = $state<string | null>(null);
+  /** A join this run knows of may still be granted. */
+  #joinOpen = false;
+  /** The one look at a join left over from before the restart. */
+  #resume: Promise<IdentityState | null> | null = null;
   /** When the user made a recovery kit, from host settings. */
   kitMadeAt = $state<string | null>(null);
 
@@ -59,13 +76,42 @@ class UserIdentityStore {
   async load(): Promise<void> {
     this.loading = true;
     try {
-      this.state = await api.userIdentity();
+      const read = await api.userIdentity();
+      const first = this.#resume === null;
+      this.#resume ??= this.#resumeJoin(read);
+      const resumed = await this.#resume;
+      this.#apply((first && resumed) || read);
       void this.#readKitDate();
     } catch (caught) {
       const failed = this.#failed(caught);
       if (!this.unavailable) this.error = failed;
     } finally {
       this.loading = false;
+    }
+  }
+
+  async #resumeJoin(read: IdentityState): Promise<IdentityState | null> {
+    if (read.state !== 'none') return null;
+    const result = await resumeJoin(api, joinStorage, Date.now());
+    if (result.kind === 'ready') return result.state;
+    if (result.kind === 'lost') {
+      this.#joinOpen = true;
+      this.joinNotice = JOIN_LOST_TEXT;
+      this.open('join');
+    }
+    return null;
+  }
+
+  #apply(state: IdentityState): void {
+    this.state = state;
+    if (state.state !== 'ready') {
+      this.joining = false;
+    } else if (this.#joinOpen || pendingJoin(joinStorage)) {
+      joinArrived(joinStorage, state.userId);
+      this.#joinOpen = false;
+      this.joining = true;
+    } else {
+      this.joining ||= isSettling(joinStorage, state.userId);
     }
   }
 
@@ -81,11 +127,12 @@ class UserIdentityStore {
   /** The join is settled (adopted, migrated or postponed): nothing is waiting to be compared. */
   joinSettled(): void {
     this.joining = false;
+    clearSettling(joinStorage);
   }
 
-  /** The `identityChanged` event. */
+  /** A state the engine answered with directly (`completeJoin`). */
   changed(state: IdentityState): void {
-    this.state = state;
+    this.#apply(state);
   }
 
   /** The `initialSyncComplete` event. */
@@ -103,7 +150,7 @@ class UserIdentityStore {
   }
 
   open(path: WelcomePath | null = null): void {
-    this.startAt = path;
+    this.startAt = path ?? this.startAt;
     this.wizardOpen = true;
   }
 
@@ -111,6 +158,7 @@ class UserIdentityStore {
   close(): void {
     this.wizardOpen = false;
     this.startAt = null;
+    this.joinNotice = null;
     this.#setStatus(this.state?.state === 'ready' ? 'done' : 'dismissed');
   }
 
@@ -120,20 +168,19 @@ class UserIdentityStore {
 
   /** "I'm new": the identity, the name, and the store id (an existing Steam identity keeps its id). */
   async createNew(name: string): Promise<EngineError | null> {
+    this.#abandonJoin();
     return this.#guard(async () => {
       // A retry after a later step failed finds the identity already made: resume, don't recreate.
-      const made =this.state?.state === 'ready' ? this.state : await api.createIdentity();
+      const made = this.state?.state === 'ready' ? this.state : await api.createIdentity();
       if (made.state !== 'ready') return;
       this.state = made;
       await api.setProfileName(name.trim());
-      const steam = await api.getIdentity().catch(() => null);
-      const { accountId, steamId64 } = chooseStoreId(steam, made.userId);
-      await api.setStoreId(STEAM_NAMESPACE, String(accountId));
-      await api.setStoreIdentity({ platform: STEAM_NAMESPACE, userId: steamId64, accountId: String(accountId) });
+      await claimStoreId(api, made.userId);
     });
   }
 
   async restore(kit: string, passphrase: string): Promise<EngineError | null> {
+    this.#abandonJoin();
     return this.#guard(async () => {
       this.state = await api.restoreIdentity(kit, passphrase);
     });
@@ -143,17 +190,31 @@ class UserIdentityStore {
   async beginJoin(): Promise<{ request: JoinRequest | null; error: EngineError | null }> {
     let request: JoinRequest | null = null;
     this.arrived = [];
-    this.joining = true;
+    this.joining = false;
+    this.joinNotice = null;
+    this.#joinOpen = true;
     const error = await this.#guard(async () => {
-      request = await api.beginJoin();
+      const made = await api.beginJoin();
+      rememberJoin(joinStorage, made);
+      request = made;
     });
     return { request, error };
   }
 
   /** Withdraws our own request; nothing to report if it is already gone. */
   async cancelJoin(requestId: string): Promise<void> {
-    this.joining = false;
+    this.#abandonJoin();
     await api.cancelJoin(requestId).catch(() => undefined);
+  }
+
+  /** Our request ran out without a grant. */
+  joinExpired(): void {
+    this.#abandonJoin();
+  }
+
+  #abandonJoin(): void {
+    this.#joinOpen = false;
+    forgetJoin(joinStorage);
   }
 
   /** The kit text for a passphrase, or why not. */

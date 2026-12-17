@@ -15,8 +15,8 @@ class FriendActions {
   unblock = (userId: string) => this.#run('unblock', userId, () => api.unblockFriend(userId));
   rename = (userId: string, nickname: string | null) =>
     this.#run('rename', userId, () => api.setFriendNickname(userId, nickname));
-  acceptRotation = (oldUserId: string) =>
-    this.#run('rotation', oldUserId, () => api.acceptRotation(oldUserId));
+  acceptRotation = (oldUserId: string, newUserId: string) =>
+    this.#run('rotation', oldUserId, () => api.acceptRotation(oldUserId, newUserId));
 
   async #run(action: string, userId: string, call: () => Promise<void>): Promise<EngineError | null> {
     const key = `${action}:${userId}`;

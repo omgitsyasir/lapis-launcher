@@ -10,6 +10,7 @@
 </script>
 
 {#if row.pendingRotation}
+  {@const shown = row.pendingRotation.newUserId}
   <div class="rotation">
     <Notice tone="warn" boxed>
       The identity of {row.label} changed. Check with them another way that it is really them before you accept.
@@ -18,7 +19,7 @@
       <Button
         size="sm"
         disabled={friendActions.pending[`rotation:${row.userId}`]}
-        onclick={() => friendActions.acceptRotation(row.userId)}
+        onclick={() => friendActions.acceptRotation(row.userId, shown)}
       >
         Accept new identity
       </Button>

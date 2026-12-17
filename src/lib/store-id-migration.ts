@@ -2,6 +2,7 @@
 // device's Steam id with the user's, the rows the dialog shows, progress, and the run itself.
 // The core shapes are read here and in the adapter only; components get rows.
 
+import { NEEDS_CORE } from './pending-actions-logic.ts';
 import { STEAM_NAMESPACE, accountIdFromSteamId64, steamId64FromAccountId } from './store-id.ts';
 import type {
   EmbeddedCertainty, MigrationPlan, MigrationReport, MigrationStep,
@@ -189,6 +190,24 @@ export async function reconcileStoreId(api: MigrationApi): Promise<Reconciled> {
     return { kind: 'adopted' };
   }
   return { kind: 'pending', plan, user };
+}
+
+export type Comparison =
+  | { kind: 'settled' }
+  /** Saves would move. `dialog`: ask now (a join); otherwise only the notice (a restart). */
+  | { kind: 'pending'; plan: MigrationPlan; user: UserSteam; dialog: boolean }
+  /** Core cannot compare store ids yet: nothing is shown and nothing counts as settled. */
+  | { kind: 'later' };
+
+export async function compareStoreIds(api: MigrationApi, reason: 'join' | 'restore'): Promise<Comparison> {
+  try {
+    const result = await reconcileStoreId(api);
+    if (result.kind !== 'pending') return { kind: 'settled' };
+    return { kind: 'pending', plan: result.plan, user: result.user, dialog: reason === 'join' };
+  } catch (caught) {
+    if ((caught as { code?: unknown } | null)?.code === NEEDS_CORE) return { kind: 'later' };
+    throw caught;
+  }
 }
 
 export type MigrateOutcome =

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { parseSteamId64, planSteamChange, randomAccountId } from '../../src/lib/store-id-change.ts';
+import { gateBeta12 } from '../../src/lib/core-gate.ts';
+import { parseSteamId64, planSteamChange, randomAccountId, saveLocalSteamId } from '../../src/lib/store-id-change.ts';
 import type { MigrationApi } from '../../src/lib/store-id-migration.ts';
 import type { MigrationPlan } from '../../src/lib/store-id-migration-types.ts';
 import { steamId64FromAccountId } from '../../src/lib/store-id.ts';
@@ -56,4 +57,19 @@ test('planSteamChange: invalid, same, apply (nothing to move or no old id), pend
   const result = await planSteamChange(pending.api, steamId64FromAccountId(8));
   assert.equal(result.kind, 'pending');
   assert.deepEqual(pending.asked, [['7', '8']]);
+});
+
+test('needsCore falls back to a plain local Steam ID change', async () => {
+  const saved: unknown[] = [];
+  const full = {
+    ...fake('7', '7', plan).api,
+    setIdentity: async (next: unknown) => void saved.push(next),
+  } as unknown as MigrationApi;
+  const api = gateBeta12(full);
+  assert.deepEqual(await planSteamChange(api, steamId64FromAccountId(7)), { kind: 'same' });
+  const planned = await planSteamChange(api, steamId64FromAccountId(8));
+  assert.ok(planned.kind === 'local');
+  assert.deepEqual(planned.user, { accountId: '8', steamId64: steamId64FromAccountId(8) });
+  await saveLocalSteamId(api, planned.user);
+  assert.deepEqual(saved, [{ accountName: 'A', steamId64: steamId64FromAccountId(8), language: 'english', generated: false }]);
 });

@@ -216,13 +216,23 @@ test('rotation: seen once, kept on the dto, accepted into a new id with the same
   const pending = (await api.friends()).find((item) => item.userId === id('pip'))!;
   assert.equal(pending.pendingRotation?.newUserId, id('pip-new'));
   await api.setFriendNickname(id('pip'), 'Pippin');
-  await api.acceptRotation(id('pip'));
+  await api.acceptRotation(id('pip'), id('pip-new'));
   assert.deepEqual(of('friendRotated').map((e) => e.type === 'friendRotated' && [e.oldUserId, e.newUserId]), [[id('pip'), id('pip-new')]]);
   const after = await api.friends();
   assert.equal(after.some((item) => item.userId === id('pip')), false);
   const moved = after.find((item) => item.userId === id('pip-new'))!;
   assert.deepEqual([moved.nickname, moved.displayName, moved.pendingRotation], ['Pippin', 'Pip Lanternwright', undefined]);
-  await refused(api.acceptRotation(id('pip')), 'friends.unknown');
+  await refused(api.acceptRotation(id('pip'), id('pip-new')), 'friends.unknown');
+});
+
+test('acceptRotation with another new id is friends.rotationMismatch and changes nothing', async () => {
+  const { api, of } = rig({ rotation: true });
+  await wait(40);
+  const before = await api.friends();
+  await refused(api.acceptRotation(id('pip'), id('pip-other')), 'friends.rotationMismatch');
+  const after = await api.friends();
+  assert.deepEqual(after.map((item) => [item.userId, item.pendingRotation]), before.map((item) => [item.userId, item.pendingRotation]));
+  assert.equal(of('friendRotated').length, 0);
 });
 
 test('incoming: one request event and a second incoming friend; live: the offline Wren comes online and Tamsin goes offline', async () => {

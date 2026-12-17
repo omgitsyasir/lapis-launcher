@@ -1,6 +1,7 @@
 import { ConflictLog } from '../conflict-log';
 import { api, toEngineError } from '../api';
 import type { BundledReport, EngineEvent, StartupReport } from '../types';
+import type { InitialDataset } from '../user-identity-types';
 import { achievementUnlocked } from './achievement-toast';
 import { activity } from './activity.svelte';
 import { compat } from './compat.svelte';
@@ -50,6 +51,19 @@ function conflictFound(gameId: string, saveId: string | null): void {
   if (conflictLog.first(gameId)) activity.add('warn', 'saves', `${library.title(gameId)} has a save conflict`);
   void saves.refresh(gameId);
   saveNodes.reload(gameId);
+}
+
+/** The datasets a fresh join waits on; `friends` comes from the mock only. */
+const JOIN_DATASETS: readonly string[] = ['identity', 'library', 'saves', 'friends'];
+const isJoinDataset = (dataset: string): dataset is InitialDataset => JOIN_DATASETS.includes(dataset);
+
+/** The identity changed: read it, then what depends on it. */
+async function identityChanged(): Promise<void> {
+  await userIdentity.load();
+  void joinApproval.refresh();
+  void storeIdMigration.restore();
+  void friends.start();
+  profile.reloadIfLoaded();
 }
 
 /** Store data of a game is read again, if anyone has opened it. */
@@ -127,15 +141,15 @@ function apply(event: EngineEvent): void {
       conflictFound(event.gameId, event.saveId);
       break;
     case 'identityChanged':
-      userIdentity.changed(event.state);
-      void joinApproval.refresh();
-      void storeIdMigration.maybeReconcile();
-      void friends.start();
-      profile.reloadIfLoaded();
+      void identityChanged();
       break;
     case 'initialSyncComplete':
+      if (!isJoinDataset(event.dataset)) break;
       userIdentity.datasetArrived(event.dataset);
       void storeIdMigration.maybeReconcile();
+      break;
+    case 'deviceRevoked':
+      void userIdentity.load().then(() => joinApproval.refresh());
       break;
     case 'joinRequested':
       void joinApproval.requested(event);
