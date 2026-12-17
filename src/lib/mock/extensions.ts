@@ -21,7 +21,7 @@ function extension(
   };
 }
 
-/** Five bundled ones (lapis-p2p is added by `withMockP2p`) and three the person added. */
+/** Five bundled ones (lapis-p2p is added by `withMockP2p`) and two the person added. */
 export function mockExtensions(): ExtensionsOverview {
   return {
     extensions: [
@@ -31,7 +31,6 @@ export function mockExtensions(): ExtensionsOverview {
       extension('lapis-discord', 'Discord presence', 'Service', true, 'bundled', 'service:discord'),
       extension('lapis-emu-epic', 'Epic emulator', 'Overlay', false, 'folder', 'overlay:epic-emulator'),
       extension('lapis-meta-igdb', 'IGDB metadata', 'MetadataProvider', true, 'github', 'metadata:igdb'),
-      extension('lapis-acq-depot', 'Depot downloader', 'Acquisition', true, 'github', 'acquisition:depot'),
       extension('lapis-remote-store', 'Cloud remote store', 'Remote', true, 'bundled', 'remote:store'),
     ],
     errors: [],
