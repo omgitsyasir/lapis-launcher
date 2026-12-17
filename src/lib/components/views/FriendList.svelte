@@ -11,6 +11,8 @@
   import EmptyState from '../patterns/EmptyState.svelte';
   import Notice from '../patterns/Notice.svelte';
 
+  let { title = 'Friends' }: { title?: string } = $props();
+
   /** Restricted peers only (so no role pill); a device still being linked belongs to My devices. */
   let friends = $derived(onlyFriends(p2p.friends, sync.paired));
   let renaming = $state<string | null>(null);
@@ -26,7 +28,7 @@
 </script>
 
 <Card>
-  <h2>Friends</h2>
+  <h2>{title}</h2>
   {#if friends.length === 0}
     <EmptyState text="No friends yet" hint="Add a friend above to share games with them." />
   {:else}

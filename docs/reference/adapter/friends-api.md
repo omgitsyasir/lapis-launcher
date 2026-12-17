@@ -4,7 +4,7 @@ Friends, their documents and invites (P9-launcher-01a: the data layer; the Frien
 
 Live: every method rejects `identity.unavailable` until the P9 core pin.
 
-Mock URL flags (`?friends=`, a comma list; unknown values are ignored; default is the 8-person cast): `empty` (no friends at all), `incoming` (a request from "Sorrel Vane" arrives 2 s after load), `collision` and `collision-keep` (2 s after load the second "Wren Alderfield" turns out to share my Steam id; `shouldChange` true or false), `rotation` (2 s after load "Pip Lanternwright" announces a key rotation), `live` (3 s after load the offline Wren comes online), `no-transport` (`createInvite` and `acceptInvite` fail with `friends.noTransport`). `?mock=empty` gives friends with no game data and no invented game names. The only invite that works is the payload `lapis-friend-fennick-dray` (`MOCK_INVITE_PAYLOAD`), raw or as the link text of `inviteText()`.
+Mock URL flags (`?friends=`, a comma list; unknown values are ignored; default is the 8-person cast): `empty` (no friends at all), `incoming` (a request from "Sorrel Vane" arrives 2 s after load), `collision` and `collision-keep` (2 s after load the second "Wren Alderfield" turns out to share my Steam id; `shouldChange` true or false), `rotation` (2 s after load "Pip Lanternwright" announces a key rotation), `live` (3 s after load the offline Wren comes online and Tamsin Quillfeather goes offline, so the list re-sorts both by event), `no-transport` (`createInvite` and `acceptInvite` fail with `friends.noTransport`). `?mock=empty` gives friends with no game data and no invented game names. The only invite that works is the payload `lapis-friend-fennick-dray` (`MOCK_INVITE_PAYLOAD`), raw or as the link text of `inviteText()`.
 
 ## What the contract left open, and how it was settled
 
@@ -12,6 +12,16 @@ The shapes follow the contract's "host-facing details" section. Two choices are 
 
 - **No QR code.** No QR encoder exists in the repo, adding one needs a new dependency or about 250 hand-written lines, and the receiving side has no scanner (the webview has no barcode API on desktop), so a QR would only reach a phone that cannot open it. The invite is the link text core makes.
 - **Mock-only rules.** `setFriendNickname` refuses more than 64 code points with `document.invalid` (`/nickname`); core does not say. `acceptFriend` on a person who is not `incoming` does nothing.
+
+## The Friends page (P9-launcher-01b)
+
+Components in `components/friends/` read only `FriendRow` views and the stores; no core shape is parsed in a component. Pure logic: `friend-invite.ts`, `friend-compare.ts`. State: `stores/friend-invites.svelte.ts`, `stores/friend-view.svelte.ts`. No adapter method or event was added.
+
+- **Invite link.** The launcher does not build it: it shows and copies core's `text` (`lapis://friend?v=1&i=<base64url(payload)>`) and the raw `payload` as the code. The scheme is not registered with the OS, so a link is pasted, never clicked.
+- **Pasting.** `parseInvite` trims the text and refuses, before the engine is asked: empty text, text over 4096 characters, a `lapis://pair...` link or a `D-` device code ("That is a device pairing link, not a friend invite."), and any other URL scheme. A `lapis://friend` link or a bare payload goes to `acceptInvite` as it is.
+- **TTL choices.** 1 hour, 1 day (the default) and 7 days; none above `MAX_INVITE_TTL_SECONDS` (7 days). The expiry shown is core's `expiresAtMs`, not computed by the launcher; open invites come from `invites()` and can be cancelled with `cancelInvite`.
+- **Stats comparison.** A game is a row only when its canonical id is in the library (`library.games`) and in the friend's stats. My side comes from `my_documents().stats` (read once when the profile dialog opens); a game my document does not list shows 0 time and no achievements. Percent is `round(unlocked / total * 100)`, null when the total is 0 or missing. Rows sort by combined seconds, then name, at most 100; "More time" marks the side with more seconds. A friend's rare unlocks show whether I have each one only when my document has a rare list for that game.
+- **Mock sample payload for "Add with a code".** Link: `lapis://friend?v=1&i=bGFwaXMtZnJpZW5kLWZlbm5pY2stZHJheQ`. Bare payload: `lapis-friend-fennick-dray` (`MOCK_INVITE_PAYLOAD`).
 
 ### `friends`
 

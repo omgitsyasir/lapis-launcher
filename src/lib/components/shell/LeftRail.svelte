@@ -11,6 +11,7 @@
   import Search from 'lucide-svelte/icons/search';
   import Save from 'lucide-svelte/icons/save';
   import logo from '../../assets/lapis-gem.svg';
+  import { friends } from '../../stores/friends.svelte';
   import { library } from '../../stores/library.svelte';
   import { transfers } from '../../stores/transfers.svelte';
   import { ui, type Section } from '../../stores/ui.svelte';
@@ -108,6 +109,7 @@
   <SidebarItem
     icon={Users}
     label="Friends"
+    count={friends.incomingCount || undefined}
     active={ui.view.kind === 'friends'}
     onclick={() => ui.go({ kind: 'friends' })}
   />

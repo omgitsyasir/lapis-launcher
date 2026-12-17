@@ -92,9 +92,10 @@ class FriendsStore {
   async apply(event: FriendEvent): Promise<void> {
     switch (event.type) {
       case 'friendChanged': {
-        const known = new Set(this.list.map((item) => item.userId));
+        const before = new Map(this.list.map((item) => [item.userId, item.state]));
         await this.refreshList();
-        if (event.state !== 'none' && !known.has(event.userId)) await this.readDocuments(event.userId);
+        // A new person, or a request that became a friendship: what they share changes with it.
+        if (event.state !== 'none' && before.get(event.userId) !== event.state) await this.readDocuments(event.userId);
         break;
       }
       case 'friendRequestReceived': {

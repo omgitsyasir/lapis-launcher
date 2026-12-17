@@ -225,7 +225,7 @@ test('rotation: seen once, kept on the dto, accepted into a new id with the same
   await refused(api.acceptRotation(id('pip')), 'friends.unknown');
 });
 
-test('incoming: one request event and a second incoming friend; live: the offline Wren comes online', async () => {
+test('incoming: one request event and a second incoming friend; live: the offline Wren comes online and Tamsin goes offline', async () => {
   const incoming = rig({ incoming: true });
   await wait(40);
   assert.equal(incoming.of('friendRequestReceived').length, 1);
@@ -234,7 +234,8 @@ test('incoming: one request event and a second incoming friend; live: the offlin
   assert.equal((await live.api.friends()).find((item) => item.userId === id('wren-b'))?.online, false);
   await wait(40);
   assert.equal((await live.api.friends()).find((item) => item.userId === id('wren-b'))?.online, true);
-  assert.deepEqual(live.events.map((e) => e.type), ['friendPresenceChanged', 'friendDocumentsChanged']);
+  assert.equal((await live.api.friends()).find((item) => item.userId === id('tamsin'))?.online, false);
+  assert.deepEqual(live.events.map((e) => e.type), ['friendPresenceChanged', 'friendDocumentsChanged', 'friendPresenceChanged']);
 });
 
 test('the wizard name shows on the profile, and the stack has no hard-coded id repeats', async () => {

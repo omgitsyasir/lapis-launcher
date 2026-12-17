@@ -24,6 +24,15 @@
   let idProblem = $state<string | null>(null);
 
   const ready = $derived(userIdentity.state?.state === 'ready');
+  const intro = $derived(
+    [
+      "Written to the Steam emulator's configs.user.ini when a game starts, and used for save paths that name the account ({StoreUserId}). If you have no Steam account, a fake ID is made for you once and kept.",
+      ready ? 'The name friends see is your profile name above; this one is what games see.' : '',
+      identity.value?.generated ? 'This is the ID Lapis made for you. Change it only if you need a particular one.' : '',
+    ]
+      .filter(Boolean)
+      .join(' '),
+  );
 
   $effect(() => {
     const value = identity.value;
@@ -75,18 +84,7 @@
   }
 </script>
 
-<p class="hint intro">
-  Written to the Steam emulator's <span class="mono">configs.user.ini</span> when a game starts,
-  and used for save paths that name the account ({'{StoreUserId}'}). If you have no Steam
-  account, a fake ID is made for you once and kept.
-</p>
-{#if ready}
-  <p class="hint intro">The name friends see is your profile name above; this one is what games see.</p>
-{/if}
-{#if identity.value?.generated}
-  <p class="hint intro" role="status">This is the ID Lapis made for you. Change it only if you need a particular one.</p>
-{/if}
-<SettingsSection title="Steam account">
+<SettingsSection title="Steam account" description={intro}>
   <SettingsRow title="Account name" icon={User} description="1 to 32 characters. No = sign, and not starting with [.">
     {#snippet control()}
       <input bind:value={name} type="text" maxlength="32" aria-label="Account name" />
@@ -131,16 +129,14 @@
 <p class="actions">
   <Button variant="primary" disabled={identity.busy} onclick={() => void save()}>Save</Button>
   {#if saved}<span class="muted" role="status">Saved.</span>{/if}
+  <!-- Kept mounted so a newly generated ID is announced (the description is not a live region). -->
+  <span class="sr-only" role="status">{identity.value?.generated ? 'Lapis made a new Steam ID for you.' : ''}</span>
 </p>
 {#if identity.error}
   <Notice tone="error">{friendly(identity.error)} ({identity.error.code})</Notice>
 {/if}
 
 <style>
-  .intro {
-    margin-bottom: var(--space-4);
-  }
-
   .actions {
     display: flex;
     align-items: center;

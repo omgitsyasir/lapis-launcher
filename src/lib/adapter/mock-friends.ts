@@ -169,6 +169,12 @@ export function createMockFriendsStack(init: MockFriendsOptions): { api: MockFri
       record.online = true;
       emit({ type: 'friendPresenceChanged', userId: record.userId, online: true });
       emit({ type: 'friendDocumentsChanged', userId: record.userId, kinds: ['presence', 'stats'] });
+      // Core also reports a friend going offline when the 5-minute window lapses.
+      const leaving = byKey('tamsin');
+      if (!leaving) return;
+      leaving.online = false;
+      leaving.person = { ...leaving.person, seenAgoMs: 0 };
+      emit({ type: 'friendPresenceChanged', userId: leaving.userId, online: false });
     },
   };
   const stop = scheduleFriendEvents(options, scene);
