@@ -1,23 +1,29 @@
-import type { SaveLineageEntry, TransferJob, TransferState } from '../types';
+import type { SaveLineageEntry, TransferJob, TransferKind, TransferState } from '../types';
+
+/** Where a game's transfer lands: the game's own folder (a ' patch' job names the same game). */
+export const transferDestination = (gameTitle: string): string =>
+  `D:\\Games\\${gameTitle.replace(/ patch$/, '')}`;
 
 type JobRow = [
   id: string, gameId: string, title: string, state: TransferState,
   done: number, total: number | null, speed: number | null,
+  kind: TransferKind, driverKey: string, sourceLabel: string,
 ];
 
+// A paired device (Steam Deck) and a remote (Google Drive) from the sync mock.
 const jobs: JobRow[] = [
-  ['t1', 'frostline-survey', 'Frostline Survey', 'Running', 3.9e9, 9.6e9, 42_600_000],
-  ['t2', 'orchid-protocol', 'Orchid Protocol', 'Paused', 11.2e9, 44e9, null],
-  ['t3', 'rosewire-arena', 'Rosewire Arena patch', 'Failed', 0.4e9, 2.1e9, null],
+  ['t1', 'frostline-survey', 'Frostline Survey', 'Running', 3.9e9, 9.6e9, 42_600_000, 'Swarm', 'p2p', 'Steam Deck'],
+  ['t2', 'orchid-protocol', 'Orchid Protocol', 'Paused', 11.2e9, 44e9, null, 'Swarm', 'p2p', 'Steam Deck'],
+  ['t3', 'rosewire-arena', 'Rosewire Arena patch', 'Failed', 0.4e9, 2.1e9, null, 'ServerDownload', 'remote:store', 'Google Drive'],
 ];
 
 export function mockTransfers(): TransferJob[] {
-  return jobs.map(([id, gameId, title, state, bytesDone, bytesTotal, bytesPerSecond]) => ({
+  return jobs.map(([id, gameId, title, state, bytesDone, bytesTotal, bytesPerSecond, kind, driverKey, sourceLabel]) => ({
     id, gameId, title, state, bytesDone, bytesTotal, bytesPerSecond,
-    kind: 'Depot',
-    driverKey: 'depot',
-    sourceLabel: 'Depot downloader',
-    destination: `D:\\Games\\${title}`,
+    kind,
+    driverKey,
+    sourceLabel,
+    destination: transferDestination(title),
     steps: [],
     logTail: [],
     error:
