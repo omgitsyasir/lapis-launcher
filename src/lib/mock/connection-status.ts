@@ -31,9 +31,13 @@ export const MOCK_FLAGS: MockFlags = readMockFlags();
 
 function mappings(): NatMapping[] {
   const expiresAt = new Date(Date.now() + HOUR_MS).toISOString();
-  return ['udp', 'tcp'].map((protocol) => ({
+  // A real daemon can list one address under two methods (STUN and NAT-PMP), as here.
+  const stun: NatMapping = {
+    method: 'stun', protocol: 'udp', internal: INTERNAL, external: EXTERNAL, expiresAt: null,
+  };
+  return [stun, ...['udp', 'tcp'].map((protocol) => ({
     method: 'upnp', protocol, internal: INTERNAL, external: EXTERNAL, expiresAt,
-  }));
+  }))];
 }
 
 /**

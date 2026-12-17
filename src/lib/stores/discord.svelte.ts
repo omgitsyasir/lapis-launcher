@@ -8,8 +8,8 @@ import type {
   DiscordOverrides, DiscordSample, DiscordSettings, DiscordStatus, PresenceTextDto,
 } from '../discord-types';
 import type { EngineError } from '../types';
+import { extensions } from './extensions.svelte';
 import { library } from './library.svelte';
-import { providers } from './providers.svelte';
 
 export const DISCORD_ID = 'lapis-discord';
 const SAVE_DELAY_MS = 300;
@@ -30,9 +30,12 @@ class DiscordStore {
   /** The preview game's `#token` texts; `null` when no provider has any (or until read). */
   presence = $state<PresenceTextDto | null>(null);
 
-  /** The feature shows only while the registry lists an enabled `lapis-discord`. */
+  /** The feature shows only while `lapis-discord` is installed, enabled and without a problem.
+   *  Not the registry: a service that provides no capability key (this one) is never listed there. */
   available = $derived(
-    providers.registry?.service.some((entry) => entry.extensionId === DISCORD_ID) ?? false,
+    extensions.overview.extensions.some(
+      (entry) => entry.id === DISCORD_ID && entry.enabled && entry.problem === null,
+    ),
   );
   sampleId = $derived(this.#sampleId ?? library.games[0]?.id ?? null);
   /** Tags and collections of the library, for the rule editor's suggestions. */

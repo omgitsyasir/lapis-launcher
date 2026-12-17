@@ -30,10 +30,12 @@ test('stopped daemon is running false and still saves', async () => {
   assert.deepEqual((await api.p2pConnectionSettings()).settings.stunServers, []);
 });
 
-test('default flags: UPnP mappings, four listeners, IPv6 listening', async () => {
+test('default flags: STUN and UPnP mappings of one address, four listeners, IPv6 listening', async () => {
   const status = await setup().api.p2pConnectionStatus();
   assert.equal(status.listen.length, 4);
+  // Same protocol and address under two methods, as a real daemon reports (the page must render it).
   assert.deepEqual(status.natMappings.map((m) => [m.method, m.protocol, m.external]), [
+    ['stun', 'udp', '203.0.113.7:31337'],
     ['upnp', 'udp', '203.0.113.7:31337'],
     ['upnp', 'tcp', '203.0.113.7:31337'],
   ]);
@@ -48,7 +50,7 @@ test('ipv6=unavailable: no [::] listeners and the no-address reason', async () =
   assert.equal(status.ipv6.state, 'unavailable');
   assert.equal(status.ipv6.reason, 'no-address');
   assert.equal(status.ipv6.address, null);
-  assert.equal(status.natMappings.length, 2);
+  assert.equal(status.natMappings.length, 3);
 });
 
 test('nat=stun: no mappings, one STUN-learnt address; nat=none: nothing', async () => {

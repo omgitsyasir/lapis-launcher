@@ -41,12 +41,12 @@
     </div>
     {#if summary.reasons.length > 0}
       <ul class="why">
-        {#each summary.reasons as reason (reason)}<li>{reason}</li>{/each}
+        {#each summary.reasons as reason}<li>{reason}</li>{/each}
       </ul>
     {/if}
     {#if summary.tips.length > 0}
       <ul class="why tips" aria-label="Tips">
-        {#each summary.tips as tip (tip)}<li>{tip}</li>{/each}
+        {#each summary.tips as tip}<li>{tip}</li>{/each}
       </ul>
     {/if}
     <details>
@@ -54,11 +54,11 @@
       <dl>
         <dt>Listening on</dt>
         <dd>
-          {#each status.listen as address (address)}<span class="mono">{address}</span>{:else}None{/each}
+          {#each status.listen as address}<span class="mono">{address}</span>{:else}None{/each}
         </dd>
         <dt>Port mappings</dt>
         <dd>
-          {#each status.natMappings as map (map.protocol + map.external)}
+          {#each status.natMappings as map}
             <span class="mono">
               {METHOD[map.method] ?? map.method} {map.protocol.toUpperCase()} {map.internal} to {map.external}
             </span>
@@ -66,13 +66,13 @@
         </dd>
         <dt>External addresses</dt>
         <dd>
-          {#each status.externalAddresses as address (address)}<span class="mono">{address}</span>{:else}None{/each}
+          {#each status.externalAddresses as address}<span class="mono">{address}</span>{:else}None{/each}
         </dd>
         <dt>Relay</dt>
         <dd>{#if status.relay}<span class="mono">{maskEntry(status.relay)}</span>{:else}None{/if}</dd>
         <dt>Discovery servers</dt>
         <dd>
-          {#each status.globalDiscovery as server (server.url)}
+          {#each status.globalDiscovery as server}
             <span class="mono">{maskEntry(server.url)}{server.error ? ` (${maskEntry(server.error)})` : ''}</span>
           {:else}None{/each}
         </dd>
