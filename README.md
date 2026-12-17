@@ -6,6 +6,7 @@
 
 [![Beta v0.4.0-beta.1](docs/assets/readme/badge-release.svg)](https://github.com/omgitsyasir/lapis-launcher/releases/tag/v0.4.0-beta.1)
 ![Windows and Linux](docs/assets/readme/badge-platforms.svg)
+[![License MPL-2.0](docs/assets/readme/badge-license.svg)](LICENSE)
 [![verify](https://github.com/omgitsyasir/lapis-launcher/actions/workflows/verify.yml/badge.svg?branch=dev)](https://github.com/omgitsyasir/lapis-launcher/actions/workflows/verify.yml)
 
 [Download the beta](https://github.com/omgitsyasir/lapis-launcher/releases/tag/v0.4.0-beta.1) · [What it does](#what-it-does) · [Privacy](PRIVACY.md) · [Build from source](#build-from-source)
@@ -149,3 +150,8 @@ flowchart LR
 | [lapis-extensions-official](https://github.com/omgitsyasir/lapis-extensions-official) | Steam metadata, Discord, peer-to-peer and cloud remote extensions |
 | [lapis-hud](https://github.com/omgitsyasir/lapis-hud) | In-game overlay for achievement toasts and a quick menu |
 | [lapis-emu](https://github.com/omgitsyasir/lapis-emu) | Steam API emulator extension |
+
+
+## License
+
+Lapis Launcher is open source under the [Mozilla Public License 2.0](LICENSE).

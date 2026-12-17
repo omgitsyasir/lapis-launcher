@@ -24,6 +24,7 @@
     "targets": ["nsis", "appimage", "deb"],
     "createUpdaterArtifacts": false,
     "publisher": "Lapis",
+    "license": "MPL-2.0",
     "shortDescription": "Desktop game launcher",
     "category": "Game",
     "resources": { "resources/extensions/": "extensions/" },
