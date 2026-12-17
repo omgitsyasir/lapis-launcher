@@ -46,6 +46,8 @@ export function createMockP2p(
   peerPaired: (sessionId: string) => Friend | null;
   /** Engine device ids that device removals asked to forget. */
   forgotten: () => string[];
+  /** Whether the mock service is up; the connection mock reports its status from it. */
+  running: () => boolean;
 } {
   const handlers = new Set<(event: P2pEvent) => void>();
   const sessions = new Map<string, PairingInfo>();
@@ -211,5 +213,5 @@ export function createMockP2p(
     emitP2p({ type: 'friendsChanged' });
     return structuredClone(friend);
   };
-  return { api, sync, peerPaired, forgotten };
+  return { api, sync, peerPaired, forgotten, running: () => state === 'running' };
 }

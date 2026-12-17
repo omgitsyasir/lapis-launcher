@@ -253,8 +253,8 @@ The launcher has two Tauri event channels, both Rust to window. No other `emit(`
 - **Since**: `0.4.0`
 - **Payload**: none (`type` only)
 - **Emitted by**: `watch.rs` on the daemon event `nat.changed` (the daemon subscription lists `nat.*`); `connection_host.rs` `set_connection_settings` after a save.
-- **Consumed by**: the connection store of plan 02b (`p2p.svelte.ts` hands it to `p2pOffers.apply`, which ignores it).
-- **Notes**: Re-read `p2pConnectionStatus` when it arrives. Not emitted by the mock.
+- **Consumed by**: `connection.svelte.ts` (its own `subscribeP2p` handler re-reads the status; `p2p.svelte.ts` hands it to `p2pOffers.apply`, which ignores it).
+- **Notes**: Re-read `p2pConnectionStatus` when it arrives. Mock: `mock-connection.ts` emits it after a save and after a restart, through a handler set joined to `subscribeP2p` in `mock.ts`.
 
 ### `p2p-event.extensionProgress`
 

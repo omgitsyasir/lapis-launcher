@@ -33,8 +33,8 @@ test('the mock relay cap equals the Rust one', () => {
   assert.equal(MOCK_DEFAULT_RELAY_BYTES_PER_SEC, rustRelayCap());
 });
 
-test('the stub mock starts at the defaults and keeps what is saved', async () => {
-  const api = createMockConnection();
+test('the mock starts at the defaults and keeps what is saved', async () => {
+  const { api } = createMockConnection({ running: () => false, restartMs: 1 });
   const view = await api.p2pConnectionSettings();
   assert.deepEqual(view.settings, view.defaults);
   assert.equal(view.settings.ipv6, true);

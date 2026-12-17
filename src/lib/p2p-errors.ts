@@ -26,6 +26,8 @@ const FRIENDLY: Record<string, string> = {
 
 /** Friendly text where there is some, else the message. The code stays visible. */
 export function describeP2pError(error: { code: string; message: string }): string {
+  // The daemon's message already names the entry and the problem, so it is used as given.
+  if (error.code === 'p2p.connection-invalid') return `Not saved. ${error.message} (${error.code})`;
   return `${FRIENDLY[error.code] ?? error.message} (${error.code})`;
 }
 
