@@ -11,7 +11,7 @@
   import Pill from '../ui/Pill.svelte';
   import SendDialog from '../views/SendDialog.svelte';
   import FriendAvatar from './FriendAvatar.svelte';
-  import SendDevicePicker from './SendDevicePicker.svelte';
+  import SendDeviceLine from './SendDeviceLine.svelte';
   import SendFriendPicker from './SendFriendPicker.svelte';
   import SendGamePicker from './SendGamePicker.svelte';
   import SendNotReady from './SendNotReady.svelte';
@@ -35,7 +35,7 @@
       ? `Send ${cleanText(library.title(request?.gameId ?? null))}`
       : `Send a game to ${target?.row.label ?? 'a friend'}`,
   );
-  const sendable = $derived(target?.plan.verdict === 'ready' || target?.plan.verdict === 'pick');
+  const sendable = $derived(target?.plan.verdict === 'ready');
 
   // The dialog follows the store: open while a request of this kind is, closed when it goes.
   $effect(() => {
@@ -71,7 +71,7 @@
       </div>
       {#if sendable}
         <SendGamePicker />
-        <SendDevicePicker {target} />
+        <SendDeviceLine {target} />
       {:else}
         <SendNotReady name={target.row.label} verdict={target.plan.verdict} reason={target.plan.reason} />
       {/if}

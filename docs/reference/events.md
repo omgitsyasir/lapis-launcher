@@ -162,40 +162,24 @@ The launcher has two Tauri event channels, both Rust to window. No other `emit(`
 
 - **Since**: `0.4.0`
 - **Payload**: `state: 'none' | 'ready'` (the kind only)
-- **Emitted by**: engine crate when this device gets a user identity (create, join, restore, or its data lands from sync) or loses it (another device revoked it).
-- **Consumed by**: `engine-events.ts` -> `userIdentity.load()` reads the identity again, then the join requests, the store-id comparison, the friends and the profile.
-- **Notes**: Mock: `mock-user-identity.ts` emits it after create, restore, and an approved join.
-
-### `engine-event.deviceRevoked`
-
-- **Since**: `0.4.0`
-- **Payload**: `deviceId: string`
-- **Emitted by**: engine crate when a device's certificate is revoked, here or by a merged op.
-- **Consumed by**: `engine-events.ts` -> `userIdentity.load()`, then `joinApproval.refresh()`.
-- **Notes**: Not emitted by the mock.
+- **Emitted by**: engine crate when this device gets a user identity (created, or its data lands from sync) or loses it.
+- **Consumed by**: `engine-events.ts` -> `userIdentity.load()` reads the identity again, then the friends and the profile.
+- **Notes**: Mock: `mock-user-identity.ts` emits it after create.
 
 ### `engine-event.initialSyncComplete`
 
 - **Since**: `0.4.0`
 - **Payload**: `dataset: string`
 - **Emitted by**: engine crate when the first full pull of a dataset finishes on this device, once ever for each.
-- **Consumed by**: `engine-events.ts` -> `userIdentity.datasetArrived(dataset)` for `identity`, `library` and `saves`, which ticks the "Syncing your library…" list; other datasets are ignored. `friends` is also accepted, from the mock only: core has no such dataset.
-- **Notes**: Mock: `identity`, `library`, `saves` and `friends`, 1 s apart after an approved join.
-
-### `engine-event.joinRequested`
-
-- **Since**: `0.4.0`
-- **Payload**: `requestId: string`, `deviceId: string`, `name: string`, `os: string`
-- **Emitted by**: engine crate when another device asks to join this ready identity.
-- **Consumed by**: `engine-events.ts` -> `joinApproval.requested(event)`, which reads `joinRequests()`, shows a notice and a toast with a Review action, and never opens a dialog.
-- **Notes**: Carries no code and no times. Mock: `?join=incoming` emits one from "Steam Deck" (SteamOS) 2 s after load, only while the identity is ready; `?join=incoming-expire` gives it an 8 s life.
+- **Consumed by**: none.
+- **Notes**: Not emitted by the mock.
 
 ### `engine-event.storeIdMigrationProgress`
 
 - **Since**: `0.4.0`
 - **Payload**: `namespace: string`, `gameId: string`, `step: 'pending' | 'snapshot' | 'rename' | 'marked' | 'done' | 'failed'`, `done: number`, `total: number`
 - **Emitted by**: engine crate while `migrateStoreId` runs, once per game and step. Not in core before 0.1.0-beta.12.
-- **Consumed by**: `engine-events.ts` -> `storeIdMigration.progress(event)`, which updates that game's row in the migration dialog.
+- **Consumed by**: none.
 - **Notes**: `done` and `total` count games. Mock: emitted about 400 ms apart (`snapshot`, `rename`, `marked` per game) after `?legacy-store=1|fail`.
 
 ### `engine-event.hostSettingsChanged`
@@ -349,24 +333,9 @@ The launcher has two Tauri event channels, both Rust to window. No other `emit(`
 - **Since**: `0.4.0`
 - **Payload**: `namespace: string`, `friendUserId: string`, `shouldChange: boolean`
 - **Emitted by**: engine crate when a friend's store id equals ours. Not in core before 0.1.0-beta.12.
-- **Consumed by**: `engine-events.ts` -> `friends.apply(event)`, which keeps it in `friends.collisions`.
+- **Consumed by**: none.
 - **Notes**: Mock: `?friends=collision` and `collision-keep`.
 
-### `engine-event.identityRotationSeen`
-
-- **Since**: `0.4.0`
-- **Payload**: `oldUserId: string`, `newUserId: string`
-- **Emitted by**: engine crate when a friend announces a new user key.
-- **Consumed by**: `engine-events.ts` -> `friends.apply(event)`, which reads the list; the rotation is on `FriendDto.pendingRotation`.
-- **Notes**: Mock: `?friends=rotation`.
-
-### `engine-event.friendRotated`
-
-- **Since**: `0.4.0`
-- **Payload**: `oldUserId: string`, `newUserId: string`
-- **Emitted by**: engine crate after `accept_rotation`, once the record has the new user id.
-- **Consumed by**: `engine-events.ts` -> `friends.apply(event)`, which reads the list, the new friend's documents and the collisions again.
-- **Notes**: Mock: `acceptRotation`.
 
 ### `engine-event.conflictDetected`
 
@@ -423,4 +392,3 @@ The launcher has two Tauri event channels, both Rust to window. No other `emit(`
 - **Emitted by**: engine crate (core v0.1.0-beta.9). The long-lived process of a Remote or Service extension changed state.
 - **Consumed by**: `stores/discord.svelte.ts` (`processChanged`): when `lapis-discord` starts or stops, the status chip in Settings > Discord asks the extension again, if it was shown. Nothing else yet.
 - **Notes**: Mock: `mock-sync.ts` (`addRemote`, `removeRemote`).
-

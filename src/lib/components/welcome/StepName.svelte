@@ -5,7 +5,7 @@
   import Button from '../ui/Button.svelte';
   import WelcomeActions from './WelcomeActions.svelte';
 
-  let { ondone, onback }: { ondone: () => void; onback: () => void } = $props();
+  let { ondone }: { ondone: () => void } = $props();
 
   let name = $state('');
   let busy = $state(false);
@@ -31,7 +31,6 @@
   <p class="hint">Nothing is made until you continue. You can change the name later.</p>
   {#if error}<Notice tone="error" boxed {error} />{/if}
   <WelcomeActions>
-    <Button variant="ghost" disabled={busy} onclick={onback}>Back</Button>
     <Button variant="primary" type="submit" disabled={!valid || busy}>
       {busy ? 'Creating…' : 'Create my identity'}
     </Button>

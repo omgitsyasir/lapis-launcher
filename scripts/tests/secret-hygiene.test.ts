@@ -1,4 +1,4 @@
-// Passphrases, recovery kits and join codes must not reach a log or a stored value. The
+// Secrets (passphrases, keys, codes) must not reach a log or a stored value. The
 // sources are read as text, so nothing here runs the app or touches a keychain.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -39,14 +39,7 @@ test('P9 Rust commands never log, unwrap or Debug a secret', () => {
 const TS_FILES = [
   'src/lib/adapter/tauri-user-identity.ts',
   'src/lib/adapter/tauri-profile.ts',
-  'src/lib/base64url.ts',
-  'src/lib/join-resume.ts',
   'src/lib/stores/user-identity.svelte.ts',
-  'src/lib/components/welcome/StepKit.svelte',
-  'src/lib/components/welcome/StepRestore.svelte',
-  'src/lib/components/welcome/StepJoinWait.svelte',
-  'src/lib/components/settings/identity/KitDialog.svelte',
-  'src/lib/components/welcome/ApproveJoinDialog.svelte',
 ];
 
 const STORES_VALUE = /\b(?:remember|setHostSettings|(?:local|session)Storage\.setItem)\s*\(([^;]*)/g;

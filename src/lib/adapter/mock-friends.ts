@@ -11,7 +11,7 @@ import { MAX_NAME_CHARS, type ProfileApi } from '../profile-types.ts';
 import type { EngineError, EngineEvent, GameEntity } from '../types';
 import type { UserIdentityApi } from '../user-identity-types';
 import {
-  DEFAULT_ACCEPT_MS, DEFAULT_EVENT_MS, failTransport, replaceRotation, scheduleFriendEvents,
+  DEFAULT_ACCEPT_MS, DEFAULT_EVENT_MS, failTransport, scheduleFriendEvents,
   type FriendsOptions, type FriendsScene,
 } from './mock-friend-events.ts';
 import { createMockInvites } from './mock-friend-invites.ts';
@@ -40,7 +40,6 @@ interface Entry {
   deviceListMs: number;
   /** The Steam account id this friend's profile carries, once it has been made to match mine. */
   steamId?: string;
-  rotation?: { newUserId: string; atMs: number };
 }
 
 const fail = (code: string, message: string, data?: unknown): never => {
@@ -53,8 +52,7 @@ export function createMockFriendsStack(init: MockFriendsOptions): { api: MockFri
   const { emit, identity } = init;
   const now = init.now ?? Date.now;
   const options: FriendsOptions = {
-    empty: false, incoming: false, collision: false, collisionKeep: false, rotation: false,
-    rotationRace: false, live: false, noTransport: false, transportFail: null, send: NO_SEND, eventMs: DEFAULT_EVENT_MS, acceptMs: DEFAULT_ACCEPT_MS,
+    empty: false, incoming: false, collision: false, collisionKeep: false, live: false, noTransport: false, transportFail: null, send: NO_SEND, eventMs: DEFAULT_EVENT_MS, acceptMs: DEFAULT_ACCEPT_MS,
     ...init.options,
   };
   const records = new Map<string, Entry>();
@@ -106,7 +104,6 @@ export function createMockFriendsStack(init: MockFriendsOptions): { api: MockFri
       ...(lastSeenMs !== undefined ? { lastSeenMs } : {}),
       ...(game ? { inGame: { ...game } } : {}),
       addedAtMs: record.addedAtMs,
-      ...(record.rotation ? { pendingRotation: { ...record.rotation } } : {}),
       devices: devicesFor(record.person.key, record.state, options.send),
     };
   }
@@ -152,12 +149,6 @@ export function createMockFriendsStack(init: MockFriendsOptions): { api: MockFri
       record.steamId = await init.ownSteamAccountId();
       record.deviceListMs = keep ? Date.UTC(2027, 0, 1) : Date.UTC(2026, 6, 14);
       (await collisions()).forEach((item) => emit({ type: 'storeIdCollision', ...item }));
-    },
-    rotation: () => {
-      const record = byKey('pip');
-      if (!record) return;
-      record.rotation = { newUserId: userIdFor('pip-new'), atMs: now() };
-      emit({ type: 'identityRotationSeen', oldUserId: record.userId, newUserId: record.rotation.newUserId });
     },
     live: () => {
       const record = byKey('wren-b');
@@ -249,18 +240,6 @@ export function createMockFriendsStack(init: MockFriendsOptions): { api: MockFri
     storeIdCollisions: async () => {
       await needReady();
       return collisions();
-    },
-    acceptRotation: async (oldUserId, newUserId) => {
-      await needReady();
-      const record = known(oldUserId);
-      if (options.rotationRace) replaceRotation(record, now());
-      const pending = record.rotation ?? fail('friends.unknown', 'No key change is waiting for that person.');
-      if (pending.newUserId !== newUserId) fail('friends.rotationMismatch', 'Their new ID is not the one shown.');
-      records.delete(oldUserId);
-      record.userId = newUserId;
-      record.rotation = undefined;
-      records.set(newUserId, record);
-      emit({ type: 'friendRotated', oldUserId, newUserId });
     },
   };
 

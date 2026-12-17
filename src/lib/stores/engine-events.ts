@@ -1,7 +1,6 @@
 import { ConflictLog } from '../conflict-log';
 import { api, toEngineError } from '../api';
 import type { BundledReport, EngineEvent, StartupReport } from '../types';
-import type { InitialDataset } from '../user-identity-types';
 import { achievementUnlocked } from './achievement-toast';
 import { activity } from './activity.svelte';
 import { compat } from './compat.svelte';
@@ -11,13 +10,11 @@ import { discord } from './discord.svelte';
 import { extensionConfig } from './extension-config.svelte';
 import { extensions } from './extensions.svelte';
 import { friends } from './friends.svelte';
-import { joinApproval } from './join-approval.svelte';
 import { library } from './library.svelte';
 import { pendingActions } from './pending-actions.svelte';
 import { processor } from './processor.svelte';
 import { profile } from './profile.svelte';
 import { providers } from './providers.svelte';
-import { storeIdMigration } from './store-id-migration.svelte';
 import { saveNodes } from './save-nodes.svelte';
 import { saves } from './saves.svelte';
 import { sessions } from './sessions.svelte';
@@ -53,15 +50,9 @@ function conflictFound(gameId: string, saveId: string | null): void {
   saveNodes.reload(gameId);
 }
 
-/** The datasets a fresh join waits on; `friends` comes from the mock only. */
-const JOIN_DATASETS: readonly string[] = ['identity', 'library', 'saves', 'friends'];
-const isJoinDataset = (dataset: string): dataset is InitialDataset => JOIN_DATASETS.includes(dataset);
-
 /** The identity changed: read it, then what depends on it. */
 async function identityChanged(): Promise<void> {
   await userIdentity.load();
-  void joinApproval.refresh();
-  void storeIdMigration.restore();
   void friends.start();
   profile.reloadIfLoaded();
 }
@@ -143,28 +134,11 @@ function apply(event: EngineEvent): void {
     case 'identityChanged':
       void identityChanged();
       break;
-    case 'initialSyncComplete':
-      if (!isJoinDataset(event.dataset)) break;
-      userIdentity.datasetArrived(event.dataset);
-      void storeIdMigration.maybeReconcile();
-      break;
-    case 'deviceRevoked':
-      void userIdentity.load().then(() => joinApproval.refresh());
-      break;
-    case 'joinRequested':
-      void joinApproval.requested(event);
-      break;
     case 'friendChanged':
     case 'friendRequestReceived':
     case 'friendDocumentsChanged':
     case 'friendPresenceChanged':
-    case 'storeIdCollision':
-    case 'identityRotationSeen':
-    case 'friendRotated':
       void friends.apply(event);
-      break;
-    case 'storeIdMigrationProgress':
-      storeIdMigration.progress(event);
       break;
     case 'conflictDetected':
       conflicts.apply(event);

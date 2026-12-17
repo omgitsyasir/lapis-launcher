@@ -6,10 +6,6 @@
   import FriendAvatar from './FriendAvatar.svelte';
 
   let { row }: { row: FriendRow } = $props();
-
-  const sameSteam = $derived(
-    friends.collisions.some((item) => item.namespace === 'steam' && item.friendUserId === row.userId),
-  );
 </script>
 
 <button type="button" class="row" onclick={() => friendView.open(row.userId)}>
@@ -19,8 +15,6 @@
       <span class="label">{row.label}</span>
       {#if row.showFingerprint}<span class="mono muted">· {row.fingerprint}</span>{/if}
       {#if row.viaRelay}<span class="hint">Passed on</span>{/if}
-      {#if row.pendingRotation}<Pill tone="warn">Identity changed</Pill>{/if}
-      {#if sameSteam}<Pill tone="warn">Same Steam ID</Pill>{/if}
     </span>
     {#if row.nickname}<span class="hint real">{row.name}</span>{/if}
     <span class="status">

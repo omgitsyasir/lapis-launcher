@@ -235,15 +235,6 @@ fn p9_identity_events_pass_through_unchanged() {
         EngineEvent::IdentityChanged {
             state: IdentityStateKind::Ready,
         },
-        EngineEvent::JoinRequested {
-            request_id: "request".to_owned(),
-            device_id: "device".to_owned(),
-            name: "Deck".to_owned(),
-            os: "linux".to_owned(),
-        },
-        EngineEvent::DeviceRevoked {
-            device_id: "device".to_owned(),
-        },
         EngineEvent::InitialSyncComplete {
             dataset: Dataset::Identity,
         },

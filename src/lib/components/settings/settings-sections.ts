@@ -42,7 +42,7 @@ export const GROUP_LABELS: { id: SettingsGroup; label: string }[] = [
 export const SECTIONS: SettingsSectionDef[] = [
   { id: 'general', label: 'General', icon: SlidersHorizontal, group: 'app', keywords: 'startup start page drawer achievements trailers', subtitle: 'How Lapis starts and what it shows.' },
   { id: 'appearance', label: 'Appearance', icon: Palette, group: 'app', preview: 'mini', keywords: 'theme preset accent color artwork radius scale font', subtitle: 'Themes, colours, shape and text size.' },
-  { id: 'identity', label: 'Identity', icon: UserRound, group: 'app', keywords: 'steam id account name language emulator fake profile avatar status friends recovery kit device visibility relay toast', subtitle: 'Your profile, recovery kit and the Steam account emulated games see.' },
+  { id: 'identity', label: 'Identity', icon: UserRound, group: 'app', keywords: 'steam id account name language emulator fake profile avatar status friends device visibility relay toast', subtitle: 'Your profile and the Steam account emulated games see.' },
   { id: 'play', label: 'Play', icon: Gamepad2, group: 'games', keywords: 'hud overlay companion suspend resume hotkey', subtitle: 'What happens while a game runs.' },
   { id: 'library', label: 'Library', icon: LibraryBig, group: 'games', keywords: 'folders games scan', subtitle: 'Where Lapis looks for your games.' },
   { id: 'saves', label: 'Saves', icon: Save, group: 'games', keywords: 'cloud snapshots profiles emulator per game shared', subtitle: 'Where games keep their saves.' },

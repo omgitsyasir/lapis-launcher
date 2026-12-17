@@ -1,5 +1,5 @@
-// The live friends calls. Core 0.1.0-beta.11 reads a friend's documents and accepts a key
-// rotation; the rest waits for 0.1.0-beta.12 and invokes nothing (core-gate.ts).
+// The live friends calls. Core 0.1.0-beta.11 reads a friend's documents;
+// the rest waits for 0.1.0-beta.12 and invokes nothing (core-gate.ts).
 
 import { invoke } from '@tauri-apps/api/core';
 
@@ -20,7 +20,6 @@ export const tauriFriends: FriendsApi = {
   unblockFriend: needsBeta12,
   setFriendNickname: needsBeta12,
   storeIdCollisions: needsBeta12,
-  acceptRotation: (oldUserId, newUserId) => invoke('accept_rotation', { oldUserId, newUserId }),
   friendSettings: needsBeta12,
   setFriendSettings: needsBeta12,
 };

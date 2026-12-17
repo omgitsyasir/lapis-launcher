@@ -2,11 +2,11 @@
   import { untrack } from 'svelte';
   import { friendly } from '../../../play-errors';
   import { STEAM_LANGUAGES } from '../../../steam-languages';
-  import { randomAccountId } from '../../../store-id-change';
+  import { api, toEngineError } from '../../../api';
+  import { changeSteamId, randomAccountId } from '../../../store-id-change';
   import { accountIdFromSteamId64, steamId64FromAccountId } from '../../../store-id';
   import { friends } from '../../../stores/friends.svelte';
   import { identity } from '../../../stores/identity.svelte';
-  import { storeIdMigration } from '../../../stores/store-id-migration.svelte';
   import { userIdentity } from '../../../stores/user-identity.svelte';
   import Button from '../../ui/Button.svelte';
   import User from 'lucide-svelte/icons/user';
@@ -24,8 +24,6 @@
   let idProblem = $state<string | null>(null);
 
   const ready = $derived(userIdentity.state?.state === 'ready');
-  // Saves follow a new ID only with an identity and a core that can move them.
-  const movesSaves = $derived(ready && storeIdMigration.canMove);
   const intro = $derived(
     [
       "Written to the Steam emulator's configs.user.ini when a game starts, and used for save paths that name the account ({StoreUserId}). If you have no Steam account, a fake ID is made for you once and kept.",
@@ -44,18 +42,20 @@
     language = value.language;
   });
 
-  // Loads on open, and again when a pending change of the Steam ID has been carried out.
   $effect(() => {
-    void storeIdMigration.pending;
     untrack(() => void identity.load());
   });
 
-  /** Another Steam ID: through the store-id migration, so saves follow it. */
   async function changeId(next: string): Promise<boolean> {
-    const result = await storeIdMigration.change(next);
-    if (result.kind === 'invalid') idProblem = result.message ?? 'That ID is not valid.';
-    if (result.kind === 'applied') await identity.load();
-    return result.kind === 'applied' || result.kind === 'same';
+    try {
+      const result = await changeSteamId(api, next);
+      if (result.kind === 'invalid') idProblem = result.message;
+      else await identity.load();
+      return result.kind === 'applied';
+    } catch (caught) {
+      idProblem = toEngineError(caught).message;
+      return false;
+    }
   }
 
   async function save(): Promise<void> {
@@ -65,7 +65,7 @@
     // The fields are reset from the stored value once it has been saved, so take them first.
     const wanted = steamId.trim();
     const changing = ready && wanted !== current?.steamId64;
-    // The name and language go in with the OLD id; the id itself follows through the migration.
+    // The name and language go in with the OLD id; the id itself is checked and saved after.
     saved = await identity.save({
       accountName: name, steamId64: changing ? (current?.steamId64 ?? steamId) : steamId, language,
       generated: current?.generated ?? false,
@@ -120,12 +120,8 @@
 </SettingsSection>
 {#if confirmingNew}
   <Notice tone="warn">
-    {#if movesSaves}
-      Your save folders are renamed to match, and a snapshot is taken first.
-    {:else}
-      A new ID starts a new save folder for emulated games; saves made under the old ID are not
-      moved. Replace it?
-    {/if}
+    A new ID starts a new save folder for emulated games; saves made under the old ID are not
+    moved. Replace it?
   </Notice>
 {/if}
 <p class="actions">

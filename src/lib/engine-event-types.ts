@@ -6,7 +6,6 @@ import type { StorageUsage } from './storage-types';
 import type { Dataset, ExtensionProcessState, SyncEventError, SyncEventState } from './sync-types';
 import type { FriendState } from './friends-types';
 import type { GameRef } from './profile-types';
-import type { InitialDataset } from './user-identity-types';
 import type { GameState, LaunchNotice, TransferJob } from './types';
 
 export interface ExitSummary {
@@ -63,10 +62,7 @@ export type EngineEvent =
     }
   // Core sends the kind only: the identity itself is read again.
   | { type: 'identityChanged'; state: 'none' | 'ready' }
-  // Core sends it for every dataset; the window waits on the `InitialDataset` ones.
-  | { type: 'initialSyncComplete'; dataset: InitialDataset | Dataset | 'joinMailbox' }
-  | { type: 'deviceRevoked'; deviceId: string }
-  | { type: 'joinRequested'; requestId: string; deviceId: string; name: string; os: string }
+  | { type: 'initialSyncComplete'; dataset: Dataset }
   | {
       type: 'storeIdMigrationProgress';
       namespace: string;
@@ -80,8 +76,6 @@ export type EngineEvent =
   | { type: 'friendDocumentsChanged'; userId: string; kinds: string[] }
   | { type: 'friendPresenceChanged'; userId: string; online: boolean; inGame?: GameRef }
   | { type: 'storeIdCollision'; namespace: string; friendUserId: string; shouldChange: boolean }
-  | { type: 'identityRotationSeen'; oldUserId: string; newUserId: string }
-  | { type: 'friendRotated'; oldUserId: string; newUserId: string }
   | { type: 'conflictDetected'; conflictId: string; dataset: Dataset; gameId: string }
   | { type: 'conflictResolved'; conflictId: string; gameId: string; saveId: string; byDeviceId: string }
   | { type: 'saveFetchProgress'; gameId: string; saveId: string; bytesDone: number; bytesTotal: number }

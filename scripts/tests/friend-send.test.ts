@@ -31,9 +31,9 @@ test('ready: exactly one reachable device of two, chosen without asking', () => 
   assert.deepEqual(plan.devices.map((device) => [device.label, device.reach]), [['Unnamed device · x', 'offline'], ['Unnamed device · y', 'direct']]);
 });
 
-test('pick: two or more reachable, and relayed counts as reachable', () => {
+test('ready: two reachable takes the best, and relayed counts as reachable', () => {
   const plan = sendPlan(friend('a', [p2p('x'), p2p('y')]), [daemon('x', 'relayed'), daemon('y', 'connected-lan')], true);
-  assert.equal(plan.verdict, 'pick');
+  assert.equal(plan.verdict, 'ready');
   assert.deepEqual(plan.reachable.map((device) => device.reach), ['direct', 'relayed']);
   assert.equal(plan.devices[0]?.connection, 'Connected (relay)');
 });
@@ -61,7 +61,7 @@ test('no device of the friend is a peer here: elsewhere, no settings link', () =
     const plan = sendPlan(who, [daemon('other', 'connected-lan')], true);
     assert.deepEqual([plan.verdict, plan.reason, plan.devices.length], ['elsewhere', null, 0]);
     assert.equal(settingsTarget(plan), null);
-    assert.equal(VERDICT_CHIP[plan.verdict].label, 'Not from this PC');
+    assert.equal(VERDICT_CHIP[plan.verdict].label, 'Not connected yet');
   }
 });
 
@@ -153,14 +153,24 @@ test('nothing accepts for the user: one call of p2pAccept, one of p2pOffers.acce
 });
 
 test('settingsTarget: the states without a fix in Settings open nothing', () => {
-  for (const verdict of ['ready', 'pick', 'offline', 'elsewhere'] as const) {
+  for (const verdict of ['ready', 'offline', 'elsewhere'] as const) {
     assert.equal(settingsTarget({ verdict, reason: null }), null);
   }
-  assert.equal(VERDICT_CHIP.offline.label, 'No device connected');
+  assert.equal(VERDICT_CHIP.offline.label, 'Not connected');
 });
 
 test('friends who can be sent to come first, the rest keep their order', () => {
-  const t = (id: string, verdict: 'ready' | 'pick' | 'no-path' | 'offline') => ({ id, plan: { verdict } });
-  const ids = sendableFirst([t('a', 'no-path'), t('b', 'ready'), t('c', 'offline'), t('d', 'pick')]).map((x) => x.id);
+  const t = (id: string, verdict: 'ready' | 'no-path' | 'offline') => ({ id, plan: { verdict } });
+  const ids = sendableFirst([t('a', 'no-path'), t('b', 'ready'), t('c', 'offline'), t('d', 'ready')]).map((x) => x.id);
   assert.deepEqual(ids, ['b', 'd', 'a', 'c']);
+});
+
+test('a friend has one device: no send copy points at another PC of yours and nothing asks which device', () => {
+  const read = (path: string) => readFileSync(`src/lib/${path}`, 'utf8');
+  const notReady = read('components/friends/SendNotReady.svelte');
+  assert.match(notReady, /No direct connection to \$\{name\} yet\. Ask them to open Lapis, then try again\./);
+  assert.ok(!/from the PC|another PC|your other/i.test(notReady + read('friend-send.ts')));
+  for (const file of ['SendDeviceLine', 'SendFriendPicker', 'SendGameDialog']) {
+    assert.ok(!/type="radio"|chosen\[/.test(read(`components/friends/${file}.svelte`)), file);
+  }
 });

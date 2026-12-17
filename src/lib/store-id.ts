@@ -46,3 +46,13 @@ export function chooseStoreId(
   const accountId = accountIdFromUserId(userId);
   return { accountId, steamId64: steamId64FromAccountId(accountId) };
 }
+
+/** This device's emulator Steam account id (the low 32 bits), or null when it has none. */
+export function localAccountId(steam: { steamId64: string } | null): string | null {
+  if (!steam) return null;
+  try {
+    return String(accountIdFromSteamId64(steam.steamId64));
+  } catch {
+    return null;
+  }
+}

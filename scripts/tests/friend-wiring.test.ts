@@ -91,11 +91,6 @@ test("friendDocuments maps core's friend profile, presence and stats (nulls drop
   });
 });
 
-test('acceptRotation sends the old and the new id', async () => {
-  await tauriFriends.acceptRotation('old', 'new');
-  assert.deepEqual(calls, [['accept_rotation', { oldUserId: 'old', newUserId: 'new' }]]);
-});
-
 test('beta.12 friend calls reject lapis.needsCore without invoking', async () => {
   const live = tauriFriends as unknown as Record<string, () => Promise<unknown>>;
   const gated = BETA12_ONLY.filter((name) => name in live);
@@ -113,7 +108,7 @@ test('friendErrorText: friendly wording, the engine message for the rest', () =>
   );
   for (const code of [
     'friends.unknown', 'friends.blocked', 'invite.expired', 'invite.used', 'invite.invalid', 'friends.tooLarge',
-    'identity.none', 'identity.revoked', 'identity.keychain', 'document.invalid', 'document.tooLarge',
+    'identity.none', 'identity.keychain', 'document.invalid', 'document.tooLarge',
     'document.badSignature', 'document.stale', 'avatar.invalid', 'avatar.tooLarge', 'identity.unavailable',
   ]) {
     assert.notEqual(friendErrorText({ code, message: 'engine words' }), 'engine words', code);

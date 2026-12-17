@@ -14,10 +14,6 @@ export interface FriendsOptions {
   collision: boolean;
   /** The same, but their device list is newer, so `shouldChange` is false. */
   collisionKeep: boolean;
-  /** Pip Lanternwright announces a key rotation. */
-  rotation: boolean;
-  /** The same, and another key replaces it between the list read and the accept. */
-  rotationRace: boolean;
   /** The offline Wren comes online. */
   live: boolean;
   /** `createInvite` and `acceptInvite` fail with `friends.noTransport`. */
@@ -42,8 +38,6 @@ export function friendsOptionsFromSearch(search: string): FriendsOptions {
     incoming: flags.has('incoming'),
     collision: flags.has('collision'),
     collisionKeep: flags.has('collision-keep'),
-    rotation: flags.has('rotation') || flags.has('rotation-race'),
-    rotationRace: flags.has('rotation-race'),
     live: flags.has('live'),
     noTransport: flags.has('no-transport'),
     transportFail: flags.has('transport-fail-pair') ? 'pair' : flags.has('transport-fail') ? 'busy' : null,
@@ -64,16 +58,10 @@ export function failTransport({ noTransport, transportFail }: FriendsOptions): v
   throw { code: 'friends.transportFailed', message: 'The friends extension failed.', data } satisfies EngineError;
 }
 
-/** `rotation-race`: the announced key is replaced by a newer one the window has not read. */
-export function replaceRotation(record: { rotation?: { newUserId: string; atMs: number } }, atMs: number): void {
-  if (record.rotation?.newUserId === userIdFor('pip-new')) record.rotation = { newUserId: userIdFor('pip-newer'), atMs };
-}
-
 /** What the timers do; the mock's friends implement it. */
 export interface FriendsScene {
   incoming(): void;
   collision(keep: boolean): Promise<void>;
-  rotation(): void;
   live(): void;
 }
 
@@ -85,7 +73,6 @@ export function scheduleFriendEvents(options: FriendsOptions, scene: FriendsScen
   if (options.incoming) later(eventMs, () => scene.incoming());
   if (options.collision) later(eventMs, () => void scene.collision(false));
   if (options.collisionKeep) later(eventMs, () => void scene.collision(true));
-  if (options.rotation) later(eventMs, () => scene.rotation());
   if (options.live) later(eventMs + eventMs / 2, () => scene.live());
   return () => timers.forEach(clearTimeout);
 }

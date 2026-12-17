@@ -29,8 +29,6 @@ export interface FriendDto {
   lastSeenMs?: number;
   inGame?: GameRef;
   addedAtMs: number;
-  /** A key rotation the friend announced, kept until `acceptRotation`. */
-  pendingRotation?: { newUserId: string; atMs: number };
   devices: FriendDevice[];
 }
 
@@ -119,11 +117,6 @@ export interface FriendsApi {
   setFriendNickname(userId: string, nickname: string | null): Promise<void>;
   /** Core `store_id_collisions()`. */
   storeIdCollisions(): Promise<StoreIdCollision[]>;
-  /**
-   * Core `accept_rotation(old_user_id, new_user_id)`: re-keys the record to the new user id, the
-   * one the user was shown. Errors: `friends.unknown`, `friends.rotationMismatch`.
-   */
-  acceptRotation(oldUserId: string, newUserId: string): Promise<void>;
   /** Core `friend_settings()`. */
   friendSettings(): Promise<FriendSettings>;
   /** Core `set_friend_settings(changes)`. */

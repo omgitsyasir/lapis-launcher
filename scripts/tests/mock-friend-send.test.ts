@@ -61,22 +61,21 @@ const tamsin = async (send: Partial<SendFlags>) => {
 test('sendFlagsFromSearch: known flags, unknown ones ignored, mixed with the other friends flags', () => {
   assert.deepEqual(sendFlagsFromSearch(''), NO_SEND);
   assert.deepEqual(sendFlagsFromSearch('?friends=send-one'), flags({ sendOne: true }));
-  const all = 'send-one,send-many,send-offline,send-nopath,offer,offer-later,sending,sent';
+  const all = 'send-one,send-relay,send-offline,send-nopath,offer,offer-later,sending,sent';
   assert.ok(Object.values(sendFlagsFromSearch(`?friends=${all}`)).every(Boolean));
-  assert.deepEqual(sendFlagsFromSearch('?friends=send-many,incoming,bogus, sent '), flags({ sendMany: true, sent: true }));
+  assert.deepEqual(sendFlagsFromSearch('?friends=send-relay,incoming,bogus, sent '), flags({ sendRelay: true, sent: true }));
   const options = friendsOptionsFromSearch('?friends=live,offer,bogus');
   assert.deepEqual([options.live, options.send.offer, options.send.sendOne], [true, true, false]);
   assert.equal(options.eventMs, 2_000);
 });
 
-test('devices per flag: Tamsin has one device, two with send-many; no flag keeps the old shape', async () => {
+test('devices per flag: Tamsin has one device, send-relay keeps that one; no flag keeps the old shape', async () => {
   assert.deepEqual((await tamsin({}))?.devices, [{ deviceId: 'device-tamsin', transportIds: [{ kind: 'p2p', id: 'p2p-tamsin' }], direct: true }]);
   const one = await tamsin({ sendOne: true });
   assert.deepEqual(one?.devices.map((item) => item.transportIds[0]?.id), ['TQF3K7M-LW2RXPA-9CBNH4D-ZE6Y1GU']);
-  const many = await tamsin({ sendMany: true });
-  assert.deepEqual(many?.devices.map((item) => item.transportIds[0]?.id), ['TQF3K7M-LW2RXPA-9CBNH4D-ZE6Y1GU', 'HX2PL9A-8MVKD3Q-RT5ZW7N-CJ4B6YE']);
+  assert.equal((await tamsin({ sendRelay: true }))?.devices.length, 1);
   assert.equal((await tamsin({ sendOffline: true }))?.devices.length, 1);
-  const rig = friendsRig({ sendNopath: true, sendMany: true });
+  const rig = friendsRig({ sendNopath: true, sendRelay: true });
   const list = await rig.api.friends();
   assert.equal(list.find((item) => item.userId === userIdFor('tamsin'))?.devices.length, 1);
   assert.deepEqual(list.find((item) => item.userId === userIdFor('pip'))?.devices[0]?.transportIds, [{ kind: 'p2p', id: 'p2p-pip' }]);
@@ -93,13 +92,13 @@ test('the daemon list and the verdicts follow each scene', async () => {
     const found = list.find((item) => item.userId === userIdFor(who))!;
     return sendPlan(found, await rig.api.p2pFriends(), true);
   };
-  const [one, many, offline, dialing, pip, orla, wren] = await Promise.all([
-    verdict({ sendOne: true }, 'tamsin'), verdict({ sendMany: true }, 'tamsin'), verdict({ sendOffline: true }, 'tamsin'),
+  const [one, relay, offline, dialing, pip, orla, wren] = await Promise.all([
+    verdict({ sendOne: true }, 'tamsin'), verdict({ sendRelay: true }, 'tamsin'), verdict({ sendOffline: true }, 'tamsin'),
     verdict({ sendNopath: true }, 'tamsin'), verdict({ sendOne: true }, 'pip'), verdict({ sendOne: true }, 'orla'),
     verdict({ sendOne: true }, 'wren-a'),
   ]);
   assert.equal(one.verdict, 'ready');
-  assert.deepEqual([many.verdict, many.reachable.map((item) => item.reach)], ['pick', ['direct', 'relayed']]);
+  assert.deepEqual([relay.verdict, relay.reachable.map((item) => item.reach)], ['ready', ['relayed']]);
   assert.equal(offline.verdict, 'offline');
   assert.deepEqual([dialing.verdict, dialing.reason], ['no-path', 'not-connected']);
   assert.equal(pip.verdict, 'elsewhere');
@@ -200,7 +199,7 @@ test('offer-later: a new friend offer arrives after the service runs, raises the
 });
 
 test('the send flow never manages friend peers', async () => {
-  const { api } = await p2pRig({ sendMany: true });
+  const { api } = await p2pRig({ sendRelay: true });
   const called: string[] = [];
   const spied = new Proxy(api, {
     get: (target, key) => {
@@ -213,7 +212,7 @@ test('the send flow never manages friend peers', async () => {
     },
   });
   const before = (await api.p2pFriends()).map((item) => [item.deviceId, item.role]);
-  const friends = friendsRig({ sendMany: true });
+  const friends = friendsRig({ sendRelay: true });
   const list = await friends.api.friends();
   friends.dispose();
   const running = (await spied.p2pStatus()).state === 'running';
@@ -226,7 +225,7 @@ test('the send flow never manages friend peers', async () => {
   // The store and dialogs cannot run under node, so their sources are held to the same rule.
   const flow = [
     'friend-send.ts', 'stores/friend-send.svelte.ts', 'components/friends/SendGameDialog.svelte',
-    'components/friends/SendFriendPicker.svelte', 'components/friends/SendDevicePicker.svelte',
+    'components/friends/SendFriendPicker.svelte', 'components/friends/SendDeviceLine.svelte',
     'components/friends/SendGamePicker.svelte', 'components/friends/SendNotReady.svelte', 'components/views/SendDialog.svelte',
   ];
   const manages = /api\.p2p(Pair|Device|Remove|Rename|Forget)|p2p\.(startPairing|accept|renameFriend|removeFriend|forgetDevice)\b|forgetDevice\(|removeFriend\(/;

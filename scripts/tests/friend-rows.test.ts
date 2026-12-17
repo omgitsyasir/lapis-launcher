@@ -93,11 +93,6 @@ test('groupRows splits by state', () => {
   );
 });
 
-test('a pending rotation reaches the row', () => {
-  const [row] = rowsOf([dto('aaaa1', { pendingRotation: { newUserId: 'newid', atMs: 5 } })]);
-  assert.deepEqual(row!.pendingRotation, { newUserId: 'newid', atMs: 5 });
-});
-
 test('ONLINE_HINT wording', () => {
   assert.equal(ONLINE_HINT, 'Connected now, or heard from in the last 5 minutes');
 });

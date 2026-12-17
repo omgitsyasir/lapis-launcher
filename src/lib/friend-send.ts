@@ -9,8 +9,8 @@ import type { Friend } from './p2p-types.ts';
 import type { PillTone } from './status.ts';
 
 export type Reach = 'direct' | 'relayed' | 'connecting' | 'offline' | 'unknown';
-/** 'elsewhere': no device of the friend is a p2p peer of this PC, so another of the user's PCs has to send. */
-export type Verdict = 'p2p-off' | 'ready' | 'pick' | 'offline' | 'no-path' | 'elsewhere';
+/** 'elsewhere': no device of the friend is a p2p peer of this PC yet. */
+export type Verdict = 'p2p-off' | 'ready' | 'offline' | 'no-path' | 'elsewhere';
 export type NoPathReason = 'not-connected';
 
 export interface SendDevice {
@@ -78,8 +78,7 @@ export function sendPlan(friend: FriendDto, p2pFriends: Friend[], p2pRunning: bo
   const plan = (verdict: Verdict, reason: NoPathReason | null = null): SendPlan =>
     ({ verdict, reason, devices, reachable });
   if (!p2pRunning) return plan('p2p-off');
-  if (reachable.length === 1) return plan('ready');
-  if (reachable.length > 1) return plan('pick');
+  if (reachable.length >= 1) return plan('ready');
   if (peers.length === 0) return plan('elsewhere');
   // Also true when the only peers here are not direct yet.
   if (devices.every((device) => device.reach === 'offline')) return plan('offline');
@@ -100,12 +99,11 @@ export function friendForOffer(p2pDeviceId: string, friends: FriendDto[]): Frien
 /** The chip a friend carries for a verdict. */
 export const VERDICT_CHIP: Record<Verdict, { label: string; tone: PillTone }> = {
   ready: { label: 'Ready', tone: 'installed' },
-  pick: { label: 'Choose a device', tone: 'accent' },
-  // About her devices, not her presence: a friend can be online while none of her devices is connected.
-  offline: { label: 'No device connected', tone: 'neutral' },
+  // About the connection, not presence: a friend can be online while their device is not connected.
+  offline: { label: 'Not connected', tone: 'neutral' },
   'no-path': { label: 'No direct path', tone: 'warn' },
   'p2p-off': { label: 'Off', tone: 'neutral' },
-  elsewhere: { label: 'Not from this PC', tone: 'neutral' },
+  elsewhere: { label: 'Not connected yet', tone: 'neutral' },
 };
 
 /** The Settings page that can help: P2P when it is off, Connection when a known device could not be reached. */
@@ -116,6 +114,6 @@ export function settingsTarget(plan: Pick<SendPlan, 'verdict' | 'reason'>): 'p2p
 
 /** Friends who can be sent to now first; the order is otherwise kept. */
 export function sendableFirst<T extends { plan: Pick<SendPlan, 'verdict'> }>(targets: T[]): T[] {
-  const ready = (target: T): boolean => target.plan.verdict === 'ready' || target.plan.verdict === 'pick';
+  const ready = (target: T): boolean => target.plan.verdict === 'ready';
   return [...targets.filter(ready), ...targets.filter((target) => !ready(target))];
 }

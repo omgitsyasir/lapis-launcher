@@ -1,8 +1,9 @@
 <script lang="ts">
   import { deviceLabel } from '../../device-label';
-  import { onlyFriends } from '../../friends-logic';
+  import { onlyFriends, withoutIdentityPeers } from '../../friends-logic';
   import { connectionLabel, isOnline } from '../../p2p-status';
   import { p2pErrorText } from '../../p2p-errors';
+  import { friends as identityFriends } from '../../stores/friends.svelte';
   import { p2p } from '../../stores/p2p.svelte';
   import { sync } from '../../stores/sync.svelte';
   import type { EngineError } from '../../types';
@@ -15,7 +16,7 @@
   let { title = 'Friends' }: { title?: string } = $props();
 
   /** Restricted peers only (so no role pill); a device still being linked belongs to My devices. */
-  let friends = $derived(onlyFriends(p2p.friends, sync.paired));
+  let friends = $derived(withoutIdentityPeers(onlyFriends(p2p.friends, sync.paired), identityFriends.list));
   let renaming = $state<string | null>(null);
   let draft = $state('');
   let error = $state<EngineError | null>(null);

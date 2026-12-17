@@ -18,9 +18,7 @@ export interface MockStoreMigrationOptions {
   legacy: LegacyStore;
   /** Gap between the steps of one game. */
   stepMs: number;
-  /** Has a join completed? Then the user's ids are the fixture user's. */
-  joined: () => boolean;
-  /** What this device has been told, before any join. */
+  /** What this device has been told. */
   own: () => UserStoreIds;
 }
 
@@ -139,7 +137,7 @@ export function createMockStoreMigration(options: MockStoreMigrationOptions): Mi
   }
 
   return {
-    storeIds: async () => structuredClone(options.joined() ? fixtureStoreIds() : options.own()),
+    storeIds: async () => structuredClone(legacy !== 'none' ? fixtureStoreIds() : options.own()),
     planStoreIdMigration: async (_namespace, oldId, newId) => plan(oldId, newId),
     migrateStoreId: async (_namespace, oldId, newId) => migrate(oldId, newId),
   };

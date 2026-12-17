@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 import { tauriUserIdentity as api } from '../../src/lib/adapter/tauri-user-identity.ts';
+import { welcomeGate } from '../../src/lib/welcome-gate.ts';
 
 const calls: [string, unknown][] = [];
 const answers = new Map<string, unknown>();
@@ -26,47 +27,31 @@ const ready = {
   devices: [{ deviceId: 'd', name: 'PC', os: 'Windows', isThisDevice: true, lastSeenAt: null, lastSyncAt: null, via: [] }],
 };
 
-test('each beta.11 identity call invokes its command with camelCase args', async () => {
-  for (const command of ['user_identity', 'create_identity', 'complete_join']) answers.set(command, ready);
-  const read = await api.userIdentity();
-  assert.ok(read.state === 'ready');
-  assert.deepEqual(read.devices, [{ deviceId: 'd', name: 'PC', os: 'Windows', isThisDevice: true, via: [] }]);
+test('each identity call invokes its command with camelCase args', async () => {
+  for (const command of ['user_identity', 'create_identity']) answers.set(command, ready);
+  await api.userIdentity();
   await api.createIdentity();
-  await api.beginJoin();
-  await api.completeJoin('r');
-  await api.cancelJoin('r');
-  await api.approveJoin('r', 'c');
-  await api.rejectJoin('r');
-  await api.joinRequests();
   const input = { platform: 'steam', userId: '76561197960265770', accountId: '42' };
   await api.setStoreIdentity(input);
   assert.deepEqual(calls, [
     ['user_identity', {}],
     ['create_identity', {}],
-    ['begin_join', {}],
-    ['complete_join', { requestId: 'r' }],
-    ['reject_join', { requestId: 'r' }],
-    ['approve_join', { requestId: 'r', code: 'c' }],
-    ['reject_join', { requestId: 'r' }],
-    ['join_requests', {}],
     ['set_store_identity', { input }],
   ]);
 });
 
-test('restoreIdentity sends a byte kit as base64url', async () => {
-  answers.set('restore_identity', ready);
-  await api.restoreIdentity([0xfb, 0xff, 0xbf], 'p');
-  await api.restoreIdentity('AAAA-BBBB', 'p');
-  assert.deepEqual(calls, [
-    ['restore_identity', { kit: '-_-_', passphrase: 'p' }],
-    ['restore_identity', { kit: 'AAAA-BBBB', passphrase: 'p' }],
-  ]);
-});
-
-test('exportRecoveryKit decodes the bytes', async () => {
-  answers.set('export_recovery_kit', { bytes: '-_-_', text: 'AAAA-BBBB' });
-  assert.deepEqual(await api.exportRecoveryKit('p'), { bytes: [0xfb, 0xff, 0xbf], text: 'AAAA-BBBB' });
-  assert.deepEqual(calls, [['export_recovery_kit', { passphrase: 'p' }]]);
+test('an existing ready identity from beta.11 opens as ready, with no wizard and no other call', async () => {
+  const stored = new Map([['lapis.pendingJoin', '{"requestId":"r","expiresAtMs":1}']]);
+  Object.assign(globalThis, { localStorage: { getItem: (key: string) => stored.get(key) ?? null } });
+  answers.set('user_identity', ready);
+  const state = await api.userIdentity();
+  assert.equal(state.state, 'ready');
+  const at = { unavailable: false, state, status: 'pending', libraryLoaded: true, games: 0 } as const;
+  assert.equal(welcomeGate(at), 'none');
+  assert.equal(welcomeGate({ ...at, state: { state: 'none' } }), 'wizard');
+  assert.equal(welcomeGate({ ...at, state: { state: 'none' }, games: 2 }), 'prompt');
+  assert.equal(welcomeGate({ ...at, state: { state: 'none' }, status: 'dismissed' }), 'finish');
+  assert.deepEqual(calls, [['user_identity', {}]]);
 });
 
 test('setProfileName keeps the status text and accent', async () => {
@@ -80,16 +65,6 @@ test('setProfileName keeps the status text and accent', async () => {
   answers.set('my_documents', { profile: null });
   await api.setProfileName('Sam');
   assert.deepEqual(JSON.parse(JSON.stringify(calls[1])), ['set_profile', { input: { displayName: 'Sam' } }]);
-});
-
-test('initialSyncStatus reads initialPullDone and reports no friends row', async () => {
-  answers.set('sync_status', { initialPullDone: { identity: true, library: false, saves: true, playtime: true } });
-  assert.deepEqual(await api.initialSyncStatus(), [
-    { dataset: 'identity', done: true },
-    { dataset: 'library', done: false },
-    { dataset: 'saves', done: true },
-  ]);
-  assert.deepEqual(calls, [['sync_status', {}]]);
 });
 
 test('beta.12 identity calls reject lapis.needsCore without invoking', async () => {

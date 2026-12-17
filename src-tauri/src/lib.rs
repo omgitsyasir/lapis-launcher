@@ -208,13 +208,6 @@ pub fn run() {
             presence_text::presence_text,
             user_identity::user_identity,
             user_identity::create_identity,
-            user_identity::begin_join,
-            user_identity::complete_join,
-            user_identity::reject_join,
-            user_identity::restore_identity,
-            user_identity::export_recovery_kit,
-            user_identity::join_requests,
-            user_identity::approve_join,
             user_identity::set_store_identity,
             user_documents::my_documents,
             user_documents::set_profile,
@@ -224,7 +217,6 @@ pub fn run() {
             user_documents::identity_settings,
             user_documents::set_identity_settings,
             user_documents::friend_documents,
-            user_documents::accept_rotation,
         ])
         .build(tauri::generate_context!());
     match built {

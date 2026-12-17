@@ -17,12 +17,12 @@
   const text = $derived.by(() => {
     if (verdict === 'p2p-off') return 'Peer-to-peer is off on this PC, so nothing can be sent.';
     if (verdict === 'offline') {
-      return `None of ${name}'s devices is connected right now. Nothing is queued; try again once one of them connects.`;
+      return `${name} is not connected right now. Nothing is queued; try again once they are.`;
     }
     if (verdict === 'elsewhere') {
-      return `Send from the PC you added ${name} on. This PC has no direct connection to ${name}'s devices.`;
+      return `No direct connection to ${name} yet. Ask them to open Lapis, then try again.`;
     }
-    return `A direct connection to ${name}'s devices could not be made. A router, firewall or VPN on either side is the usual cause.`;
+    return `A direct connection to ${name} could not be made. A router, firewall or VPN on either side is the usual cause.`;
   });
   const target = $derived(settingsTarget({ verdict, reason }));
   const link = $derived(target ? SETTINGS[target] : null);

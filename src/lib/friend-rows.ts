@@ -40,7 +40,6 @@ export interface FriendRow {
   statusText: string;
   accent: string | null;
   avatarHash: string | null;
-  pendingRotation: { newUserId: string; atMs: number } | null;
   presence: Presence;
   game: string | null;
   lastSeenMs: number | null;
@@ -67,7 +66,6 @@ function rowFor(friend: FriendDto, docs: FriendDocuments | undefined, now: numbe
   const presence: Presence = inGame ? 'inGame' : friend.online ? 'online' : 'away';
   const game = inGame ? cleanText(friend.inGame?.name ?? '') || null : null;
   const lastSeenMs = friend.lastSeenMs ?? docs?.presence?.lastSeenMs ?? null;
-  const rotation = friend.pendingRotation;
   return {
     userId: friend.userId,
     state: friend.state,
@@ -79,7 +77,6 @@ function rowFor(friend: FriendDto, docs: FriendDocuments | undefined, now: numbe
     statusText: cleanText(profile?.statusText ?? ''),
     accent: safeAccent(profile?.accent),
     avatarHash: friend.avatarHash ?? profile?.avatarHash ?? null,
-    pendingRotation: rotation ? { newUserId: rotation.newUserId, atMs: rotation.atMs } : null,
     presence,
     game,
     lastSeenMs,

@@ -2,7 +2,7 @@ import { SvelteMap } from 'svelte/reactivity';
 import { api, toEngineError } from '../api';
 import { cleanText, groupRows, rowsFrom } from '../friend-rows';
 import { friendsAvailability, type FriendsAvailability } from '../friends-availability';
-import type { FriendDocuments, FriendDto, StoreIdCollision } from '../friends-types';
+import type { FriendDocuments, FriendDto } from '../friends-types';
 import type { EngineError, EngineEvent } from '../types';
 import { friendAvatars } from './friend-avatars.svelte';
 import { toasts } from './toasts.svelte';
@@ -11,7 +11,7 @@ import { userIdentity } from './user-identity.svelte';
 
 type FriendEvent = Extract<
   EngineEvent,
-  { type: 'friendChanged' | 'friendRequestReceived' | 'friendDocumentsChanged' | 'friendPresenceChanged' | 'storeIdCollision' | 'identityRotationSeen' | 'friendRotated' }
+  { type: 'friendChanged' | 'friendRequestReceived' | 'friendDocumentsChanged' | 'friendPresenceChanged' }
 >;
 
 const MOST_AT_ONCE = 8;
@@ -20,7 +20,6 @@ const MOST_AT_ONCE = 8;
 class FriendsStore {
   list = $state<FriendDto[]>([]);
   docs = new SvelteMap<string, FriendDocuments>();
-  collisions = $state<StoreIdCollision[]>([]);
   loaded = $state(false);
   error = $state<EngineError | null>(null);
   /** `later` while core has no friends calls: the page says so and nothing else is read. */
@@ -41,7 +40,7 @@ class FriendsStore {
     ),
   );
 
-  /** Reads the list, the documents and the collisions; nothing happens until the identity is ready. Safe to call again. */
+  /** Reads the list and the documents; nothing happens until the identity is ready. Safe to call again. */
   async start(): Promise<void> {
     if (this.#starting || userIdentity.state?.state !== 'ready') return;
     this.#starting = true;
@@ -49,7 +48,6 @@ class FriendsStore {
       await this.refreshList();
       if (this.availability === 'later') return;
       await this.#readAll();
-      await this.refreshCollisions();
     } finally {
       this.#starting = false;
     }
@@ -71,7 +69,6 @@ class FriendsStore {
       if (this.availability === 'later') {
         this.list = [];
         this.docs.clear();
-        this.collisions = [];
       }
     } finally {
       this.loaded = true;
@@ -89,14 +86,6 @@ class FriendsStore {
       this.#avatars();
     } catch {
       // The row keeps what the list says.
-    }
-  }
-
-  async refreshCollisions(): Promise<void> {
-    try {
-      this.collisions = await api.storeIdCollisions();
-    } catch {
-      this.collisions = [];
     }
   }
 
@@ -136,21 +125,6 @@ class FriendsStore {
             : item,
         );
         this.now = Date.now();
-        break;
-      case 'storeIdCollision':
-        this.collisions = [
-          ...this.collisions.filter((item) => !(item.namespace === event.namespace && item.friendUserId === event.friendUserId)),
-          { namespace: event.namespace, friendUserId: event.friendUserId, shouldChange: event.shouldChange },
-        ];
-        break;
-      case 'identityRotationSeen':
-        await this.refreshList();
-        break;
-      case 'friendRotated':
-        this.docs.delete(event.oldUserId);
-        await this.refreshList();
-        await this.readDocuments(event.newUserId);
-        await this.refreshCollisions();
         break;
     }
   }

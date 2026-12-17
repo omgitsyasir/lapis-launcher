@@ -3,7 +3,7 @@
 // `?core=beta11` refuses the calls the pinned core does not have, as the live adapter does.
 
 import { gateBeta12 } from '../core-gate.ts';
-import { localAccountId } from '../store-id-migration.ts';
+import { localAccountId } from '../store-id.ts';
 import type { GameDetails } from '../media-types';
 import type { Identity } from '../play-types';
 import type { EngineEvent, GameEntity } from '../types';

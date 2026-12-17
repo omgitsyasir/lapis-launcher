@@ -1,5 +1,5 @@
 //! The signed documents: this user's profile, avatar and identity settings, what a friend
-//! published, and accepting a friend's key rotation. Thin wrappers on the engine: its DTOs
+//! published. Thin wrappers on the engine: its DTOs
 //! pass through as core serializes them, errors stay `EngineError`.
 
 use lapis_engine::{
@@ -64,16 +64,4 @@ pub async fn friend_documents(
     user_id: String,
 ) -> Result<FriendDocuments, EngineError> {
     state.engine()?.friend_documents(&user_id).await
-}
-
-#[tauri::command]
-pub async fn accept_rotation(
-    state: State<'_, EngineState>,
-    old_user_id: String,
-    new_user_id: String,
-) -> Result<(), EngineError> {
-    state
-        .engine()?
-        .accept_rotation(&old_user_id, &new_user_id)
-        .await
 }

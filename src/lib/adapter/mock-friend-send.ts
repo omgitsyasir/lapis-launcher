@@ -7,8 +7,8 @@ import type { Friend, IncomingOffer, OutgoingOffer } from '../p2p-types';
 export interface SendFlags {
   /** Tamsin Quillfeather has one device on the local network (the baseline). */
   sendOne: boolean;
-  /** Tamsin has two: one on the local network, one through a relay. */
-  sendMany: boolean;
+  /** Tamsin's one device is connected through a relay. */
+  sendRelay: boolean;
   /** Tamsin's one device is disconnected. */
   sendOffline: boolean;
   /** Tamsin's device keeps dialing; Pip Lanternwright has no daemon entry at all. */
@@ -24,7 +24,7 @@ export interface SendFlags {
 }
 
 export const NO_SEND: SendFlags = {
-  sendOne: false, sendMany: false, sendOffline: false, sendNopath: false, offer: false, offerLater: false, sending: false, sent: false,
+  sendOne: false, sendRelay: false, sendOffline: false, sendNopath: false, offer: false, offerLater: false, sending: false, sent: false,
 };
 
 /** Reads the `?friends=` comma list; unknown values are ignored here as they are for the other flags. */
@@ -32,7 +32,7 @@ export function sendFlagsFromSearch(search: string): SendFlags {
   const flags = new Set((new URLSearchParams(search).get('friends') ?? '').split(',').map((flag) => flag.trim()));
   return {
     sendOne: flags.has('send-one'),
-    sendMany: flags.has('send-many'),
+    sendRelay: flags.has('send-relay'),
     sendOffline: flags.has('send-offline'),
     sendNopath: flags.has('send-nopath'),
     offer: flags.has('offer'),

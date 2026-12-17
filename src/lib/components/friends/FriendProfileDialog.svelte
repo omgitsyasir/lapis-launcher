@@ -4,11 +4,9 @@
   import { friendView, type FriendProfileTab } from '../../stores/friend-view.svelte';
   import Dialog from '../patterns/Dialog.svelte';
   import Button from '../ui/Button.svelte';
-  import CollisionNotice from './CollisionNotice.svelte';
   import CompareTab from './CompareTab.svelte';
   import FriendAvatar from './FriendAvatar.svelte';
   import ProfileFacts from './ProfileFacts.svelte';
-  import RotationNotice from './RotationNotice.svelte';
   import SendGameDialog from './SendGameDialog.svelte';
 
   const TABS: { id: FriendProfileTab; label: string }[] = [
@@ -48,8 +46,6 @@
         <p class={['presence', row.presence]}>{row.lastSeenText}</p>
       </div>
     </div>
-    <RotationNotice {row} />
-    <CollisionNotice userId={row.userId} />
     <div class="tabs" role="tablist" aria-label="Profile or compare stats" tabindex="-1" {onkeydown}>
       {#each TABS as tab (tab.id)}
         <button

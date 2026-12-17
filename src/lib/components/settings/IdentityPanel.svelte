@@ -6,7 +6,6 @@
   import Button from '../ui/Button.svelte';
   import PrivacySection from './identity/PrivacySection.svelte';
   import ProfileSection from './identity/ProfileSection.svelte';
-  import RecoverySection from './identity/RecoverySection.svelte';
   import SteamSection from './identity/SteamSection.svelte';
 
   const state = $derived(userIdentity.unavailable ? null : (userIdentity.state?.state ?? null));
@@ -23,7 +22,6 @@
   {#if profile.loaded}
     <ProfileSection />
     <PrivacySection />
-    <RecoverySection />
   {:else if profile.error}
     <Notice tone="error" error={profile.error} />
   {/if}

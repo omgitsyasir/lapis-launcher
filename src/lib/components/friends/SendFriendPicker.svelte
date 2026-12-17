@@ -3,10 +3,10 @@
   import { friendSend, type SendTarget } from '../../stores/friend-send.svelte';
   import EmptyState from '../patterns/EmptyState.svelte';
   import Pill from '../ui/Pill.svelte';
-  import SendDevicePicker from './SendDevicePicker.svelte';
+  import SendDeviceLine from './SendDeviceLine.svelte';
   import SendNotReady from './SendNotReady.svelte';
 
-  const sendable = (target: SendTarget): boolean => target.plan.verdict === 'ready' || target.plan.verdict === 'pick';
+  const sendable = (target: SendTarget): boolean => target.plan.verdict === 'ready';
   const ordered = $derived(sendableFirst(friendSend.targets));
 </script>
 
@@ -34,7 +34,7 @@
             <SendNotReady name={target.row.label} verdict={target.plan.verdict} reason={target.plan.reason} />
           </div>
         {:else if friendSend.ticked.includes(target.row.userId)}
-          <div class="under"><SendDevicePicker {target} /></div>
+          <div class="under"><SendDeviceLine {target} /></div>
         {/if}
       </div>
     {/each}

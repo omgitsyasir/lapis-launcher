@@ -1,6 +1,5 @@
 // Friendly wording for the friends and profile errors, and the field errors of a refused document.
 
-import { fingerprintOf } from './friend-rows.ts';
 import type { EngineError } from './types';
 
 const TEXT: Record<string, string> = {
@@ -12,7 +11,6 @@ const TEXT: Record<string, string> = {
   'friends.noTransport': 'Friends cannot reach each other until the friends extension is installed and running.',
   'friends.tooLarge': 'That is too large to send to a friend.',
   'identity.none': 'Set up your identity first.',
-  'identity.revoked': 'This device was removed from your identity.',
   'identity.keychain': "Your identity key could not be read from this device's keychain.",
   'document.invalid': 'Some of those details are not allowed.',
   'document.tooLarge': 'That profile is too large.',
@@ -44,22 +42,6 @@ export function transportFailedView(error: { data?: unknown }): TransportFailedV
     retry,
     detail: typeof data?.code === 'string' ? data.code : null,
   };
-}
-
-/** A pending rotation that was replaced while the user was reading the earlier one. */
-export const rotationChangedText = (name: string, newUserId: string): string =>
-  `${name}'s new ID changed again, to ${fingerprintOf(newUserId)}. Check it with them, then accept.`;
-
-/** What a refused rotation says. It names a new ID only when the list, read again, shows one other
- * than the ID that was sent; a failed re-read still shows the old one. */
-export function rotationErrorText(
-  name: string,
-  sentUserId: string | undefined,
-  pendingUserId: string,
-  error: Pick<EngineError, 'code' | 'message'> & { data?: unknown },
-): string {
-  const changed = error.code === 'friends.rotationMismatch' && pendingUserId !== sentUserId;
-  return changed ? rotationChangedText(name, pendingUserId) : friendErrorText(error);
 }
 
 /** The wording for an error; anything unlisted keeps the engine's own message. */

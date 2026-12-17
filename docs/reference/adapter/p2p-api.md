@@ -107,7 +107,7 @@ Peer-to-peer sharing through the `lapis-p2p` extension. Source: `src/lib/p2p-typ
 - **Errors**: Live: rejects with an `EngineError` (`{code, message}`). Mock: `p2p.daemon-unavailable` unless the service is running (mock; live behaviour TODO).
 - **Events**: None.
 - **Live**: [`p2p_friends`](../commands/p2p.md#p2p_friends) with no args
-- **Mock**: Seeded by `mockFriends()` (empty in `empty` mode). Under a `?friends=` send flag (see [friends-api.md](friends-api.md)) the list also holds the scene's devices: `TQF3K7M-LW2RXPA-9CBNH4D-ZE6Y1GU` (`connected-lan`, or `disconnected` for `send-offline`, `dialing` for `send-nopath`), `HX2PL9A-8MVKD3Q-RT5ZW7N-CJ4B6YE` (`relayed`, only `send-many`) and `ORL5VBN-2KQJ8TX-M3HD9WF-PY7AC6R` (`disconnected`). Their names are empty, as a certificate carries none, so the launcher shows `Unnamed device · <first 7 characters of the id>` (`device-label.ts`). Pip Lanternwright has no entry on purpose. A send flag also starts the extension switched on.
+- **Mock**: Seeded by `mockFriends()` (empty in `empty` mode). Under a `?friends=` send flag (see [friends-api.md](friends-api.md)) the list also holds the scene's devices: `TQF3K7M-LW2RXPA-9CBNH4D-ZE6Y1GU` (`connected-lan`, or `disconnected` for `send-offline`, `dialing` for `send-nopath`, `relayed` for `send-relay`) and `ORL5VBN-2KQJ8TX-M3HD9WF-PY7AC6R` (`disconnected`). Their names are empty, as a certificate carries none, so the launcher shows `Unnamed device · <first 7 characters of the id>` (`device-label.ts`). Pip Lanternwright has no entry on purpose. A send flag also starts the extension switched on.
 - **Notes**: None.
 
 ### `p2pRenameFriend`

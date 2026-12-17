@@ -1,6 +1,4 @@
 <script lang="ts">
-  import KeyRound from 'lucide-svelte/icons/key-round';
-  import MonitorSmartphone from 'lucide-svelte/icons/monitor-smartphone';
   import Sparkles from 'lucide-svelte/icons/sparkles';
   import { userIdentity } from '../../stores/user-identity.svelte';
   import { ui } from '../../stores/ui.svelte';
@@ -14,16 +12,10 @@
   <section class="prompt" aria-label="Set up your identity">
     <div>
       <h2>Set up your identity</h2>
-      <Notice tone="info" role="note">
-        Choose how this device joins Lapis. Nothing is made until you pick.
-      </Notice>
+      <Notice tone="info" role="note">Get a profile and friends. Nothing is made until you continue.</Notice>
     </div>
     <div class="row">
-      <Button icon={Sparkles} onclick={() => userIdentity.open('new')}>I'm new to Lapis</Button>
-      <Button icon={MonitorSmartphone} onclick={() => userIdentity.open('join')}>
-        I use Lapis on another device
-      </Button>
-      <Button icon={KeyRound} onclick={() => userIdentity.open('restore')}>Restore from a recovery kit</Button>
+      <Button icon={Sparkles} onclick={() => userIdentity.open()}>Set up</Button>
       <Button variant="ghost" onclick={() => userIdentity.close()}>Not now</Button>
     </div>
   </section>

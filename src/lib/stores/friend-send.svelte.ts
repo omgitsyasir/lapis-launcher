@@ -24,8 +24,6 @@ export interface SendTarget {
 /** A game can be sent to a friend's device; the receiver always has to accept. Nothing here accepts. */
 class FriendSendStore {
   request = $state<SendRequest | null>(null);
-  /** The device chosen per friend (`SendDevice.deviceId`), only ever under the 'pick' verdict. */
-  chosen = $state<Record<string, string>>({});
   /** Friends ticked in the picker that starts from a game. */
   ticked = $state<string[]>([]);
   game = $state<string | null>(null);
@@ -53,7 +51,6 @@ class FriendSendStore {
 
   open(request: SendRequest): void {
     this.request = request;
-    this.chosen = {};
     this.ticked = [];
     this.game = null;
     this.error = null;
@@ -67,11 +64,9 @@ class FriendSendStore {
 
   planOf = (userId: string): SendTarget | null => this.targets.find((item) => item.row.userId === userId) ?? null;
 
-  /** The device a send to this person uses, or null while none is settled (pick) or none can be reached. */
+  /** The device a send to this person uses, or null when it cannot be reached. */
   deviceFor(target: SendTarget): SendDevice | null {
-    if (target.plan.verdict === 'ready') return target.plan.reachable[0] ?? null;
-    if (target.plan.verdict !== 'pick') return null;
-    return target.plan.reachable.find((device) => device.deviceId === this.chosen[target.row.userId]) ?? null;
+    return target.plan.verdict === 'ready' ? (target.plan.reachable[0] ?? null) : null;
   }
 
   canSend = $derived(

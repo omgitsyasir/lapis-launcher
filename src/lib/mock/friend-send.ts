@@ -1,4 +1,4 @@
-// Data for the send flags: the daemon's view of Tamsin's, Orla's and one Wren's devices, an offer
+// Data for the send flags: the daemon's view of Tamsin's, Orla's and one Wren's device, an offer
 // from Tamsin, and a share to her. Every name and title is invented. Certificates carry no names, so
 // the daemon holds none for the friends' devices and the launcher says "Device 1".
 
@@ -8,7 +8,6 @@ import type { Friend, IncomingOffer, OutgoingOffer } from '../p2p-types';
 import { SEEN_DIRECT } from './friend-people.ts';
 
 export const TAMSIN_DEVICE = 'TQF3K7M-LW2RXPA-9CBNH4D-ZE6Y1GU';
-const SECOND_DEVICE = 'HX2PL9A-8MVKD3Q-RT5ZW7N-CJ4B6YE';
 const ORLA_DEVICE = 'ORL5VBN-2KQJ8TX-M3HD9WF-PY7AC6R';
 const WREN_DEVICE = 'WRN4D8C-6PTAH2M-KV9QXE3-BF5JS7L';
 /** The daemon ids of the peers other than Tamsin, used only under a send flag. */
@@ -23,7 +22,7 @@ const peer = (deviceId: string, state: string, transport: string | null, rttMill
 
 /**
  * The devices the friends list carries for one person. Without a send flag every friend has the
- * one device the Friends page always had; with one, Tamsin's ids are daemon-style (TQF3K7M-…, and HX2PL9A-… for the second).
+ * one device the Friends page always had; with one, Tamsin's id is daemon-style (TQF3K7M-…).
  */
 export function devicesFor(key: string, state: FriendState, flags: SendFlags): FriendDevice[] {
   if (state !== 'friend') return [];
@@ -32,9 +31,7 @@ export function devicesFor(key: string, state: FriendState, flags: SendFlags): F
     const id = (any(flags) && PEER_IDS[key]) || `p2p-${key}`;
     return [{ deviceId: `device-${key}`, transportIds: [{ kind: 'p2p', id }], direct }];
   }
-  const tamsin = [{ deviceId: 'device-tamsin', transportIds: [{ kind: 'p2p', id: TAMSIN_DEVICE }], direct }];
-  const second = { deviceId: 'device-tamsin-2', transportIds: [{ kind: 'p2p', id: SECOND_DEVICE }], direct };
-  return flags.sendMany && !flags.sendNopath && !flags.sendOffline ? [...tamsin, second] : tamsin;
+  return [{ deviceId: 'device-tamsin', transportIds: [{ kind: 'p2p', id: TAMSIN_DEVICE }], direct }];
 }
 
 /** The daemon's friends list for the scene, added to the default one. Pip has no entry on purpose. */
@@ -42,8 +39,8 @@ export function sendPeers(flags: SendFlags): Friend[] {
   const others = [ORLA_DEVICE, WREN_DEVICE].map((id) => peer(id, 'disconnected', null, null));
   if (flags.sendNopath) return [peer(TAMSIN_DEVICE, 'dialing', null, null), ...others];
   if (flags.sendOffline) return [peer(TAMSIN_DEVICE, 'disconnected', null, null), ...others];
-  const first = peer(TAMSIN_DEVICE, 'connected-lan', 'lan', 4);
-  return flags.sendMany ? [first, peer(SECOND_DEVICE, 'relayed', 'relay', 96), ...others] : [first, ...others];
+  if (flags.sendRelay) return [peer(TAMSIN_DEVICE, 'relayed', 'relay', 96), ...others];
+  return [peer(TAMSIN_DEVICE, 'connected-lan', 'lan', 4), ...others];
 }
 
 /** A pending game offer from Tamsin's device; only the user's click ever answers it. */
