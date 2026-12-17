@@ -24,16 +24,19 @@ mod overlay_rules;
 pub mod p2p;
 pub mod play_info;
 mod remote_schema;
+mod secret_scope;
 pub mod steam_language;
 pub mod uninstall_options;
 pub mod update_config;
+mod user_store_identity;
 
 use commands::{
     achievement_sources, compat, config_paths, details, discord_status, editing, emulator,
     emulator_saves, extension_config, extensions, game_extension_settings, game_record,
     host_settings, installs, library, metadata, p2p as p2p_commands, p2p_connection, p2p_devices,
     p2p_offers, play, presence_text, processor, run_attributes, saves, scripts, search, storage,
-    sync, sync_remotes, transfers, uninstall, updates, user_details, versions,
+    sync, sync_remotes, transfers, uninstall, updates, user_details, user_documents, user_identity,
+    versions,
 };
 
 pub fn run() {
@@ -203,6 +206,25 @@ pub fn run() {
             run_attributes::set_run_attributes,
             discord_status::discord_status,
             presence_text::presence_text,
+            user_identity::user_identity,
+            user_identity::create_identity,
+            user_identity::begin_join,
+            user_identity::complete_join,
+            user_identity::reject_join,
+            user_identity::restore_identity,
+            user_identity::export_recovery_kit,
+            user_identity::join_requests,
+            user_identity::approve_join,
+            user_identity::set_store_identity,
+            user_documents::my_documents,
+            user_documents::set_profile,
+            user_documents::set_avatar,
+            user_documents::clear_avatar,
+            user_documents::avatar,
+            user_documents::identity_settings,
+            user_documents::set_identity_settings,
+            user_documents::friend_documents,
+            user_documents::accept_rotation,
         ])
         .build(tauri::generate_context!());
     match built {

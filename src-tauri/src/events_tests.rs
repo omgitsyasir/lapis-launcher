@@ -1,7 +1,8 @@
 use std::time::Duration;
 
 use lapis_engine::{
-    EngineEvent, GameSourceKind, ProcessorTrigger, TransferJob, TransferKind, TransferState,
+    Dataset, EngineEvent, GameSourceKind, IdentityStateKind, ProcessorTrigger, TransferJob,
+    TransferKind, TransferState,
 };
 use serde_json::json;
 use tokio::sync::{broadcast, mpsc};
@@ -226,4 +227,36 @@ fn an_unlock_names_its_file_source_and_omits_it_when_there_is_none() {
     assert_eq!(with["source"], "file:gse");
     let without = serde_json::to_value(event(None)).unwrap_or_default();
     assert!(without.get("source").is_none());
+}
+
+#[test]
+fn p9_identity_events_pass_through_unchanged() {
+    let events = [
+        EngineEvent::IdentityChanged {
+            state: IdentityStateKind::Ready,
+        },
+        EngineEvent::JoinRequested {
+            request_id: "request".to_owned(),
+            device_id: "device".to_owned(),
+            name: "Deck".to_owned(),
+            os: "linux".to_owned(),
+        },
+        EngineEvent::DeviceRevoked {
+            device_id: "device".to_owned(),
+        },
+        EngineEvent::InitialSyncComplete {
+            dataset: Dataset::Identity,
+        },
+    ];
+    let mut throttle = Throttle::default();
+    throttle.push(changed(&job(), 1));
+    let out: Vec<EngineEvent> = events
+        .iter()
+        .flat_map(|event| throttle.push(event.clone()))
+        .collect();
+    assert_eq!(out, events);
+    assert_eq!(
+        serde_json::to_value(&events[0]).ok(),
+        Some(json!({"type": "identityChanged", "state": "ready"}))
+    );
 }

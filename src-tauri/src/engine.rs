@@ -1,14 +1,19 @@
 //! Opening the engine for this app and closing it on exit.
 
+use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
-use lapis_engine::{EngineConfig, EngineError, LapisEngine, StartupReport};
+use lapis_engine::{
+    EngineConfig, EngineError, KeyringSecretStore, LapisEngine, SecretStore, StartupReport,
+};
 use tauri::{AppHandle, Emitter, Manager, Runtime};
 
 use crate::bundled_dir::pick_bundled_dir;
 use crate::data_dir::{pick_data_dir, OVERRIDE_VAR};
 use crate::events::{forward, EVENT_NAME};
 use crate::legacy_provider_key::{migrate, read_legacy};
+use crate::secret_scope::{same_folder, ScopedSecretStore};
 
 /// What the commands work on. A failed open is kept so the window can show it.
 pub struct EngineState {
@@ -61,6 +66,20 @@ fn data_dir<R: Runtime>(app: &AppHandle<R>) -> Result<PathBuf, EngineError> {
     })
 }
 
+/// The data folder whose keychain entries are kept apart (see `secret_scope`): the one a
+/// debug build opens because `LAPIS_DATA_DIR` is set. Release builds and the `default` folder,
+/// also when the variable names it, use the plain names.
+fn sandbox<'a>(
+    dir: &'a Path,
+    default: Option<&Path>,
+    requested: Option<&OsStr>,
+    debug: bool,
+) -> Option<&'a Path> {
+    let redirected = requested.is_some_and(|value| !value.is_empty());
+    let own = default.is_some_and(|folder| same_folder(dir, folder));
+    (debug && redirected && !own).then_some(dir)
+}
+
 /// Lets the window load files under the engine's media folder, and nothing else.
 fn allow_media<R: Runtime>(app: &AppHandle<R>, media: &Path) {
     if let Err(error) = std::fs::create_dir_all(media) {
@@ -86,9 +105,19 @@ fn bundled_dir<R: Runtime>(app: &AppHandle<R>) -> Option<PathBuf> {
 /// The engine's config for this app. The Ludusavi manifest is matched against canonical
 /// `steam:` ids (core never interprets a namespace, the app opts in); only lapis-meta-steam
 /// is a bundled metadata provider, so no other namespace is listed. URL and max age stay
-/// at the defaults.
-pub(crate) fn engine_config(dir: PathBuf, bundled: Option<PathBuf>) -> EngineConfig {
+/// at the defaults. `keychain` keeps the secrets, scoped to the `sandbox` folder if one is
+/// named.
+pub(crate) fn engine_config(
+    dir: PathBuf,
+    bundled: Option<PathBuf>,
+    keychain: Arc<dyn SecretStore>,
+    sandbox: Option<&Path>,
+) -> EngineConfig {
     let mut config = EngineConfig::new(dir);
+    config.secret_store = match sandbox {
+        Some(folder) => Arc::new(ScopedSecretStore::new(keychain, folder)),
+        None => keychain,
+    };
     config.bundled_extensions_dir = bundled;
     config.save_manifest.id_namespaces = vec!["steam".into()];
     config
@@ -103,7 +132,20 @@ async fn open<R: Runtime>(app: AppHandle<R>) -> EngineState {
             // The key an older launcher left in extension-data/<id>/config.json; moved into
             // the engine's config (or keychain) once it is open.
             legacy_key = read_legacy(&dir);
-            let config = engine_config(dir.clone(), bundled_dir(&app));
+            let requested = std::env::var_os(OVERRIDE_VAR);
+            let default = app.path().app_data_dir().ok();
+            let scoped = sandbox(
+                &dir,
+                default.as_deref(),
+                requested.as_deref(),
+                cfg!(debug_assertions),
+            );
+            let config = engine_config(
+                dir.clone(),
+                bundled_dir(&app),
+                Arc::new(KeyringSecretStore),
+                scoped,
+            );
             let opened = LapisEngine::open(config).await;
             if let Ok((engine, _)) = &opened {
                 let root = engine.media_root();

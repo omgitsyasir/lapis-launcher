@@ -1,7 +1,7 @@
 # Launcher reference
 
 What the launcher exposes, derived from the code: Tauri commands, frontend events and the `LapisApi`
-adapter. Releases pin `lapis-core` by git tag (currently `v0.1.0-beta.10`); to build against a local checkout see
+adapter. Releases pin `lapis-core` by git tag (currently `v0.1.0-beta.11`); to build against a local checkout see
 [Local lapis-core](../local-core.md).
 
 ## Layout
@@ -15,6 +15,11 @@ adapter. Releases pin `lapis-core` by git tag (currently `v0.1.0-beta.10`); to b
 
 - [`bundled-extensions.md`](bundled-extensions.md): the pinned official extensions shipped inside installers.
 - [`p2p-daemon.md`](p2p-daemon.md): the supervised daemon's config, `daemon.json` and the sync inbox.
+- [`commands/user_identity.md`](commands/user_identity.md) and [`commands/user_documents.md`](commands/user_documents.md): the user identity and what it publishes.
+
+## Keychain in a sandbox run
+
+The OS keychain belongs to the account, not to a data folder, and core keeps the user key under fixed names (`lapis-identity` / `user-key`). A debug build started with `LAPIS_DATA_DIR` therefore appends `@<16 hex digits>` (FNV-1a 64 of the folder's path) to every service name it uses, extension secrets included (`src-tauri/src/secret_scope.rs`), so it cannot read or overwrite the real install's entries. Release builds and a debug build on the default folder use the plain names. So does a debug build whose `LAPIS_DATA_DIR` names the app's own data folder (`%APPDATA%\dev.lapis.launcher` on Windows), however the path is written (relative, `..`, either separator, a trailing one, either case on Windows): that run works on the real records, so it needs the real key and must not create a second one. Secrets set in a sandbox run are only visible to runs on the same folder.
 
 ## Removed in 0.4.0
 

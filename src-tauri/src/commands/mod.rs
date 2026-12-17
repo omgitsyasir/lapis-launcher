@@ -36,6 +36,8 @@ pub mod transfers;
 pub mod uninstall;
 pub mod updates;
 pub mod user_details;
+pub mod user_documents;
+pub mod user_identity;
 pub mod versions;
 
 #[cfg(test)]
