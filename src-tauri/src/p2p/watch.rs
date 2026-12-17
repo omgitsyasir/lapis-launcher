@@ -56,7 +56,10 @@ impl P2pHost {
 
     async fn on_engine_event(&self, event: EngineEvent) {
         match event {
-            EngineEvent::ExtensionsChanged | EngineEvent::Resync => self.reconcile().await,
+            EngineEvent::ExtensionsChanged | EngineEvent::Resync => {
+                self.reconcile().await;
+                self.ensure_friends_config().await;
+            }
             EngineEvent::GameStarted { game_id, .. }
             | EngineEvent::GameExited { game_id, .. }
             | EngineEvent::GameChanged { game_id }
@@ -149,6 +152,7 @@ async fn daemon_loop(host: P2pHost, link: Arc<dyn Link>, mut events: mpsc::Recei
     host.resync(&*link).await;
     host.reconcile_grants(&*link).await;
     host.ensure_sync_config().await;
+    host.ensure_friends_config().await;
     host.sweep().await;
     let mut last_progress = Instant::now();
     while let Some(event) = events.recv().await {

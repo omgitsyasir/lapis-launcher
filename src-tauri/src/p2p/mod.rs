@@ -10,6 +10,7 @@ pub mod connection_settings;
 pub mod connection_start;
 pub mod connection_status;
 pub mod connection_validate;
+pub mod daemon_config;
 pub mod daemon_file;
 mod device_code;
 pub mod device_pairing;

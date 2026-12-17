@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { createMockFriendSettings } from '../../src/lib/adapter/mock-friend-settings.ts';
 import { codePoints, createMockProfile } from '../../src/lib/adapter/mock-profile.ts';
 import { checkAvatar } from '../../src/lib/avatar-check.ts';
-import { gateBeta12 } from '../../src/lib/core-gate.ts';
+import { needsBeta12 } from '../../src/lib/core-gate.ts';
 import { createToastsSwitch, readToastsInGame, writeToastsInGame, type ToastsTarget } from '../../src/lib/friend-settings.ts';
 import { ACCENT_SWATCHES } from '../../src/lib/styles/accents.ts';
 import { avatarPng } from '../../src/lib/styles/avatar-art.ts';
@@ -113,7 +113,7 @@ test('toastsInGame is read and written through friend settings, not host setting
 
 test('needsCore hides the setting and the profile still loads', async () => {
   const { api } = rig();
-  const gated = gateBeta12({ ...api, ...createMockFriendSettings() });
+  const gated = { ...api, friendSettings: needsBeta12 };
   assert.equal(await readToastsInGame(gated), null);
   assert.equal((await gated.myDocuments()).profile?.displayName, 'Player');
   assert.equal((await gated.identitySettings()).deviceVisibility, 'type');

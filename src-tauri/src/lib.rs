@@ -33,7 +33,7 @@ mod user_store_identity;
 
 use commands::{
     achievement_sources, compat, config_paths, details, discord_status, editing, emulator,
-    emulator_saves, extension_config, extensions, game_extension_settings, game_record,
+    emulator_saves, extension_config, extensions, friends, game_extension_settings, game_record,
     host_settings, installs, library, metadata, p2p as p2p_commands, p2p_connection, p2p_devices,
     p2p_offers, play, presence_text, processor, run_attributes, saves, scripts, search, storage,
     sync, sync_remotes, transfers, uninstall, updates, user_details, user_documents, user_identity,
@@ -221,6 +221,18 @@ pub fn run() {
             user_documents::identity_settings,
             user_documents::set_identity_settings,
             user_documents::friend_documents,
+            friends::friends,
+            friends::create_invite,
+            friends::invites,
+            friends::cancel_invite,
+            friends::accept_invite,
+            friends::accept_friend,
+            friends::remove_friend,
+            friends::block_friend,
+            friends::unblock_friend,
+            friends::set_friend_nickname,
+            friends::friend_settings,
+            friends::set_friend_settings,
         ])
         .build(context);
     match built {

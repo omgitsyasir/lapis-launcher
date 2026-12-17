@@ -3,9 +3,8 @@
 //! engine's generic extension call; the window never gets that call.
 
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Map, Value};
+use serde_json::{json, Value};
 
-use super::daemon_file;
 use super::device_pairing::{self, Linked};
 use super::device_pairing_store::DeviceStore;
 use super::host::{P2pEvent, P2pHost};
@@ -51,64 +50,19 @@ pub fn parse_members(answer: &Value) -> Vec<DeviceMember> {
         .collect()
 }
 
-/// The config with `daemon.controlAddress` set, or `None` when it already is.
-pub fn with_control_address(config: &Value, address: &str) -> Option<Value> {
-    let current = config
-        .pointer("/daemon/controlAddress")
-        .and_then(Value::as_str);
-    if current == Some(address) {
-        return None;
-    }
-    let mut root = config.as_object().cloned().unwrap_or_default();
-    let mut daemon = root
-        .get("daemon")
-        .and_then(Value::as_object)
-        .cloned()
-        .unwrap_or_else(Map::new);
-    daemon.insert("controlAddress".to_owned(), json!(address));
-    root.insert("daemon".to_owned(), Value::Object(daemon));
-    Some(Value::Object(root))
-}
-
 /// `maxInstances` is 1, so a second add is refused with `sync.notARemote`: the remote is there.
 fn is_already_added(code: &str) -> bool {
     code == "sync.notARemote"
 }
 
-/// The address in `daemon.json`, which exists while the daemon runs.
-fn control_address(host: &P2pHost) -> Option<String> {
-    let bytes = std::fs::read(daemon_file::path(&host.paths.ext_data)).ok()?;
-    let file: Value = serde_json::from_slice(&bytes).ok()?;
-    let address = file.get("controlAddress")?.as_str()?;
-    (!address.is_empty()).then(|| address.to_owned())
-}
-
 impl P2pHost {
-    async fn sync_installed(&self) -> bool {
-        match self.engine.extensions().await {
-            Ok(o) => o.extensions.iter().any(|e| e.id == SYNC_EXTENSION),
-            Err(_) => false,
-        }
-    }
-
     /// Points the sync extension at the running daemon, only when the address differs.
     pub async fn ensure_sync_config(&self) -> SyncExtension {
-        if !self.sync_installed().await {
-            return SyncExtension::Missing;
+        if self.ensure_daemon_config(SYNC_EXTENSION).await {
+            SyncExtension::Ready
+        } else {
+            SyncExtension::Missing
         }
-        let Some(address) = control_address(self) else {
-            return SyncExtension::Ready;
-        };
-        let current = self.engine.extension_config(SYNC_EXTENSION).await;
-        if let Some(new) = current
-            .ok()
-            .and_then(|c| with_control_address(&c.value, &address))
-        {
-            if let Err(e) = self.engine.set_extension_config(SYNC_EXTENSION, new).await {
-                eprintln!("[p2p] could not set the sync daemon address: {}", e.message);
-            }
-        }
-        SyncExtension::Ready
     }
 
     /// After a device was linked: the address, and the remote once.
@@ -207,20 +161,5 @@ mod tests {
     fn a_second_add_is_taken_as_already_present() {
         assert!(is_already_added("sync.notARemote"));
         assert!(!is_already_added("sync.other"));
-    }
-
-    #[test]
-    fn the_address_is_set_only_when_it_differs_and_other_fields_stay() {
-        let config = json!({"poll": 5, "daemon": {"controlAddress": "old", "x": 1}});
-        let new = with_control_address(&config, "new");
-        assert_eq!(
-            new,
-            Some(json!({"poll": 5, "daemon": {"controlAddress": "new", "x": 1}}))
-        );
-        assert_eq!(with_control_address(&config, "old"), None);
-        assert_eq!(
-            with_control_address(&json!({}), "a"),
-            Some(json!({"daemon": {"controlAddress": "a"}}))
-        );
     }
 }

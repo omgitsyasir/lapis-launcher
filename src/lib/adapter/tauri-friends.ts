@@ -1,5 +1,4 @@
-// The live friends calls. Core 0.1.0-beta.11 reads a friend's documents;
-// the rest waits for 0.1.0-beta.12 and invokes nothing (core-gate.ts).
+// The live friends calls. Store id collisions are not in core and invoke nothing (core-gate.ts).
 
 import { invoke } from '@tauri-apps/api/core';
 
@@ -8,18 +7,18 @@ import type { FriendsApi } from '../friends-types';
 import { toFriendDocuments } from './tauri-documents-map.ts';
 
 export const tauriFriends: FriendsApi = {
-  friends: needsBeta12,
+  friends: () => invoke('friends'),
   friendDocuments: async (userId) => toFriendDocuments(await invoke('friend_documents', { userId })),
-  createInvite: needsBeta12,
-  invites: needsBeta12,
-  cancelInvite: needsBeta12,
-  acceptInvite: needsBeta12,
-  acceptFriend: needsBeta12,
-  removeFriend: needsBeta12,
-  blockFriend: needsBeta12,
-  unblockFriend: needsBeta12,
-  setFriendNickname: needsBeta12,
+  createInvite: (ttlSeconds) => invoke('create_invite', { ttlSeconds }),
+  invites: () => invoke('invites'),
+  cancelInvite: (inviteId) => invoke('cancel_invite', { inviteId }),
+  acceptInvite: (textOrPayload) => invoke('accept_invite', { invite: textOrPayload }),
+  acceptFriend: (userId) => invoke('accept_friend', { userId }),
+  removeFriend: (userId) => invoke('remove_friend', { userId }),
+  blockFriend: (userId) => invoke('block_friend', { userId }),
+  unblockFriend: (userId) => invoke('unblock_friend', { userId }),
+  setFriendNickname: (userId, nickname) => invoke('set_friend_nickname', { userId, nickname }),
   storeIdCollisions: needsBeta12,
-  friendSettings: needsBeta12,
-  setFriendSettings: needsBeta12,
+  friendSettings: () => invoke('friend_settings'),
+  setFriendSettings: async (changes) => void (await invoke('set_friend_settings', { input: changes })),
 };

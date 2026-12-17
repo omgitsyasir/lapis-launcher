@@ -300,7 +300,7 @@ The launcher has two Tauri event channels, both Rust to window. No other `emit(`
 
 - **Since**: `0.4.0`
 - **Payload**: `userId: string`, `state: 'outgoing' | 'incoming' | 'friend' | 'blocked' | 'none'`
-- **Emitted by**: engine crate when a friend record changes. Removal and unblock say `none` (the record is gone). Not in core before 0.1.0-beta.12.
+- **Emitted by**: engine crate when a friend record changes. Removal and unblock say `none` (the record is gone). Since core 0.1.0-beta.12.
 - **Consumed by**: `engine-events.ts` -> `friends.apply(event)`, which reads the list again.
 - **Notes**: Mock: every call that changes a record, and an accepted invite (`outgoing`, then `friend` 3 s later).
 
@@ -308,7 +308,7 @@ The launcher has two Tauri event channels, both Rust to window. No other `emit(`
 
 - **Since**: `0.4.0`
 - **Payload**: `userId: string`, `displayName?: string`
-- **Emitted by**: engine crate when an unknown user says hello. Not in core before 0.1.0-beta.12.
+- **Emitted by**: engine crate when an unknown user says hello. Since core 0.1.0-beta.12.
 - **Consumed by**: `engine-events.ts` -> `friends.apply(event)`: reads the list and documents, and shows one toast "<name> wants to be friends" with a Review button, unless that user was already incoming.
 - **Notes**: Mock: `?friends=incoming`, 2 s after load.
 
@@ -324,7 +324,7 @@ The launcher has two Tauri event channels, both Rust to window. No other `emit(`
 
 - **Since**: `0.4.0`
 - **Payload**: `userId: string`, `online: boolean`, `inGame?: {canonicalId, name}`
-- **Emitted by**: engine crate on every change of `online` or `inGame`, going offline included. Not in core before 0.1.0-beta.12.
+- **Emitted by**: engine crate on every change of `online` or `inGame`, going offline included. Since core 0.1.0-beta.12.
 - **Consumed by**: `engine-events.ts` -> `friends.apply(event)`, which patches the friend in place.
 - **Notes**: Mock: `?friends=live`. The HUD gets a narrower notice (offline to online and new games only), gated by core's friend settings (`friend_settings`, `toastsInGame`).
 
@@ -332,7 +332,7 @@ The launcher has two Tauri event channels, both Rust to window. No other `emit(`
 
 - **Since**: `0.4.0`
 - **Payload**: `namespace: string`, `friendUserId: string`, `shouldChange: boolean`
-- **Emitted by**: engine crate when a friend's store id equals ours. Not in core before 0.1.0-beta.12.
+- **Emitted by**: engine crate when a friend's store id equals ours. Not in the pinned core.
 - **Consumed by**: none.
 - **Notes**: Mock: `?friends=collision` and `collision-keep`.
 

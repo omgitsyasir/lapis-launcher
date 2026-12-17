@@ -10,6 +10,7 @@ pub mod emulator;
 pub mod emulator_saves;
 pub mod extension_config;
 pub mod extensions;
+pub mod friends;
 pub mod game_extension_settings;
 pub mod game_record;
 pub mod host_settings;

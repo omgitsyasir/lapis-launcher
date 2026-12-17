@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 import { tauriFriends } from '../../src/lib/adapter/tauri-friends.ts';
 import { tauriProfile } from '../../src/lib/adapter/tauri-profile.ts';
-import { BETA12_ONLY } from '../../src/lib/core-gate.ts';
 import { documentFieldErrors, friendErrorText } from '../../src/lib/friend-errors.ts';
 
 const calls: [string, unknown][] = [];
@@ -91,14 +90,42 @@ test("friendDocuments maps core's friend profile, presence and stats (nulls drop
   });
 });
 
-test('beta.12 friend calls reject lapis.needsCore without invoking', async () => {
-  const live = tauriFriends as unknown as Record<string, () => Promise<unknown>>;
-  const gated = BETA12_ONLY.filter((name) => name in live);
-  assert.equal(gated.length, 13);
-  for (const name of gated) {
-    await assert.rejects(live[name]!(), (error: { code: string }) => error.code === 'lapis.needsCore', name);
-  }
+test('every beta.12 friend call invokes its command', async () => {
+  await tauriFriends.friends();
+  await tauriFriends.createInvite(3600);
+  await tauriFriends.invites();
+  await tauriFriends.cancelInvite('i');
+  await tauriFriends.acceptInvite('code');
+  await tauriFriends.acceptFriend('u');
+  await tauriFriends.removeFriend('u');
+  await tauriFriends.blockFriend('u');
+  await tauriFriends.unblockFriend('u');
+  await tauriFriends.setFriendNickname('u', null);
+  await tauriFriends.friendSettings();
+  await tauriFriends.setFriendSettings({ toastsInGame: false });
+  assert.deepEqual(calls, [
+    ['friends', {}],
+    ['create_invite', { ttlSeconds: 3600 }],
+    ['invites', {}],
+    ['cancel_invite', { inviteId: 'i' }],
+    ['accept_invite', { invite: 'code' }],
+    ['accept_friend', { userId: 'u' }],
+    ['remove_friend', { userId: 'u' }],
+    ['block_friend', { userId: 'u' }],
+    ['unblock_friend', { userId: 'u' }],
+    ['set_friend_nickname', { userId: 'u', nickname: null }],
+    ['friend_settings', {}],
+    ['set_friend_settings', { input: { toastsInGame: false } }],
+  ]);
+});
+
+test('store id collisions stay refused without invoking', async () => {
+  await assert.rejects(tauriFriends.storeIdCollisions(), { code: 'lapis.needsCore' });
   assert.deepEqual(calls, []);
+});
+
+test('identity.keyMissing has a plain message', () => {
+  assert.match(friendErrorText({ code: 'identity.keyMissing', message: 'raw' }), /key .* missing/);
 });
 
 test('friendErrorText: friendly wording, the engine message for the rest', () => {

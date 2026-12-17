@@ -11,6 +11,7 @@ const TEXT: Record<string, string> = {
   'friends.noTransport': 'Friends cannot reach each other until the friends extension is installed and running.',
   'friends.tooLarge': 'That is too large to send to a friend.',
   'identity.none': 'Set up your identity first.',
+  'identity.keyMissing': 'The key for your identity is missing from this device, so Lapis cannot use that identity here.',
   'identity.keychain': "Your identity key could not be read from this device's keychain.",
   'document.invalid': 'Some of those details are not allowed.',
   'document.tooLarge': 'That profile is too large.',

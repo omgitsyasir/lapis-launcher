@@ -3,13 +3,10 @@ import { test } from 'node:test';
 import { createMockP9 } from '../../src/lib/adapter/mock-p9.ts';
 import { BETA12_ONLY, gateBeta12, needsBeta12 } from '../../src/lib/core-gate.ts';
 
-test('BETA12_ONLY names exactly the 17 beta.12 calls', () => {
+test('BETA12_ONLY names exactly the 5 store id calls core does not have', () => {
   assert.deepEqual([...BETA12_ONLY].sort(), [
-    'acceptFriend', 'acceptInvite', 'blockFriend', 'cancelInvite', 'createInvite', 'friends', 'invites',
-    'friendSettings', 'migrateStoreId', 'planStoreIdMigration', 'removeFriend', 'setFriendNickname',
-    'setFriendSettings', 'setStoreId', 'storeIdCollisions', 'storeIds', 'unblockFriend',
-  ].sort());
-  assert.equal(BETA12_ONLY.length, 17);
+    'migrateStoreId', 'planStoreIdMigration', 'setStoreId', 'storeIdCollisions', 'storeIds',
+  ]);
 });
 
 test('a gated method rejects lapis.needsCore with data.needs 0.1.0-beta.12 and calls nothing', async () => {
@@ -28,13 +25,13 @@ test('a gated method rejects lapis.needsCore with data.needs 0.1.0-beta.12 and c
 });
 
 test('ungated methods pass through untouched', async () => {
-  const api = { myDocuments: async () => 'mine', friends: async () => 'list', peek: 4 };
+  const api = { myDocuments: async () => 'mine', storeIds: async () => 'list', peek: 4 };
   const gated = gateBeta12(api);
   assert.equal(gated.myDocuments, api.myDocuments);
   assert.equal(gated.peek, 4);
-  assert.notEqual(gated.friends, api.friends);
+  assert.notEqual(gated.storeIds, api.storeIds);
   // The original is not changed, and no method is added.
-  assert.equal(await api.friends(), 'list');
+  assert.equal(await api.storeIds(), 'list');
   assert.deepEqual(Object.keys(gated), Object.keys(api));
 });
 
@@ -52,7 +49,7 @@ const refused = (api: Record<string, unknown>) => Object.keys(api).filter((name)
 test('the mock with core=beta11 answers lapis.needsCore for exactly BETA12_ONLY', async () => {
   const api = mockP9('?core=beta11');
   assert.deepEqual(refused(api), [...BETA12_ONLY].sort());
-  await assert.rejects(api.friends!(), { code: 'lapis.needsCore' });
+  await assert.rejects(api.storeIds!(), { code: 'lapis.needsCore' });
   assert.equal(typeof (await api.userIdentity!()), 'object');
   assert.deepEqual(refused(mockP9('')), []);
 });

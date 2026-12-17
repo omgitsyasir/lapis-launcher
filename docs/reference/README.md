@@ -16,6 +16,7 @@ adapter. Releases pin `lapis-core` by git tag (currently `v0.1.0-beta.12`); to b
 - [`bundled-extensions.md`](bundled-extensions.md): the pinned official extensions shipped inside installers.
 - [`p2p-daemon.md`](p2p-daemon.md): the supervised daemon's config, `daemon.json` and the sync inbox.
 - [`commands/user_identity.md`](commands/user_identity.md) and [`commands/user_documents.md`](commands/user_documents.md): the user identity and what it publishes.
+- [`commands/friends.md`](commands/friends.md): friends, invites, requests, blocks and nicknames
 
 ## Keychain in a sandbox run
 
