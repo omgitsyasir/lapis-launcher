@@ -1,6 +1,8 @@
 // The P9 user identity: the engine's wire shapes (contract p9-identity-friends.md) and the
 // adapter interface. Not the emulator's Steam identity (`Identity` in play-types.ts).
 
+import type { MigrationPlan, MigrationReport } from './store-id-migration-types';
+
 export interface UserDevice {
   deviceId: string;
   name?: string;
@@ -32,6 +34,16 @@ export interface JoinRequest {
   expiresAtMs: number;
 }
 
+/** An open request on a ready device (core `join_requests()`): no code, times in epoch ms. */
+export interface JoinRequestSummary {
+  requestId: string;
+  deviceId: string;
+  name: string;
+  os: string;
+  createdAtMs: number;
+  expiresAtMs: number;
+}
+
 export interface RecoveryKit {
   bytes: number[];
   text: string;
@@ -47,6 +59,12 @@ export interface StoreIdentityInput {
   platform: string;
   userId: string;
   accountId?: string;
+}
+
+/** Core `store_ids()`: the user's synced store ids and the per-user path values built on them. */
+export interface UserStoreIds {
+  storeIds: StoreIdEntry[];
+  storeIdentities: StoreIdentityInput[];
 }
 
 export type InitialDataset = 'identity' | 'library' | 'saves' | 'friends';
@@ -79,4 +97,23 @@ export interface UserIdentityApi {
   setStoreIdentity(input: StoreIdentityInput): Promise<void>;
   /** Which datasets of a fresh join have arrived (core initial sync status). */
   initialSyncStatus(): Promise<InitialSyncStatus[]>;
+  /**
+   * Core `approve_join(request_id, code)`. Errors: `join.codeMismatch` (first wrong code),
+   * `join.cancelled` with `data.reason: 'codeMismatch'` (second; the request is gone), `join.stale`,
+   * `identity.joinExpired`, `identity.none`.
+   */
+  approveJoin(requestId: string, code: string): Promise<void>;
+  /** Core `reject_join(request_id)`: "Not me". */
+  rejectJoin(requestId: string): Promise<void>;
+  /** Core `join_requests()`: the open requests, each without its code. */
+  joinRequests(): Promise<JoinRequestSummary[]>;
+  /** Core `store_ids()`: the user's synced store ids; the migration compares against them. */
+  storeIds(): Promise<UserStoreIds>;
+  /** Core `plan_store_id_migration(namespace, old, new)`. An empty `games` means nothing moves. */
+  planStoreIdMigration(namespace: string, oldId: string, newId: string): Promise<MigrationPlan>;
+  /**
+   * Core `migrate_store_id(namespace, old, new)`; calling it again resumes. Errors:
+   * `migration.gameRunning` (`data.gameIds`), `migration.failed` (`data.report`).
+   */
+  migrateStoreId(namespace: string, oldId: string, newId: string): Promise<MigrationReport>;
 }

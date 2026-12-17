@@ -6,11 +6,14 @@ import {
   FIXTURE_OTHER_DEVICE, FIXTURE_PASSPHRASE, FIXTURE_USER_ID, JOIN_EXPIRE_PREVIEW_MS,
   JOIN_LIFETIME_MS, MIN_PASSPHRASE,
 } from '../mock/identity-fixtures.ts';
-import type { EngineError, EngineEvent } from '../types';
+import type { EngineError, EngineEvent, GameEntity } from '../types';
 import type {
   IdentityState, InitialDataset, InitialSyncStatus, JoinRequest, StoreIdEntry, StoreIdentityInput,
   UserIdentityApi,
 } from '../user-identity-types';
+
+import { DEFAULT_INCOMING_MS, createMockJoinApproval } from './mock-join-approval.ts';
+import { createMockStoreMigration, type LegacyStore } from './mock-store-migration.ts';
 
 const DATASETS: InitialDataset[] = ['identity', 'library', 'saves', 'friends'];
 
@@ -25,14 +28,37 @@ export interface MockIdentityOptions {
   stepMs?: number;
   /** How long an expiring request lives. */
   expireMs?: number;
+  /** A device asks to join this ready identity (`?join=incoming`). */
+  incoming?: boolean;
+  /** That request runs out after a few seconds (`?join=incoming-expire`). */
+  incomingExpires?: boolean;
+  /** When it arrives, and how long it lives when it does not expire on purpose. */
+  incomingMs?: number;
+  incomingLifetimeMs?: number;
+  /** `?legacy-store=1|fail`: this device's Steam id differs from the user's. */
+  legacyStore?: LegacyStore;
+  /** Gap between the steps of one game's migration. */
+  migrateStepMs?: number;
+  /** The library's games, for the migration plan. */
+  games?: () => GameEntity[];
 }
 
-/** What `?identity=none|ready` and `?join=expire` ask for; anything else is `ready` and approved. */
-export function identityOptionsFromSearch(search: string): Pick<MockIdentityOptions, 'initial' | 'joinExpires'> {
+type SearchOptions = 'initial' | 'joinExpires' | 'incoming' | 'incomingExpires' | 'legacyStore';
+
+/**
+ * What `?identity=none|ready`, `?join=expire|incoming|incoming-expire` and `?legacy-store=1|fail`
+ * ask for; anything else is `ready`, approved, with nothing incoming and nothing to migrate.
+ */
+export function identityOptionsFromSearch(search: string): Pick<MockIdentityOptions, SearchOptions> {
   const params = new URLSearchParams(search);
+  const join = params.get('join');
+  const legacy = params.get('legacy-store');
   return {
     initial: params.get('identity') === 'none' ? 'none' : 'ready',
-    joinExpires: params.get('join') === 'expire',
+    joinExpires: join === 'expire',
+    incoming: join === 'incoming' || join === 'incoming-expire',
+    incomingExpires: join === 'incoming-expire',
+    legacyStore: legacy === 'fail' ? 'fail' : legacy === '1' ? 'ok' : 'none',
   };
 }
 
@@ -60,6 +86,7 @@ export function createMockUserIdentity(options: MockIdentityOptions): {
   let profileName: string | null = null;
   let storeIds: StoreIdEntry[] = [];
   let storeIdentity: StoreIdentityInput | null = null;
+  let joined = false;
 
   const readyState = (): IdentityState => ({
     state: 'ready',
@@ -79,6 +106,21 @@ export function createMockUserIdentity(options: MockIdentityOptions): {
     timers.add(timer);
   };
 
+  const approval = createMockJoinApproval({
+    emit,
+    isReady: () => current.state === 'ready',
+    incomingMs: options.incoming ? (options.incomingMs ?? DEFAULT_INCOMING_MS) : null,
+    lifetimeMs: options.incomingLifetimeMs ?? (options.incomingExpires ? JOIN_EXPIRE_PREVIEW_MS : JOIN_LIFETIME_MS),
+  });
+  const migration = createMockStoreMigration({
+    emit,
+    games: options.games ?? (() => []),
+    legacy: options.legacyStore ?? 'none',
+    stepMs: options.migrateStepMs ?? 400,
+    joined: () => joined,
+    own: () => ({ storeIds, storeIdentities: storeIdentity ? [storeIdentity] : [] }),
+  });
+
   const becomeReady = (): IdentityState => {
     current = readyState();
     emit({ type: 'identityChanged', state: structuredClone(current) });
@@ -95,6 +137,7 @@ export function createMockUserIdentity(options: MockIdentityOptions): {
     if (options.joinExpires) return;
     later(approveMs, () => {
       if (!request) return;
+      joined = true;
       becomeReady();
       DATASETS.forEach((dataset, index) =>
         later((index + 1) * stepMs, () => {
@@ -173,6 +216,8 @@ export function createMockUserIdentity(options: MockIdentityOptions): {
     },
     initialSyncStatus: async (): Promise<InitialSyncStatus[]> =>
       DATASETS.map((dataset) => ({ dataset, done: done.has(dataset) })),
+    ...approval.api,
+    ...migration,
   };
 
   return {

@@ -9,10 +9,12 @@ import { details } from './details.svelte';
 import { discord } from './discord.svelte';
 import { extensionConfig } from './extension-config.svelte';
 import { extensions } from './extensions.svelte';
+import { joinApproval } from './join-approval.svelte';
 import { library } from './library.svelte';
 import { pendingActions } from './pending-actions.svelte';
 import { processor } from './processor.svelte';
 import { providers } from './providers.svelte';
+import { storeIdMigration } from './store-id-migration.svelte';
 import { saveNodes } from './save-nodes.svelte';
 import { saves } from './saves.svelte';
 import { sessions } from './sessions.svelte';
@@ -124,9 +126,18 @@ function apply(event: EngineEvent): void {
       break;
     case 'identityChanged':
       userIdentity.changed(event.state);
+      void joinApproval.refresh();
+      void storeIdMigration.maybeReconcile();
       break;
     case 'initialSyncComplete':
       userIdentity.datasetArrived(event.dataset);
+      void storeIdMigration.maybeReconcile();
+      break;
+    case 'joinRequested':
+      void joinApproval.requested(event);
+      break;
+    case 'storeIdMigrationProgress':
+      storeIdMigration.progress(event);
       break;
     case 'conflictDetected':
       conflicts.apply(event);

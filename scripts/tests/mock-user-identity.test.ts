@@ -17,8 +17,13 @@ function rig(initial: 'none' | 'ready' = 'none', joinExpires = false) {
 }
 
 test('url: ready by default, none and expire on request', () => {
-  assert.deepEqual(identityOptionsFromSearch(''), { initial: 'ready', joinExpires: false });
-  assert.deepEqual(identityOptionsFromSearch('?identity=none&join=expire'), { initial: 'none', joinExpires: true });
+  const base = { initial: 'ready', joinExpires: false, incoming: false, incomingExpires: false, legacyStore: 'none' };
+  assert.deepEqual(identityOptionsFromSearch(''), base);
+  assert.deepEqual(identityOptionsFromSearch('?identity=none&join=expire'), { ...base, initial: 'none', joinExpires: true });
+  assert.deepEqual(identityOptionsFromSearch('?join=incoming'), { ...base, incoming: true });
+  assert.deepEqual(identityOptionsFromSearch('?join=incoming-expire'), { ...base, incoming: true, incomingExpires: true });
+  assert.deepEqual(identityOptionsFromSearch('?legacy-store=1'), { ...base, legacyStore: 'ok' });
+  assert.deepEqual(identityOptionsFromSearch('?legacy-store=fail'), { ...base, legacyStore: 'fail' });
 });
 
 test('create makes a ready identity and emits identityChanged', async () => {

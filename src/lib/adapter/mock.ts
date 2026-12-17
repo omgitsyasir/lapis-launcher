@@ -149,6 +149,7 @@ export function createMockApi(mode: MockMode): LapisApi {
 
   const { api: userIdentity } = createMockUserIdentity({
     emit,
+    games: () => games,
     ...identityOptionsFromSearch(typeof window === 'undefined' ? '' : window.location.search),
   });
   const { setGroupMood, ...sync } = createMockSync({ games: () => games, emit, empty });

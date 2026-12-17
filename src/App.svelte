@@ -7,6 +7,9 @@
   import ContextDrawer from './lib/components/shell/ContextDrawer.svelte';
   import LeftRail from './lib/components/shell/LeftRail.svelte';
   import SetupHost from './lib/components/setup/SetupHost.svelte';
+  import ApproveJoinDialog from './lib/components/welcome/ApproveJoinDialog.svelte';
+  import IdentityNotices from './lib/components/welcome/IdentityNotices.svelte';
+  import MigrationDialog from './lib/components/welcome/MigrationDialog.svelte';
   import WelcomeGate from './lib/components/welcome/WelcomeGate.svelte';
   import WelcomeWizard from './lib/components/welcome/WelcomeWizard.svelte';
   import ToastHost from './lib/components/shell/ToastHost.svelte';
@@ -18,8 +21,10 @@
   import SearchView from './lib/components/views/SearchView.svelte';
   import StatsView from './lib/components/views/StatsView.svelte';
   import { startEngine } from './lib/stores/engine-events';
+  import { joinApproval } from './lib/stores/join-approval.svelte';
   import { library } from './lib/stores/library.svelte';
   import { p2p } from './lib/stores/p2p.svelte';
+  import { storeIdMigration } from './lib/stores/store-id-migration.svelte';
   import { ui } from './lib/stores/ui.svelte';
   import { userIdentity } from './lib/stores/user-identity.svelte';
   import { theme } from './lib/theme/theme.svelte';
@@ -43,7 +48,7 @@
   onMount(() => {
     void startEngine();
     void p2p.start();
-    void userIdentity.load();
+    void userIdentity.load().then(() => joinApproval.refresh());
   });
 </script>
 
@@ -62,6 +67,7 @@
   <div class="center">
     <TopBar />
     <WelcomeGate />
+    <IdentityNotices />
     <main>
       {#if library.error}
         <div role="alert">
@@ -102,6 +108,12 @@
 <SetupHost />
 {#if userIdentity.wizardOpen}
   <WelcomeWizard />
+{/if}
+{#if joinApproval.current}
+  <ApproveJoinDialog request={joinApproval.current} />
+{/if}
+{#if storeIdMigration.dialogOpen && storeIdMigration.pending}
+  <MigrationDialog />
 {/if}
 
 <style>

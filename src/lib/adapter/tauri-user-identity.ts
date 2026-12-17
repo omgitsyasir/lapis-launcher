@@ -24,4 +24,10 @@ export const tauriUserIdentity: UserIdentityApi = {
   setStoreId: unavailable,
   setStoreIdentity: unavailable,
   initialSyncStatus: unavailable,
+  approveJoin: unavailable,
+  rejectJoin: unavailable,
+  joinRequests: unavailable,
+  storeIds: unavailable,
+  planStoreIdMigration: unavailable,
+  migrateStoreId: unavailable,
 };

@@ -31,6 +31,9 @@
     problem = result.error ? identityErrorText(result.error) : null;
   }
 
+  const madeOn = (iso: string): string =>
+    new Date(iso).toLocaleDateString(undefined, { dateStyle: 'long' });
+
   function download(kit: string): void {
     const url = URL.createObjectURL(new Blob([kit], { type: 'text/plain' }));
     const link = document.createElement('a');
@@ -75,6 +78,7 @@
     </WelcomeActions>
   </form>
 {:else}
+  {#if userIdentity.kitMadeAt}<p class="muted">You made a kit on {madeOn(userIdentity.kitMadeAt)}.</p>{/if}
   <p>A recovery kit gets your identity back if you lose every device. You can make one later in Settings.</p>
   <WelcomeActions>
     <Button onclick={ondone}>Later</Button>

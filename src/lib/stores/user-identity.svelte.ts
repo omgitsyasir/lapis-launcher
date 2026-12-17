@@ -12,7 +12,8 @@ export type WelcomePath = 'new' | 'join' | 'restore';
 export type WelcomeGate = 'wizard' | 'prompt' | 'finish' | 'none';
 
 const STATUS_KEY = 'lapis.welcome';
-const KIT_KEY = 'lapis.recoveryKit';
+/** Host settings key: when the user made a recovery kit (ISO date). */
+export const KIT_MADE_KEY = 'identity.recoveryKitMadeAt';
 
 function readStatus(): WelcomeStatus {
   try {
@@ -43,6 +44,10 @@ class UserIdentityStore {
   startAt = $state<WelcomePath | null>(null);
   /** Datasets of a fresh join that have arrived. */
   arrived = $state<InitialDataset[]>([]);
+  /** A join this window started is still settling: the store id is compared once it has arrived. */
+  joining = $state(false);
+  /** When the user made a recovery kit, from host settings. */
+  kitMadeAt = $state<string | null>(null);
 
   gate = $derived.by<WelcomeGate>(() => {
     if (this.unavailable || this.state === null || this.state.state !== 'none') return 'none';
@@ -55,12 +60,27 @@ class UserIdentityStore {
     this.loading = true;
     try {
       this.state = await api.userIdentity();
+      void this.#readKitDate();
     } catch (caught) {
       const failed = this.#failed(caught);
       if (!this.unavailable) this.error = failed;
     } finally {
       this.loading = false;
     }
+  }
+
+  async #readKitDate(): Promise<void> {
+    try {
+      const made = (await api.hostSettings())[KIT_MADE_KEY];
+      this.kitMadeAt = typeof made === 'string' ? made : null;
+    } catch {
+      // No date to show; the kit step still works.
+    }
+  }
+
+  /** The join is settled (adopted, migrated or postponed): nothing is waiting to be compared. */
+  joinSettled(): void {
+    this.joining = false;
   }
 
   /** The `identityChanged` event. */
@@ -123,6 +143,7 @@ class UserIdentityStore {
   async beginJoin(): Promise<{ request: JoinRequest | null; error: EngineError | null }> {
     let request: JoinRequest | null = null;
     this.arrived = [];
+    this.joining = true;
     const error = await this.#guard(async () => {
       request = await api.beginJoin();
     });
@@ -131,6 +152,7 @@ class UserIdentityStore {
 
   /** Withdraws our own request; nothing to report if it is already gone. */
   async cancelJoin(requestId: string): Promise<void> {
+    this.joining = false;
     await api.cancelJoin(requestId).catch(() => undefined);
   }
 
@@ -139,9 +161,20 @@ class UserIdentityStore {
     let text: string | null = null;
     const error = await this.#guard(async () => {
       text = (await api.exportRecoveryKit(passphrase)).text;
-      remember(KIT_KEY, new Date().toISOString());
     });
+    if (!error) await this.#recordKit();
     return { text, error };
+  }
+
+  /** Saving the date never fails the kit. */
+  async #recordKit(): Promise<void> {
+    const madeAt = new Date().toISOString();
+    try {
+      await api.setHostSettings({ [KIT_MADE_KEY]: madeAt });
+      this.kitMadeAt = madeAt;
+    } catch {
+      // The kit is made; only the "made on" line is missing.
+    }
   }
 
   #setStatus(status: WelcomeStatus): void {

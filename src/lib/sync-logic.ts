@@ -257,3 +257,9 @@ export function countdown(expiresAt: string, now: number): { text: string; expir
     expired: left === 0,
   };
 }
+
+/** A join request needs a way to reach the other device: a remote, or a paired device. */
+export const canSendJoinRequest = (
+  remotes: readonly unknown[],
+  devices: readonly Pick<DeviceDto, 'isThisDevice'>[],
+): boolean => remotes.length > 0 || devices.some((device) => !device.isThisDevice);

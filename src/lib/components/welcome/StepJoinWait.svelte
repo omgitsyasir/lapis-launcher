@@ -47,7 +47,7 @@
     <Button variant="primary" onclick={onrestart}>Start again</Button>
   </WelcomeActions>
 {:else}
-  <p>Approve on your other device. It asks for this code.</p>
+  <p>Type this code there when it asks.</p>
   <p class="code mono" aria-label="Verification code">{formatJoinCode(request.code)}</p>
   <div class="row">
     <Button onclick={() => copyText(copyableJoinCode(request.code))}>Copy</Button>

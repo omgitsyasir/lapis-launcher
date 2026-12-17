@@ -3,7 +3,7 @@
 
 import { mapAssets, type GameDetails } from '../media-types';
 import type { GameEntity, SaveLineageEntry, TransferJob } from '../types';
-import { mockSaves, mockTransfers } from './activity';
+import { mockSaves, mockTransfers, transferDestination } from './activity';
 import { applyFixtures, mockGames } from './games';
 import { sampleDetails } from './media-fixtures';
 
@@ -111,7 +111,12 @@ export async function loadLibrary(mode: MockMode): Promise<MockLibrary> {
     const game = job.gameId === null ? undefined : loaded.get(job.gameId);
     const old = invented.find((item) => item.id === job.gameId);
     if (!game || !old) return [];
-    return [{ ...job, gameId: game.id, title: job.title.replace(old.title, game.title) }];
+    return [{
+      ...job,
+      gameId: game.id,
+      title: job.title.replace(old.title, game.title),
+      destination: transferDestination(game.title),
+    }];
   });
   const saves = mockSaves().flatMap((save) => {
     const game = loaded.get(save.gameId);

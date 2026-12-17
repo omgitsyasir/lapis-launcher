@@ -1,7 +1,10 @@
 <script lang="ts">
   import Cloud from 'lucide-svelte/icons/cloud';
   import Link from 'lucide-svelte/icons/link';
+  import { onMount } from 'svelte';
   import { identityErrorText } from '../../join-code';
+  import { sync } from '../../stores/sync.svelte';
+  import { canSendJoinRequest } from '../../sync-logic';
   import { userIdentity } from '../../stores/user-identity.svelte';
   import type { JoinRequest } from '../../user-identity-types';
   import AddDeviceDialog from '../settings/sync/AddDeviceDialog.svelte';
@@ -24,6 +27,12 @@
   let busy = $state(false);
   let problem = $state<string | null>(null);
 
+  const connected = $derived(canSendJoinRequest(sync.remotes, sync.devices));
+
+  onMount(() => {
+    if (!sync.loaded) void sync.start();
+  });
+
   async function send(): Promise<void> {
     busy = true;
     problem = null;
@@ -44,10 +53,11 @@
   <Button icon={Link} onclick={() => device?.open()}>Add my device</Button>
   <Button icon={Cloud} onclick={() => void remote?.openNew()}>Add cloud or folder</Button>
 </div>
+{#if sync.loaded && !connected}<p class="muted">Connect a device or a cloud first.</p>{/if}
 {#if problem}<Notice tone="error" boxed>{problem}</Notice>{/if}
 <WelcomeActions>
   <Button variant="ghost" disabled={busy} onclick={onback}>Back</Button>
-  <Button variant="primary" disabled={busy} onclick={() => void send()}>
+  <Button variant="primary" disabled={busy || !sync.loaded || !connected} onclick={() => void send()}>
     {busy ? 'Sending…' : 'Send join request'}
   </Button>
 </WelcomeActions>

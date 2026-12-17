@@ -1,5 +1,6 @@
 // What the engine pushes to the window: the event union and the records it carries.
 
+import type { MigrationStep } from './store-id-migration-types';
 import type { ProcessorRecord, ProcessorTrigger } from './processor-types';
 import type { StorageUsage } from './storage-types';
 import type { Dataset, ExtensionProcessState, SyncEventError, SyncEventState } from './sync-types';
@@ -60,6 +61,15 @@ export type EngineEvent =
     }
   | { type: 'identityChanged'; state: IdentityState }
   | { type: 'initialSyncComplete'; dataset: InitialDataset }
+  | { type: 'joinRequested'; requestId: string; deviceId: string; name: string; os: string }
+  | {
+      type: 'storeIdMigrationProgress';
+      namespace: string;
+      gameId: string;
+      step: MigrationStep;
+      done: number;
+      total: number;
+    }
   | { type: 'conflictDetected'; conflictId: string; dataset: Dataset; gameId: string }
   | { type: 'conflictResolved'; conflictId: string; gameId: string; saveId: string; byDeviceId: string }
   | { type: 'saveFetchProgress'; gameId: string; saveId: string; bytesDone: number; bytesTotal: number }

@@ -174,6 +174,22 @@ The launcher has two Tauri event channels, both Rust to window. No other `emit(`
 - **Consumed by**: `engine-events.ts` -> `userIdentity.datasetArrived(dataset)`, which ticks the "Syncing your library…" list.
 - **Notes**: Mock: emitted 1 s apart after an approved join.
 
+### `engine-event.joinRequested`
+
+- **Since**: `0.4.0`
+- **Payload**: `requestId: string`, `deviceId: string`, `name: string`, `os: string`
+- **Emitted by**: engine crate when another device asks to join this ready identity. Not wired yet in the live build.
+- **Consumed by**: `engine-events.ts` -> `joinApproval.requested(event)`, which reads `joinRequests()`, shows a notice and a toast with a Review action, and never opens a dialog.
+- **Notes**: Carries no code and no times. Mock: `?join=incoming` emits one from "Steam Deck" (SteamOS) 2 s after load, only while the identity is ready; `?join=incoming-expire` gives it an 8 s life.
+
+### `engine-event.storeIdMigrationProgress`
+
+- **Since**: `0.4.0`
+- **Payload**: `namespace: string`, `gameId: string`, `step: 'pending' | 'snapshot' | 'rename' | 'marked' | 'done' | 'failed'`, `done: number`, `total: number`
+- **Emitted by**: engine crate while `migrateStoreId` runs, once per game and step. Not wired yet in the live build.
+- **Consumed by**: `engine-events.ts` -> `storeIdMigration.progress(event)`, which updates that game's row in the migration dialog.
+- **Notes**: `done` and `total` count games. Mock: emitted about 400 ms apart (`snapshot`, `rename`, `marked` per game) after `?legacy-store=1|fail`.
+
 ### `engine-event.hostSettingsChanged`
 
 - **Since**: `0.4.0`

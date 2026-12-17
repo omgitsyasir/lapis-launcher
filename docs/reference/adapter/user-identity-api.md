@@ -4,7 +4,7 @@ The P9 user identity: who "you" are across your devices, for the welcome wizard.
 
 Live: every method rejects with `{code: 'identity.unavailable', message: 'This version of Lapis has no user identity yet.'}` until core P9-core-01 is wired. The store reads that code as "feature off": no wizard, no prompt, no Finish setup button.
 
-Mock: `?identity=none|ready` (default `ready`, so existing previews are unchanged); `?join=expire` makes a join request run out (after 8 s, so a preview reaches the screen) instead of being approved.
+Mock: `?identity=none|ready` (default `ready`, so existing previews are unchanged); `?join=expire` makes a join request run out (after 8 s, so a preview reaches the screen) instead of being approved. On a ready identity `?join=incoming` makes a device ("Steam Deck", SteamOS) ask to join 2 s after load, and `?join=incoming-expire` does the same with an 8 s life; the code to type is `K7QMZ-3XR5T`. `?legacy-store=1` gives this device a different Steam id than the user's, so a join has saves to move (a running game blocks the first try); `?legacy-store=fail` makes one game fail at its rename once. The approve and migration halves live in `adapter/mock-join-approval.ts` and `adapter/mock-store-migration.ts`; their state is in `stores/join-approval.svelte.ts` and `stores/store-id-migration.svelte.ts`.
 
 ### `userIdentity`
 
@@ -88,7 +88,7 @@ Mock: `?identity=none|ready` (default `ready`, so existing previews are unchange
 - **Events**: None.
 - **Live**: core `export_recovery_kit(passphrase)`; not wired, `identity.unavailable`.
 - **Mock**: Returns the fixture kit.
-- **Notes**: The wizard records the date in `localStorage` `lapis.recoveryKit`.
+- **Notes**: The wizard records the date in host settings, key `identity.recoveryKitMadeAt` (an ISO string; see `host-settings-api.md`). A failure to save the date does not fail the kit.
 
 ### `setProfileName`
 
@@ -137,3 +137,76 @@ Mock: `?identity=none|ready` (default `ready`, so existing previews are unchange
 - **Live**: core initial sync status; not wired, `identity.unavailable`.
 - **Mock**: Which datasets the simulated approval has delivered so far.
 - **Notes**: Read on entering the "Syncing your library…" screen.
+
+### `approveJoin`
+
+- **Since**: `0.4.0`
+- **Signature**: `approveJoin(requestId: string, code: string): Promise<void>`
+- **Params**: `requestId`: from `joinRequests` or the `joinRequested` event; `code`: what the user typed, the code shown on the joining device.
+- **Result**: Nothing; the other device joins.
+- **Errors**: `join.codeMismatch` (the first wrong code), `join.cancelled` with `data: {reason: "codeMismatch"}` (the second; the request is gone), `join.stale` (unknown, rejected or used, and a third try), `identity.joinExpired`, `identity.none`. The launcher keeps no attempt counter: it maps each code to its text and closes the dialog on `join.cancelled`, `join.stale`, `identity.joinExpired` and `identity.none`.
+- **Events**: None here; the joining device receives `identityChanged`.
+- **Live**: core `approve_join(request_id, code)`; not wired, `identity.unavailable`.
+- **Mock**: Compares the code with `K7QMZ-3XR5T` ignoring case, spaces and dashes. A wrong code throws `join.codeMismatch`; a second wrong code cancels the request with `join.cancelled`; later calls throw `join.stale`. Past expiry it throws `identity.joinExpired`. Try `?join=incoming` or `?join=incoming-expire`.
+- **Notes**: Never called without a click on Approve.
+
+### `rejectJoin`
+
+- **Since**: `0.4.0`
+- **Signature**: `rejectJoin(requestId: string): Promise<void>`
+- **Params**: `requestId`: the request the user did not start ("Not me").
+- **Result**: Nothing.
+- **Errors**: None in the mock.
+- **Events**: None.
+- **Live**: core `reject_join(request_id)`; not wired, `identity.unavailable`.
+- **Mock**: Deletes the open request.
+- **Notes**: Not the same call as `cancelJoin`, which withdraws this device's own request.
+
+### `joinRequests`
+
+- **Since**: `0.4.0`
+- **Signature**: `joinRequests(): Promise<JoinRequestSummary[]>`
+- **Params**: none
+- **Result**: `{requestId, deviceId, name, os, createdAtMs, expiresAtMs}` per open request (epoch ms); never a code.
+- **Errors**: Live: `identity.unavailable`.
+- **Events**: `joinRequested` when a new one arrives.
+- **Live**: core `join_requests()`; not wired, `identity.unavailable`.
+- **Mock**: The open, unexpired requests; empty unless the identity is ready.
+- **Notes**: Read on start and on `identityChanged`.
+
+### `storeIds`
+
+- **Since**: `0.4.0`
+- **Signature**: `storeIds(): Promise<UserStoreIds>`
+- **Params**: none
+- **Result**: `{storeIds: StoreIdEntry[], storeIdentities: StoreIdentityInput[]}`: the user's synced store ids and the per-user path values.
+- **Errors**: Live: `identity.unavailable`.
+- **Events**: None.
+- **Live**: core `store_ids()`; not wired, `identity.unavailable`.
+- **Mock**: After a join, the fixture user's Steam account id and Steam ID 64 (derived from the fixture user id); before one, what this device stored.
+- **Notes**: Compared with the emulator's Steam id after a join, once the `identity` dataset has arrived. Re-read on `identityChanged`.
+
+### `planStoreIdMigration`
+
+- **Since**: `0.4.0`
+- **Signature**: `planStoreIdMigration(namespace: string, oldId: string, newId: string): Promise<MigrationPlan>`
+- **Params**: `namespace`: `steam`; `oldId`: this device's account id; `newId`: the user's.
+- **Result**: `{namespace, old, new, games: [{gameId, directories: [{from, to}]}], embedded: [{gameId, certainty: 'known' | 'likely'}]}`. An empty `games` means nothing moves and the join adopts the user's id silently.
+- **Errors**: Live: `identity.unavailable`.
+- **Events**: None.
+- **Live**: core `plan_store_id_migration(namespace, old, new)`; not wired, `identity.unavailable`.
+- **Mock**: Empty unless `?legacy-store=1|fail`, then three of the library's real games, the first `known` and the second `likely` embedded.
+- **Notes**: `known` games say their saves may not load after the change.
+
+### `migrateStoreId`
+
+- **Since**: `0.4.0`
+- **Signature**: `migrateStoreId(namespace: string, oldId: string, newId: string): Promise<MigrationReport>`
+- **Params**: As `planStoreIdMigration`.
+- **Result**: `{namespace, old, new, complete, games: [{gameId, step, snapshotId?, renamed, error?}]}`; `step` is `pending`, `snapshot`, `rename`, `marked`, `done` or `failed`.
+- **Errors**: `migration.gameRunning` (`data.gameIds`), `migration.failed` (`data.report`).
+- **Events**: `storeIdMigrationProgress` per game and step.
+- **Live**: core `migrate_store_id(namespace, old, new)`; not wired, `identity.unavailable`.
+- **Mock**: With `?legacy-store=1` the first call throws `migration.gameRunning` for one game; the next migrates (about 400 ms per step). With `?legacy-store=fail` one game fails at `rename` the first time (`migration.failed` carries the report, the others stay done); the repeat call resumes and succeeds.
+- **Notes**: A repeat call resumes, so "Try again" and "Retry" are the same call. The launcher sets the store identity and the emulator's Steam id only after it completes.
+
