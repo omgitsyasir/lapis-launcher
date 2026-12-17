@@ -4,12 +4,12 @@
 
 **A local-first launcher for the games already on your PC, with your saves on storage you control.**
 
-[![Beta v0.4.0-beta.1](docs/assets/readme/badge-release.svg)](https://github.com/omgitsyasir/lapis-launcher/releases/tag/v0.4.0-beta.1)
+[![Beta v0.4.1-beta.1](docs/assets/readme/badge-release.svg)](https://github.com/omgitsyasir/lapis-launcher/releases/tag/v0.4.1-beta.1)
 ![Windows and Linux](docs/assets/readme/badge-platforms.svg)
 [![License MPL-2.0](docs/assets/readme/badge-license.svg)](LICENSE)
 [![verify](https://github.com/omgitsyasir/lapis-launcher/actions/workflows/verify.yml/badge.svg?branch=dev)](https://github.com/omgitsyasir/lapis-launcher/actions/workflows/verify.yml)
 
-[Download the beta](https://github.com/omgitsyasir/lapis-launcher/releases/tag/v0.4.0-beta.1) · [What it does](#what-it-does) · [Privacy](PRIVACY.md) · [Build from source](#build-from-source)
+[Download the beta](https://github.com/omgitsyasir/lapis-launcher/releases/tag/v0.4.1-beta.1) · [What it does](#what-it-does) · [Privacy](PRIVACY.md) · [Build from source](#build-from-source)
 
 <img src="docs/assets/readme/library.webp" alt="The Lapis library: a grid of games with their install state and playtime" width="900">
 
@@ -82,7 +82,7 @@ invite link, then send games and extensions); these build on it:
 
 ## Install
 
-Get **[v0.4.0-beta.1](https://github.com/omgitsyasir/lapis-launcher/releases/tag/v0.4.0-beta.1)**.
+Get **[v0.4.1-beta.1](https://github.com/omgitsyasir/lapis-launcher/releases/tag/v0.4.1-beta.1)**.
 It is a beta that you install by hand; the built-in updater does not offer beta builds.
 
 | Platform | File | Good to know |
