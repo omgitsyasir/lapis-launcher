@@ -2,9 +2,10 @@
   "version": 1,
   "extensions": [
     { "id": "lapis-meta-steam", "repo": "omgitsyasir/lapis-extensions-official", "tag": "lapis-meta-steam-v0.7.0-beta.1" },
-    { "id": "lapis-discord", "repo": "omgitsyasir/lapis-extensions-official", "tag": "lapis-discord-v0.1.0-beta.3" },
+    { "id": "lapis-discord", "repo": "omgitsyasir/lapis-extensions-official", "tag": "lapis-discord-v0.1.0-beta.4" },
     { "id": "lapis-p2p", "repo": "omgitsyasir/lapis-extensions-official", "tag": "lapis-p2p-v0.2.0-beta.1" },
-    { "id": "lapis-p2p-sync", "repo": "omgitsyasir/lapis-extensions-official", "tag": "lapis-p2p-sync-v0.1.0-beta.2" },
+    { "id": "lapis-p2p-sync", "repo": "omgitsyasir/lapis-extensions-official", "tag": "lapis-p2p-sync-v0.1.1-beta.1" },
+    { "id": "lapis-p2p-friends", "repo": "omgitsyasir/lapis-extensions-official", "tag": "lapis-p2p-friends-v0.1.0-beta.1" },
     { "id": "lapis-remote-store", "repo": "omgitsyasir/lapis-extensions-official", "tag": "lapis-remote-store-v0.1.0-beta.2" },
     { "id": "lapis-emu-steam", "repo": "omgitsyasir/lapis-emu", "tag": "v0.3.0-beta.2" },
     { "id": "lapis-hud", "repo": "omgitsyasir/lapis-hud", "tag": "v0.2.0-beta.1" }

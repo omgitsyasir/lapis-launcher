@@ -19,13 +19,13 @@ test('parsePins accepts the committed pin file', () => {
   const pins = parsePins(realFile);
   assert.deepEqual(
     pins.map((p) => p.id),
-    ['lapis-meta-steam', 'lapis-discord', 'lapis-p2p', 'lapis-p2p-sync', 'lapis-remote-store', 'lapis-emu-steam', 'lapis-hud'],
+    ['lapis-meta-steam', 'lapis-discord', 'lapis-p2p', 'lapis-p2p-sync', 'lapis-p2p-friends', 'lapis-remote-store', 'lapis-emu-steam', 'lapis-hud'],
   );
 });
 
 test('lapis-discord is pinned to the release whose presence-text rules the launcher vendors', () => {
   const discord = parsePins(realFile).find((p) => p.id === 'lapis-discord');
-  assert.equal(discord?.tag, 'lapis-discord-v0.1.0-beta.3');
+  assert.equal(discord?.tag, 'lapis-discord-v0.1.0-beta.4');
 });
 
 test('parsePins rejects bad input', () => {

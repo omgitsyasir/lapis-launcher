@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use lapis_engine::{EngineConfig, MemorySecretStore, SaveManifestConfig, SecretStore};
 
-use super::{engine_config, sandbox};
+use super::{data_dir, engine_config, sandbox};
 
 type Test = Result<(), Box<dyn Error>>;
 type Keychain = Arc<MemorySecretStore>;
@@ -13,6 +13,15 @@ type Keychain = Arc<MemorySecretStore>;
 fn config(bundled: Option<PathBuf>) -> EngineConfig {
     let memory = Arc::new(MemorySecretStore::default());
     engine_config(PathBuf::from("data"), bundled, memory, None)
+}
+
+#[test]
+fn the_data_dir_wrapper_keeps_the_release_guard() {
+    let app = tauri::test::mock_app();
+    let refused = data_dir(app.handle(), Some("scratch".into()), false);
+    assert!(refused.is_err(), "opened {:?}", refused.ok());
+    let honoured = data_dir(app.handle(), Some("scratch".into()), true);
+    assert_eq!(honoured.ok(), Some(PathBuf::from("scratch")));
 }
 
 #[test]

@@ -1,5 +1,5 @@
 // A game's Steam `#token` status text, resolved the way `lapis-discord` does (its
-// `docs/reference/lapis-discord/presence-text.md`, rules 1 to 5, v0.1.0-beta.2). Pure: no DOM.
+// `docs/reference/lapis-discord/presence-text.md`, rules 1 to 5, v0.1.0-beta.4). Pure: no DOM.
 // Every string comes from a provider or a game and is plain display text, never markup.
 
 import type { PresenceTextDto, UnresolvedPolicy } from './discord-types';
@@ -35,8 +35,8 @@ export function byteCompare(a: string, b: string): number {
   return x.length - y.length;
 }
 
-/** A token name as compared: trimmed, without leading `#`, Unicode-lowercased. */
-const normalise = (name: string): string => name.trim().replace(/^#+/, '').toLowerCase();
+/** A token name as compared: trimmed, without leading `#`, trimmed again, Unicode-lowercased. */
+const normalise = (name: string): string => name.trim().replace(/^#+/, '').trim().toLowerCase();
 
 const asciiLower = (text: string): string => text.replace(/[A-Z]/g, (c) => c.toLowerCase());
 

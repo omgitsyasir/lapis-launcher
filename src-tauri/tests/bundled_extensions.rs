@@ -28,7 +28,7 @@ fn expected(id: &str) -> Option<(&'static str, Option<Overlay>)> {
         "lapis-p2p-sync" => ("remote", None),
         "lapis-remote-store" => ("remote", None),
         "lapis-hud" => ("companion", None),
-        "lapis-discord" => ("service", None),
+        "lapis-discord" | "lapis-p2p-friends" => ("service", None),
         "lapis-emu-steam" => (
             "overlay",
             Some(Overlay {
@@ -111,9 +111,13 @@ async fn every_bundled_extension_installs_into_its_registry_slot() -> Test {
                     "{id}: installed {} but pinned {tag}",
                     record.version
                 );
+                let wanted = match id.as_str() {
+                    "lapis-p2p-friends" => Permission::Friends,
+                    _ => Permission::Library,
+                };
                 assert!(
-                    record.permissions.contains(&Permission::Library),
-                    "{id}: library permission"
+                    record.permissions.contains(&wanted),
+                    "{id}: {wanted:?} permission"
                 );
                 continue;
             }

@@ -1,4 +1,4 @@
-// Fixture: omgitsyasir/lapis-extensions-official fixtures/discord/token-cases.json @ lapis-discord-v0.1.0-beta.3, sha256 a968ff0010c407461b4148a56b654feeda3bcc42359ef018bf5d4c9c1c57f5ee (LF line ends).
+// Fixture: omgitsyasir/lapis-extensions-official fixtures/discord/token-cases.json @ lapis-discord-v0.1.0-beta.4, sha256 9a73c633c399d31c92fc714b0b0b04bade57bde902b9e118d071b7aeb710d162 (LF line ends).
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
@@ -22,8 +22,8 @@ const fixture = JSON.parse(readFileSync('scripts/tests/fixtures/discord/token-ca
   cases: Case[];
 };
 
-test('the vendored fixture is version 2', () => {
-  assert.equal(fixture.version, 2);
+test('the vendored fixture is version 3', () => {
+  assert.equal(fixture.version, 3);
   assert.ok(fixture.cases.length > 50);
 });
 
@@ -104,8 +104,8 @@ test('an empty token text is found: nested it adds nothing, alone it is unresolv
   assert.equal(resolveDisplay('#Blank', {}, tables), null);
 });
 
-test('a name is trimmed, then every leading # is stripped, with no second trim', () => {
+test('a name is trimmed, then every leading # is stripped, then it is trimmed again', () => {
   const tables: PresenceTables = { format: 'steam-rich-presence', tokens: { '# x': 'spaced', '#x': 'tight' } };
   assert.equal(resolveDisplay('  ##x ', {}, tables), 'tight');
-  assert.equal(resolveDisplay('# x', {}, tables), 'spaced');
+  assert.equal(resolveDisplay('# x', {}, tables), 'tight');
 });

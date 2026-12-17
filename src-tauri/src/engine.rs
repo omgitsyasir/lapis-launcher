@@ -1,6 +1,6 @@
 //! Opening the engine for this app and closing it on exit.
 
-use std::ffi::OsStr;
+use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -54,9 +54,12 @@ impl EngineState {
 }
 
 /// A release build refuses a set `LAPIS_DATA_DIR` instead of opening the real data.
-fn data_dir<R: Runtime>(app: &AppHandle<R>) -> Result<PathBuf, EngineError> {
-    let requested = std::env::var_os(OVERRIDE_VAR);
-    pick_data_dir(requested, cfg!(debug_assertions), || {
+fn data_dir<R: Runtime>(
+    app: &AppHandle<R>,
+    requested: Option<OsString>,
+    honour: bool,
+) -> Result<PathBuf, EngineError> {
+    pick_data_dir(requested, honour, || {
         app.path().app_data_dir().map_err(|error| EngineError {
             code: "internal",
             message: format!("no app data folder: {error}"),
@@ -127,7 +130,8 @@ async fn open<R: Runtime>(app: AppHandle<R>) -> EngineState {
     let mut media_root = None;
     let mut opened_dir = None;
     let mut legacy_key = None;
-    let opened = match data_dir(&app) {
+    let requested = std::env::var_os(OVERRIDE_VAR);
+    let opened = match data_dir(&app, requested, cfg!(debug_assertions)) {
         Ok(dir) => {
             // The key an older launcher left in extension-data/<id>/config.json; moved into
             // the engine's config (or keychain) once it is open.
