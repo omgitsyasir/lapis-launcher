@@ -158,6 +158,22 @@ The launcher has two Tauri event channels, both Rust to window. No other `emit(`
 - **Consumed by**: `engine-events.ts` -> `storage.measured(usage)`.
 - **Notes**: Not emitted by the mock.
 
+### `engine-event.identityChanged`
+
+- **Since**: `0.4.0`
+- **Payload**: `state: IdentityState`
+- **Emitted by**: engine crate when the user identity appears (create, join, restore) or its data lands from sync. Not wired yet in the live build.
+- **Consumed by**: `engine-events.ts` -> `userIdentity.changed(state)`, which moves the welcome wizard on.
+- **Notes**: Mock: `mock-user-identity.ts` emits it after create, restore, and an approved join.
+
+### `engine-event.initialSyncComplete`
+
+- **Since**: `0.4.0`
+- **Payload**: `dataset: 'identity' | 'library' | 'saves' | 'friends'`
+- **Emitted by**: engine crate when a joining device has pulled a dataset for the first time. Not wired yet in the live build.
+- **Consumed by**: `engine-events.ts` -> `userIdentity.datasetArrived(dataset)`, which ticks the "Syncing your library…" list.
+- **Notes**: Mock: emitted 1 s apart after an approved join.
+
 ### `engine-event.hostSettingsChanged`
 
 - **Since**: `0.4.0`

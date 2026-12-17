@@ -3,6 +3,7 @@
 import type { ProcessorRecord, ProcessorTrigger } from './processor-types';
 import type { StorageUsage } from './storage-types';
 import type { Dataset, ExtensionProcessState, SyncEventError, SyncEventState } from './sync-types';
+import type { IdentityState, InitialDataset } from './user-identity-types';
 import type { GameState, LaunchNotice, TransferJob } from './types';
 
 export interface ExitSummary {
@@ -57,6 +58,8 @@ export type EngineEvent =
       datasets?: Dataset[];
       error?: SyncEventError;
     }
+  | { type: 'identityChanged'; state: IdentityState }
+  | { type: 'initialSyncComplete'; dataset: InitialDataset }
   | { type: 'conflictDetected'; conflictId: string; dataset: Dataset; gameId: string }
   | { type: 'conflictResolved'; conflictId: string; gameId: string; saveId: string; byDeviceId: string }
   | { type: 'saveFetchProgress'; gameId: string; saveId: string; bytesDone: number; bytesTotal: number }

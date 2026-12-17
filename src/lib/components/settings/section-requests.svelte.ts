@@ -6,8 +6,18 @@ import { p2p } from '../../stores/p2p.svelte';
 import { processor } from '../../stores/processor.svelte';
 import { scripts } from '../../stores/scripts.svelte';
 import { sync } from '../../stores/sync.svelte';
+import { ui } from '../../stores/ui.svelte';
+
+const discordWanted = $state({ value: false });
+
+/** Opens Settings at Discord. */
+export function openDiscordSettings(): void {
+  discordWanted.value = true;
+  ui.settingsOpen = true;
+}
 
 const REQUESTS: { id: string; pending: () => boolean; clear: () => void }[] = [
+  { id: 'discord', pending: () => discordWanted.value, clear: () => (discordWanted.value = false) },
   { id: 'identity', pending: () => identity.wanted, clear: () => (identity.wanted = false) },
   { id: 'processor', pending: () => processor.wanted, clear: () => (processor.wanted = false) },
   { id: 'scripts', pending: () => scripts.wanted, clear: () => (scripts.wanted = false) },

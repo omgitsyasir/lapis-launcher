@@ -7,6 +7,8 @@
   import ContextDrawer from './lib/components/shell/ContextDrawer.svelte';
   import LeftRail from './lib/components/shell/LeftRail.svelte';
   import SetupHost from './lib/components/setup/SetupHost.svelte';
+  import WelcomeGate from './lib/components/welcome/WelcomeGate.svelte';
+  import WelcomeWizard from './lib/components/welcome/WelcomeWizard.svelte';
   import ToastHost from './lib/components/shell/ToastHost.svelte';
   import ConflictDialog from './lib/components/sync/ConflictDialog.svelte';
   import TopBar from './lib/components/shell/TopBar.svelte';
@@ -19,6 +21,7 @@
   import { library } from './lib/stores/library.svelte';
   import { p2p } from './lib/stores/p2p.svelte';
   import { ui } from './lib/stores/ui.svelte';
+  import { userIdentity } from './lib/stores/user-identity.svelte';
   import { theme } from './lib/theme/theme.svelte';
 
   // Only the open game's art colours the window; elsewhere it fades back to the preset.
@@ -32,10 +35,15 @@
     void theme.setArtwork(artwork);
   });
   $effect(() => theme.apply());
+  // The wizard stays open once shown, even as the identity appears under it.
+  $effect(() => {
+    if (userIdentity.gate === 'wizard') userIdentity.open();
+  });
 
   onMount(() => {
     void startEngine();
     void p2p.start();
+    void userIdentity.load();
   });
 </script>
 
@@ -53,6 +61,7 @@
   <LeftRail />
   <div class="center">
     <TopBar />
+    <WelcomeGate />
     <main>
       {#if library.error}
         <div role="alert">
@@ -91,6 +100,9 @@
 <ToastHost />
 <ConflictDialog />
 <SetupHost />
+{#if userIdentity.wizardOpen}
+  <WelcomeWizard />
+{/if}
 
 <style>
   /* Full window, under the rail and content, over the canvas. */

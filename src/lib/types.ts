@@ -23,6 +23,7 @@ import type { RegistryApi } from './registry-types';
 import type { UpdateApi } from './update-types';
 import type { DlcEntry, GameVersion, VersionApi, VersionCheck } from './version-types';
 import type { EffectiveDetails, UserDetails, UserDetailsApi } from './user-types';
+import type { UserIdentityApi } from './user-identity-types';
 import type { GameOverlay, InstallOrigin, PlayApi, Protection } from './play-types';
 
 export type GameState =
@@ -239,7 +240,7 @@ export interface PlaytimeDay { date: string; minutes: number }
 
 export interface LapisApi
   extends LibraryEditApi, ExtensionInstallApi, ExtensionConfigApi, GameExtensionSettingsApi, DiscordStatusApi, PlayApi, P2pApi, UpdateApi, SearchApi, UserDetailsApi,
-    GameSetupApi, ScriptsApi, CompatApi, VersionApi, ProcessorApi, RegistryApi, AchievementSourcesApi, ConfigPathsApi, HostSettingsApi, StorageApi, RunAttributesApi, SyncApi {
+    GameSetupApi, ScriptsApi, CompatApi, VersionApi, ProcessorApi, RegistryApi, AchievementSourcesApi, ConfigPathsApi, HostSettingsApi, StorageApi, RunAttributesApi, SyncApi, UserIdentityApi {
   status(): Promise<EngineStatus>;
   listGames(): Promise<GameEntity[]>;
   getGame(id: string): Promise<GameEntity | null>;

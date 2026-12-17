@@ -10,6 +10,7 @@ import { tauriDiscord } from './tauri-discord';
 import { tauriP2p } from './tauri-p2p';
 import { tauriStorage } from './tauri-storage';
 import { tauriSync } from './tauri-sync';
+import { tauriUserIdentity } from './tauri-user-identity';
 import type { EngineEvent, GameEntity, LapisApi } from '../types';
 import { playtimeByDay, playtimeWindow, type PlaytimeDayWire } from '../playtime-map';
 import { assetUrl, withUrls } from './tauri-urls';
@@ -22,6 +23,7 @@ export const tauriApi: LapisApi = {
   ...tauriConfigPaths,
   ...tauriDiscord,
   ...tauriStorage,
+  ...tauriUserIdentity,
   hostSettings: () => invoke('host_settings'),
   setHostSettings: (changes) => invoke('set_host_settings', { changes }),
   runAttributes: (gameId) => invoke('run_attributes', { gameId }),

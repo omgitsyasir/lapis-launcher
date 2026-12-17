@@ -26,6 +26,7 @@ import { createMockPlay } from './mock-play';
 import { createMockScripts } from './mock-scripts';
 import { createMockSearch } from './mock-search';
 import { createMockSetup } from './mock-setup';
+import { createMockUserIdentity, identityOptionsFromSearch } from './mock-user-identity';
 import { mockUpdates } from './mock-updates';
 import { createMockVersions, seedVersions } from './mock-versions';
 import type {
@@ -146,6 +147,10 @@ export function createMockApi(mode: MockMode): LapisApi {
     config: async () => (await extensionConfig.extensionConfig('lapis-discord')).value,
   });
 
+  const { api: userIdentity } = createMockUserIdentity({
+    emit,
+    ...identityOptionsFromSearch(typeof window === 'undefined' ? '' : window.location.search),
+  });
   const { setGroupMood, ...sync } = createMockSync({ games: () => games, emit, empty });
 
   return afterLoad(ready, {
@@ -172,6 +177,7 @@ export function createMockApi(mode: MockMode): LapisApi {
     ...runAttributes.api,
     ...createMockAcquire({ overview, games: () => games, jobs: () => jobs, emit, move }),
     ...p2p.api,
+    ...userIdentity,
     ...sync,
     // The device group follows the pairing service: off is offline, a moved daemon needs "Repair".
     p2pSetEnabled: async (enabled) => {

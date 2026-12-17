@@ -20,6 +20,7 @@ import { storage } from './storage.svelte';
 import { runPrivacy } from './run-privacy.svelte';
 import { sync } from './sync.svelte';
 import { transfers } from './transfers.svelte';
+import { userIdentity } from './user-identity.svelte';
 import { theme } from '../theme/theme.svelte';
 
 const readFailed = (error: unknown) =>
@@ -120,6 +121,12 @@ function apply(event: EngineEvent): void {
       break;
     case 'saveConflict':
       conflictFound(event.gameId, event.saveId);
+      break;
+    case 'identityChanged':
+      userIdentity.changed(event.state);
+      break;
+    case 'initialSyncComplete':
+      userIdentity.datasetArrived(event.dataset);
       break;
     case 'conflictDetected':
       conflicts.apply(event);
