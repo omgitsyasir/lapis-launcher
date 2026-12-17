@@ -54,6 +54,9 @@ Settings > Environments > New environment `release`:
    `releases/latest/download/latest.json`, which only resolves for the latest published full
    release, so the updater never offers a beta: testers install it by hand, and nobody on a
    full release is moved onto one.
+8. After publishing, update `README.md`: the release link (hero and Install), the version in
+   `docs/assets/readme/badge-release.svg` and the README's alt text for it, and the beta note and
+   known limits so they match the new release notes. For a full release, drop the beta wording.
 
 To run the script locally, download `latest.json` from the draft, save the release's assets as
 `assets.json` (`gh api repos/<owner>/<repo>/releases --jq '.[] | select(.tag_name=="v0.3.0") | [.assets[] | {id, name}]'`),
