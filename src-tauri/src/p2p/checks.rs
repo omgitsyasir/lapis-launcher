@@ -140,7 +140,7 @@ fn major_minor(version: &str) -> Option<(u32, u32)> {
     Some((major, minor))
 }
 
-/// `capabilities --json` / `v1.capabilities`: control API v1, version 0.1, tier standard and
+/// `capabilities --json` / `v1.capabilities`: control API v1, version 0.1 or 0.2, tier standard and
 /// the features this host relies on.
 pub fn check_capabilities(report: &Value) -> Result<(), CheckError> {
     let bad = |m: String| Err(CheckError(m));
@@ -151,8 +151,8 @@ pub fn check_capabilities(report: &Value) -> Result<(), CheckError> {
         return bad(format!("control API {api:?} is not v1"));
     }
     let version = report.get("version").and_then(Value::as_str).unwrap_or("");
-    if major_minor(version) != Some((0, 1)) {
-        return bad(format!("daemon version {version:?} is not 0.1.x"));
+    if !matches!(major_minor(version), Some((0, 1 | 2))) {
+        return bad(format!("daemon version {version:?} is not 0.1.x or 0.2.x"));
     }
     let tier = report.get("tier").and_then(Value::as_str).unwrap_or("");
     if tier != "standard" {

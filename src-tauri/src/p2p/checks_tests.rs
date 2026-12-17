@@ -153,8 +153,9 @@ const NEEDED: [&str; 4] = ["transfer", "transfer.multisource", "pairing", "roles
 #[test]
 fn capabilities_accept_the_pinned_daemon_and_reject_the_rest() {
     assert!(check_capabilities(&report("v0.1.0", "standard", "v1", &NEEDED)).is_ok());
+    assert!(check_capabilities(&report("v0.2.0", "standard", "v1", &NEEDED)).is_ok());
+    assert!(check_capabilities(&report("v0.3.0", "standard", "v1", &NEEDED)).is_err());
     assert!(check_capabilities(&report("0.1.7", "standard", "v1", &NEEDED)).is_ok());
-    assert!(check_capabilities(&report("v0.2.0", "standard", "v1", &NEEDED)).is_err());
     assert!(check_capabilities(&report("v1.1.0", "standard", "v1", &NEEDED)).is_err());
     assert!(check_capabilities(&report("junk", "standard", "v1", &NEEDED)).is_err());
     assert!(check_capabilities(&report("v0.1.0", "core", "v1", &NEEDED)).is_err());
