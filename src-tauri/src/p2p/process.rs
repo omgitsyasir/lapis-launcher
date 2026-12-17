@@ -1,5 +1,6 @@
 //! Starting the daemon so that it can never outlive the launcher: a Windows job object that
-//! kills its tree when closed, or a Linux process group with a parent-death signal.
+//! kills its tree when closed (see `process_windows`), or a Unix process group that is killed
+//! with the guard (see `process_unix`), plus a Linux parent-death signal.
 
 use std::io;
 use std::path::Path;
@@ -28,8 +29,10 @@ pub enum Exited {
     Code(Option<i32>),
 }
 
+#[cfg(unix)]
+use super::process_unix::{contain, Group as Guard};
 #[cfg(windows)]
-const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+use super::process_windows::{contain, Job as Guard};
 
 fn command(bin: &Path, home: &Path, args: &[String]) -> Command {
     let mut command = Command::new(bin);
@@ -39,7 +42,7 @@ fn command(bin: &Path, home: &Path, args: &[String]) -> Command {
         .stdin(Stdio::null())
         .kill_on_drop(true);
     #[cfg(windows)]
-    command.creation_flags(CREATE_NO_WINDOW);
+    super::process_windows::prepare(&mut command);
     #[cfg(unix)]
     command.process_group(0);
     #[cfg(target_os = "linux")]
@@ -47,60 +50,47 @@ fn command(bin: &Path, home: &Path, args: &[String]) -> Command {
     command
 }
 
-/// A job whose handle closing kills everything in it.
-#[cfg(windows)]
-struct Job(#[allow(dead_code)] win32job::Job);
-
-#[cfg(windows)]
-fn contain(child: &Child) -> io::Result<Job> {
-    let other = |e: win32job::JobError| io::Error::other(e.to_string());
-    let job = win32job::Job::create().map_err(other)?;
-    let mut limits = job.query_extended_limit_info().map_err(other)?;
-    limits.limit_kill_on_job_close();
-    job.set_extended_limit_info(&limits).map_err(other)?;
-    let handle = child
-        .raw_handle()
-        .ok_or_else(|| io::Error::other("the process has no handle"))?;
-    job.assign_process(handle as isize).map_err(other)?;
-    Ok(Job(job))
-}
-
 /// A running daemon. Dropping it kills the whole process tree.
 pub struct Guarded {
     child: Child,
-    #[cfg(windows)]
-    _job: Job,
+    _guard: Guard,
     started: Option<oneshot::Receiver<StartedInfo>>,
     stderr_last: Arc<StdMutex<Option<String>>>,
 }
 
-fn spawn(mut command: Command) -> io::Result<(Child, Guard)> {
+fn start(mut command: Command) -> io::Result<Child> {
     command.stdout(Stdio::piped()).stderr(Stdio::piped());
-    let child = command.spawn()?;
-    #[cfg(windows)]
-    let guard = {
-        let mut child = child;
-        match contain(&child) {
-            Ok(job) => (child, job),
-            Err(e) => {
-                let _ = child.start_kill();
-                return Err(e);
-            }
-        }
-    };
-    #[cfg(not(windows))]
-    let guard = (child, ());
-    Ok(guard)
+    command.spawn()
 }
 
-#[cfg(windows)]
-type Guard = Job;
-#[cfg(not(windows))]
-type Guard = ();
+fn spawn(command: Command) -> io::Result<(Child, Guard)> {
+    let mut child = start(command)?;
+    let guard = contain(&mut child)?;
+    Ok((child, guard))
+}
 
 /// Starts `bin args` in `home` with the daemon's guards and begins draining its output.
 pub fn spawn_daemon(bin: &Path, home: &Path, args: &[String]) -> io::Result<Guarded> {
-    let (mut child, _guard) = spawn(command(bin, home, args))?;
+    let (child, guard) = spawn(command(bin, home, args))?;
+    Ok(adopt(child, guard))
+}
+
+/// `spawn_daemon`, running `gap` right after the process is created: the child gets a head
+/// start before it is contained.
+#[cfg(test)]
+fn spawn_daemon_after(
+    bin: &Path,
+    home: &Path,
+    args: &[String],
+    gap: impl FnOnce(),
+) -> io::Result<Guarded> {
+    let mut child = start(command(bin, home, args))?;
+    gap();
+    let guard = contain(&mut child)?;
+    Ok(adopt(child, guard))
+}
+
+fn adopt(mut child: Child, guard: Guard) -> Guarded {
     let (tx, rx) = oneshot::channel();
     let stderr_last = Arc::new(StdMutex::new(None));
     if let Some(stdout) = child.stdout.take() {
@@ -109,13 +99,12 @@ pub fn spawn_daemon(bin: &Path, home: &Path, args: &[String]) -> io::Result<Guar
     if let Some(stderr) = child.stderr.take() {
         tokio::spawn(drain_stderr(stderr, Arc::clone(&stderr_last)));
     }
-    Ok(Guarded {
+    Guarded {
         child,
-        #[cfg(windows)]
-        _job: _guard,
+        _guard: guard,
         started: Some(rx),
         stderr_last,
-    })
+    }
 }
 
 fn started_info(event: &Value) -> Option<StartedInfo> {
@@ -186,23 +175,30 @@ impl Guarded {
         let Some(started) = self.started.take() else {
             return Err(Exited::Code(None));
         };
-        tokio::select! {
+        let status = tokio::select! {
             info = started => match info {
-                Ok(info) => Ok(info),
+                Ok(info) => return Ok(info),
                 // The output ended: the process is ending, so report how.
-                Err(_) => Err(Exited::Code(self.child.wait().await.ok().and_then(|s| s.code()))),
+                Err(_) => self.child.wait().await,
             },
-            status = self.child.wait() => Err(Exited::Code(status.ok().and_then(|s| s.code()))),
-        }
+            status = self.child.wait() => status,
+        };
+        self._guard.reaped();
+        Err(Exited::Code(status.ok().and_then(|s| s.code())))
     }
 
     /// Resolves with the exit code when the process ends.
     pub async fn exited(&mut self) -> Option<i32> {
-        self.child.wait().await.ok().and_then(|s| s.code())
+        let status = self.child.wait().await;
+        self._guard.reaped();
+        status.ok().and_then(|s| s.code())
     }
 
-    /// Kills the process (and on Windows its tree, through the job) and reaps it.
+    /// Kills the process and its whole tree (the job on Windows, the group on Unix), then
+    /// reaps it.
     pub async fn kill(&mut self) {
+        #[cfg(unix)]
+        self._guard.kill();
         let _ = self.child.start_kill();
         let _ = self.child.wait().await;
     }
@@ -216,7 +212,7 @@ pub async fn run_cli(
     args: &[String],
     limit: Duration,
 ) -> io::Result<(Option<i32>, String)> {
-    let (mut child, _guard) = spawn(command(bin, home, args))?;
+    let (mut child, mut guard) = spawn(command(bin, home, args))?;
     let mut stdout = child.stdout.take();
     // Stderr is drained so a chatty command can never block on a full pipe.
     if let Some(mut err) = child.stderr.take() {
@@ -230,6 +226,7 @@ pub async fn run_cli(
             out.take(MAX_LINE as u64 * 4).read_to_end(&mut text).await?;
         }
         let status = child.wait().await?;
+        guard.reaped();
         Ok::<_, io::Error>((status.code(), String::from_utf8_lossy(&text).into_owned()))
     };
     match tokio::time::timeout(limit, run).await {

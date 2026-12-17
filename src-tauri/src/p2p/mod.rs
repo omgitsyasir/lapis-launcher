@@ -26,6 +26,10 @@ pub mod pairing;
 mod process;
 #[cfg(target_os = "linux")]
 mod process_linux;
+#[cfg(unix)]
+mod process_unix;
+#[cfg(windows)]
+mod process_windows;
 mod prod;
 mod receive;
 pub mod rpc;

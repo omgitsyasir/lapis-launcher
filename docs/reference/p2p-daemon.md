@@ -20,6 +20,10 @@ daemon is moved to the sync inbox on the first start of the new launcher. Nothin
 deleted or moved. Friend cards do not depend on it (see below). "Forget this device" removes the sync
 inbox as well as the daemon home; a missing folder is not an error.
 
+## Process lifetime
+
+Dropping the guard (or the launcher exiting) kills the daemon's whole process tree, grandchildren included: on Windows through a kill-on-close job the process joins before it runs (it is created suspended, then resumed), on Unix by killing its process group (`src-tauri/src/p2p/process.rs`).
+
 ## daemon.json
 
 `<data_dir>/extension-data/lapis-p2p/daemon.json`, written atomically when the daemon is ready and
