@@ -78,7 +78,9 @@ them; `just fetch-extensions` does only that step (see
 A release build always opens the real data folder (`%APPDATA%\dev.lapis.launcher` on Windows).
 To try a build on a scratch folder, use a debug build (`pnpm tauri build --debug --no-bundle`)
 with `LAPIS_DATA_DIR` set. A release build started with `LAPIS_DATA_DIR` set opens nothing and
-shows why, so it never falls back to the real data by surprise.
+shows why, so it never falls back to the real data by surprise. It creates nothing in the app's
+data folders either: the window that shows the reason keeps its WebView2 profile in
+`lapis-launcher-refused` inside the temp folder.
 
 ## 6. Known limits
 

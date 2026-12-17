@@ -2,7 +2,16 @@ use std::path::PathBuf;
 
 use lapis_engine::SaveManifestConfig;
 
-use super::engine_config;
+use super::{data_dir, engine_config};
+
+#[test]
+fn the_data_dir_wrapper_keeps_the_release_guard() {
+    let app = tauri::test::mock_app();
+    let refused = data_dir(app.handle(), Some("scratch".into()), false);
+    assert!(refused.is_err(), "opened {:?}", refused.ok());
+    let honoured = data_dir(app.handle(), Some("scratch".into()), true);
+    assert_eq!(honoured.ok(), Some(PathBuf::from("scratch")));
+}
 
 #[test]
 fn the_manifest_is_matched_against_steam_ids_only() {

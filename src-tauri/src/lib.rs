@@ -23,6 +23,7 @@ mod open_url;
 mod overlay_rules;
 pub mod p2p;
 pub mod play_info;
+mod refused_window;
 mod remote_schema;
 pub mod steam_language;
 pub mod uninstall_options;
@@ -37,10 +38,13 @@ use commands::{
 };
 
 pub fn run() {
+    let mut context = tauri::generate_context!();
+    let refused = refused_window::RefusedWindows::take(context.config_mut());
     let built = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
-        .setup(|app| {
+        .setup(move |app| {
+            refused.open(app.handle())?;
             p2p::manage(app.handle());
             engine::start(app.handle());
             host_params::send_after_open(app.handle());
@@ -204,7 +208,7 @@ pub fn run() {
             discord_status::discord_status,
             presence_text::presence_text,
         ])
-        .build(tauri::generate_context!());
+        .build(context);
     match built {
         Ok(app) => app.run(|handle, event| {
             if let tauri::RunEvent::Exit = event {
