@@ -31,8 +31,8 @@ use commands::{
     achievement_sources, compat, config_paths, details, discord_status, editing, emulator,
     emulator_saves, extension_config, extensions, game_extension_settings, game_record,
     host_settings, installs, library, metadata, p2p as p2p_commands, p2p_devices, p2p_offers, play,
-    processor, run_attributes, saves, scripts, search, storage, sync, sync_remotes, transfers,
-    uninstall, updates, user_details, versions,
+    presence_text, processor, run_attributes, saves, scripts, search, storage, sync, sync_remotes,
+    transfers, uninstall, updates, user_details, versions,
 };
 
 pub fn run() {
@@ -197,6 +197,7 @@ pub fn run() {
             run_attributes::run_attributes,
             run_attributes::set_run_attributes,
             discord_status::discord_status,
+            presence_text::presence_text,
         ])
         .build(tauri::generate_context!());
     match built {

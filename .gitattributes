@@ -1,0 +1,2 @@
+# Vendored fixtures must stay byte-for-byte identical to their source.
+scripts/tests/fixtures/** -text

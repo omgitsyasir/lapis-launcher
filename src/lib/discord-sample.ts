@@ -10,6 +10,9 @@ import type { GameEntity } from './types';
 const urlOf = (image: ArtworkImage | null | undefined): string | null =>
   userLoadable(image?.remoteUrl ?? null) ? (image?.remoteUrl ?? null) : null;
 
+/** The status token the preview prefers when a game's table has it. */
+export const STEAM_STATUS_TOKEN = '#Status_MainMenu';
+
 /** A game with nothing to show, for an empty library. */
 export const EXAMPLE_SAMPLE: DiscordSample = {
   title: 'Your game', tags: [], collections: [], coverUrl: null, heroUrl: null, iconUrl: null,
@@ -42,4 +45,18 @@ export function sampleFromGame(game: GameEntity): DiscordSample {
       ?? (steamApp ? `https://www.pcgamingwiki.com/api/appid.php?appid=${steamApp}` : null),
     playtimeMinutes: Math.floor(eff.playtimeSeconds / 60),
   };
+}
+
+/** The sample with a status token the game's table really has (`steam_display`), so the preview
+ *  shows how lapis-discord resolves it. Without a table the sample keeps its plain status, and no
+ *  invented token is ever shown for a real game. */
+export function withTableStatus(
+  sample: DiscordSample,
+  table: { format: string; tokens: Record<string, string> } | null,
+): DiscordSample {
+  if (!table || table.format !== 'steam-rich-presence') return sample;
+  const keys = Object.keys(table.tokens).filter((key) => key.startsWith('#'));
+  if (keys.length === 0) return sample;
+  const status = keys.includes(STEAM_STATUS_TOKEN) ? STEAM_STATUS_TOKEN : keys.sort()[0];
+  return { ...sample, status };
 }

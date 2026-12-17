@@ -7,6 +7,7 @@ import { mockStartupReport } from '../mock/startup';
 import { mockPlaytime } from '../mock/stats';
 import { createMockCompat, seedCompat } from './mock-compat';
 import { createMockDiscordStatus } from './mock-discord';
+import { createMockPresenceText } from './mock-presence-text';
 import { createMockDetails, withEffective } from './mock-details';
 import { createMockAcquire } from './mock-acquire';
 import { createMockAchievements } from './mock-achievements';
@@ -161,6 +162,7 @@ export function createMockApi(mode: MockMode): LapisApi {
     ...installs,
     ...extensionConfig,
     ...discordStatus.api,
+    ...createMockPresenceText({ games: () => games, game }),
     setExtensionConfig: async (id, value) => {
       const stored = await extensionConfig.setExtensionConfig(id, value);
       await discordStatus.configSet(id);

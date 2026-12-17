@@ -22,6 +22,7 @@ pub mod p2p_devices;
 pub mod p2p_offers;
 pub mod play;
 pub mod playtime;
+pub mod presence_text;
 pub mod processor;
 pub mod run_attributes;
 pub mod saves;

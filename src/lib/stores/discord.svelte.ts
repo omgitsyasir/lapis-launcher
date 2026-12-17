@@ -2,15 +2,18 @@ import { api, toEngineError } from '../api';
 import { defaultDiscord, defaultsPayload } from '../discord-defaults';
 import { parseDiscordOverrides, parseDiscordSettings } from '../discord-parse';
 import { effectiveOf } from '../effective';
-import { EXAMPLE_SAMPLE, sampleFromGame } from '../discord-sample';
+import { EXAMPLE_SAMPLE, sampleFromGame, withTableStatus } from '../discord-sample';
 import { parseDiscordStatus } from '../discord-status';
-import type { DiscordOverrides, DiscordSample, DiscordSettings, DiscordStatus } from '../discord-types';
+import type {
+  DiscordOverrides, DiscordSample, DiscordSettings, DiscordStatus, PresenceTextDto,
+} from '../discord-types';
 import type { EngineError } from '../types';
 import { library } from './library.svelte';
 import { providers } from './providers.svelte';
 
 export const DISCORD_ID = 'lapis-discord';
 const SAVE_DELAY_MS = 300;
+const PRESENCE_LANGUAGE = 'en';
 
 /** The Discord presence settings: the defaults (the extension's own config) and a game's
  *  overrides (per-game extension settings), plus the game the preview is shown for. */
@@ -24,6 +27,8 @@ class DiscordStore {
   status = $state<DiscordStatus | null>(null);
   #sampleId = $state<string | null>(null);
   sample = $state<DiscordSample>(EXAMPLE_SAMPLE);
+  /** The preview game's `#token` texts; `null` when no provider has any (or until read). */
+  presence = $state<PresenceTextDto | null>(null);
 
   /** The feature shows only while the registry lists an enabled `lapis-discord`. */
   available = $derived(
@@ -135,9 +140,24 @@ class DiscordStore {
       const game = await api.getGame(gameId);
       if (game && this.#sampleId === gameId) {
         this.sample = sampleFromGame(game);
+        this.presence = null;
+        void this.#loadPresence(gameId);
       }
     } catch {
       // The preview keeps the last game it had.
+    }
+  }
+
+  /** The game's token texts, in English (the launcher has no other UI language yet). A failed
+   *  read leaves the preview on the unresolved setting. */
+  async #loadPresence(gameId: string): Promise<void> {
+    try {
+      const table = await api.presenceText(gameId, PRESENCE_LANGUAGE);
+      if (this.#sampleId !== gameId) return;
+      this.presence = table;
+      this.sample = withTableStatus(this.sample, table);
+    } catch {
+      if (this.#sampleId === gameId) this.presence = null;
     }
   }
 }

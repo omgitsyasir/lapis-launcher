@@ -59,3 +59,15 @@ A refused write (`extension.invalidGameSettings`) carries `data.paths`; Edit Gam
 - **Live**: [`discord_status`](../commands/discord_status.md#discord_status)
 - **Mock**: Connected and showing while the config's `enabled` is not `false` and `privacy` is not `off`, otherwise connected and hidden; with `?discord=no-app-id` it is disconnected with the problem `discord.application-id-missing`. A config save that changes the status emits `statusChanged`.
 - **Notes**: Source: `src/lib/discord-types.ts` (`DiscordStatusApi`); live: `adapter/tauri-discord.ts`; mock: `adapter/mock-discord.ts`.
+
+### `presenceText`
+
+- **Since**: `0.4.0`
+- **Signature**: `presenceText(gameId: string, language: string): Promise<PresenceTextDto | null>`
+- **Params**: `gameId` is the game's id; `language` a BCP 47 tag (the preview asks for `en`: the launcher has no UI language yet).
+- **Result**: `{ provider, format, language, tokens, fallback?: { language, tokens }, fetchedAtMs, maxAgeSeconds } | null`: the texts for the game's Steam `#token` status, `null` when no provider has any.
+- **Errors**: `game.notFound`, `engine.invalidLanguageTag`. Mock: `game.notFound` only.
+- **Events**: None.
+- **Live**: [`presence_text`](../commands/presence_text.md#presence_text)
+- **Mock**: The first Steam game of the library (a real `mock_dumps` game when the dev server has them) has a `steam-rich-presence` table for `#Status_MainMenu` (`Browsing the main menu, level %level%`); every other game answers `null`.
+- **Notes**: Source: `src/lib/discord-types.ts` (`DiscordPresenceApi`); live: `adapter/tauri-discord.ts`; mock: `adapter/mock-presence-text.ts`. The preview (`stores/discord.svelte.ts`, `presence`) reads it with the preview game and gives it to `previewModel`, which resolves a `#token` status with `resolveDisplay` (`discord-presence-text.ts`, the rules of `lapis-discord`'s `presence-text.md`; the case table is the vendored `scripts/tests/fixtures/discord/token-cases.json`, version 2, run by `scripts/tests/discord-presence-text.test.ts`). Only a table whose `format` is exactly `steam-rich-presence` is read. When there is no table, or the token stays unresolved, the `unresolved` setting applies. The texts are shown as plain text, never as HTML. The sample status of a Steam game is the token `#Status_MainMenu` (`discord-sample.ts`).
