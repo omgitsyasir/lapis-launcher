@@ -19,7 +19,8 @@ pub enum MediaItem {
     Video {
         title: String,
         thumb: Option<String>,
-        url: Option<String>,
+        /// Stream links in preference order: label (`MP4`, `WebM`, `HLS`) and address.
+        links: Vec<(String, String)>,
     },
     Image {
         thumb: String,
@@ -38,21 +39,48 @@ impl MediaItem {
     pub fn is_video(&self) -> bool {
         matches!(self, Self::Video { .. })
     }
+
+    pub fn stream_links(&self) -> &[(String, String)] {
+        match self {
+            Self::Video { links, .. } => links.as_slice(),
+            Self::Image { .. } => &[],
+        }
+    }
+
+    pub fn primary_url(&self) -> Option<String> {
+        match self {
+            Self::Video { links, .. } => links.first().map(|(_, url)| url.clone()),
+            Self::Image { full, .. } => Some(full.clone()),
+        }
+    }
+
+    /// The image that should be decoded lazily when this item is shown in the lightbox.
+    pub fn full_source(&self) -> Option<String> {
+        match self {
+            Self::Video { thumb, .. } => thumb.clone(),
+            Self::Image { full, .. } => Some(full.clone()),
+        }
+    }
 }
 
 /// Builds the unified media list with **trailers/videos always first**, followed by screenshots.
 pub fn build_media_items(details: &GameDetails) -> Vec<MediaItem> {
     let mut items = Vec::with_capacity(details.trailers.len() + details.screenshots.len());
     for tr in &details.trailers {
-        let url = tr
-            .mp4
-            .clone()
-            .or_else(|| tr.webm.clone())
-            .or_else(|| tr.hls.clone());
+        let mut links: Vec<(String, String)> = Vec::new();
+        for (label, value) in [
+            ("MP4", tr.mp4.as_ref()),
+            ("WebM", tr.webm.as_ref()),
+            ("HLS", tr.hls.as_ref()),
+        ] {
+            if let Some(url) = value.filter(|u| !u.trim().is_empty()) {
+                links.push((label.to_owned(), url.clone()));
+            }
+        }
         items.push(MediaItem::Video {
             title: tr.name.clone(),
             thumb: tr.poster.clone(),
-            url,
+            links,
         });
     }
     for shot in &details.screenshots {
@@ -191,10 +219,93 @@ pub fn render_lightbox(
         }
         MediaItem::Image { .. } => format!("{} of {total} · Screenshot", active_idx + 1),
     };
-    let ext_url = match item {
-        MediaItem::Video { url, .. } => url.clone(),
-        MediaItem::Image { full, .. } => Some(full.clone()),
+    let ext_url = item.primary_url();
+    let zoom = view.lightbox_zoom.clamp(1.0, 4.0);
+    let pan = view.lightbox_pan;
+    let stage_img: AnyElement = match cached_stage {
+        Some(CachedImage::Ready(r)) => div()
+            .relative()
+            .left(px(pan.0))
+            .top(px(pan.1))
+            .w(px(960.0 * zoom))
+            .h(px(540.0 * zoom))
+            .flex_shrink_0()
+            .child(img(r.clone()).size_full().object_fit(ObjectFit::Contain))
+            .into_any_element(),
+        _ => lucide_icon("icons/monitor.svg", 36.0)
+            .text_color(theme.colors.muted_foreground)
+            .into_any_element(),
     };
+    let mut zoom_bar = div()
+        .absolute()
+        .bottom(px(8.0))
+        .right(px(10.0))
+        .flex()
+        .items_center()
+        .gap(px(4.0))
+        .child(
+            Button::new("lb-zoom-out")
+                .outline()
+                .with_size(Size::XSmall)
+                .label("−")
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.set_lightbox_zoom(this.lightbox_zoom - 0.25, cx)
+                })),
+        )
+        .child(
+            div()
+                .px(px(4.0))
+                .text_xs()
+                .text_color(theme.colors.foreground)
+                .child(format!("{:.0}%", zoom * 100.0)),
+        )
+        .child(
+            Button::new("lb-zoom-in")
+                .outline()
+                .with_size(Size::XSmall)
+                .label("+")
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.set_lightbox_zoom(this.lightbox_zoom + 0.25, cx)
+                })),
+        )
+        .child(
+            Button::new("lb-zoom-reset")
+                .ghost()
+                .with_size(Size::XSmall)
+                .label("Reset")
+                .on_click(cx.listener(|this, _, _, cx| this.set_lightbox_zoom(1.0, cx))),
+        );
+    if zoom > 1.0 {
+        zoom_bar = zoom_bar
+            .child(
+                Button::new("lb-pan-left")
+                    .outline()
+                    .with_size(Size::XSmall)
+                    .label("←")
+                    .on_click(cx.listener(|this, _, _, cx| this.pan_lightbox(-60.0, 0.0, cx))),
+            )
+            .child(
+                Button::new("lb-pan-right")
+                    .outline()
+                    .with_size(Size::XSmall)
+                    .label("→")
+                    .on_click(cx.listener(|this, _, _, cx| this.pan_lightbox(60.0, 0.0, cx))),
+            )
+            .child(
+                Button::new("lb-pan-up")
+                    .outline()
+                    .with_size(Size::XSmall)
+                    .label("↑")
+                    .on_click(cx.listener(|this, _, _, cx| this.pan_lightbox(0.0, -40.0, cx))),
+            )
+            .child(
+                Button::new("lb-pan-down")
+                    .outline()
+                    .with_size(Size::XSmall)
+                    .label("↓")
+                    .on_click(cx.listener(|this, _, _, cx| this.pan_lightbox(0.0, 40.0, cx))),
+            );
+    }
 
     let stage = div()
         .relative()
@@ -207,6 +318,7 @@ pub fn render_lightbox(
         .px(px(56.0))
         .child(
             div()
+                .relative()
                 .w(px(960.0))
                 .max_w_full()
                 .h(px(540.0))
@@ -218,15 +330,8 @@ pub fn render_lightbox(
                 .flex()
                 .items_center()
                 .justify_center()
-                .map(|b| match cached_stage {
-                    Some(CachedImage::Ready(r)) => {
-                        b.child(img(r.clone()).size_full().object_fit(ObjectFit::Contain))
-                    }
-                    _ => b.child(
-                        lucide_icon("icons/monitor.svg", 36.0)
-                            .text_color(theme.colors.muted_foreground),
-                    ),
-                }),
+                .child(stage_img)
+                .child(zoom_bar),
         )
         .child(
             div().absolute().left(px(16.0)).child(
@@ -355,7 +460,46 @@ pub fn render_lightbox(
                                 this.open_external_url(url.clone(), cx);
                             })),
                     )
-                }),
+                })
+                .when(matches!(item, MediaItem::Image { .. }), |row| {
+                    let source = item.full_source().unwrap_or_default();
+                    row.child(
+                        Button::new("lb-save-shot")
+                            .outline()
+                            .with_size(Size::XSmall)
+                            .icon(
+                                lucide_icon("icons/folder-open.svg", 11.0)
+                                    .text_color(theme.colors.foreground),
+                            )
+                            .label("Save screenshot…")
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.save_lightbox_screenshot(
+                                    source.clone(),
+                                    format!("screenshot-{}", active_idx + 1),
+                                    cx,
+                                );
+                            })),
+                    )
+                })
+                .children(
+                    item.stream_links()
+                        .iter()
+                        .enumerate()
+                        .map(|(i, (kind, url))| {
+                            let url = url.clone();
+                            Button::new(("lb-stream-link", i))
+                                .ghost()
+                                .with_size(Size::XSmall)
+                                .icon(
+                                    lucide_icon("icons/play.svg", 11.0)
+                                        .text_color(theme.colors.foreground),
+                                )
+                                .label(format!("{kind} stream"))
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    this.open_external_url(url.clone(), cx);
+                                }))
+                        }),
+                ),
         )
         .child(strip)
         .into_any_element()

@@ -6,15 +6,16 @@ use chrono::Utc;
 use lapis_domain::{
     AchievementSource, CanonicalId, ConfigPathRule, GameEntity, GameScripts, GameState,
     GameVersion, InstallOrigin, LaunchAction, MediaOverride, ProcessorRecord, ProcessorStatus,
-    RuleSuggestion, RuleSuggestions, SaveLineageEntry, SavePathRule, SnapshotCategory,
-    UninstallCategory, UninstallItem, UninstallPlan, UninstallReport, UserDetails, VersionCheck,
-    VersionSource, assign_action_ids, check_branch, check_build_id, check_depots, check_label,
+    RuleSuggestion, RuleSuggestions, SaveLineageEntry, SavePathRule, ScreenshotOverride,
+    SnapshotCategory, TrailerOverride, UninstallCategory, UninstallItem, UninstallPlan,
+    UninstallReport, UserDetails, VersionCheck, VersionSource, assign_action_ids, check_branch,
+    check_build_id, check_depots, check_label,
 };
 use lapis_engine::{
     AchievementFormatDto, AchievementSourceTest, ConfigPathTest, EngineError, EngineEvent,
     GameProcessorConfig, InstalledVersionInput, MatchedBy, MediaOverrideInput, PreUpdateSnapshot,
-    RefreshResult, SaveChange, SaveSuggestions, SuggestedKind, SuggestedRule, SuggestionProvider,
-    UserDetailsInput, WikiSource,
+    RefreshResult, SaveChange, SaveSuggestions, ScreenshotInput, SuggestedKind, SuggestedRule,
+    SuggestionProvider, TrailerInput, UserDetailsInput, WikiSource,
 };
 use uuid::Uuid;
 
@@ -27,16 +28,40 @@ fn map_media(
     existing: &Option<MediaOverride>,
 ) -> Option<MediaOverride> {
     match input? {
-        MediaOverrideInput::File { source } => Some(MediaOverride::Local {
-            path: source.to_string_lossy().into_owned(),
-            size_bytes: Some(1024),
-        }),
+        MediaOverrideInput::File { source } => {
+            let name = source
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_else(|| "image.png".to_owned());
+            Some(MediaOverride::Local {
+                path: format!("mock/{name}"),
+                size_bytes: Some(1024),
+            })
+        }
         MediaOverrideInput::Url { url } => Some(MediaOverride::Remote { url }),
         MediaOverrideInput::Keep => existing.clone(),
         MediaOverrideInput::Stored { path } => Some(MediaOverride::Local {
             path,
             size_bytes: Some(1024),
         }),
+    }
+}
+
+fn map_shot(input: ScreenshotInput) -> ScreenshotOverride {
+    ScreenshotOverride {
+        full: map_media(Some(input.full), &None)
+            .unwrap_or(MediaOverride::Remote { url: String::new() }),
+        thumb: map_media(input.thumb, &None),
+    }
+}
+
+fn map_trailer(input: TrailerInput) -> TrailerOverride {
+    TrailerOverride {
+        name: input.name,
+        poster: map_media(input.poster, &None),
+        webm: input.webm,
+        mp4: input.mp4,
+        hls: input.hls,
     }
 }
 
@@ -235,8 +260,12 @@ impl MockBackend {
                 cover: map_media(input.cover, &u.cover),
                 background: map_media(input.background, &u.background),
                 logo: map_media(input.logo, &u.logo),
-                screenshots: None,
-                trailers: None,
+                screenshots: input
+                    .screenshots
+                    .map(|list| list.into_iter().map(map_shot).collect()),
+                trailers: input
+                    .trailers
+                    .map(|list| list.into_iter().map(map_trailer).collect()),
             };
             Ok(())
         })

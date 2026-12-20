@@ -12,6 +12,7 @@ mod routes;
 mod runtime;
 mod state;
 mod theme;
+mod user_details;
 mod views;
 mod widgets;
 

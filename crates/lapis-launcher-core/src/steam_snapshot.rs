@@ -194,7 +194,7 @@ pub fn load_or_fetch(data_dir: Option<&Path>, app_id: &str, force: bool) -> Opti
     if let Some(val) = get_json(
         &agent,
         &format!(
-            "https://api.steampowered.com/ISteamNews/GetNewsForApp/v2/?appid={app_id}&count=5&maxlength=360"
+            "https://api.steampowered.com/ISteamNews/GetNewsForApp/v2/?appid={app_id}&count=8&maxlength=0"
         ),
     ) && let Some(items) = val
         .get("appnews")

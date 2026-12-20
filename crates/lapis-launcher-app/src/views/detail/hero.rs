@@ -54,6 +54,52 @@ pub fn render_hero(
                 .as_ref()
                 .and_then(|d| local_path_if_exists(d.art.cover.as_deref()))
         });
+    // User artwork overrides win over the provider's files (local copy or cached remote URL).
+    let override_image = |art: Option<&lapis_domain::ArtworkImage>| -> Option<gpui::AnyElement> {
+        let art = art?;
+        if let Some(path) = local_path_if_exists(art.local_path.as_deref()) {
+            return Some(
+                img(path)
+                    .absolute()
+                    .inset_0()
+                    .size_full()
+                    .object_fit(ObjectFit::Cover)
+                    .into_any_element(),
+            );
+        }
+        let url = art.remote_url.as_deref().filter(|u| !u.is_empty())?;
+        match view.image_cache.get(url) {
+            Some(crate::image_cache::CachedImage::Ready(render)) => Some(
+                img(render.clone())
+                    .absolute()
+                    .inset_0()
+                    .size_full()
+                    .object_fit(ObjectFit::Cover)
+                    .into_any_element(),
+            ),
+            _ => None,
+        }
+    };
+    let custom_hero = override_image(game.effective.background.as_ref());
+    let custom_cover = override_image(game.effective.cover.as_ref());
+    let hero_el: Option<gpui::AnyElement> = custom_hero.or_else(|| {
+        hero_path.map(|path| {
+            img(path)
+                .absolute()
+                .inset_0()
+                .size_full()
+                .object_fit(ObjectFit::Cover)
+                .into_any_element()
+        })
+    });
+    let cover_el: Option<gpui::AnyElement> = custom_cover.or_else(|| {
+        cover_path.map(|path| {
+            img(path)
+                .size_full()
+                .object_fit(ObjectFit::Cover)
+                .into_any_element()
+        })
+    });
 
     let devs = if !game.metadata.developers.is_empty() {
         game.metadata.developers.join(", ")
@@ -214,19 +260,13 @@ pub fn render_hero(
             linear_color_stop(game_accent.opacity(0.24), 0.0),
             linear_color_stop(bg, 0.78),
         ))
-        .when_some(hero_path, |this, path| {
-            this.child(
-                img(path)
-                    .absolute()
-                    .inset_0()
-                    .size_full()
-                    .object_fit(ObjectFit::Cover),
-            )
-            .child(div().absolute().inset_0().bg(linear_gradient(
-                180.0,
-                linear_color_stop(bg.opacity(0.28), 0.0),
-                linear_color_stop(bg.opacity(0.96), 1.0),
-            )))
+        .when_some(hero_el, |this, el| {
+            this.child(el)
+                .child(div().absolute().inset_0().bg(linear_gradient(
+                    180.0,
+                    linear_color_stop(bg.opacity(0.28), 0.0),
+                    linear_color_stop(bg.opacity(0.96), 1.0),
+                )))
         })
         .child(
             div()
@@ -299,6 +339,15 @@ pub fn render_hero(
                                         })),
                                 )
                                 .child(
+                                    Button::new("hero-artwork-btn")
+                                        .ghost()
+                                        .small()
+                                        .label("Artwork")
+                                        .on_click(cx.listener(|this, _, window, cx| {
+                                            this.open_artwork_dialog(window, cx)
+                                        })),
+                                )
+                                .child(
                                     Button::new("hero-uninstall-btn")
                                         .ghost()
                                         .small()
@@ -342,10 +391,8 @@ pub fn render_hero(
                                 .flex()
                                 .items_center()
                                 .justify_center()
-                                .map(|cover| match cover_path {
-                                    Some(p) => {
-                                        cover.child(img(p).size_full().object_fit(ObjectFit::Cover))
-                                    }
+                                .map(|cover| match cover_el {
+                                    Some(el) => cover.child(el),
                                     None => cover
                                         .bg(linear_gradient(
                                             145.0,

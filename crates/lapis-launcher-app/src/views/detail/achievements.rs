@@ -1,12 +1,14 @@
-//! Achievements tab: progress bar, filter chips, and crisp trophy cards.
+//! Achievements tab: progress bar, search, filter chips (including hidden), rarity, unlock
+//! dates, icon zoom, and manual metadata refresh.
 
 use gpui::{
-    Context, IntoElement, ObjectFit, ParentElement, Styled, StyledImage, div, img,
-    prelude::FluentBuilder, px,
+    AnyElement, Context, InteractiveElement, IntoElement, ObjectFit, ParentElement,
+    StatefulInteractiveElement, Styled, StyledImage, div, img, prelude::FluentBuilder, px,
 };
 use gpui_kit::component::{
     ActiveTheme, Icon, Sizable,
     button::{Button, ButtonVariants},
+    input::Input,
     progress::Progress,
 };
 
@@ -27,6 +29,7 @@ pub fn render_achievements(
         .map(|g| crate::theme::game_accent_color(&g.title, g.id.as_u64_pair().1))
         .unwrap_or(theme.colors.primary);
     let success = theme.colors.success;
+    let warning = theme.colors.warning;
 
     let all = view
         .details
@@ -40,6 +43,7 @@ pub fn render_achievements(
     } else {
         0.0
     };
+    let query = view.ach_search.read(cx).value().trim().to_ascii_lowercase();
 
     let filtered: Vec<_> = all
         .iter()
@@ -47,6 +51,15 @@ pub fn render_achievements(
             AchFilter::All => true,
             AchFilter::Unlocked => a.unlocked,
             AchFilter::Locked => !a.unlocked,
+            AchFilter::Hidden => a.hidden,
+        })
+        .filter(|a| {
+            query.is_empty()
+                || a.name.to_ascii_lowercase().contains(&query)
+                || a.description
+                    .as_deref()
+                    .is_some_and(|d| d.to_ascii_lowercase().contains(&query))
+                || a.id.to_ascii_lowercase().contains(&query)
         })
         .collect();
 
@@ -83,9 +96,24 @@ pub fn render_achievements(
                 )
                 .child(
                     div()
-                        .text_sm()
-                        .text_color(primary)
-                        .child(format!("{pct:.0}%")),
+                        .flex()
+                        .items_center()
+                        .gap(px(10.0))
+                        .child(
+                            Button::new("ach-refresh")
+                                .outline()
+                                .small()
+                                .loading(view.loading)
+                                .icon(lucide_icon("icons/refresh-cw.svg", 12.0).text_color(fg))
+                                .label("Refresh metadata")
+                                .on_click(cx.listener(|this, _, _, cx| this.refresh_metadata(cx))),
+                        )
+                        .child(
+                            div()
+                                .text_sm()
+                                .text_color(primary)
+                                .child(format!("{pct:.0}%")),
+                        ),
                 ),
         )
         .child(
@@ -93,19 +121,32 @@ pub fn render_achievements(
                 .value(pct)
                 .color(primary),
         )
-        .child(div().flex().items_center().gap(px(8.0)).children(
-            AchFilter::ALL.iter().copied().map(|filter| {
-                let active = filter == view.ach_filter;
-                let btn = Button::new(("ach-filter", filter as usize))
-                    .small()
-                    .label(filter.label())
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.ach_filter = filter;
-                        cx.notify();
-                    }));
-                if active { btn.primary() } else { btn.ghost() }
-            }),
-        ));
+        .child(
+            div()
+                .flex()
+                .flex_wrap()
+                .items_center()
+                .justify_between()
+                .gap(px(8.0))
+                .child(div().flex().items_center().gap(px(8.0)).children(
+                    AchFilter::ALL.iter().copied().map(|filter| {
+                        let active = filter == view.ach_filter;
+                        let btn = Button::new(("ach-filter", filter as usize))
+                            .small()
+                            .label(filter.label())
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.ach_filter = filter;
+                                cx.notify();
+                            }));
+                        if active { btn.primary() } else { btn.ghost() }
+                    }),
+                ))
+                .child(
+                    div()
+                        .w(px(230.0))
+                        .child(Input::new(&view.ach_search).cleanable(false)),
+                ),
+        );
 
     let list = if total == 0 {
         div()
@@ -140,14 +181,14 @@ pub fn render_achievements(
             .bg(card_bg)
             .text_sm()
             .text_color(muted)
-            .child("No achievements match the selected filter.")
+            .child("No achievements match the current search or filter.")
             .into_any_element()
     } else {
         div()
             .flex()
             .flex_col()
             .gap(px(10.0))
-            .children(filtered.into_iter().map(|ach| {
+            .children(filtered.iter().enumerate().map(|(idx, ach)| {
                 let icon = if ach.unlocked {
                     LapisIcon::Trophy
                 } else {
@@ -156,47 +197,73 @@ pub fn render_achievements(
                 let icon_color = if ach.unlocked { primary } else { muted };
                 let locked_hidden = ach.hidden && !ach.unlocked;
                 let desc = if locked_hidden {
-                    "Hidden achievement"
+                    "Hidden achievement".to_owned()
                 } else {
                     ach.description
-                        .as_deref()
+                        .clone()
                         .filter(|d| !d.is_empty())
-                        .unwrap_or("No description provided.")
+                        .unwrap_or_else(|| "No description provided.".to_owned())
                 };
                 let display_name = if locked_hidden {
                     "Hidden achievement".to_string()
                 } else {
                     ach.name.clone()
                 };
-
                 let icon_src = if ach.unlocked {
-                    ach.icon.as_deref().or(ach.icon_gray.as_deref())
+                    ach.icon.clone().or_else(|| ach.icon_gray.clone())
                 } else {
-                    ach.icon_gray.as_deref().or(ach.icon.as_deref())
+                    ach.icon_gray.clone().or_else(|| ach.icon.clone())
                 };
-                let cached_icon = icon_src.and_then(|s| view.image_cache.get(s));
-                let icon_el = match cached_icon {
+                let cached_icon = icon_src.as_deref().and_then(|s| view.image_cache.get(s));
+                let zoom_src = icon_src.clone();
+                let icon_el: AnyElement = match cached_icon {
                     Some(crate::image_cache::CachedImage::Ready(r)) => div()
-                        .w(px(40.0))
-                        .h(px(40.0))
+                        .w(px(48.0))
+                        .h(px(48.0))
                         .rounded(px(8.0))
                         .overflow_hidden()
                         .bg(icon_color.opacity(0.14))
                         .flex_shrink_0()
+                        .cursor_pointer()
                         .child(img(r.clone()).size_full().object_fit(ObjectFit::Cover))
                         .into_any_element(),
                     _ => div()
-                        .w(px(40.0))
-                        .h(px(40.0))
+                        .w(px(48.0))
+                        .h(px(48.0))
                         .rounded(px(8.0))
                         .bg(icon_color.opacity(0.14))
                         .flex()
                         .items_center()
                         .justify_center()
                         .flex_shrink_0()
-                        .child(Icon::new(icon).with_size(px(20.0)).text_color(icon_color))
+                        .when(zoom_src.is_some(), |d| d.cursor_pointer())
+                        .child(Icon::new(icon).with_size(px(22.0)).text_color(icon_color))
                         .into_any_element(),
                 };
+                let icon_wrap = div()
+                    .id(("ach-icon", idx))
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        if let Some(src) = zoom_src.as_ref() {
+                            this.ach_zoom = Some(src.clone());
+                            cx.notify();
+                        }
+                    }))
+                    .child(icon_el);
+
+                let (tier_label, tier_color): (Option<String>, gpui::Hsla) =
+                    match ach.tier.as_deref() {
+                        Some("common") => (Some("Common".into()), muted),
+                        Some("uncommon") => (Some("Uncommon".into()), success),
+                        Some("rare") => (Some("Rare".into()), primary),
+                        Some("ultra_rare") => (Some("Ultra rare".into()), warning),
+                        Some(other) => (Some(other.to_owned()), muted),
+                        None => (None, muted),
+                    };
+                let unlocked_date = ach
+                    .unlocked_at
+                    .as_deref()
+                    .and_then(|raw| chrono::DateTime::parse_from_rfc3339(raw).ok())
+                    .map(|dt| dt.format("%Y-%m-%d").to_string());
 
                 div()
                     .flex()
@@ -219,7 +286,7 @@ pub fn render_achievements(
                             .gap(px(12.0))
                             .min_w_0()
                             .flex_1()
-                            .child(icon_el)
+                            .child(icon_wrap)
                             .child(
                                 div()
                                     .flex()
@@ -230,7 +297,8 @@ pub fn render_achievements(
                                         div()
                                             .flex()
                                             .items_center()
-                                            .gap(px(8.0))
+                                            .flex_wrap()
+                                            .gap(px(6.0))
                                             .child(
                                                 div()
                                                     .text_sm()
@@ -238,8 +306,8 @@ pub fn render_achievements(
                                                     .truncate()
                                                     .child(display_name),
                                             )
-                                            .when_some(ach.tier.clone(), |r, tier| {
-                                                r.child(status_pill(tier, primary))
+                                            .when_some(tier_label.clone(), |r, tier| {
+                                                r.child(status_pill(tier, tier_color))
                                             })
                                             .when(ach.hidden, |r| {
                                                 r.child(
@@ -248,9 +316,7 @@ pub fn render_achievements(
                                                 )
                                             }),
                                     )
-                                    .child(
-                                        div().text_xs().text_color(muted).child(desc.to_string()),
-                                    ),
+                                    .child(div().text_xs().text_color(muted).child(desc)),
                             ),
                     )
                     .child(
@@ -261,21 +327,21 @@ pub fn render_achievements(
                             .gap(px(4.0))
                             .flex_shrink_0()
                             .when_some(ach.percent, |c, pct| {
-                                c.child(
-                                    div()
-                                        .text_xs()
-                                        .text_color(muted)
-                                        .child(format!("{pct:.1}%")),
-                                )
+                                c.child(div().text_xs().text_color(muted).child(format!(
+                                    "{pct:.1}% of players{}",
+                                    if pct < 10.0 { " · rare" } else { "" }
+                                )))
                             })
-                            .child(if ach.unlocked {
-                                status_pill("Unlocked", success).into_any_element()
-                            } else {
-                                div()
-                                    .text_xs()
-                                    .text_color(muted)
-                                    .child("Locked")
-                                    .into_any_element()
+                            .when(ach.unlocked, |c| {
+                                c.child(if let Some(date) = unlocked_date.clone() {
+                                    status_pill(format!("Unlocked {date}"), success)
+                                        .into_any_element()
+                                } else {
+                                    status_pill("Unlocked", success).into_any_element()
+                                })
+                            })
+                            .when(!ach.unlocked, |c| {
+                                c.child(div().text_xs().text_color(muted).child("Locked"))
                             }),
                     )
             }))

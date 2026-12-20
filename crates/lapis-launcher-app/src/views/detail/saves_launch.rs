@@ -197,15 +197,28 @@ pub fn render_saves_launch(
                     .clone()
                     .or_else(|| entry.reason.clone())
                     .unwrap_or_else(|| entry.save_id.clone());
-                let detail = format!(
+                let node = view.save_nodes.iter().find(|n| n.save_id == entry.save_id);
+                let mut detail = format!(
                     "source: {} · {} · {}",
                     entry.provider,
                     format_relative(entry.saved_at, now),
                     entry
                         .size_bytes
+                        .or_else(|| node.map(|n| n.size_bytes))
                         .map(format_bytes)
                         .unwrap_or_else(|| "—".to_string())
                 );
+                if let Some(node) = node {
+                    if let Some(dev) = node.device_name.as_deref() {
+                        detail.push_str(&format!(" · {dev}"));
+                    }
+                    if node.is_head {
+                        detail.push_str(" · head");
+                    }
+                    if !node.blobs_local {
+                        detail.push_str(" · remote only");
+                    }
+                }
                 let tree_lines = if expanded {
                     build_save_tree(&resolved_dirs)
                 } else {
@@ -213,6 +226,35 @@ pub fn render_saves_launch(
                 };
                 let dev_line = entry.device_id.clone();
                 let parent_line = entry.parent_save_id.clone();
+                let node_name = node.and_then(|n| n.device_name.clone());
+                let node_saved_at =
+                    node.map(|n| format!("{} UTC", n.saved_at.format("%Y-%m-%d %H:%M:%S")));
+                let node_playtime = node
+                    .and_then(|n| n.playtime_seconds)
+                    .map(crate::widgets::format_playtime);
+                let node_categories = if entry.categories.is_empty() {
+                    "—".to_owned()
+                } else {
+                    entry
+                        .categories
+                        .iter()
+                        .map(|c| format!("{c:?}").to_ascii_lowercase())
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                };
+                let node_blobs = node.map(|n| {
+                    if n.blobs_local {
+                        "Stored locally".to_owned()
+                    } else {
+                        "Remote only — download before restoring".to_owned()
+                    }
+                });
+                let node_parents = node.map(|n| n.parents.join(", ")).filter(|p| !p.is_empty());
+                let note_line = entry.note.clone();
+                let reason_line = entry.reason.clone();
+                let copy_id = entry.save_id.clone();
+                let fetch_id = entry.save_id.clone();
+                let can_fetch = node.is_some_and(|n| !n.blobs_local);
                 div()
                     .flex()
                     .flex_col()
@@ -311,13 +353,62 @@ pub fn render_saves_launch(
                                 .flex()
                                 .flex_col()
                                 .gap(px(3.0))
+                                .when_some(node_name, |t, name| {
+                                    t.child(
+                                        div()
+                                            .text_xs()
+                                            .text_color(fg)
+                                            .child(format!("Device: {name}")),
+                                    )
+                                })
                                 .when_some(dev_line, |t, dev| {
                                     t.child(
                                         div()
                                             .text_xs()
                                             .text_color(muted)
-                                            .child(format!("Device: {dev}")),
+                                            .child(format!("Device id: {dev}")),
                                     )
+                                })
+                                .when_some(node_saved_at, |t, at| {
+                                    t.child(
+                                        div()
+                                            .text_xs()
+                                            .text_color(muted)
+                                            .child(format!("Taken: {at}")),
+                                    )
+                                })
+                                .child(
+                                    div()
+                                        .text_xs()
+                                        .text_color(muted)
+                                        .child(format!("Categories: {node_categories}")),
+                                )
+                                .when_some(note_line, |t, note| {
+                                    t.child(
+                                        div()
+                                            .text_xs()
+                                            .text_color(muted)
+                                            .child(format!("Note: {note}")),
+                                    )
+                                })
+                                .when_some(reason_line, |t, reason| {
+                                    t.child(
+                                        div()
+                                            .text_xs()
+                                            .text_color(muted)
+                                            .child(format!("Reason: {reason}")),
+                                    )
+                                })
+                                .when_some(node_playtime, |t, pt| {
+                                    t.child(
+                                        div()
+                                            .text_xs()
+                                            .text_color(muted)
+                                            .child(format!("Playtime at snapshot: {pt}")),
+                                    )
+                                })
+                                .when_some(node_blobs, |t, blobs| {
+                                    t.child(div().text_xs().text_color(muted).child(blobs))
                                 })
                                 .when_some(parent_line, |t, par| {
                                     t.child(
@@ -328,6 +419,59 @@ pub fn render_saves_launch(
                                             .child(format!("Parent: {par}")),
                                     )
                                 })
+                                .when_some(node_parents, |t, parents| {
+                                    t.child(
+                                        div()
+                                            .text_xs()
+                                            .text_color(muted)
+                                            .truncate()
+                                            .child(format!("Parents: {parents}")),
+                                    )
+                                })
+                                .child(
+                                    div()
+                                        .flex()
+                                        .flex_wrap()
+                                        .items_center()
+                                        .gap(px(6.0))
+                                        .pt(px(4.0))
+                                        .child(
+                                            Button::new(("sl-copy-save-id", i))
+                                                .outline()
+                                                .xsmall()
+                                                .label("Copy save ID")
+                                                .on_click(cx.listener(move |this, _, _, cx| {
+                                                    cx.stop_propagation();
+                                                    cx.write_to_clipboard(
+                                                        gpui::ClipboardItem::new_string(
+                                                            copy_id.clone(),
+                                                        ),
+                                                    );
+                                                    this.state.update(cx, |s, cx| {
+                                                        s.push_toast(
+                                                            "Save ID copied to clipboard",
+                                                            crate::state::ToastTone::Info,
+                                                            cx,
+                                                        );
+                                                    });
+                                                })),
+                                        )
+                                        .when(can_fetch, |r| {
+                                            let id = fetch_id.clone();
+                                            r.child(
+                                                Button::new(("sl-fetch-save", i))
+                                                    .outline()
+                                                    .xsmall()
+                                                    .label("Download snapshot")
+                                                    .on_click(cx.listener(
+                                                        move |this, _, _, cx| {
+                                                            cx.stop_propagation();
+                                                            this.fetch_save_node(id.clone(), cx);
+                                                        },
+                                                    )),
+                                            )
+                                        }),
+                                )
                                 .map(|t| {
                                     if tree_lines.is_empty() {
                                         t.child(
@@ -408,19 +552,35 @@ pub fn render_saves_launch(
                     ),
             )
             .child(
-                Button::new("sl-ask-each-time")
-                    .when(ask_each_time, |b| b.primary())
-                    .when(!ask_each_time, |b| b.outline())
-                    .small()
-                    .label(if ask_each_time {
-                        "Ask each time: On"
-                    } else {
-                        "Ask each time"
-                    })
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.state
-                            .update(cx, |s, cx| s.toggle_ask_launch(gid_ask, cx));
-                    })),
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(6.0))
+                    .child(
+                        Button::new("sl-edit-actions")
+                            .outline()
+                            .small()
+                            .icon(lucide_icon("icons/settings.svg", 12.0).text_color(fg))
+                            .label("Edit actions")
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.open_actions_dialog(window, cx)
+                            })),
+                    )
+                    .child(
+                        Button::new("sl-ask-each-time")
+                            .when(ask_each_time, |b| b.primary())
+                            .when(!ask_each_time, |b| b.outline())
+                            .small()
+                            .label(if ask_each_time {
+                                "Ask each time: On"
+                            } else {
+                                "Ask each time"
+                            })
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.state
+                                    .update(cx, |s, cx| s.toggle_ask_launch(gid_ask, cx));
+                            })),
+                    ),
             ),
     );
     if !steam_launches.is_empty() {
@@ -498,7 +658,8 @@ pub fn render_saves_launch(
                     ),
             );
         }
-    } else if !game.actions.is_empty() {
+    }
+    if !game.actions.is_empty() {
         launch_card = launch_card.children(game.actions.iter().enumerate().map(|(i, action)| {
             let id = if action.id.is_empty() {
                 action.name.clone()
@@ -550,13 +711,11 @@ pub fn render_saves_launch(
                         })),
                 )
         }));
-    } else {
-        launch_card = launch_card.child(
-            div()
-                .text_sm()
-                .text_color(muted)
-                .child("No launch configurations available for this title."),
-        );
+    }
+    if game.actions.is_empty() && steam_launches.is_empty() {
+        launch_card = launch_card.child(div().text_sm().text_color(muted).child(
+            "No launch configurations available for this title. Use Edit actions to add one.",
+        ));
     }
 
     let emu_card = detail_card(card_bg, border)

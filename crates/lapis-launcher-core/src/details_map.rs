@@ -47,13 +47,23 @@ fn pin_name(pin: LogoPin) -> &'static str {
     }
 }
 
+fn effective_source(image: &Option<ArtworkImage>) -> Option<String> {
+    image.as_ref().and_then(|image| {
+        image
+            .local_path
+            .clone()
+            .or_else(|| image.remote_url.clone().filter(|u| !u.is_empty()))
+    })
+}
+
 fn art(game: &GameEntity) -> dto::Art {
     dto::Art {
-        cover: local(game, ArtworkKind::Poster),
+        cover: effective_source(&game.effective.cover).or_else(|| local(game, ArtworkKind::Poster)),
         header: local(game, ArtworkKind::Header),
-        hero: local(game, ArtworkKind::Hero),
+        hero: effective_source(&game.effective.background)
+            .or_else(|| local(game, ArtworkKind::Hero)),
         logo: details_media::logo(game),
-        icon: local(game, ArtworkKind::Icon),
+        icon: effective_source(&game.effective.icon).or_else(|| local(game, ArtworkKind::Icon)),
         logo_position: game
             .artwork
             .logo_position
@@ -104,6 +114,10 @@ fn achievement(item: &Achievement) -> dto::Achievement {
         icon: icon(&definition.icon),
         icon_gray: icon(&definition.icon_locked),
         unlocked: item.progress.unlocked_at.is_some(),
+        unlocked_at: item
+            .progress
+            .unlocked_at
+            .map(|at| at.to_rfc3339_opts(chrono::SecondsFormat::Secs, true)),
     }
 }
 

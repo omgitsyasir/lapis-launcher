@@ -2,29 +2,42 @@
 
 mod achievements;
 mod actions;
+mod artwork_picker;
 mod dialogs;
+mod discord_dialog;
+mod discord_override;
+mod discord_tab;
+mod dlc_panel;
+mod emulator_tab;
 mod hero;
+mod inline_edit;
+mod launch_actions;
 mod media_carousel;
 mod media_dlc;
+mod media_manager;
 mod overview;
 mod overview_extra;
+mod processor_card;
 mod saves_launch;
+mod version_panel;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 
 use gpui::{
     App, AppContext, Context, Div, Entity, Hsla, InteractiveElement, IntoElement, ParentElement,
-    Render, StatefulInteractiveElement, Styled, Subscription, Window, div, px,
+    Render, StatefulInteractiveElement, Styled, StyledImage, Subscription, Window, div, px,
 };
 use gpui_kit::component::{
     ActiveTheme, Icon, Sizable, Size,
     button::{Button, ButtonVariants},
+    input::InputState,
     spinner::Spinner,
 };
 use lapis_domain::{GameEntity, ProcessorSettings, SaveLineageEntry};
 use lapis_engine::SaveNodeDto;
 use lapis_launcher_core::{EmulatorStatus, GameDetails, SteamSnapshot, play_info::PlayInfo};
+use serde_json::{Map, Value};
 use uuid::Uuid;
 
 use crate::image_cache::CachedImage;
@@ -39,6 +52,8 @@ pub enum DetailTab {
     SavesLaunch,
     Achievements,
     MediaDlc,
+    Discord,
+    Emulator,
 }
 
 impl DetailTab {
@@ -47,6 +62,8 @@ impl DetailTab {
         Self::SavesLaunch,
         Self::Achievements,
         Self::MediaDlc,
+        Self::Discord,
+        Self::Emulator,
     ];
 
     pub fn label(self) -> &'static str {
@@ -55,6 +72,8 @@ impl DetailTab {
             Self::SavesLaunch => "Saves & Launch",
             Self::Achievements => "Achievements",
             Self::MediaDlc => "Media & DLC",
+            Self::Discord => "Discord",
+            Self::Emulator => "Emulator",
         }
     }
 }
@@ -66,16 +85,18 @@ pub enum AchFilter {
     All,
     Unlocked,
     Locked,
+    Hidden,
 }
 
 impl AchFilter {
-    pub const ALL: &'static [Self] = &[Self::All, Self::Unlocked, Self::Locked];
+    pub const ALL: &'static [Self] = &[Self::All, Self::Unlocked, Self::Locked, Self::Hidden];
 
     pub fn label(self) -> &'static str {
         match self {
             Self::All => "All",
             Self::Unlocked => "Unlocked",
             Self::Locked => "Locked",
+            Self::Hidden => "Hidden",
         }
     }
 }
@@ -96,6 +117,7 @@ pub struct GameDetailView {
     pub save_history: Vec<SaveLineageEntry>,
     pub save_nodes: Vec<SaveNodeDto>,
     pub emulator_status: Option<EmulatorStatus>,
+    pub emulator_save_dir: Option<lapis_engine::EmulatorSaveDir>,
     pub processor_settings: Option<ProcessorSettings>,
     pub confirm_restore: Option<String>,
     pub reload_gen: u64,
@@ -103,9 +125,24 @@ pub struct GameDetailView {
     pub action_busy: bool,
     pub image_cache: HashMap<String, CachedImage>,
     pub lightbox_idx: Option<usize>,
+    pub lightbox_zoom: f32,
+    pub lightbox_pan: (f32, f32),
+    pub expanded_news: HashSet<usize>,
+    pub ach_search: Entity<InputState>,
+    pub ach_zoom: Option<String>,
+    pub inline_edit: Option<inline_edit::InlineEditState>,
+    pub inline_error: Option<String>,
+    pub discord_overrides: Map<String, Value>,
+    pub discord_effective: Map<String, Value>,
+    pub discord_error: Option<String>,
+    pub version_busy: bool,
     edit_dialog: Option<Entity<dialogs::EditGameDialog>>,
     uninstall_dialog: Option<Entity<dialogs::UninstallDialog>>,
     emu_dialog: Option<Entity<dialogs::EmulatorBindDialog>>,
+    artwork_dialog: Option<Entity<artwork_picker::ArtworkPickerDialog>>,
+    actions_dialog: Option<Entity<launch_actions::ActionDialog>>,
+    media_manager_dialog: Option<Entity<media_manager::MediaManagerDialog>>,
+    discord_dialog: Option<Entity<discord_dialog::DiscordOverrideDialog>>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -114,10 +151,16 @@ impl GameDetailView {
     pub fn new(
         state: Entity<LauncherState>,
         game_id: Uuid,
-        _window: &mut Window,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
         let sub = cx.observe(&state, |_, _, cx| cx.notify());
+        let ach_search = cx.new(|cx| {
+            let mut input = InputState::new(window, cx);
+            input.set_placeholder("Search achievements…", window, cx);
+            input
+        });
+        let search_sub = cx.observe(&ach_search, |_, _, cx| cx.notify());
         let mut view = Self {
             state,
             game_id,
@@ -133,6 +176,7 @@ impl GameDetailView {
             save_history: Vec::new(),
             save_nodes: Vec::new(),
             emulator_status: None,
+            emulator_save_dir: None,
             processor_settings: None,
             confirm_restore: None,
             reload_gen: 0,
@@ -140,10 +184,25 @@ impl GameDetailView {
             action_busy: false,
             image_cache: HashMap::new(),
             lightbox_idx: None,
+            lightbox_zoom: 1.0,
+            lightbox_pan: (0.0, 0.0),
+            expanded_news: HashSet::new(),
+            ach_search,
+            ach_zoom: None,
+            inline_edit: None,
+            inline_error: None,
+            discord_overrides: Map::new(),
+            discord_effective: Map::new(),
+            discord_error: None,
+            version_busy: false,
             edit_dialog: None,
             uninstall_dialog: None,
             emu_dialog: None,
-            _subscriptions: vec![sub],
+            artwork_dialog: None,
+            actions_dialog: None,
+            media_manager_dialog: None,
+            discord_dialog: None,
+            _subscriptions: vec![sub, search_sub],
         };
         view.reload_all(cx);
         view
@@ -228,11 +287,16 @@ impl GameDetailView {
 
     pub fn open_lightbox(&mut self, idx: usize, cx: &mut Context<Self>) {
         self.lightbox_idx = Some(idx);
+        self.lightbox_zoom = 1.0;
+        self.lightbox_pan = (0.0, 0.0);
+        self.load_lightbox_stage(cx);
         cx.notify();
     }
 
     pub fn close_lightbox(&mut self, cx: &mut Context<Self>) {
         self.lightbox_idx = None;
+        self.lightbox_zoom = 1.0;
+        self.lightbox_pan = (0.0, 0.0);
         cx.notify();
     }
 
@@ -246,7 +310,49 @@ impl GameDetailView {
         }
         let cur = self.lightbox_idx.unwrap_or(0) as isize;
         self.lightbox_idx = Some((cur + delta).rem_euclid(len as isize) as usize);
+        self.lightbox_zoom = 1.0;
+        self.lightbox_pan = (0.0, 0.0);
+        self.load_lightbox_stage(cx);
         cx.notify();
+    }
+
+    pub fn set_lightbox_zoom(&mut self, zoom: f32, cx: &mut Context<Self>) {
+        self.lightbox_zoom = zoom.clamp(1.0, 4.0);
+        if self.lightbox_zoom <= 1.0 {
+            self.lightbox_pan = (0.0, 0.0);
+        } else {
+            let (x, y) = self.lightbox_pan;
+            self.clamp_lightbox_pan(x, y);
+        }
+        cx.notify();
+    }
+
+    pub fn pan_lightbox(&mut self, dx: f32, dy: f32, cx: &mut Context<Self>) {
+        let (x, y) = self.lightbox_pan;
+        self.clamp_lightbox_pan(x + dx, y + dy);
+        cx.notify();
+    }
+
+    fn clamp_lightbox_pan(&mut self, x: f32, y: f32) {
+        let zoom = self.lightbox_zoom.clamp(1.0, 4.0);
+        let max_x = 960.0 * (zoom - 1.0) / 2.0;
+        let max_y = 540.0 * (zoom - 1.0) / 2.0;
+        self.lightbox_pan = (x.clamp(-max_x, max_x), y.clamp(-max_y, max_y));
+    }
+
+    /// Lazily decodes the active lightbox image (full screenshot or trailer poster) into the
+    /// disk-backed image cache on demand.
+    fn load_lightbox_stage(&mut self, cx: &mut Context<Self>) {
+        let Some(idx) = self.lightbox_idx else {
+            return;
+        };
+        let Some(details) = &self.details else {
+            return;
+        };
+        let items = media_carousel::build_media_items(details);
+        if let Some(src) = items.get(idx).and_then(|item| item.full_source()) {
+            self.ensure_image(&src, cx);
+        }
     }
 
     pub fn open_host_folder(&mut self, path: PathBuf, cx: &mut Context<Self>) {
@@ -406,6 +512,12 @@ impl Render for GameDetailView {
                 DetailTab::MediaDlc => {
                     media_dlc::render_media_dlc(self, &game, cx).into_any_element()
                 }
+                DetailTab::Discord => {
+                    discord_tab::render_discord_tab(self, &game, cx).into_any_element()
+                }
+                DetailTab::Emulator => {
+                    emulator_tab::render_emulator_tab(self, &game, cx).into_any_element()
+                }
             }
         };
 
@@ -428,6 +540,21 @@ impl Render for GameDetailView {
         }
         if let Some(dlg) = self.emu_dialog.clone() {
             root = root.child(dlg);
+        }
+        if let Some(dlg) = self.artwork_dialog.clone() {
+            root = root.child(dlg);
+        }
+        if let Some(dlg) = self.actions_dialog.clone() {
+            root = root.child(dlg);
+        }
+        if let Some(dlg) = self.media_manager_dialog.clone() {
+            root = root.child(dlg);
+        }
+        if let Some(dlg) = self.discord_dialog.clone() {
+            root = root.child(dlg);
+        }
+        if let Some(src) = self.ach_zoom.clone() {
+            root = root.child(render_ach_zoom(self, &src, game_accent, cx));
         }
         if let Some(idx) = self.lightbox_idx
             && let Some(details) = &self.details
@@ -471,4 +598,113 @@ pub(super) fn detail_card(bg: Hsla, border: Hsla) -> Div {
         .border_1()
         .border_color(border)
         .bg(bg)
+}
+
+/// Small rounded status/label pill tinted with `color`.
+pub(super) fn status_badge(label: &'static str, color: Hsla, _border: Hsla) -> Div {
+    div()
+        .px(px(8.0))
+        .py(px(2.0))
+        .rounded(px(6.0))
+        .border_1()
+        .border_color(color.opacity(0.45))
+        .bg(color.opacity(0.12))
+        .text_xs()
+        .text_color(color)
+        .child(label)
+}
+
+/// Full-view overlay that enlarges an achievement icon.
+fn render_ach_zoom(
+    view: &GameDetailView,
+    src: &str,
+    accent: Hsla,
+    cx: &mut Context<GameDetailView>,
+) -> gpui::AnyElement {
+    let theme = cx.theme().clone();
+    let cached = view.image_cache.get(src);
+    let name = view
+        .details
+        .as_ref()
+        .and_then(|d| {
+            d.achievements
+                .iter()
+                .find(|a| a.icon.as_deref() == Some(src) || a.icon_gray.as_deref() == Some(src))
+        })
+        .map(|a| a.name.clone())
+        .unwrap_or_else(|| "Achievement icon".to_owned());
+    let img_el: gpui::AnyElement = match cached {
+        Some(CachedImage::Ready(r)) => gpui::img(r.clone())
+            .w(px(320.0))
+            .h(px(320.0))
+            .object_fit(gpui::ObjectFit::Contain)
+            .into_any_element(),
+        _ => div()
+            .w(px(320.0))
+            .h(px(320.0))
+            .flex()
+            .items_center()
+            .justify_center()
+            .child(
+                Icon::new(LapisIcon::Trophy)
+                    .with_size(px(96.0))
+                    .text_color(accent),
+            )
+            .into_any_element(),
+    };
+    div()
+        .id("ach-icon-zoom-backdrop")
+        .occlude()
+        .absolute()
+        .inset_0()
+        .flex()
+        .flex_col()
+        .items_center()
+        .justify_center()
+        .gap(px(14.0))
+        .bg(gpui::black().opacity(0.9))
+        .on_click(cx.listener(|this, _, _, cx| {
+            this.ach_zoom = None;
+            cx.notify();
+        }))
+        .child(
+            div()
+                .id("ach-zoom-card")
+                .on_click(|_, _, cx| cx.stop_propagation())
+                .flex()
+                .flex_col()
+                .items_center()
+                .gap(px(12.0))
+                .p(px(24.0))
+                .rounded(px(14.0))
+                .border_1()
+                .border_color(theme.colors.border)
+                .bg(theme.colors.popover)
+                .child(
+                    div()
+                        .w(px(320.0))
+                        .h(px(320.0))
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .child(img_el),
+                )
+                .child(
+                    div()
+                        .text_base()
+                        .text_color(theme.colors.foreground)
+                        .child(name),
+                )
+                .child(
+                    Button::new("ach-zoom-close")
+                        .outline()
+                        .small()
+                        .label("Close")
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.ach_zoom = None;
+                            cx.notify();
+                        })),
+                ),
+        )
+        .into_any_element()
 }

@@ -8,7 +8,11 @@ use gpui::{
     AnyElement, Context, Div, Hsla, InteractiveElement, IntoElement, ParentElement,
     StatefulInteractiveElement, Styled, div, prelude::FluentBuilder, px,
 };
-use gpui_kit::component::theme::Theme;
+use gpui_kit::component::{
+    Sizable,
+    button::{Button, ButtonVariants},
+    theme::Theme,
+};
 use lapis_launcher_core::SteamSnapshot;
 
 use crate::views::detail::media_carousel::{os_icon_pill, render_path_bar};
@@ -151,8 +155,10 @@ pub fn render_compatibility_card(
         })
 }
 
-/// Renders the Latest Patch Notes & News card (whole card clickable, top-right link icon).
+/// Renders the Latest Patch Notes & News card: entries expand inline to the full clean
+/// article text, with an explicit external-link button for the original post.
 pub fn render_news_card(
+    view: &GameDetailView,
     snap: &SteamSnapshot,
     theme: &Theme,
     accent: Hsla,
@@ -165,47 +171,76 @@ pub fn render_news_card(
         div()
             .flex()
             .items_center()
+            .justify_between()
             .gap(px(8.0))
-            .child(lucide_icon("icons/file-text.svg", 15.0).text_color(accent))
             .child(
                 div()
-                    .text_base()
-                    .text_color(theme.colors.foreground)
-                    .child("Latest Patch Notes & News"),
+                    .flex()
+                    .items_center()
+                    .gap(px(8.0))
+                    .child(lucide_icon("icons/file-text.svg", 15.0).text_color(accent))
+                    .child(
+                        div()
+                            .text_base()
+                            .text_color(theme.colors.foreground)
+                            .child("Latest Patch Notes & News"),
+                    ),
+            )
+            .child(
+                div()
+                    .text_xs()
+                    .text_color(theme.colors.muted_foreground)
+                    .child("Click an entry to read the full notes"),
             ),
     );
 
-    for (i, item) in snap.news.iter().take(3).enumerate() {
-        let url = item.url.clone();
+    for (i, item) in snap.news.iter().take(4).enumerate() {
+        let url_btn = item.url.clone();
+        let expanded = view.expanded_news.contains(&i);
         let meta = format!(
             "{} · {}",
             item.feed_label.as_deref().unwrap_or("News"),
             fmt_unix(item.date)
         );
-        let summary = truncate_chars(&item.summary, 220);
+        let body: AnyElement = if expanded {
+            div()
+                .max_h(px(320.0))
+                .overflow_hidden()
+                .child(gpui_kit::component::text::TextView::markdown(
+                    ("ov-news-full", i),
+                    item.summary.clone(),
+                ))
+                .into_any_element()
+        } else {
+            div()
+                .text_xs()
+                .text_color(theme.colors.foreground.opacity(0.85))
+                .child(truncate_chars(&item.summary, 220))
+                .into_any_element()
+        };
+        let toggle_text = if expanded {
+            "Show less"
+        } else {
+            "Read full notes"
+        };
         card = card.child(
             div()
-                .id(("ov-news", i))
-                .relative()
-                .cursor_pointer()
                 .p(px(12.0))
-                .pr(px(34.0))
                 .rounded(px(8.0))
                 .bg(theme.colors.background)
                 .border_1()
-                .border_color(theme.colors.border)
-                .hover(|s| s.border_color(accent))
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.open_external_url(url.clone(), cx);
-                }))
-                .child(
-                    div().absolute().top(px(12.0)).right(px(12.0)).child(
-                        lucide_icon("icons/external-link.svg", 13.0)
-                            .text_color(theme.colors.muted_foreground),
-                    ),
-                )
+                .border_color(if expanded {
+                    accent.opacity(0.6)
+                } else {
+                    theme.colors.border
+                })
+                .flex()
+                .flex_col()
+                .gap(px(6.0))
                 .child(
                     div()
+                        .id(("ov-news-title", i))
+                        .cursor_pointer()
                         .flex()
                         .flex_col()
                         .gap(px(4.0))
@@ -216,11 +251,44 @@ pub fn render_news_card(
                                 .text_color(theme.colors.muted_foreground)
                                 .child(meta),
                         )
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            if !this.expanded_news.remove(&i) {
+                                this.expanded_news.insert(i);
+                            }
+                            cx.notify();
+                        })),
+                )
+                .child(body)
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .justify_between()
+                        .gap(px(8.0))
                         .child(
-                            div()
-                                .text_xs()
-                                .text_color(theme.colors.foreground.opacity(0.85))
-                                .child(summary),
+                            Button::new(("ov-news-toggle", i))
+                                .ghost()
+                                .xsmall()
+                                .label(toggle_text)
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    if !this.expanded_news.remove(&i) {
+                                        this.expanded_news.insert(i);
+                                    }
+                                    cx.notify();
+                                })),
+                        )
+                        .child(
+                            Button::new(("ov-news-open", i))
+                                .ghost()
+                                .xsmall()
+                                .icon(
+                                    lucide_icon("icons/external-link.svg", 11.0)
+                                        .text_color(theme.colors.muted_foreground),
+                                )
+                                .label("Open article")
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    this.open_external_url(url_btn.clone(), cx);
+                                })),
                         ),
                 ),
         );

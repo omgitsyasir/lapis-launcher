@@ -72,6 +72,32 @@ impl MockState {
             path: "{InstallDir}/Saves/settings.celeste".into(),
             snapshot: true,
         }];
+        let shot_image = |url: String| lapis_domain::ArtworkImage {
+            kind: lapis_domain::ArtworkKind::Screenshot,
+            remote_url: Some(url),
+            ..lapis_domain::ArtworkImage::new(lapis_domain::ArtworkKind::Screenshot)
+        };
+        g1.artwork.screenshots = (1..=3)
+            .map(|n| {
+                let url = format!("https://picsum.photos/seed/celeste-{n}/1280/720");
+                lapis_domain::Screenshot {
+                    thumb: Some(shot_image(url.clone())),
+                    full: shot_image(url),
+                }
+            })
+            .collect();
+        g1.artwork.trailers = vec![lapis_domain::Trailer {
+            name: Some("Celeste Launch Trailer".into()),
+            poster: Some(lapis_domain::ArtworkImage {
+                kind: lapis_domain::ArtworkKind::Video,
+                remote_url: Some("https://picsum.photos/seed/celeste-trailer/1280/720".into()),
+                ..lapis_domain::ArtworkImage::new(lapis_domain::ArtworkKind::Video)
+            }),
+            mp4: Some(
+                "https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4".into(),
+            ),
+            ..Default::default()
+        }];
         g1.playtime
             .record_session(&s.device_id, now - Duration::days(2), 5_420);
         g1.probe = Some(steam_probe("Celeste.exe", true));
@@ -295,6 +321,25 @@ fn seed_extensions_and_remotes(s: &mut MockState, now: chrono::DateTime<Utc>) {
                 update: None,
             },
         );
+    }
+    if let Some(discord) = s.ext_configs.get_mut("lapis-discord") {
+        discord.dto.value = json!({
+            "enabled": true,
+            "privacy": "full",
+            "browsing": true,
+            "memberList": "name",
+            "line1": {"preset": "status"},
+            "line2": {"preset": "playtime"},
+            "timer": "session",
+            "largeImage": "cover",
+            "largeImageText": "{title}",
+            "smallImage": "lapis",
+            "smallImageText": "Lapis",
+            "clickable": "off",
+            "name": "game",
+            "party": true,
+            "buttons": [{"kind": "store"}, {"kind": "none"}]
+        });
     }
     s.remotes = vec![
         RemoteDto {

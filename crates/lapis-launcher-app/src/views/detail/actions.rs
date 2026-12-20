@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use gpui::Context;
+use gpui::{Context, PathPromptOptions};
 use lapis_domain::{GameSourceKind, TransferKind};
 use lapis_engine::{LaunchRequestDto, TransferRequestDto};
 
@@ -41,6 +41,7 @@ impl GameDetailView {
                 let save_history = backend.save_history(game_id, 25).await.unwrap_or_default();
                 let save_nodes = backend.save_nodes(game_id).await.unwrap_or_default();
                 let emulator_status = backend.emulator_status(game_id).await.ok();
+                let emulator_save_dir = backend.emulator_save_dir(game_id).await.ok();
                 let snapshot = match (is_mock, steam_app_id) {
                     (false, Some(app_id)) => tokio::task::spawn_blocking(move || {
                         lapis_launcher_core::steam_snapshot::load_or_fetch(
@@ -74,6 +75,7 @@ impl GameDetailView {
                     save_history,
                     save_nodes,
                     emulator_status,
+                    emulator_save_dir,
                     processor_settings,
                 )
             },
@@ -85,6 +87,7 @@ impl GameDetailView {
                 save_history,
                 save_nodes,
                 emulator_status,
+                emulator_save_dir,
                 processor_settings,
             ),
                   cx| {
@@ -95,6 +98,7 @@ impl GameDetailView {
                     if let Some(d) = &details {
                         this.queue_detail_images(d, snapshot.as_ref(), cx);
                     }
+                    this.ensure_artwork_previews(cx);
                     this.details = details;
                     this.snapshot = snapshot;
                     this.host_scan = host_scan;
@@ -102,17 +106,58 @@ impl GameDetailView {
                     this.save_history = save_history;
                     this.save_nodes = save_nodes;
                     this.emulator_status = emulator_status;
+                    this.emulator_save_dir = emulator_save_dir;
                     if processor_settings.is_some() {
                         this.processor_settings = processor_settings;
                     }
                     this.loading = false;
+                    this.load_discord_settings(cx);
                     cx.notify();
                 });
             },
         );
     }
 
-    /// Loads screenshots, trailer posters, DLC headers, and achievement icons into the BGRA cache.
+    /// Queue that thumbnail-sized image into the disk-backed cache, decoding lazily.
+    pub fn ensure_image(&mut self, src: &str, cx: &mut Context<Self>) {
+        if src.is_empty() || self.image_cache.contains_key(src) {
+            return;
+        }
+        if self.image_cache.len() >= 260 {
+            self.image_cache
+                .retain(|_, v| matches!(v, crate::image_cache::CachedImage::Loading));
+        }
+        let cache_dir = self.state.read(cx).backend.data_dir();
+        self.image_cache
+            .insert(src.to_owned(), crate::image_cache::CachedImage::Loading);
+        let fetch_src = src.to_owned();
+        let cache_key = src.to_owned();
+        let weak = cx.entity().downgrade();
+        spawn_with_result(
+            cx,
+            async move {
+                tokio::task::spawn_blocking(move || {
+                    crate::image_cache::load_render_image_cached(&fetch_src, cache_dir.as_deref())
+                })
+                .await
+                .ok()
+                .flatten()
+            },
+            move |maybe_img, cx| {
+                let _ = weak.update(cx, |this, cx| {
+                    let next = maybe_img.map_or(
+                        crate::image_cache::CachedImage::Failed,
+                        crate::image_cache::CachedImage::Ready,
+                    );
+                    this.image_cache.insert(cache_key, next);
+                    cx.notify();
+                });
+            },
+        );
+    }
+
+    /// Loads only lightweight thumbnails eagerly (trailer posters, screenshot thumbs, DLC
+    /// headers, achievement icons). Full-size screenshots are decoded when the lightbox opens.
     pub fn queue_detail_images(
         &mut self,
         details: &lapis_launcher_core::GameDetails,
@@ -127,9 +172,6 @@ impl GameDetailView {
         }
         for shot in &details.screenshots {
             sources.push(shot.thumb.clone());
-            if shot.full != shot.thumb {
-                sources.push(shot.full.clone());
-            }
         }
         if let Some(snap) = snapshot {
             for dlc in &snap.dlc {
@@ -148,44 +190,44 @@ impl GameDetailView {
                 sources.push(src.to_string());
             }
         }
-        if self.image_cache.len() >= 220 {
-            self.image_cache
-                .retain(|_, v| matches!(v, crate::image_cache::CachedImage::Loading));
-        }
-        let cache_dir = self.state.read(cx).backend.data_dir();
         for src in sources {
-            if src.is_empty() || self.image_cache.contains_key(&src) {
-                continue;
+            self.ensure_image(&src, cx);
+        }
+    }
+
+    /// Queues the game's current effective artwork (cover, hero, logo, icon) so the artwork
+    /// picker can preview it.
+    pub fn ensure_artwork_previews(&mut self, cx: &mut Context<Self>) {
+        let Some(game) = self.game(cx) else {
+            return;
+        };
+        let mut sources: Vec<String> = Vec::new();
+        for art in [
+            &game.effective.cover,
+            &game.effective.background,
+            &game.effective.logo,
+            &game.effective.icon,
+        ]
+        .into_iter()
+        .flatten()
+        {
+            if let Some(local) = art.local_path.as_ref().filter(|p| !p.is_empty()) {
+                sources.push(local.clone());
+            } else if let Some(remote) = art.remote_url.as_ref().filter(|u| !u.is_empty()) {
+                sources.push(remote.clone());
             }
-            self.image_cache
-                .insert(src.clone(), crate::image_cache::CachedImage::Loading);
-            let fetch_src = src.clone();
-            let fetch_cache = cache_dir.clone();
-            let weak = cx.entity().downgrade();
-            spawn_with_result(
-                cx,
-                async move {
-                    tokio::task::spawn_blocking(move || {
-                        crate::image_cache::load_render_image_cached(
-                            &fetch_src,
-                            fetch_cache.as_deref(),
-                        )
-                    })
-                    .await
-                    .ok()
-                    .flatten()
-                },
-                move |maybe_img, cx| {
-                    let _ = weak.update(cx, |this, cx| {
-                        let next = maybe_img.map_or(
-                            crate::image_cache::CachedImage::Failed,
-                            crate::image_cache::CachedImage::Ready,
-                        );
-                        this.image_cache.insert(src, next);
-                        cx.notify();
-                    });
-                },
-            );
+        }
+        for dlc in &game.dlc {
+            if let Some(header) = dlc.header.as_ref() {
+                if let Some(local) = header.local_path.as_ref().filter(|p| !p.is_empty()) {
+                    sources.push(local.clone());
+                } else if let Some(remote) = header.remote_url.as_ref().filter(|u| !u.is_empty()) {
+                    sources.push(remote.clone());
+                }
+            }
+        }
+        for src in sources {
+            self.ensure_image(&src, cx);
         }
     }
 
@@ -556,7 +598,6 @@ impl GameDetailView {
         );
     }
 
-    #[allow(dead_code)]
     pub fn fetch_save_node(&mut self, save_id: String, cx: &mut Context<Self>) {
         let backend = self.state.read(cx).backend.clone();
         let state = self.state.clone();
@@ -641,7 +682,6 @@ impl GameDetailView {
         );
     }
 
-    #[allow(dead_code)]
     pub fn toggle_dlc_active(&mut self, dlc_id: String, next_active: bool, cx: &mut Context<Self>) {
         let backend = self.state.read(cx).backend.clone();
         let state = self.state.clone();
@@ -724,5 +764,175 @@ impl GameDetailView {
                 entity.update(cx, |this, cx| this.reload_all(cx));
             },
         );
+    }
+
+    /// Asks the backend's metadata provider for the newest build of this game.
+    pub fn check_latest_version(&mut self, cx: &mut Context<Self>) {
+        if self.version_busy {
+            return;
+        }
+        self.version_busy = true;
+        cx.notify();
+        let backend = self.state.read(cx).backend.clone();
+        let state = self.state.clone();
+        let entity = cx.entity();
+        let game_id = self.game_id;
+        spawn_with_result(
+            cx,
+            async move { backend.check_latest_version(game_id).await },
+            move |res, cx| {
+                match &res {
+                    Ok(check) => {
+                        let (msg, tone) = if check.update_available {
+                            (
+                                format!("Update available: latest build {}", check.latest_build_id),
+                                ToastTone::Warning,
+                            )
+                        } else {
+                            (
+                                format!("Up to date: latest build {}", check.latest_build_id),
+                                ToastTone::Success,
+                            )
+                        };
+                        state.update(cx, |s, cx| {
+                            s.refresh_games(cx);
+                            s.push_toast(msg, tone, cx);
+                        });
+                    }
+                    Err(err) => state.update(cx, |s, cx| {
+                        s.push_toast(
+                            format!("Version check failed: {}", err.message),
+                            ToastTone::Error,
+                            cx,
+                        );
+                    }),
+                }
+                entity.update(cx, |this, cx| {
+                    this.version_busy = false;
+                    this.reload_all(cx);
+                    cx.notify();
+                });
+            },
+        );
+    }
+
+    /// Pins the current saves as a `preUpdate` snapshot before installing an update.
+    pub fn snapshot_before_update(&mut self, cx: &mut Context<Self>) {
+        if self.version_busy {
+            return;
+        }
+        self.version_busy = true;
+        cx.notify();
+        let backend = self.state.read(cx).backend.clone();
+        let state = self.state.clone();
+        let entity = cx.entity();
+        let game_id = self.game_id;
+        spawn_with_result(
+            cx,
+            async move {
+                backend
+                    .snapshot_before_update(game_id, "preUpdate".into())
+                    .await
+            },
+            move |res, cx| {
+                state.update(cx, |s, cx| match &res {
+                    Ok(snap) => {
+                        s.refresh_saves(cx);
+                        let detail = snap
+                            .save_id
+                            .as_deref()
+                            .map(|id| format!(" (save id {id})"))
+                            .unwrap_or_else(|| " (no save files found)".to_owned());
+                        s.push_toast(
+                            format!("Pre-update snapshot recorded{detail}"),
+                            ToastTone::Success,
+                            cx,
+                        );
+                    }
+                    Err(err) => s.push_toast(
+                        format!("Pre-update snapshot failed: {}", err.message),
+                        ToastTone::Error,
+                        cx,
+                    ),
+                });
+                entity.update(cx, |this, cx| {
+                    this.version_busy = false;
+                    this.reload_all(cx);
+                    cx.notify();
+                });
+            },
+        );
+    }
+
+    /// Saves the lightbox image to a folder chosen by the user: copies local files and
+    /// downloads remote screenshots as-is (no re-encoding).
+    pub fn save_lightbox_screenshot(
+        &mut self,
+        source: String,
+        name: String,
+        cx: &mut Context<Self>,
+    ) {
+        let rx = cx.prompt_for_paths(PathPromptOptions {
+            files: false,
+            directories: true,
+            multiple: false,
+            prompt: Some("Choose a folder to save the screenshot".into()),
+        });
+        let state = self.state.clone();
+        cx.spawn(async move |_, cx| {
+            let Ok(Ok(Some(paths))) = rx.await else {
+                return;
+            };
+            let Some(dir) = paths.into_iter().next() else {
+                return;
+            };
+            let result = cx
+                .background_executor()
+                .spawn(async move {
+                    let bytes = if crate::user_details::is_web_url(&source) {
+                        let cfg = ureq::Agent::config_builder()
+                            .timeout_global(Some(std::time::Duration::from_secs(30)))
+                            .build();
+                        let agent = ureq::Agent::new_with_config(cfg);
+                        let resp = agent
+                            .get(&source)
+                            .call()
+                            .map_err(|e| format!("download failed: {e}"))?;
+                        resp.into_body()
+                            .with_config()
+                            .limit(32 * 1024 * 1024)
+                            .read_to_vec()
+                            .map_err(|e| format!("download failed: {e}"))?
+                    } else {
+                        std::fs::read(&source).map_err(|e| format!("read failed: {e}"))?
+                    };
+                    let ext = source
+                        .split(['?', '#'])
+                        .next()
+                        .and_then(|s| s.rsplit_once('.'))
+                        .map(|(_, ext)| ext.to_ascii_lowercase())
+                        .filter(|ext| {
+                            matches!(ext.as_str(), "png" | "jpg" | "jpeg" | "webp" | "gif")
+                        })
+                        .unwrap_or_else(|| "png".to_owned());
+                    let target = dir.join(format!("{name}.{ext}"));
+                    std::fs::write(&target, &bytes).map_err(|e| format!("write failed: {e}"))?;
+                    Ok::<String, String>(target.to_string_lossy().into_owned())
+                })
+                .await;
+            cx.update(|cx| {
+                state.update(cx, |s, cx| match result {
+                    Ok(path) => {
+                        s.push_toast(format!("Screenshot saved: {path}"), ToastTone::Success, cx)
+                    }
+                    Err(err) => s.push_toast(
+                        format!("Save screenshot failed: {err}"),
+                        ToastTone::Error,
+                        cx,
+                    ),
+                });
+            });
+        })
+        .detach();
     }
 }

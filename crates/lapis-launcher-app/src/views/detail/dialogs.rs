@@ -26,7 +26,7 @@ use crate::{
     widgets::{LapisIcon, format_bytes, status_pill},
 };
 
-type CloseCb = Rc<dyn Fn(&mut Window, &mut App)>;
+pub(super) type CloseCb = Rc<dyn Fn(&mut Window, &mut App)>;
 type ToggleItem = (
     &'static str,
     &'static str,
@@ -73,16 +73,16 @@ const UNINSTALL_TOGGLES: &[ToggleItem] = &[
     ),
 ];
 
-struct ModalCtx {
-    state: Entity<LauncherState>,
-    game_id: Uuid,
-    busy: bool,
-    error: Option<String>,
-    on_close: CloseCb,
+pub(super) struct ModalCtx {
+    pub(super) state: Entity<LauncherState>,
+    pub(super) game_id: Uuid,
+    pub(super) busy: bool,
+    pub(super) error: Option<String>,
+    pub(super) on_close: CloseCb,
 }
 
 impl ModalCtx {
-    fn new(
+    pub(super) fn new(
         state: Entity<LauncherState>,
         game_id: Uuid,
         on_close: impl Fn(&mut Window, &mut App) + 'static,
@@ -97,7 +97,7 @@ impl ModalCtx {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn run_op<T: 'static, R: Send + 'static>(
+    pub(super) fn run_op<T: 'static, R: Send + 'static>(
         &mut self,
         window: &mut Window,
         cx: &mut Context<T>,
@@ -678,12 +678,13 @@ impl Render for EmulatorBindDialog {
     }
 }
 
-fn make_input<V: 'static>(
-    ph: &'static str,
+pub(super) fn make_input<V: 'static>(
+    ph: &str,
     init: &str,
     w: &mut Window,
     cx: &mut Context<V>,
 ) -> Entity<InputState> {
+    let (ph, init) = (ph.to_owned(), init.to_owned());
     cx.new(|cx| {
         let mut i = InputState::new(w, cx);
         i.set_placeholder(ph, w, cx);
@@ -694,7 +695,11 @@ fn make_input<V: 'static>(
     })
 }
 
-fn labeled(label: &'static str, control: impl IntoElement, theme: &Theme) -> impl IntoElement {
+pub(super) fn labeled(
+    label: &'static str,
+    control: impl IntoElement,
+    theme: &Theme,
+) -> impl IntoElement {
     div()
         .flex()
         .flex_col()
@@ -709,7 +714,7 @@ fn labeled(label: &'static str, control: impl IntoElement, theme: &Theme) -> imp
 }
 
 #[allow(clippy::too_many_arguments)]
-fn modal_footer(
+pub(super) fn modal_footer(
     cancel_id: &'static str,
     ok_id: &'static str,
     ok_label: &'static str,
@@ -741,7 +746,7 @@ fn modal_footer(
 }
 
 #[allow(clippy::too_many_arguments)]
-fn modal_shell(
+pub(super) fn modal_shell(
     id: &'static str,
     width: f32,
     title: &'static str,

@@ -91,6 +91,9 @@ pub struct Achievement {
     pub icon: Option<String>,
     pub icon_gray: Option<String>,
     pub unlocked: bool,
+    /// When it was unlocked, as RFC 3339, when known.
+    #[serde(default)]
+    pub unlocked_at: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

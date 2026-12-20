@@ -9,8 +9,7 @@ use lapis_domain::{
     GameEntity, GameState, PlaytimeDay, SaveLineageEntry, TransferJob, TransferState,
 };
 use lapis_engine::{
-    EngineEvent, ExtensionsOverview, MediaOverrideInput, RemoteDto, SyncConflictDto, SyncStatusDto,
-    SyncStatusState, UserDetailsInput,
+    EngineEvent, ExtensionsOverview, RemoteDto, SyncConflictDto, SyncStatusDto, SyncStatusState,
 };
 use lapis_launcher_core::{Backend, DiscordStatus, EngineStatus, Identity, UpdateInfo};
 use serde_json::Value;
@@ -350,29 +349,8 @@ impl LauncherState {
         let Some(game) = self.games.iter().find(|g| g.id == game_id).cloned() else {
             return;
         };
-        let u = game.user;
-        let input = UserDetailsInput {
-            sort_title: u.sort_title,
-            released_on: u.released_on,
-            developers: u.developers,
-            publishers: u.publishers,
-            genres: u.genres,
-            tags: u.tags,
-            completion_status: u.completion_status,
-            description: u.description,
-            links: u.links,
-            hidden: u.hidden,
-            favorite: !u.favorite,
-            playtime_seconds_override: u.playtime_seconds_override,
-            play_count_override: u.play_count_override,
-            last_played_override: u.last_played_override,
-            icon: Some(MediaOverrideInput::Keep),
-            cover: Some(MediaOverrideInput::Keep),
-            background: Some(MediaOverrideInput::Keep),
-            logo: Some(MediaOverrideInput::Keep),
-            screenshots: None,
-            trailers: None,
-        };
+        let mut input = crate::user_details::user_details_input(&game);
+        input.favorite = !input.favorite;
         let backend = self.backend.clone();
         let weak = cx.entity().downgrade();
         spawn_with_result(
