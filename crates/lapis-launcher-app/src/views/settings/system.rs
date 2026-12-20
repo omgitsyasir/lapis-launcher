@@ -478,55 +478,92 @@ pub(super) fn render_about(view: &SettingsView, cx: &mut Context<SettingsView>) 
                     .child(note),
             )
         })
-        .when_some(view.update_info.clone(), |c, info| {
-            let url = info.html_url.clone();
-            c.child(
-                div()
-                    .p(px(12.0))
-                    .rounded(px(8.0))
-                    .border_1()
-                    .border_color(theme.colors.primary.opacity(0.45))
-                    .bg(theme.colors.primary.opacity(0.10))
-                    .flex()
-                    .flex_col()
-                    .gap(px(8.0))
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .justify_between()
-                            .gap(px(8.0))
-                            .child(
-                                div()
-                                    .text_sm()
-                                    .font_semibold()
-                                    .text_color(theme.colors.foreground)
-                                    .child(format!("Update available: v{}", info.version)),
-                            )
-                            .when(info.prerelease, |d| {
-                                d.child(status_pill("Beta", theme.colors.warning))
-                            }),
-                    )
-                    .when_some(info.notes, |d, notes| {
-                        d.child(
+        .when_some(
+            view.update_info
+                .clone()
+                .or_else(|| view.state.read(cx).available_update.clone()),
+            |c, info| {
+                let url = info.html_url.clone();
+                let install_info = info.clone();
+                let installing = view.state.read(cx).installing_update;
+                let has_installer = info.installer_url.is_some();
+                let notes = info.notes.clone();
+                c.child(
+                    div()
+                        .p(px(12.0))
+                        .rounded(px(8.0))
+                        .border_1()
+                        .border_color(theme.colors.primary.opacity(0.45))
+                        .bg(theme.colors.primary.opacity(0.10))
+                        .flex()
+                        .flex_col()
+                        .gap(px(8.0))
+                        .child(
                             div()
-                                .text_xs()
-                                .text_color(theme.colors.muted_foreground)
-                                .child(notes),
+                                .flex()
+                                .items_center()
+                                .justify_between()
+                                .gap(px(8.0))
+                                .child(
+                                    div()
+                                        .text_sm()
+                                        .font_semibold()
+                                        .text_color(theme.colors.foreground)
+                                        .child(format!("Update available: v{}", info.version)),
+                                )
+                                .when(info.prerelease, |d| {
+                                    d.child(status_pill("Beta", theme.colors.warning))
+                                }),
                         )
-                    })
-                    .child(
-                        Button::new("about-open-release")
-                            .primary()
-                            .with_size(Size::XSmall)
-                            .icon(Icon::new(IconName::ExternalLink))
-                            .label("Open release page")
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                this.open_external(url.clone(), cx)
-                            })),
-                    ),
-            )
-        })
+                        .when_some(notes, |d, notes| {
+                            d.child(
+                                div()
+                                    .text_xs()
+                                    .text_color(theme.colors.muted_foreground)
+                                    .child(notes),
+                            )
+                        })
+                        .child(
+                            div()
+                                .flex()
+                                .flex_wrap()
+                                .items_center()
+                                .gap(px(8.0))
+                                .when(has_installer, |r| {
+                                    r.child(
+                                        Button::new("about-install-update")
+                                            .primary()
+                                            .with_size(Size::XSmall)
+                                            .loading(installing)
+                                            .disabled(installing)
+                                            .icon(Icon::new(LapisIcon::DownloadBolt))
+                                            .label(if installing {
+                                                "Downloading…"
+                                            } else {
+                                                "Update now"
+                                            })
+                                            .on_click(cx.listener(move |this, _, _, cx| {
+                                                let info = install_info.clone();
+                                                this.state.update(cx, |s, cx| {
+                                                    s.install_update(info, cx);
+                                                });
+                                            })),
+                                    )
+                                })
+                                .child(
+                                    Button::new("about-open-release")
+                                        .outline()
+                                        .with_size(Size::XSmall)
+                                        .icon(Icon::new(IconName::ExternalLink))
+                                        .label("Open release page")
+                                        .on_click(cx.listener(move |this, _, _, cx| {
+                                            this.open_external(url.clone(), cx)
+                                        })),
+                                ),
+                        ),
+                )
+            },
+        )
         .when(
             view.update_checked && view.update_info.is_none() && view.update_error.is_none(),
             |c| {
@@ -717,11 +754,22 @@ impl SettingsView {
         self.checking_update = true;
         self.update_error = None;
         cx.notify();
-        let (backend, weak) = (self.state.read(cx).backend.clone(), cx.entity().downgrade());
+        let (backend, state, weak) = (
+            self.state.read(cx).backend.clone(),
+            self.state.clone(),
+            cx.entity().downgrade(),
+        );
         spawn_with_result(
             cx,
             async move { backend.check_update().await },
             move |res, cx| {
+                if let Ok(info) = &res {
+                    let info = info.clone();
+                    state.update(cx, |s, cx| {
+                        s.available_update = info;
+                        cx.notify();
+                    });
+                }
                 let _ = weak.update(cx, |this, cx| {
                     this.checking_update = false;
                     this.update_checked = true;

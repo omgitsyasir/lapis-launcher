@@ -34,6 +34,14 @@ pub struct UpdateInfo {
     pub notes: Option<String>,
     pub html_url: String,
     pub prerelease: bool,
+    #[serde(default)]
+    pub installer_url: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+struct GitHubAsset {
+    name: String,
+    browser_download_url: String,
 }
 
 #[derive(Debug, Deserialize)]
@@ -46,6 +54,8 @@ struct GitHubRelease {
     published_at: Option<String>,
     body: Option<String>,
     html_url: String,
+    #[serde(default)]
+    assets: Vec<GitHubAsset>,
 }
 
 /// Returns static application version and updater state.
@@ -121,6 +131,18 @@ pub fn parse_releases_with_channel(
             .body
             .map(|b| b.trim().to_owned())
             .filter(|b| !b.is_empty());
+        let installer_url = release
+            .assets
+            .iter()
+            .find(|a| {
+                let n = a.name.to_ascii_lowercase();
+                if cfg!(windows) {
+                    n.ends_with("windows-x64-setup.exe") || n.ends_with(".exe")
+                } else {
+                    n.ends_with("linux-x64.tar.gz")
+                }
+            })
+            .map(|a| a.browser_download_url.clone());
         UpdateInfo {
             version: ver.to_string(),
             current_version: current.to_string(),
@@ -128,6 +150,7 @@ pub fn parse_releases_with_channel(
             notes,
             html_url: release.html_url,
             prerelease: is_pre,
+            installer_url,
         }
     }))
 }
@@ -194,6 +217,59 @@ pub async fn check_update() -> Result<Option<UpdateInfo>, EngineError> {
     tokio::task::spawn_blocking(fetch_releases_blocking)
         .await
         .map_err(|err| check_error(&err.to_string()))?
+}
+
+fn download_and_launch_blocking(
+    url: String,
+    version: String,
+) -> Result<std::path::PathBuf, EngineError> {
+    #[allow(deprecated)]
+    let _ = rustls::crypto::ring::default_provider().install_default();
+    let config = ureq::Agent::config_builder()
+        .timeout_global(Some(Duration::from_secs(180)))
+        .build();
+    let agent = ureq::Agent::new_with_config(config);
+    let user_agent = format!("lapis-launcher/{CURRENT_VERSION}");
+    let mut response = agent
+        .get(&url)
+        .header("User-Agent", &user_agent)
+        .call()
+        .map_err(|err| engine_error("update.downloadFailed", format!("Download failed: {err}")))?;
+    let mut bytes = Vec::new();
+    std::io::Read::read_to_end(&mut response.body_mut().as_reader(), &mut bytes)
+        .map_err(|err| engine_error("update.downloadFailed", format!("Read failed: {err}")))?;
+    let safe_ver: String = version
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || *c == '.' || *c == '-')
+        .collect();
+    let ext = if cfg!(windows) { "exe" } else { "tar.gz" };
+    let dest = std::env::temp_dir().join(format!("lapis-launcher-update-{safe_ver}.{ext}"));
+    std::fs::write(&dest, &bytes)
+        .map_err(|err| engine_error("update.writeFailed", format!("Write failed: {err}")))?;
+    if cfg!(windows) {
+        std::process::Command::new(&dest).spawn().map_err(|err| {
+            engine_error(
+                "update.launchFailed",
+                format!("Installer launch failed: {err}"),
+            )
+        })?;
+    }
+    Ok(dest)
+}
+
+/// Downloads the release installer to the temp directory and launches it.
+pub async fn download_and_launch_update(
+    url: String,
+    version: String,
+) -> Result<std::path::PathBuf, EngineError> {
+    tokio::task::spawn_blocking(move || download_and_launch_blocking(url, version))
+        .await
+        .map_err(|err| {
+            engine_error(
+                "update.downloadFailed",
+                format!("Download task failed: {err}"),
+            )
+        })?
 }
 
 #[cfg(test)]

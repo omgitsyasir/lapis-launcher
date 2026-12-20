@@ -1,4 +1,4 @@
-//! Saves & Launch tab: snapshots, save nodes, path rules, launch actions, and Steam Emulator card.
+//! Saves & Launch tab: merged Steam Cloud save rules & snapshots, launch configs, emulator, host scan, branches, depots.
 
 use chrono::{DateTime, Utc};
 use gpui::{Context, IntoElement, ParentElement, Styled, div, prelude::FluentBuilder, px};
@@ -30,331 +30,319 @@ pub fn render_saves_launch(
     );
     let now = Utc::now();
 
-    let history_card = detail_card(card_bg, border)
-        .child(
+    let inset = theme.colors.background;
+    let install_dir = game.install_dir.clone();
+    let steam_rules = view
+        .snapshot
+        .as_ref()
+        .map(|s| s.save_rules.as_slice())
+        .unwrap_or(&[]);
+
+    // Merged card: Steam Cloud Save Rules (priority) + Snapshot actions & history.
+    let mut cloud_card = detail_card(card_bg, border).child(
+        div()
+            .flex()
+            .flex_wrap()
+            .items_center()
+            .justify_between()
+            .gap(px(10.0))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(8.0))
+                    .child(lucide_icon("icons/cloud-save.svg", 16.0).text_color(primary))
+                    .child(
+                        div()
+                            .text_base()
+                            .text_color(fg)
+                            .child("Steam Cloud Save Rules"),
+                    ),
+            )
+            .child(
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .items_center()
+                    .gap(px(8.0))
+                    .child(
+                        Button::new("sl-snapshot-btn")
+                            .primary()
+                            .small()
+                            .icon(Icon::new(LapisIcon::CloudSave).with_size(px(13.0)))
+                            .label("Take snapshot")
+                            .on_click(cx.listener(|this, _, _, cx| this.take_snapshot(cx))),
+                    )
+                    .child(
+                        Button::new("sl-media-dir-btn")
+                            .outline()
+                            .small()
+                            .icon(lucide_icon("icons/folder-open.svg", 13.0).text_color(fg))
+                            .label("Media Folder")
+                            .on_click(cx.listener(|this, _, _, cx| this.open_media_folder(cx))),
+                    )
+                    .child(
+                        Button::new("sl-emu-dir-btn")
+                            .outline()
+                            .small()
+                            .icon(lucide_icon("icons/folder-open.svg", 13.0).text_color(fg))
+                            .label("Emulator Save Dir")
+                            .on_click(
+                                cx.listener(|this, _, _, cx| this.open_emulator_save_dir(cx)),
+                            ),
+                    ),
+            ),
+    );
+
+    if !steam_rules.is_empty() {
+        for (i, rule) in steam_rules.iter().enumerate() {
+            let dir_open = install_dir.clone();
+            cloud_card = cloud_card.child(crate::views::detail::media_carousel::render_path_bar(
+                ("sl-ufs", i),
+                Some(&rule.root),
+                &rule.path,
+                Some(&rule.pattern),
+                primary,
+                inset,
+                border,
+                fg,
+                muted,
+                move |this, cx| {
+                    if let Some(p) = dir_open.clone() {
+                        this.open_host_folder(p, cx);
+                    }
+                },
+                cx,
+            ));
+        }
+    } else if !game.save_paths.is_empty() {
+        for rule in &game.save_paths {
+            cloud_card = cloud_card.child(
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .gap(px(12.0))
+                    .p(px(10.0))
+                    .rounded(px(8.0))
+                    .bg(inset)
+                    .border_1()
+                    .border_color(border)
+                    .child(div().text_xs().text_color(fg).child(rule.path.clone()))
+                    .child(div().text_xs().text_color(muted).child(if rule.recursive {
+                        "Recursive"
+                    } else {
+                        "Top level"
+                    })),
+            );
+        }
+    } else {
+        cloud_card = cloud_card.child(
+            div()
+                .text_sm()
+                .text_color(muted)
+                .child("No save path rules configured for this title yet."),
+        );
+    }
+
+    // Inline local snapshots list inside the merged Steam Cloud Save Rules card.
+    if view.save_history.is_empty() {
+        cloud_card = cloud_card.child(
+            div()
+                .pt(px(6.0))
+                .border_t_1()
+                .border_color(border.opacity(0.6))
+                .text_xs()
+                .text_color(muted)
+                .child("No local snapshots yet."),
+        );
+    } else {
+        cloud_card = cloud_card
+            .child(
+                div()
+                    .pt(px(6.0))
+                    .border_t_1()
+                    .border_color(border.opacity(0.6))
+                    .text_xs()
+                    .text_color(muted)
+                    .child(format!("Local snapshots ({})", view.save_history.len())),
+            )
+            .children(view.save_history.iter().enumerate().map(|(i, entry)| {
+                let save_id = entry.save_id.clone();
+                let label = entry
+                    .label
+                    .clone()
+                    .or_else(|| entry.reason.clone())
+                    .unwrap_or_else(|| entry.save_id.clone());
+                let detail = format!(
+                    "{} · {} · {}",
+                    entry.provider,
+                    format_relative(entry.saved_at, now),
+                    entry
+                        .size_bytes
+                        .map(format_bytes)
+                        .unwrap_or_else(|| "—".to_string())
+                );
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .gap(px(12.0))
+                    .py(px(6.0))
+                    .border_b_1()
+                    .border_color(border.opacity(0.5))
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap(px(2.0))
+                            .min_w_0()
+                            .child(
+                                div()
+                                    .flex()
+                                    .items_center()
+                                    .gap(px(8.0))
+                                    .child(div().text_sm().text_color(fg).truncate().child(label))
+                                    .when(entry.conflict, |r| {
+                                        r.child(status_pill("Conflict", warning))
+                                    }),
+                            )
+                            .child(div().text_xs().text_color(muted).child(detail)),
+                    )
+                    .child(
+                        Button::new(("sl-restore", i))
+                            .outline()
+                            .small()
+                            .icon(lucide_icon("icons/rotate-ccw.svg", 12.0).text_color(fg))
+                            .label("Restore")
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.restore_save(save_id.clone(), cx)
+                            })),
+                    )
+            }));
+    }
+
+    // Merged card: Steam Launch Configurations (priority), fallback to custom game.actions.
+    let steam_launches = view
+        .snapshot
+        .as_ref()
+        .map(|s| s.launch.as_slice())
+        .unwrap_or(&[]);
+    let mut launch_card = detail_card(card_bg, border).child(
+        div()
+            .flex()
+            .items_center()
+            .gap(px(8.0))
+            .child(lucide_icon("icons/terminal.svg", 15.0).text_color(primary))
+            .child(
+                div()
+                    .text_base()
+                    .text_color(fg)
+                    .child("Steam Launch Configurations"),
+            ),
+    );
+    if !steam_launches.is_empty() {
+        for (i, l) in steam_launches.iter().enumerate() {
+            let title = l.description.as_deref().unwrap_or(&l.executable);
+            let cmd = match &l.arguments {
+                Some(a) if !a.is_empty() => format!("{} {a}", l.executable),
+                _ => l.executable.clone(),
+            };
+            launch_card = launch_card.child(
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .gap(px(12.0))
+                    .p(px(10.0))
+                    .rounded(px(8.0))
+                    .bg(inset)
+                    .border_1()
+                    .border_color(border)
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap(px(2.0))
+                            .min_w_0()
+                            .child(
+                                div()
+                                    .flex()
+                                    .items_center()
+                                    .gap(px(6.0))
+                                    .child(div().text_sm().text_color(fg).child(title.to_string()))
+                                    .when(i == 0, |r| r.child(status_pill("Primary", primary))),
+                            )
+                            .child(div().text_xs().text_color(muted).truncate().child(cmd)),
+                    )
+                    .child(crate::views::detail::media_carousel::os_icons_only(
+                        l.os_list.as_deref(),
+                        border,
+                        card_bg,
+                        fg,
+                    )),
+            );
+        }
+    } else if !game.actions.is_empty() {
+        launch_card = launch_card.children(game.actions.iter().enumerate().map(|(i, action)| {
+            let id = if action.id.is_empty() {
+                action.name.clone()
+            } else {
+                action.id.clone()
+            };
             div()
                 .flex()
-                .flex_wrap()
                 .items_center()
                 .justify_between()
-                .gap(px(10.0))
+                .gap(px(12.0))
+                .p(px(10.0))
+                .rounded(px(8.0))
+                .bg(inset)
+                .border_1()
+                .border_color(border)
                 .child(
                     div()
                         .flex()
-                        .items_center()
-                        .gap(px(8.0))
+                        .flex_col()
+                        .gap(px(2.0))
+                        .min_w_0()
                         .child(
-                            Icon::new(LapisIcon::MemoryCard)
-                                .with_size(px(16.0))
-                                .text_color(primary),
+                            div()
+                                .flex()
+                                .items_center()
+                                .gap(px(8.0))
+                                .child(div().text_sm().text_color(fg).child(action.name.clone()))
+                                .when(action.is_primary, |r| {
+                                    r.child(status_pill("Primary", primary))
+                                }),
                         )
                         .child(
                             div()
-                                .text_base()
-                                .text_color(fg)
-                                .child("Cloud Saves & Snapshots"),
+                                .text_xs()
+                                .text_color(muted)
+                                .truncate()
+                                .child(action.executable.clone()),
                         ),
                 )
                 .child(
-                    div()
-                        .flex()
-                        .flex_wrap()
-                        .items_center()
-                        .gap(px(8.0))
-                        .child(
-                            Button::new("sl-snapshot-btn")
-                                .primary()
-                                .small()
-                                .icon(Icon::new(LapisIcon::CloudSave).with_size(px(13.0)))
-                                .label("Take snapshot")
-                                .on_click(cx.listener(|this, _, _, cx| this.take_snapshot(cx))),
-                        )
-                        .child(
-                            Button::new("sl-media-dir-btn")
-                                .outline()
-                                .small()
-                                .icon(lucide_icon("icons/folder-open.svg", 13.0).text_color(fg))
-                                .label("Media Folder")
-                                .on_click(cx.listener(|this, _, _, cx| this.open_media_folder(cx))),
-                        )
-                        .child(
-                            Button::new("sl-emu-dir-btn")
-                                .outline()
-                                .small()
-                                .icon(lucide_icon("icons/folder-open.svg", 13.0).text_color(fg))
-                                .label("Emulator Save Dir")
-                                .on_click(
-                                    cx.listener(|this, _, _, cx| this.open_emulator_save_dir(cx)),
-                                ),
-                        ),
-                ),
-        )
-        .map(|p| {
-            if view.save_history.is_empty() {
-                p.child(
-                    div()
-                        .text_sm()
-                        .text_color(muted)
-                        .child("No local snapshots yet."),
+                    Button::new(("sl-play-action", i))
+                        .outline()
+                        .small()
+                        .icon(lucide_icon("icons/play.svg", 12.0).text_color(fg))
+                        .label("Play")
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.launch_with_action(Some(id.clone()), cx)
+                        })),
                 )
-            } else {
-                p.children(view.save_history.iter().enumerate().map(|(i, entry)| {
-                    let save_id = entry.save_id.clone();
-                    let label = entry
-                        .label
-                        .clone()
-                        .or_else(|| entry.reason.clone())
-                        .unwrap_or_else(|| entry.save_id.clone());
-                    let detail = format!(
-                        "{} · {} · {}",
-                        entry.provider,
-                        format_relative(entry.saved_at, now),
-                        entry
-                            .size_bytes
-                            .map(format_bytes)
-                            .unwrap_or_else(|| "—".to_string())
-                    );
-                    div()
-                        .flex()
-                        .items_center()
-                        .justify_between()
-                        .gap(px(12.0))
-                        .py(px(8.0))
-                        .border_b_1()
-                        .border_color(border.opacity(0.6))
-                        .child(
-                            div()
-                                .flex()
-                                .flex_col()
-                                .gap(px(2.0))
-                                .min_w_0()
-                                .child(
-                                    div()
-                                        .flex()
-                                        .items_center()
-                                        .gap(px(8.0))
-                                        .child(
-                                            div().text_sm().text_color(fg).truncate().child(label),
-                                        )
-                                        .when(entry.conflict, |r| {
-                                            r.child(status_pill("Conflict", warning))
-                                        }),
-                                )
-                                .child(div().text_xs().text_color(muted).child(detail)),
-                        )
-                        .child(
-                            Button::new(("sl-restore", i))
-                                .outline()
-                                .small()
-                                .icon(lucide_icon("icons/rotate-ccw.svg", 12.0).text_color(fg))
-                                .label("Restore")
-                                .on_click(cx.listener(move |this, _, _, cx| {
-                                    this.restore_save(save_id.clone(), cx)
-                                })),
-                        )
-                }))
-            }
-        });
-
-    let nodes_card = detail_card(card_bg, border)
-        .child(
+        }));
+    } else {
+        launch_card = launch_card.child(
             div()
-                .flex()
-                .items_center()
-                .gap(px(8.0))
-                .child(
-                    Icon::new(LapisIcon::ServerNode)
-                        .with_size(px(15.0))
-                        .text_color(primary),
-                )
-                .child(
-                    div()
-                        .text_base()
-                        .text_color(fg)
-                        .child("Cross-device Save Nodes"),
-                ),
-        )
-        .map(|p| {
-            if view.save_nodes.is_empty() {
-                p.child(
-                    div()
-                        .text_sm()
-                        .text_color(muted)
-                        .child("No synced save nodes reported."),
-                )
-            } else {
-                p.children(view.save_nodes.iter().enumerate().map(|(i, node)| {
-                    let save_id = node.save_id.clone();
-                    let device = node
-                        .device_name
-                        .clone()
-                        .unwrap_or_else(|| node.device_id.clone());
-                    let title = node
-                        .label
-                        .clone()
-                        .unwrap_or_else(|| format!("Node · {device}"));
-                    let sub = format!(
-                        "{device} · {} · {}",
-                        format_relative(node.saved_at, now),
-                        format_bytes(node.size_bytes)
-                    );
-                    div()
-                        .flex()
-                        .items_center()
-                        .justify_between()
-                        .gap(px(12.0))
-                        .py(px(8.0))
-                        .border_b_1()
-                        .border_color(border.opacity(0.6))
-                        .child(
-                            div()
-                                .flex()
-                                .flex_col()
-                                .gap(px(2.0))
-                                .min_w_0()
-                                .child(
-                                    div()
-                                        .flex()
-                                        .items_center()
-                                        .gap(px(8.0))
-                                        .child(
-                                            div().text_sm().text_color(fg).truncate().child(title),
-                                        )
-                                        .when(node.is_head, |r| {
-                                            r.child(status_pill("Head", success))
-                                        })
-                                        .when(node.conflict, |r| {
-                                            r.child(status_pill("Conflict", warning))
-                                        }),
-                                )
-                                .child(div().text_xs().text_color(muted).child(sub)),
-                        )
-                        .child(if node.blobs_local {
-                            status_pill("Local", success).into_any_element()
-                        } else {
-                            Button::new(("sl-download-node", i))
-                                .primary()
-                                .small()
-                                .icon(
-                                    lucide_icon("icons/download.svg", 12.0)
-                                        .text_color(theme.colors.primary_foreground),
-                                )
-                                .label("Download")
-                                .on_click(cx.listener(move |this, _, _, cx| {
-                                    this.fetch_save_node(save_id.clone(), cx)
-                                }))
-                                .into_any_element()
-                        })
-                }))
-            }
-        });
-
-    let rules_card = detail_card(card_bg, border)
-        .child(div().text_base().text_color(fg).child("Save Path Rules"))
-        .map(|p| {
-            if game.save_paths.is_empty() {
-                p.child(
-                    div()
-                        .text_sm()
-                        .text_color(muted)
-                        .child("No custom save path rules configured."),
-                )
-            } else {
-                p.children(game.save_paths.iter().map(|rule| {
-                    div()
-                        .flex()
-                        .items_center()
-                        .justify_between()
-                        .gap(px(12.0))
-                        .py(px(5.0))
-                        .child(div().text_xs().text_color(fg).child(rule.path.clone()))
-                        .child(div().text_xs().text_color(muted).child(if rule.recursive {
-                            "Recursive"
-                        } else {
-                            "Top level"
-                        }))
-                }))
-            }
-        });
-
-    let actions_card = detail_card(card_bg, border)
-        .child(
-            div()
-                .flex()
-                .items_center()
-                .gap(px(8.0))
-                .child(
-                    Icon::new(LapisIcon::Gamepad)
-                        .with_size(px(15.0))
-                        .text_color(primary),
-                )
-                .child(div().text_base().text_color(fg).child("Launch Actions")),
-        )
-        .map(|p| {
-            if game.actions.is_empty() {
-                p.child(
-                    div()
-                        .text_sm()
-                        .text_color(muted)
-                        .child("No launch actions configured yet."),
-                )
-            } else {
-                p.children(game.actions.iter().enumerate().map(|(i, action)| {
-                    let id = if action.id.is_empty() {
-                        action.name.clone()
-                    } else {
-                        action.id.clone()
-                    };
-                    div()
-                        .flex()
-                        .items_center()
-                        .justify_between()
-                        .gap(px(12.0))
-                        .py(px(8.0))
-                        .border_b_1()
-                        .border_color(border.opacity(0.6))
-                        .child(
-                            div()
-                                .flex()
-                                .flex_col()
-                                .gap(px(2.0))
-                                .min_w_0()
-                                .child(
-                                    div()
-                                        .flex()
-                                        .items_center()
-                                        .gap(px(8.0))
-                                        .child(
-                                            div()
-                                                .text_sm()
-                                                .text_color(fg)
-                                                .child(action.name.clone()),
-                                        )
-                                        .when(action.is_primary, |r| {
-                                            r.child(status_pill("Primary", primary))
-                                        }),
-                                )
-                                .child(
-                                    div()
-                                        .text_xs()
-                                        .text_color(muted)
-                                        .truncate()
-                                        .child(action.executable.clone()),
-                                ),
-                        )
-                        .child(
-                            Button::new(("sl-play-action", i))
-                                .outline()
-                                .small()
-                                .icon(lucide_icon("icons/play.svg", 12.0).text_color(fg))
-                                .label("Play")
-                                .on_click(cx.listener(move |this, _, _, cx| {
-                                    this.launch_with_action(Some(id.clone()), cx)
-                                })),
-                        )
-                }))
-            }
-        });
+                .text_sm()
+                .text_color(muted)
+                .child("No launch configurations available for this title."),
+        );
+    }
 
     let emu_card = detail_card(card_bg, border)
         .child(
@@ -449,10 +437,8 @@ pub fn render_saves_launch(
         .flex_col()
         .gap(px(16.0))
         .w_full()
-        .child(history_card)
-        .child(nodes_card)
-        .child(rules_card)
-        .child(actions_card)
+        .child(cloud_card)
+        .child(launch_card)
         .child(emu_card);
 
     if let Some(scan) = &view.host_scan {
@@ -516,105 +502,7 @@ pub fn render_saves_launch(
     }
 
     if let Some(snap) = &view.snapshot {
-        let install_dir = game.install_dir.clone();
         let inset = theme.colors.background;
-        if !snap.save_rules.is_empty() {
-            let mut ufs_card = detail_card(card_bg, border).child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(px(8.0))
-                    .child(lucide_icon("icons/cloud-save.svg", 15.0).text_color(accent))
-                    .child(
-                        div()
-                            .text_base()
-                            .text_color(fg)
-                            .child("Steam Cloud Save Rules"),
-                    ),
-            );
-            for (i, rule) in snap.save_rules.iter().enumerate() {
-                let dir_open = install_dir.clone();
-                ufs_card = ufs_card.child(crate::views::detail::media_carousel::render_path_bar(
-                    ("sl-ufs", i),
-                    Some(&rule.root),
-                    &rule.path,
-                    Some(&rule.pattern),
-                    accent,
-                    inset,
-                    border,
-                    fg,
-                    muted,
-                    move |this, cx| {
-                        if let Some(p) = dir_open.clone() {
-                            this.open_host_folder(p, cx);
-                        }
-                    },
-                    cx,
-                ));
-            }
-            stack = stack.child(ufs_card);
-        }
-
-        if !snap.launch.is_empty() {
-            let mut launch_card = detail_card(card_bg, border).child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(px(8.0))
-                    .child(lucide_icon("icons/terminal.svg", 15.0).text_color(accent))
-                    .child(
-                        div()
-                            .text_base()
-                            .text_color(fg)
-                            .child("Steam Launch Configurations"),
-                    ),
-            );
-            for (i, l) in snap.launch.iter().enumerate() {
-                let title = l.description.as_deref().unwrap_or(&l.executable);
-                let cmd = match &l.arguments {
-                    Some(a) if !a.is_empty() => format!("{} {a}", l.executable),
-                    _ => l.executable.clone(),
-                };
-                launch_card = launch_card.child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .justify_between()
-                        .gap(px(12.0))
-                        .p(px(10.0))
-                        .rounded(px(8.0))
-                        .bg(inset)
-                        .border_1()
-                        .border_color(border)
-                        .child(
-                            div()
-                                .flex()
-                                .flex_col()
-                                .gap(px(2.0))
-                                .min_w_0()
-                                .child(
-                                    div()
-                                        .flex()
-                                        .items_center()
-                                        .gap(px(6.0))
-                                        .child(
-                                            div().text_sm().text_color(fg).child(title.to_string()),
-                                        )
-                                        .when(i == 0, |r| r.child(status_pill("Primary", accent))),
-                                )
-                                .child(div().text_xs().text_color(muted).truncate().child(cmd)),
-                        )
-                        .child(crate::views::detail::media_carousel::os_icons_only(
-                            l.os_list.as_deref(),
-                            border,
-                            card_bg,
-                            fg,
-                        )),
-                );
-            }
-            stack = stack.child(launch_card);
-        }
-
         if !snap.branches.is_empty() {
             let mut br_card = detail_card(card_bg, border).child(
                 div()

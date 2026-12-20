@@ -133,20 +133,36 @@ pub fn render_hero(
     };
 
     let now = Utc::now();
-    let sync_tone = match game.sync.state {
-        GameSyncKind::Synced => SyncBadgeTone::Ok,
-        GameSyncKind::Pending => SyncBadgeTone::Warning,
-        GameSyncKind::Syncing => SyncBadgeTone::Syncing,
-        GameSyncKind::Conflict => SyncBadgeTone::Danger,
-        GameSyncKind::NotSynced => SyncBadgeTone::Offline,
-    };
-    let sync_label = match (game.sync.state, game.sync.last_synced_at) {
-        (GameSyncKind::Synced, Some(ts)) => format!("Synced {}", format_relative(ts, now)),
-        (GameSyncKind::Synced, None) => "Synced".to_string(),
-        (GameSyncKind::Pending, _) => format!("{} pending", game.sync.pending_ops),
-        (GameSyncKind::Syncing, _) => "Syncing…".to_string(),
-        (GameSyncKind::Conflict, _) => "Save conflict".to_string(),
-        (GameSyncKind::NotSynced, _) => "Local only".to_string(),
+    let has_remote = !view.state.read(cx).remotes.is_empty();
+    let has_snapshot = !view.save_history.is_empty();
+    let has_host_save = view
+        .host_scan
+        .as_ref()
+        .is_some_and(|h| h.discovered_saves.iter().any(|d| d.file_count > 0));
+    let (sync_tone, sync_label) = if game.sync.state == GameSyncKind::Conflict {
+        (SyncBadgeTone::Danger, "Save conflict".to_string())
+    } else if game.sync.state == GameSyncKind::Syncing {
+        (SyncBadgeTone::Syncing, "Syncing…".to_string())
+    } else if !has_remote {
+        (SyncBadgeTone::Offline, "Local only".to_string())
+    } else if has_snapshot && has_host_save && game.sync.state == GameSyncKind::Synced {
+        let label = game
+            .sync
+            .last_synced_at
+            .map(|ts| format!("Synced {}", format_relative(ts, now)))
+            .unwrap_or_else(|| "Synced".to_string());
+        (SyncBadgeTone::Ok, label)
+    } else if has_host_save && !has_snapshot {
+        (SyncBadgeTone::Warning, "Upload save".to_string())
+    } else if !has_host_save && has_snapshot {
+        (SyncBadgeTone::Syncing, "Update save".to_string())
+    } else if game.sync.state == GameSyncKind::Pending && game.sync.pending_ops > 0 {
+        (
+            SyncBadgeTone::Warning,
+            format!("{} pending", game.sync.pending_ops),
+        )
+    } else {
+        (SyncBadgeTone::Offline, "Not synced".to_string())
     };
 
     let state_pill = match game.state {

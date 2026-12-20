@@ -316,6 +316,7 @@ impl GameDetailView {
         );
     }
 
+    #[allow(dead_code)]
     pub fn fetch_save_node(&mut self, save_id: String, cx: &mut Context<Self>) {
         let backend = self.state.read(cx).backend.clone();
         let state = self.state.clone();

@@ -8,6 +8,7 @@ pub mod details_dto;
 pub mod details_map;
 pub mod details_media;
 pub mod discord;
+pub mod discord_rpc;
 pub mod emulator_binding;
 pub mod emulator_build;
 pub mod emulator_status;

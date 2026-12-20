@@ -17,39 +17,42 @@ use gpui_kit::component::{
     theme::Theme,
 };
 use lapis_engine::{GameProbe, LibraryCandidate, ProbeTarget};
+use lapis_launcher_core::EmulatorStatus;
 use lapis_launcher_core::library_edit::AddGameInput;
+use uuid::Uuid;
 
 use crate::runtime::spawn_with_result;
 use crate::state::{LauncherState, Route, ToastTone};
-use crate::widgets::LapisIcon;
+use crate::widgets::{LapisIcon, status_pill};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum WizardStep {
     Folder,
     Match,
-    Confirm,
+    Assets,
 }
 impl WizardStep {
-    const ALL: [Self; 3] = [Self::Folder, Self::Match, Self::Confirm];
+    const ALL: [Self; 3] = [Self::Folder, Self::Match, Self::Assets];
     fn number(self) -> &'static str {
         match self {
             Self::Folder => "1",
             Self::Match => "2",
-            Self::Confirm => "3",
+            Self::Assets => "3",
         }
     }
     fn label(self) -> &'static str {
         match self {
             Self::Folder => "Folder & Scan",
             Self::Match => "Executable & Match",
-            Self::Confirm => "Confirm & Add",
+            Self::Assets => "Assets & Emulator",
         }
     }
 }
 
 type CloseCallback = Rc<dyn Fn(&mut Window, &mut App)>;
 
-/// Modal overlay wizard for adding a game from disk with explicit store-ID matching.
+/// Modal overlay wizard for adding a game from disk with explicit store-ID matching,
+/// live asset pull terminal, and optional Steam Emulator binding.
 pub struct AddGameView {
     state: Entity<LauncherState>,
     on_close: CloseCallback,
@@ -64,6 +67,12 @@ pub struct AddGameView {
     probing: bool,
     searching: bool,
     submitting: bool,
+    import_done: bool,
+    import_progress: f32,
+    import_logs: Vec<(String, String)>,
+    added_game_id: Option<Uuid>,
+    emulator_status: Option<EmulatorStatus>,
+    binding_emu: bool,
     error: Option<String>,
     _subscriptions: Vec<Subscription>,
 }
@@ -115,6 +124,12 @@ impl AddGameView {
             probing: false,
             searching: false,
             submitting: false,
+            import_done: false,
+            import_progress: 0.0,
+            import_logs: Vec::new(),
+            added_game_id: None,
+            emulator_status: None,
+            binding_emu: false,
             error: None,
             _subscriptions: vec![search_sub, folder_sub],
         }
@@ -226,7 +241,7 @@ impl AddGameView {
         );
     }
 
-    fn submit(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    fn start_import_and_pull(&mut self, cx: &mut Context<Self>) {
         let (install_dir, title) = (
             self.folder_input.read(cx).value().trim().to_string(),
             self.title_input.read(cx).value().trim().to_string(),
@@ -236,41 +251,265 @@ impl AddGameView {
             cx.notify();
             return;
         }
+        let cid_opt = self.selected_canonical_id.clone();
         let input = AddGameInput {
-            title,
-            install_dir,
-            canonical_id: self.selected_canonical_id.clone(),
+            title: title.clone(),
+            install_dir: install_dir.clone(),
+            canonical_id: cid_opt.clone(),
         };
+        self.step = WizardStep::Assets;
         self.submitting = true;
+        self.import_done = false;
+        self.import_progress = 15.0;
+        self.import_logs.clear();
+        self.import_logs
+            .push(("info".into(), format!("Adding \"{title}\" to library…")));
         self.error = None;
         cx.notify();
-        let (backend, state, on_close, entity, win) = (
+
+        let (backend, state, weak) = (
             self.state.read(cx).backend.clone(),
             self.state.clone(),
-            self.on_close.clone(),
-            cx.entity(),
-            window.window_handle(),
+            cx.entity().downgrade(),
         );
+        let data_dir = backend.data_dir();
+        let is_mock = backend.is_mock();
         spawn_with_result(
             cx,
-            async move { backend.add_local_game(input).await },
+            async move {
+                let mut logs: Vec<(String, String)> = Vec::new();
+                let game = backend.add_local_game(input).await?;
+                let id = game.id;
+                logs.push(("ok".into(), format!("Added \"{}\" (id: {id})", game.title)));
+
+                let cid = game.canonical_id.to_string();
+                let steam_app_id = cid.strip_prefix("steam:").map(str::to_owned);
+                if let Some(app_id) = &steam_app_id {
+                    logs.push(("ok".into(), format!("Linked Steam App ID {app_id}")));
+                } else {
+                    logs.push((
+                        "warn".into(),
+                        "No Steam App ID linked — local metadata only".into(),
+                    ));
+                }
+
+                // Pull metadata & artwork immediately during import.
+                match backend.refresh_metadata(id, false).await {
+                    Ok(_) => logs.push(("ok".into(), "Metadata & store artwork pulled".into())),
+                    Err(err) => {
+                        logs.push(("warn".into(), format!("Metadata refresh: {}", err.message)))
+                    }
+                }
+
+                // Fetch details to report what was found vs missing.
+                match backend.game_details(cid.clone()).await {
+                    Ok(Some(d)) => {
+                        logs.push((
+                            if d.art.cover.is_some() { "ok" } else { "miss" }.into(),
+                            if d.art.cover.is_some() {
+                                "Cover poster found".into()
+                            } else {
+                                "Cover poster missing".into()
+                            },
+                        ));
+                        logs.push((
+                            if d.art.hero.is_some() { "ok" } else { "miss" }.into(),
+                            if d.art.hero.is_some() {
+                                "Hero banner found".into()
+                            } else {
+                                "Hero banner missing".into()
+                            },
+                        ));
+                        logs.push((
+                            if d.short_description.is_some() {
+                                "ok"
+                            } else {
+                                "miss"
+                            }
+                            .into(),
+                            if d.short_description.is_some() {
+                                "Store description found".into()
+                            } else {
+                                "Store description missing".into()
+                            },
+                        ));
+                        logs.push((
+                            if !d.achievements.is_empty() {
+                                "ok"
+                            } else {
+                                "miss"
+                            }
+                            .into(),
+                            format!("Achievements: {} found", d.achievements.len()),
+                        ));
+                        logs.push((
+                            if !d.screenshots.is_empty() {
+                                "ok"
+                            } else {
+                                "miss"
+                            }
+                            .into(),
+                            format!(
+                                "Media: {} trailer(s), {} screenshot(s)",
+                                d.trailers.len(),
+                                d.screenshots.len()
+                            ),
+                        ));
+                    }
+                    _ => logs.push((
+                        "miss".into(),
+                        "Store details not returned by provider".into(),
+                    )),
+                }
+
+                // Warm Steam snapshot cache + host scan (redistributables & save dirs).
+                if !is_mock && let Some(app_id) = steam_app_id {
+                    let dir_opt = Some(PathBuf::from(install_dir));
+                    let snap = tokio::task::spawn_blocking(move || {
+                        lapis_launcher_core::steam_snapshot::load_or_fetch(
+                            data_dir.as_deref(),
+                            &app_id,
+                            false,
+                        )
+                    })
+                    .await
+                    .ok()
+                    .flatten();
+                    if let Some(s) = snap {
+                        logs.push((
+                            "ok".into(),
+                            format!(
+                                "Steam snapshot cached ({} save rule(s), {} DLC, {} depot(s))",
+                                s.save_rules.len(),
+                                s.dlc.len(),
+                                s.depots.len()
+                            ),
+                        ));
+                        let rules = s.save_rules.clone();
+                        if let Ok(scan) = tokio::task::spawn_blocking(move || {
+                            lapis_launcher_core::host_scan::scan_host(&rules, dir_opt.as_deref())
+                        })
+                        .await
+                        {
+                            let present =
+                                scan.redistributables.iter().filter(|r| r.present).count();
+                            logs.push((
+                                "ok".into(),
+                                format!(
+                                    "Host scan: {present}/{} runtime(s) present, {} save dir(s) found",
+                                    scan.redistributables.len(),
+                                    scan.discovered_saves.len()
+                                ),
+                            ));
+                        }
+                    } else {
+                        logs.push(("miss".into(), "Steam snapshot cache unavailable".into()));
+                    }
+                }
+
+                let emu = backend.emulator_status(id).await.ok();
+                if let Some(e) = &emu {
+                    logs.push((
+                        if e.candidates.is_empty() {
+                            "miss"
+                        } else {
+                            "ok"
+                        }
+                        .into(),
+                        format!("Steam Emulator: {} candidate(s) ready", e.candidates.len()),
+                    ));
+                }
+
+                Ok::<
+                    (Uuid, String, Vec<(String, String)>, Option<EmulatorStatus>),
+                    lapis_engine::EngineError,
+                >((id, game.title, logs, emu))
+            },
             move |res, cx| match res {
-                Ok(game) => {
-                    let (id, name) = (game.id, game.title.clone());
+                Ok((id, name, logs, emu)) => {
                     state.update(cx, |s, cx| {
                         s.refresh_games(cx);
                         s.push_toast(format!("Added {name}"), ToastTone::Success, cx);
-                        s.navigate(Route::GameDetail(id), cx);
                     });
-                    let _ = win.update(cx, |_, window, cx| (on_close)(window, cx));
+                    let _ = weak.update(cx, |this, cx| {
+                        this.submitting = false;
+                        this.import_done = true;
+                        this.import_progress = 100.0;
+                        this.import_logs.extend(logs);
+                        this.added_game_id = Some(id);
+                        this.emulator_status = emu;
+                        cx.notify();
+                    });
                 }
-                Err(err) => entity.update(cx, |this, cx| {
-                    this.submitting = false;
-                    this.error = Some(err.message);
-                    cx.notify();
-                }),
+                Err(err) => {
+                    let _ = weak.update(cx, |this, cx| {
+                        this.submitting = false;
+                        this.import_logs
+                            .push(("err".into(), format!("Import failed: {}", err.message)));
+                        this.error = Some(err.message);
+                        cx.notify();
+                    });
+                }
             },
         );
+    }
+
+    fn bind_emu_candidate(&mut self, ext_id: String, cx: &mut Context<Self>) {
+        let Some(game_id) = self.added_game_id else {
+            return;
+        };
+        let app_id = self
+            .selected_canonical_id
+            .as_deref()
+            .and_then(|cid| cid.strip_prefix("steam:"))
+            .map(str::to_owned)
+            .unwrap_or_default();
+        self.binding_emu = true;
+        cx.notify();
+        let (backend, state, weak) = (
+            self.state.read(cx).backend.clone(),
+            self.state.clone(),
+            cx.entity().downgrade(),
+        );
+        spawn_with_result(
+            cx,
+            async move {
+                backend
+                    .bind_emulator(game_id, ext_id.clone(), app_id, true, None)
+                    .await?;
+                Ok::<Option<EmulatorStatus>, lapis_engine::EngineError>(
+                    backend.emulator_status(game_id).await.ok(),
+                )
+            },
+            move |res, cx| {
+                let _ = weak.update(cx, |this, cx| {
+                    this.binding_emu = false;
+                    match res {
+                        Ok(status) => {
+                            this.emulator_status = status;
+                            this.import_logs
+                                .push(("ok".into(), "Bound Steam emulator".into()));
+                        }
+                        Err(err) => {
+                            this.import_logs
+                                .push(("err".into(), format!("Bind failed: {}", err.message)));
+                            this.error = Some(err.message);
+                        }
+                    }
+                    cx.notify();
+                });
+                state.update(cx, |s, cx| s.refresh_games(cx));
+            },
+        );
+    }
+
+    fn open_added_game(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(id) = self.added_game_id {
+            self.state.update(cx, |s, cx| {
+                s.navigate(Route::GameDetail(id), cx);
+            });
+        }
+        (self.on_close)(window, cx);
     }
 }
 
@@ -364,7 +603,7 @@ impl Render for AddGameView {
         let body: AnyElement = match self.step {
             WizardStep::Folder => self.render_step_folder(&theme, cx),
             WizardStep::Match => self.render_step_match(&theme, cx),
-            WizardStep::Confirm => self.render_step_confirm(&theme, cx),
+            WizardStep::Assets => self.render_step_assets(&theme, cx),
         };
 
         let error_bar = self.error.as_ref().map(|msg| {
@@ -710,30 +949,178 @@ impl AddGameView {
             .into_any_element()
     }
 
-    fn render_step_confirm(&self, theme: &Theme, cx: &mut Context<Self>) -> AnyElement {
-        let folder = self.folder_input.read(cx).value().trim().to_string();
-        let title = self.title_input.read(cx).value().trim().to_string();
-        let exe = self
-            .selected_exe
-            .clone()
-            .unwrap_or_else(|| "None selected".to_string());
-        let store_id = self
-            .selected_canonical_id
-            .clone()
-            .unwrap_or_else(|| "local".to_string());
+    fn render_step_assets(&self, theme: &Theme, cx: &mut Context<Self>) -> AnyElement {
+        let mut terminal = div()
+            .flex()
+            .flex_col()
+            .gap(px(4.0))
+            .p(px(12.0))
+            .rounded(px(8.0))
+            .bg(theme.colors.background)
+            .border_1()
+            .border_color(theme.colors.border)
+            .max_h(px(210.0))
+            .overflow_y_scrollbar();
+        for (level, line) in &self.import_logs {
+            let (tag, color) = match level.as_str() {
+                "ok" => ("[ok]", theme.colors.success),
+                "warn" => ("[warn]", theme.colors.warning),
+                "err" => ("[err]", theme.colors.danger),
+                "miss" => ("[miss]", theme.colors.muted_foreground),
+                _ => ("[..]", theme.colors.primary),
+            };
+            terminal = terminal.child(
+                div()
+                    .flex()
+                    .items_start()
+                    .gap(px(8.0))
+                    .text_xs()
+                    .child(div().flex_shrink_0().text_color(color).child(tag))
+                    .child(
+                        div()
+                            .min_w_0()
+                            .text_color(theme.colors.foreground.opacity(0.9))
+                            .child(line.clone()),
+                    ),
+            );
+        }
+
+        let emu_card = if self.import_done {
+            let status = self.emulator_status.as_ref();
+            let bound_id = status
+                .and_then(|s| s.binding.as_ref())
+                .map(|b| b.extension_id.clone());
+            let candidates = status.map(|s| s.candidates.as_slice()).unwrap_or(&[]);
+            let mut card = div()
+                .flex()
+                .flex_col()
+                .gap(px(8.0))
+                .p(px(12.0))
+                .rounded(px(10.0))
+                .bg(theme.colors.secondary.opacity(0.55))
+                .border_1()
+                .border_color(theme.colors.border)
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .justify_between()
+                        .child(
+                            div()
+                                .flex()
+                                .items_center()
+                                .gap(px(8.0))
+                                .child(
+                                    Icon::new(LapisIcon::EmulatorShield)
+                                        .with_size(px(15.0))
+                                        .text_color(theme.colors.primary),
+                                )
+                                .child(
+                                    div()
+                                        .text_sm()
+                                        .text_color(theme.colors.foreground)
+                                        .child("Steam Emulator Setup"),
+                                ),
+                        )
+                        .when_some(bound_id.clone(), |r, _| {
+                            r.child(status_pill("Bound", theme.colors.success))
+                        }),
+                );
+            if candidates.is_empty() {
+                card = card.child(
+                    div()
+                        .text_xs()
+                        .text_color(theme.colors.muted_foreground)
+                        .child("No Steam emulator extensions detected for this title."),
+                );
+            } else {
+                for (idx, c) in candidates.iter().enumerate() {
+                    let is_bound = bound_id.as_deref() == Some(c.id.as_str());
+                    let ext_id = c.id.clone();
+                    card = card.child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .justify_between()
+                            .gap(px(10.0))
+                            .p(px(8.0))
+                            .rounded(px(7.0))
+                            .bg(theme.colors.background)
+                            .border_1()
+                            .border_color(if is_bound {
+                                theme.colors.success.opacity(0.55)
+                            } else {
+                                theme.colors.border
+                            })
+                            .child(
+                                div()
+                                    .flex()
+                                    .flex_col()
+                                    .gap(px(2.0))
+                                    .min_w_0()
+                                    .child(
+                                        div()
+                                            .text_xs()
+                                            .text_color(theme.colors.foreground)
+                                            .child(c.display_name.clone()),
+                                    )
+                                    .child(
+                                        div()
+                                            .text_xs()
+                                            .text_color(theme.colors.muted_foreground)
+                                            .child(c.id.clone()),
+                                    ),
+                            )
+                            .child(
+                                Button::new(("add-bind-emu", idx))
+                                    .with_size(Size::XSmall)
+                                    .when(is_bound, |b| b.outline().disabled(true).label("Bound"))
+                                    .when(!is_bound, |b| {
+                                        b.primary()
+                                            .disabled(self.binding_emu)
+                                            .label("Bind")
+                                            .on_click(cx.listener(move |this, _, _, cx| {
+                                                this.bind_emu_candidate(ext_id.clone(), cx);
+                                            }))
+                                    }),
+                            ),
+                    );
+                }
+            }
+            Some(card)
+        } else {
+            None
+        };
+
         div()
             .flex()
             .flex_col()
-            .gap(px(10.0))
-            .p(px(16.0))
-            .rounded(px(10.0))
-            .bg(theme.colors.secondary.opacity(0.45))
-            .border_1()
-            .border_color(theme.colors.border)
-            .child(summary_row("Folder", folder, theme))
-            .child(summary_row("Title", title, theme))
-            .child(summary_row("Executable", exe, theme))
-            .child(summary_row("Store ID", store_id, theme))
+            .gap(px(12.0))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(10.0))
+                    .when(self.submitting, |r| {
+                        r.child(Spinner::new().with_size(Size::Small))
+                    })
+                    .child(div().text_sm().text_color(theme.colors.foreground).child(
+                        if self.submitting {
+                            "Importing & pulling assets…"
+                        } else if self.import_done {
+                            "Import complete — review log & optional emulator setup"
+                        } else {
+                            "Import finished with errors"
+                        },
+                    )),
+            )
+            .child(
+                gpui_kit::component::progress::Progress::new("add-game-progress")
+                    .value(self.import_progress)
+                    .color(theme.colors.primary),
+            )
+            .child(terminal)
+            .when_some(emu_card, |d, c| d.child(c))
             .into_any_element()
     }
 
@@ -753,15 +1140,18 @@ impl AddGameView {
                         cx.notify();
                     }))
             }
-            WizardStep::Confirm => {
-                Button::new("add-back-2")
-                    .ghost()
-                    .label("Back")
-                    .on_click(cx.listener(|t, _, _, cx| {
+            WizardStep::Assets => Button::new("add-close-done")
+                .ghost()
+                .label(if self.import_done { "Close" } else { "Back" })
+                .disabled(self.submitting)
+                .on_click(cx.listener(|t, _, w, cx| {
+                    if t.import_done {
+                        (t.on_close)(w, cx);
+                    } else {
                         t.step = WizardStep::Match;
                         cx.notify();
-                    }))
-            }
+                    }
+                })),
         };
         let right = match self.step {
             WizardStep::Folder => Button::new("add-scan")
@@ -775,20 +1165,17 @@ impl AddGameView {
                 .on_click(cx.listener(|t, _, _, cx| t.scan_folder(cx))),
             WizardStep::Match => Button::new("add-next")
                 .primary()
-                .label("Continue")
-                .on_click(cx.listener(|t, _, _, cx| {
-                    t.step = WizardStep::Confirm;
-                    cx.notify();
-                })),
-            WizardStep::Confirm => Button::new("add-submit")
+                .label("Add & Pull Assets")
+                .on_click(cx.listener(|t, _, _, cx| t.start_import_and_pull(cx))),
+            WizardStep::Assets => Button::new("add-open-game")
                 .primary()
                 .label(if self.submitting {
-                    "Adding…"
+                    "Pulling Assets…"
                 } else {
-                    "Add to Library"
+                    "Open Game"
                 })
-                .disabled(self.submitting)
-                .on_click(cx.listener(|t, _, w, cx| t.submit(w, cx))),
+                .disabled(!self.import_done || self.submitting)
+                .on_click(cx.listener(|t, _, w, cx| t.open_added_game(w, cx))),
         };
         div()
             .flex()
@@ -819,23 +1206,4 @@ fn field_label(text: &'static str, theme: &Theme) -> impl IntoElement {
         .text_xs()
         .text_color(theme.colors.muted_foreground)
         .child(text)
-}
-fn summary_row(label: &'static str, value: String, theme: &Theme) -> impl IntoElement {
-    div()
-        .flex()
-        .items_center()
-        .justify_between()
-        .gap(px(16.0))
-        .child(
-            div()
-                .text_xs()
-                .text_color(theme.colors.muted_foreground)
-                .child(label),
-        )
-        .child(
-            div()
-                .text_xs()
-                .text_color(theme.colors.foreground)
-                .child(value),
-        )
 }

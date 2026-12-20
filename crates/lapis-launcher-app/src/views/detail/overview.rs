@@ -153,8 +153,12 @@ pub fn render_overview(
                         .when(!about_genres.is_empty(), |r| {
                             r.child(div().flex().flex_wrap().gap(px(6.0)).children(
                                 about_genres.into_iter().take(4).map(|g| {
+                                    let icon_path = crate::assets::genre_icon_path(&g);
                                     div()
-                                        .px(px(8.0))
+                                        .flex()
+                                        .items_center()
+                                        .gap(px(5.0))
+                                        .px(px(9.0))
                                         .py(px(3.0))
                                         .rounded_full()
                                         .border_1()
@@ -162,6 +166,7 @@ pub fn render_overview(
                                         .bg(theme.colors.background)
                                         .text_xs()
                                         .text_color(muted)
+                                        .child(lucide_icon(icon_path, 12.0).text_color(game_accent))
                                         .child(g)
                                 }),
                             ))
@@ -374,9 +379,8 @@ pub fn render_overview(
                         .child(div().text_base().text_color(fg).child("Cloud Saves")),
                 )
                 .child(div().text_sm().text_color(muted).child(format!(
-                    "{} snapshot(s) · {} cross-device node(s)",
+                    "{} snapshot(s) saved locally",
                     view.save_history.len(),
-                    view.save_nodes.len()
                 ))),
         )
         .when_some(view.snapshot.as_ref(), |col, snap| {

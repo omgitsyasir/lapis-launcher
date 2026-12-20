@@ -173,16 +173,20 @@ pub fn render_media_dlc(
                         .bg(theme.colors.background)
                         .child(
                             div()
-                                .w(px(210.0))
-                                .h(px(102.0))
+                                .w(px(230.0))
+                                .h(px(108.0))
                                 .flex_shrink_0()
+                                .overflow_hidden()
                                 .bg(card_bg)
                                 .flex()
                                 .items_center()
                                 .justify_center()
                                 .map(|b| match art {
                                     Some(CachedImage::Ready(r)) => b.child(
-                                        img(r.clone()).size_full().object_fit(ObjectFit::Cover),
+                                        img(r.clone())
+                                            .w_full()
+                                            .h_full()
+                                            .object_fit(ObjectFit::Cover),
                                     ),
                                     _ => b.child(
                                         lucide_icon("icons/package.svg", 22.0).text_color(muted),

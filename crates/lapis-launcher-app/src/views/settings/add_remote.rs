@@ -45,12 +45,12 @@ impl RemoteBackendKind {
             Self::S3 => (
                 "S3-Compatible",
                 "S3 Storage",
-                Icon::new(LapisIcon::ServerNode),
+                Icon::default().path("icons/brand-s3.svg"),
             ),
             Self::Gdrive => (
                 "Google Drive",
                 "Google Drive",
-                Icon::new(LapisIcon::CloudSave),
+                Icon::default().path("icons/brand-google.svg"),
             ),
         }
     }

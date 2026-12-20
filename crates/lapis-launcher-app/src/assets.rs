@@ -167,7 +167,139 @@ const EMBEDDED_ASSETS: &[(&str, &[u8])] = &[
         "icons/shield-alert.svg",
         include_bytes!("../assets/icons/shield-alert.svg"),
     ),
+    (
+        "icons/brand-google.svg",
+        include_bytes!("../assets/icons/brand-google.svg"),
+    ),
+    (
+        "icons/brand-s3.svg",
+        include_bytes!("../assets/icons/brand-s3.svg"),
+    ),
+    (
+        "icons/genre-action.svg",
+        include_bytes!("../assets/icons/genre-action.svg"),
+    ),
+    (
+        "icons/genre-adventure.svg",
+        include_bytes!("../assets/icons/genre-adventure.svg"),
+    ),
+    (
+        "icons/genre-rpg.svg",
+        include_bytes!("../assets/icons/genre-rpg.svg"),
+    ),
+    (
+        "icons/genre-strategy.svg",
+        include_bytes!("../assets/icons/genre-strategy.svg"),
+    ),
+    (
+        "icons/genre-simulation.svg",
+        include_bytes!("../assets/icons/genre-simulation.svg"),
+    ),
+    (
+        "icons/genre-shooter.svg",
+        include_bytes!("../assets/icons/genre-shooter.svg"),
+    ),
+    (
+        "icons/genre-horror.svg",
+        include_bytes!("../assets/icons/genre-horror.svg"),
+    ),
+    (
+        "icons/genre-puzzle.svg",
+        include_bytes!("../assets/icons/genre-puzzle.svg"),
+    ),
+    (
+        "icons/genre-racing.svg",
+        include_bytes!("../assets/icons/genre-racing.svg"),
+    ),
+    (
+        "icons/genre-sports.svg",
+        include_bytes!("../assets/icons/genre-sports.svg"),
+    ),
+    (
+        "icons/genre-platformer.svg",
+        include_bytes!("../assets/icons/genre-platformer.svg"),
+    ),
+    (
+        "icons/genre-roguelike.svg",
+        include_bytes!("../assets/icons/genre-roguelike.svg"),
+    ),
+    (
+        "icons/genre-sandbox.svg",
+        include_bytes!("../assets/icons/genre-sandbox.svg"),
+    ),
+    (
+        "icons/genre-survival.svg",
+        include_bytes!("../assets/icons/genre-survival.svg"),
+    ),
+    (
+        "icons/genre-stealth.svg",
+        include_bytes!("../assets/icons/genre-stealth.svg"),
+    ),
+    (
+        "icons/genre-rhythm.svg",
+        include_bytes!("../assets/icons/genre-rhythm.svg"),
+    ),
+    (
+        "icons/genre-card.svg",
+        include_bytes!("../assets/icons/genre-card.svg"),
+    ),
+    (
+        "icons/genre-fighting.svg",
+        include_bytes!("../assets/icons/genre-fighting.svg"),
+    ),
+    (
+        "icons/genre-vn.svg",
+        include_bytes!("../assets/icons/genre-vn.svg"),
+    ),
 ];
+
+/// Maps a Steam genre name to a bundled SVG icon path.
+pub fn genre_icon_path(genre: &str) -> &'static str {
+    let g = genre.to_ascii_lowercase();
+    if g.contains("action") {
+        "icons/genre-action.svg"
+    } else if g.contains("adventure") {
+        "icons/genre-adventure.svg"
+    } else if g.contains("rpg") || g.contains("role") {
+        "icons/genre-rpg.svg"
+    } else if g.contains("strategy") || g.contains("tactic") {
+        "icons/genre-strategy.svg"
+    } else if g.contains("simulat") {
+        "icons/genre-simulation.svg"
+    } else if g.contains("shoot") || g.contains("fps") {
+        "icons/genre-shooter.svg"
+    } else if g.contains("horror") {
+        "icons/genre-horror.svg"
+    } else if g.contains("puzzle") {
+        "icons/genre-puzzle.svg"
+    } else if g.contains("rac") {
+        "icons/genre-racing.svg"
+    } else if g.contains("sport") {
+        "icons/genre-sports.svg"
+    } else if g.contains("platform") {
+        "icons/genre-platformer.svg"
+    } else if g.contains("rogue") {
+        "icons/genre-roguelike.svg"
+    } else if g.contains("sandbox") || g.contains("casual") {
+        "icons/genre-sandbox.svg"
+    } else if g.contains("surviv") {
+        "icons/genre-survival.svg"
+    } else if g.contains("stealth") {
+        "icons/genre-stealth.svg"
+    } else if g.contains("rhythm") || g.contains("music") {
+        "icons/genre-rhythm.svg"
+    } else if g.contains("card") || g.contains("deck") {
+        "icons/genre-card.svg"
+    } else if g.contains("fight") {
+        "icons/genre-fighting.svg"
+    } else if g.contains("visual novel") {
+        "icons/genre-vn.svg"
+    } else if g.contains("indie") {
+        "icons/arcade-compass.svg"
+    } else {
+        "icons/gamepad.svg"
+    }
+}
 
 /// Combined asset source serving Lapis SVGs first, then `gpui-kit` component icons.
 pub struct LapisAssets;
@@ -202,7 +334,7 @@ mod tests {
 
     #[test]
     fn loads_brand_and_all_16_icons() {
-        assert_eq!(EMBEDDED_ASSETS.len(), 41);
+        assert_eq!(EMBEDDED_ASSETS.len(), 62);
         let source = LapisAssets;
         for (path, _) in EMBEDDED_ASSETS {
             let loaded = source.load(path);

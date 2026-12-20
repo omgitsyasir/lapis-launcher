@@ -43,6 +43,7 @@ fn beta_picks_highest_newer_beta_prerelease() {
             html_url: "https://github.com/omgitsyasir/lapis-launcher/releases/tag/v0.5.0-beta.3"
                 .to_owned(),
             prerelease: true,
+            installer_url: None,
         })
     );
 }
@@ -76,6 +77,7 @@ fn beta_upgrades_to_final_stable_release() {
             notes: None,
             html_url: "https://example.invalid/0.5.0".to_owned(),
             prerelease: false,
+            installer_url: None,
         })
     );
 }

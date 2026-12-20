@@ -133,8 +133,8 @@ pub fn render_compatibility_card(
                             .gap(px(6.0))
                             .child(
                                 div()
-                                    .w(px(15.0))
-                                    .h(px(15.0))
+                                    .w(px(17.0))
+                                    .h(px(17.0))
                                     .rounded_full()
                                     .bg(theme.colors.warning)
                                     .flex()
@@ -346,7 +346,7 @@ fn badge_with_icon(icon_path: &'static str, label: &'static str, color: Hsla) ->
         .bg(color.opacity(0.14))
         .text_xs()
         .text_color(color)
-        .child(lucide_icon(icon_path, 12.0).text_color(color))
+        .child(lucide_icon(icon_path, 13.0).text_color(color))
         .child(label)
 }
 
@@ -360,8 +360,8 @@ fn kv_row(icon_path: &'static str, label: &'static str, value: AnyElement, muted
             div()
                 .flex()
                 .items_center()
-                .gap(px(6.0))
-                .child(lucide_icon(icon_path, 12.0).text_color(muted))
+                .gap(px(8.0))
+                .child(lucide_icon(icon_path, 16.0).text_color(muted))
                 .child(div().text_xs().text_color(muted).child(label)),
         )
         .child(value)

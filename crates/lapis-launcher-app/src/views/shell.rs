@@ -400,6 +400,7 @@ impl ShellView {
         let can_fwd = state.can_go_forward();
         let active_transfers = state.active_transfer_count();
         let is_syncing = state.is_syncing;
+        let available_update = state.available_update.clone();
         let drawer_open = state.drawer_open;
         let title = state.route.title();
 
@@ -407,6 +408,7 @@ impl ShellView {
         let back_e = self.state.clone();
         let fwd_e = self.state.clone();
         let pal_e = self.state.clone();
+        let update_e = self.state.clone();
         let sync_e = self.state.clone();
         let drawer_e = self.state.clone();
         let scale = state.ui_scale;
@@ -430,19 +432,50 @@ impl ShellView {
                     .flex()
                     .items_center()
                     .gap(px(6.0 * scale))
-                    .child(brand_gem(px(18.0 * scale)).flex_shrink_0())
                     .child(
-                        Button::new("sidebar-toggle")
-                            .ghost()
-                            .with_size(Size::XSmall)
-                            .icon(Icon::new(if collapsed {
-                                IconName::PanelLeftOpen
-                            } else {
-                                IconName::PanelLeftClose
-                            }))
+                        div()
+                            .id("brand-collapse-toggle")
+                            .group("brand-collapse")
+                            .relative()
+                            .w(px(28.0 * scale))
+                            .h(px(28.0 * scale))
+                            .flex_shrink_0()
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .rounded(px(6.0))
+                            .cursor_pointer()
+                            .hover(|s| s.bg(theme.colors.accent))
                             .on_click(move |_, _, cx| {
                                 collapse_e.update(cx, |s, cx| s.toggle_sidebar(cx));
-                            }),
+                            })
+                            .child(
+                                div()
+                                    .flex()
+                                    .items_center()
+                                    .justify_center()
+                                    .group_hover("brand-collapse", |s| s.opacity(0.0))
+                                    .child(brand_gem(px(18.0 * scale))),
+                            )
+                            .child(
+                                div()
+                                    .absolute()
+                                    .inset_0()
+                                    .flex()
+                                    .items_center()
+                                    .justify_center()
+                                    .opacity(0.0)
+                                    .group_hover("brand-collapse", |s| s.opacity(1.0))
+                                    .child(
+                                        Icon::new(if collapsed {
+                                            IconName::PanelLeftOpen
+                                        } else {
+                                            IconName::PanelLeftClose
+                                        })
+                                        .with_size(px(15.0 * scale))
+                                        .text_color(theme.colors.foreground),
+                                    ),
+                            ),
                     )
                     .child(
                         div()
@@ -531,6 +564,37 @@ impl ShellView {
                             .h_full()
                             .window_control_area(WindowControlArea::Drag),
                     )
+                    .when_some(available_update, |r, info| {
+                        let label = format!("Update v{}", info.version);
+                        r.child(
+                            div()
+                                .id("topbar-update-pill")
+                                .flex()
+                                .items_center()
+                                .gap(px(5.0))
+                                .px(px(9.0))
+                                .py(px(3.0))
+                                .rounded_full()
+                                .border_1()
+                                .border_color(theme.colors.primary.opacity(0.5))
+                                .bg(theme.colors.primary.opacity(0.16))
+                                .text_xs()
+                                .text_color(theme.colors.primary)
+                                .cursor_pointer()
+                                .hover(|s| s.bg(theme.colors.primary.opacity(0.24)))
+                                .on_click(move |_, _, cx| {
+                                    update_e.update(cx, |s, cx| {
+                                        s.navigate(Route::Settings(SettingsSection::About), cx);
+                                    });
+                                })
+                                .child(
+                                    Icon::new(LapisIcon::DownloadBolt)
+                                        .with_size(px(12.0))
+                                        .text_color(theme.colors.primary),
+                                )
+                                .child(label),
+                        )
+                    })
                     .child(
                         Button::new("topbar-sync")
                             .ghost()

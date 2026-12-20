@@ -9,7 +9,7 @@ use lapis_domain::{GameEntity, GameState, SaveLineageEntry, TransferJob, Transfe
 use lapis_engine::{
     EngineEvent, ExtensionsOverview, RemoteDto, SyncConflictDto, SyncStatusDto, SyncStatusState,
 };
-use lapis_launcher_core::{Backend, DiscordStatus, EngineStatus, Identity};
+use lapis_launcher_core::{Backend, DiscordStatus, EngineStatus, Identity, UpdateInfo};
 
 pub use crate::routes::{DrawerTab, LogEntry, Route, SettingsSection, ToastItem, ToastTone};
 use crate::runtime::{BackendGlobal, spawn_with_result};
@@ -48,6 +48,9 @@ pub struct LauncherState {
     pub ui_scale: f32,
     pub add_game_open: bool,
     pub is_syncing: bool,
+    pub available_update: Option<UpdateInfo>,
+    pub installing_update: bool,
+    last_rpc_game: Option<String>,
     pub toasts: Vec<ToastItem>,
     pub logs: Vec<LogEntry>,
     next_toast_id: u64,
@@ -84,6 +87,9 @@ impl LauncherState {
             ui_scale: 1.0,
             add_game_open: false,
             is_syncing: false,
+            available_update: None,
+            installing_update: false,
+            last_rpc_game: None,
             toasts: Vec::new(),
             logs: Vec::new(),
             next_toast_id: 1,
@@ -99,6 +105,7 @@ impl LauncherState {
         };
         self.log_event(mode_label);
         self.refresh_all(cx);
+        self.check_updates_silently(cx);
         self.start_event_listener(cx);
         self.start_clock_ticker(cx);
     }
@@ -347,6 +354,59 @@ impl LauncherState {
                 if let Ok(games) = res {
                     entity.update(cx, |this, cx| {
                         this.games = games;
+                        this.sync_discord_presence_ws(cx);
+                        cx.notify();
+                    });
+                }
+            },
+        );
+    }
+
+    /// Updates built-in Discord WebSocket RPC presence when the running game changes.
+    pub fn sync_discord_presence_ws(&mut self, cx: &mut Context<Self>) {
+        if self.backend.is_mock() {
+            return;
+        }
+        let running = self
+            .games
+            .iter()
+            .find(|g| g.state == GameState::Running)
+            .map(|g| g.title.clone());
+        if running == self.last_rpc_game {
+            return;
+        }
+        self.last_rpc_game = running.clone();
+        let backend = self.backend.clone();
+        let weak = cx.entity().downgrade();
+        spawn_with_result(
+            cx,
+            async move {
+                let app_id = backend
+                    .get_discord_app_id()
+                    .await
+                    .ok()
+                    .flatten()
+                    .or_else(|| option_env!("LAPIS_DISCORD_APP_ID").map(str::to_owned));
+                let Some(app_id) = app_id.filter(|id| !id.trim().is_empty()) else {
+                    return Ok::<bool, String>(false);
+                };
+                let activity = running.as_deref().map(|title| {
+                    lapis_launcher_core::discord_rpc::PresenceActivity {
+                        details: format!("Playing {title}"),
+                        state: Some("via Lapis Launcher".to_string()),
+                        started_unix: Some(Utc::now().timestamp()),
+                    }
+                });
+                lapis_launcher_core::discord_rpc::send_presence_ws(&app_id, activity.as_ref()).await
+            },
+            move |res, cx| {
+                if let Ok(true) = res {
+                    let _ = weak.update(cx, |this, cx| {
+                        if let Some(st) = this.discord_status.as_mut() {
+                            st.detected = true;
+                            st.discord = "connected".to_string();
+                            st.showing = this.last_rpc_game.is_some();
+                        }
                         cx.notify();
                     });
                 }
@@ -552,6 +612,76 @@ impl LauncherState {
         }
     }
 
+    /// Silently checks GitHub Releases for a newer version on the active channel.
+    pub fn check_updates_silently(&mut self, cx: &mut Context<Self>) {
+        if self.backend.is_mock() {
+            return;
+        }
+        let (backend, weak) = (self.backend.clone(), cx.entity().downgrade());
+        spawn_with_result(
+            cx,
+            async move { backend.check_update().await },
+            move |res, cx| {
+                if let Ok(info) = res {
+                    let _ = weak.update(cx, |this, cx| {
+                        this.available_update = info;
+                        cx.notify();
+                    });
+                }
+            },
+        );
+    }
+
+    /// Downloads and launches the installer for the available update directly.
+    pub fn install_update(&mut self, info: UpdateInfo, cx: &mut Context<Self>) {
+        if self.installing_update {
+            return;
+        }
+        let Some(url) = info.installer_url.clone() else {
+            let fallback = info.html_url.clone();
+            let backend = self.backend.clone();
+            spawn_with_result(
+                cx,
+                async move { backend.open_external_url(fallback).await },
+                move |_, _| {},
+            );
+            return;
+        };
+        self.installing_update = true;
+        self.push_toast(
+            format!("Downloading v{} installer…", info.version),
+            ToastTone::Info,
+            cx,
+        );
+        let (version, weak) = (info.version.clone(), cx.entity().downgrade());
+        spawn_with_result(
+            cx,
+            async move { lapis_launcher_core::updates::download_and_launch_update(url, version).await },
+            move |res, cx| {
+                let _ = weak.update(cx, |this, cx| {
+                    this.installing_update = false;
+                    match res {
+                        Ok(_) => {
+                            this.push_toast(
+                                "Installer launched — closing is recommended to finish updating.",
+                                ToastTone::Success,
+                                cx,
+                            );
+                        }
+                        Err(err) => {
+                            this.push_toast(
+                                format!("Update failed: {}", err.message),
+                                ToastTone::Error,
+                                cx,
+                            );
+                        }
+                    }
+                    cx.notify();
+                });
+            },
+        );
+    }
+
     fn start_clock_ticker(&self, cx: &mut Context<Self>) {
         let weak = cx.entity().downgrade();
         cx.spawn(async move |_, cx| {
@@ -561,6 +691,10 @@ impl LauncherState {
                     .await;
                 let alive = weak.update(cx, |this, cx| {
                     this.clock_tick = this.clock_tick.wrapping_add(1);
+                    // 2880 * 30s = 24 hours
+                    if this.clock_tick.is_multiple_of(2880) {
+                        this.check_updates_silently(cx);
+                    }
                     cx.notify();
                 });
                 if alive.is_err() {
