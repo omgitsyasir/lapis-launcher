@@ -154,15 +154,20 @@ pub fn render_achievements(
                     LapisIcon::TrophyLocked
                 };
                 let icon_color = if ach.unlocked { primary } else { muted };
-                let desc = ach
-                    .description
-                    .as_deref()
-                    .filter(|d| !d.is_empty())
-                    .unwrap_or(if ach.hidden && !ach.unlocked {
-                        "Hidden achievement"
-                    } else {
-                        "No description provided."
-                    });
+                let locked_hidden = ach.hidden && !ach.unlocked;
+                let desc = if locked_hidden {
+                    "Hidden achievement"
+                } else {
+                    ach.description
+                        .as_deref()
+                        .filter(|d| !d.is_empty())
+                        .unwrap_or("No description provided.")
+                };
+                let display_name = if locked_hidden {
+                    "Hidden achievement".to_string()
+                } else {
+                    ach.name.clone()
+                };
 
                 let icon_src = if ach.unlocked {
                     ach.icon.as_deref().or(ach.icon_gray.as_deref())
@@ -231,7 +236,7 @@ pub fn render_achievements(
                                                     .text_sm()
                                                     .text_color(fg)
                                                     .truncate()
-                                                    .child(ach.name.clone()),
+                                                    .child(display_name),
                                             )
                                             .when_some(ach.tier.clone(), |r, tier| {
                                                 r.child(status_pill(tier, primary))

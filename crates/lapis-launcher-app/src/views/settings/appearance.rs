@@ -11,7 +11,7 @@ use gpui_kit::component::{
     theme::Theme,
 };
 
-use super::{SettingsView, card_title, section_header, setting_row, settings_card};
+use super::{SettingsView, card_title, divided_row, section_header, setting_row, settings_card};
 use crate::state::ToastTone;
 use crate::theme::{ACCENT_SWATCHES, LapisThemePreset, swatch_hsla};
 use crate::widgets::{LapisIcon, status_pill};
@@ -22,6 +22,8 @@ pub(super) fn render_appearance(view: &SettingsView, cx: &mut Context<SettingsVi
     let state_read = view.state.read(cx);
     let current_preset = state_read.theme_preset;
     let adapt_artwork = state_read.adapt_artwork;
+    let reduce_motion = state_read.reduce_motion;
+    let motion_state = view.state.clone();
 
     let mut chips = div().flex().flex_wrap().gap(px(10.0));
     for (idx, preset) in LapisThemePreset::ALL.iter().enumerate() {
@@ -175,7 +177,23 @@ pub(super) fn render_appearance(view: &SettingsView, cx: &mut Context<SettingsVi
                 ))
                 .child(swatches),
         )
-        .child(settings_card(&theme).child(adapt_row))
+        .child(
+            settings_card(&theme)
+                .child(adapt_row)
+                .child(divided_row(
+                    &theme,
+                    setting_row(
+                        "Reduce Motion",
+                        Some("Shortens page, panel, toast and sidebar transitions for motion sensitivity or maximum snappiness."),
+                        Switch::new("settings-reduce-motion")
+                            .checked(reduce_motion)
+                            .on_change(move |&next, _, cx| {
+                                motion_state.update(cx, |s, cx| s.set_reduce_motion(next, cx));
+                            }),
+                        &theme,
+                    ),
+                )),
+        )
         .child({
             let scale_down = view.state.clone();
             let scale_up = view.state.clone();

@@ -10,12 +10,18 @@ use lapis_engine::{
     EngineEvent, ExtensionsOverview, RemoteDto, SyncConflictDto, SyncStatusDto, SyncStatusState,
 };
 use lapis_launcher_core::{Backend, DiscordStatus, EngineStatus, Identity, UpdateInfo};
+use serde_json::Value;
 
 pub use crate::routes::{DrawerTab, LogEntry, Route, SettingsSection, ToastItem, ToastTone};
 use crate::runtime::{BackendGlobal, spawn_with_result};
 use crate::theme::{LapisThemePreset, set_theme_preset};
 use crate::views::library::LibraryViewMode;
 use crate::widgets::SyncBadgeTone;
+
+type TransferOpFuture = std::pin::Pin<
+    Box<dyn std::future::Future<Output = Result<TransferJob, lapis_engine::EngineError>> + Send>,
+>;
+type TransferOpFn = fn(Backend, uuid::Uuid) -> TransferOpFuture;
 
 const MAX_LOGS: usize = 120;
 const MAX_TOASTS: usize = 4;
@@ -46,10 +52,12 @@ pub struct LauncherState {
     pub accent_hex: Option<u32>,
     #[allow(dead_code)]
     pub adapt_artwork: bool,
+    pub reduce_motion: bool,
     pub ui_scale: f32,
     pub poster_scale: f32,
     pub library_view_mode: LibraryViewMode,
     pub discord_browse_rpc: bool,
+    pub discord_browsing_defaulted: bool,
     pub start_with_os: bool,
     pub verbose_logs: bool,
     pub update_channel: lapis_launcher_core::updates::UpdateChannel,
@@ -91,10 +99,12 @@ impl LauncherState {
             theme_preset: LapisThemePreset::LapisOled,
             accent_hex: None,
             adapt_artwork: true,
+            reduce_motion: false,
             ui_scale: 1.0,
             poster_scale: crate::prefs::POSTER_SCALE_DEFAULT,
             library_view_mode: LibraryViewMode::Grid,
             discord_browse_rpc: false,
+            discord_browsing_defaulted: false,
             start_with_os: false,
             verbose_logs: false,
             update_channel: lapis_launcher_core::updates::UpdateChannel::Beta,
@@ -118,9 +128,48 @@ impl LauncherState {
         };
         self.log_event(mode_label);
         self.refresh_all(cx);
+        self.ensure_discord_browsing_default(cx);
         self.check_updates_silently(cx);
         self.start_event_listener(cx);
         self.start_clock_ticker(cx);
+    }
+
+    /// First-run migration: when the lapis-discord config has never stored `browsing`,
+    /// enable browsing presence once so Discord RPC works immediately after install. Users
+    /// who turn it off get a stored `false` and are never overridden again.
+    pub fn ensure_discord_browsing_default(&mut self, cx: &mut Context<Self>) {
+        if self.backend.is_mock() || self.discord_browsing_defaulted {
+            return;
+        }
+        let backend = self.backend.clone();
+        let weak = cx.entity().downgrade();
+        spawn_with_result(
+            cx,
+            async move {
+                let dto = match backend.extension_config("lapis-discord".to_owned()).await {
+                    Ok(dto) => dto,
+                    Err(_) => return Ok::<bool, lapis_engine::EngineError>(false),
+                };
+                let mut obj = dto.value.as_object().cloned().unwrap_or_default();
+                obj.insert("browsing".to_owned(), Value::Bool(true));
+                let saved = backend
+                    .set_extension_config("lapis-discord".to_owned(), Value::Object(obj))
+                    .await;
+                Ok(saved.is_ok())
+            },
+            move |res, cx| {
+                if let Ok(true) = res {
+                    let _ = weak.update(cx, |this, cx| {
+                        this.discord_browse_rpc = true;
+                        this.discord_browsing_defaulted = true;
+                        this.persist_prefs();
+                        this.refresh_profile_after(Duration::from_secs(2), cx);
+                        this.refresh_profile_after(Duration::from_secs(11), cx);
+                        cx.notify();
+                    });
+                }
+            },
+        );
     }
 
     /// Convenience accessor for the active backend from globals.
@@ -171,11 +220,14 @@ impl LauncherState {
         self.theme_preset = prefs.preset();
         self.accent_hex = prefs.accent_hex;
         self.adapt_artwork = prefs.adapt_artwork;
+        self.reduce_motion = prefs.reduce_motion;
+        crate::anim::set_reduce_motion(prefs.reduce_motion);
         self.ui_scale = crate::prefs::clamp_ui_scale(prefs.ui_scale);
         self.poster_scale = crate::prefs::clamp_poster_scale(prefs.poster_scale);
         self.library_view_mode = LibraryViewMode::from_pref(&prefs.library_view_mode);
         self.sidebar_collapsed = prefs.sidebar_collapsed;
         self.discord_browse_rpc = prefs.discord_browse_rpc;
+        self.discord_browsing_defaulted = prefs.discord_browsing_defaulted;
         self.start_with_os = prefs.start_with_os;
         self.verbose_logs = prefs.verbose_logs;
         self.update_channel =
@@ -194,11 +246,13 @@ impl LauncherState {
         let mut prefs = crate::prefs::UiPrefs {
             accent_hex: self.accent_hex,
             adapt_artwork: self.adapt_artwork,
+            reduce_motion: self.reduce_motion,
             ui_scale: self.ui_scale,
             poster_scale: self.poster_scale,
             library_view_mode: self.library_view_mode.as_str().to_owned(),
             sidebar_collapsed: self.sidebar_collapsed,
             discord_browse_rpc: self.discord_browse_rpc,
+            discord_browsing_defaulted: self.discord_browsing_defaulted,
             start_with_os: self.start_with_os,
             verbose_logs: self.verbose_logs,
             update_channel: self.update_channel.as_str().to_owned(),
@@ -212,6 +266,14 @@ impl LauncherState {
     /// Mirrors the lapis-discord `browsing` option into the local preferences.
     pub fn set_discord_browse_rpc(&mut self, enabled: bool, cx: &mut Context<Self>) {
         self.discord_browse_rpc = enabled;
+        self.persist_prefs();
+        cx.notify();
+    }
+
+    /// Enables/disables motion transitions and persists it.
+    pub fn set_reduce_motion(&mut self, reduced: bool, cx: &mut Context<Self>) {
+        self.reduce_motion = reduced;
+        crate::anim::set_reduce_motion(reduced);
         self.persist_prefs();
         cx.notify();
     }
@@ -484,6 +546,114 @@ impl LauncherState {
                     entity.update(cx, |this, cx| {
                         this.games = games;
                         cx.notify();
+                    });
+                }
+            },
+        );
+    }
+
+    /// Applies an updated transfer job to the local list (inserting it when new).
+    pub fn apply_transfer_job(&mut self, job: TransferJob, cx: &mut Context<Self>) {
+        if let Some(existing) = self.transfers.iter_mut().find(|t| t.id == job.id) {
+            *existing = job;
+        } else {
+            self.transfers.insert(0, job);
+        }
+        cx.notify();
+    }
+
+    fn transfer_job_op(&mut self, id: uuid::Uuid, cx: &mut Context<Self>, op: TransferOpFn) {
+        let backend = self.backend.clone();
+        let weak = cx.entity().downgrade();
+        spawn_with_result(cx, op(backend, id), move |res, cx| {
+            if let Ok(job) = res {
+                let _ = weak.update(cx, |this, cx| this.apply_transfer_job(job, cx));
+            } else if let Err(err) = res {
+                let _ = weak.update(cx, |this, cx| {
+                    this.push_toast(
+                        format!("Transfer action failed: {}", err.message),
+                        ToastTone::Error,
+                        cx,
+                    );
+                });
+            }
+        });
+    }
+
+    pub fn pause_transfer(&mut self, id: uuid::Uuid, cx: &mut Context<Self>) {
+        self.transfer_job_op(id, cx, |b, id| {
+            Box::pin(async move { b.pause_transfer(id).await })
+        });
+    }
+
+    pub fn resume_transfer(&mut self, id: uuid::Uuid, cx: &mut Context<Self>) {
+        self.transfer_job_op(id, cx, |b, id| {
+            Box::pin(async move { b.resume_transfer(id).await })
+        });
+    }
+
+    pub fn cancel_transfer(&mut self, id: uuid::Uuid, cx: &mut Context<Self>) {
+        self.transfer_job_op(id, cx, |b, id| {
+            Box::pin(async move { b.cancel_transfer(id).await })
+        });
+    }
+
+    /// Removes a terminal transfer job from the queue and refreshes the library.
+    pub fn discard_transfer(&mut self, id: uuid::Uuid, cx: &mut Context<Self>) {
+        let backend = self.backend.clone();
+        let weak = cx.entity().downgrade();
+        spawn_with_result(
+            cx,
+            async move { backend.discard_transfer(id).await },
+            move |res, cx| match res {
+                Ok(()) => {
+                    let _ = weak.update(cx, |this, cx| {
+                        this.transfers.retain(|t| t.id != id);
+                        this.refresh_games(cx);
+                        cx.notify();
+                    });
+                }
+                Err(err) => {
+                    let _ = weak.update(cx, |this, cx| {
+                        this.push_toast(
+                            format!("Discard failed: {}", err.message),
+                            ToastTone::Error,
+                            cx,
+                        );
+                    });
+                }
+            },
+        );
+    }
+
+    /// Clears all finished/failed/cancelled transfers.
+    pub fn clear_finished_transfers(&mut self, cx: &mut Context<Self>) {
+        let backend = self.backend.clone();
+        let weak = cx.entity().downgrade();
+        spawn_with_result(
+            cx,
+            async move { backend.remove_finished_transfers().await },
+            move |res, cx| match res {
+                Ok(count) => {
+                    let _ = weak.update(cx, |this, cx| {
+                        this.refresh_transfers(cx);
+                        if count > 0 {
+                            this.push_toast(
+                                format!("Cleared {count} finished transfer(s)"),
+                                ToastTone::Info,
+                                cx,
+                            );
+                        }
+                        cx.notify();
+                    });
+                }
+                Err(err) => {
+                    let _ = weak.update(cx, |this, cx| {
+                        this.push_toast(
+                            format!("Clear failed: {}", err.message),
+                            ToastTone::Error,
+                            cx,
+                        );
                     });
                 }
             },

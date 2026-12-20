@@ -4,6 +4,7 @@ mod add_remote;
 mod appearance;
 mod discord_config;
 mod discord_presence;
+mod processors;
 mod profile_discord;
 mod sync;
 mod system;
@@ -53,6 +54,14 @@ pub struct SettingsView {
     pub(super) remote_passphrase_input: Entity<InputState>,
     pub(super) busy_identity: bool,
     pub(super) busy_discord: bool,
+    pub(super) discord_save_queued: bool,
+    pub(super) busy_processor: bool,
+    pub(super) proc_id_input: Entity<InputState>,
+    pub(super) proc_name_input: Entity<InputState>,
+    pub(super) proc_path_input: Entity<InputState>,
+    pub(super) proc_args_input: Entity<InputState>,
+    pub(super) proc_output_input: Entity<InputState>,
+    pub(super) proc_timeout_input: Entity<InputState>,
     pub(super) device_name_input: Entity<InputState>,
     pub(super) account_name_input: Entity<InputState>,
     pub(super) steam_id_input: Entity<InputState>,
@@ -94,6 +103,23 @@ impl SettingsView {
         let steam_id_input = make_input("76561198000000000", initial_sid, window, cx);
         let discord_app_id_input =
             make_input("17-20 digit Discord Application ID.", "", window, cx);
+        let proc_id_input = make_input("Tool id (lowercase, e.g. steamless).", "", window, cx);
+        let proc_name_input = make_input("Display name (e.g. Steamless).", "", window, cx);
+        let proc_path_input = make_input(
+            "Absolute path to the tool executable or script.",
+            "",
+            window,
+            cx,
+        );
+        let proc_args_input = make_input(
+            "Arguments, e.g. {input} {output}",
+            "{input} {output}",
+            window,
+            cx,
+        );
+        let proc_output_input =
+            make_input("Output pattern, e.g. {exeName}", "{exeName}", window, cx);
+        let proc_timeout_input = make_input("Timeout seconds (1-3600)", "120", window, cx);
         let discord_line1_template_input =
             make_input("Custom line 1 template, e.g. {status}", "", window, cx);
         let discord_line2_template_input = make_input(
@@ -149,6 +175,14 @@ impl SettingsView {
             remote_passphrase_input,
             busy_identity: false,
             busy_discord: false,
+            discord_save_queued: false,
+            busy_processor: false,
+            proc_id_input,
+            proc_name_input,
+            proc_path_input,
+            proc_args_input,
+            proc_output_input,
+            proc_timeout_input,
             device_name_input,
             account_name_input,
             steam_id_input,
@@ -233,9 +267,10 @@ impl SettingsView {
                     }
                     if let Some(dto) = discord_cfg {
                         let mut loaded = discord_config::load(&dto.value);
-                        // Carry over the old local browsing toggle once, before the extension
-                        // config has a stored `browsing` key.
-                        if dto.value.get("browsing").is_none() && state.read(cx).discord_browse_rpc
+                        // Keep the form in step with the local preference when the stored config
+                        // still has the schema default rather than our explicit `true`.
+                        if dto.value.get("browsing") != Some(&Value::Bool(true))
+                            && state.read(cx).discord_browse_rpc
                         {
                             loaded.form.browsing = true;
                         }
@@ -243,6 +278,7 @@ impl SettingsView {
                         this.discord_form = Some(loaded.form);
                         this.discord_original = loaded.original;
                         this.pending_sync_discord_form = true;
+                        this.discord_save_queued = false;
                         state.update(cx, |s, cx| {
                             if s.discord_browse_rpc != browsing {
                                 s.discord_browse_rpc = browsing;
@@ -421,6 +457,7 @@ impl Render for SettingsView {
             SettingsSection::Appearance => appearance::render_appearance(self, cx),
             SettingsSection::General => system::render_general(self, cx),
             SettingsSection::LibrarySaves => system::render_library_saves(self, cx),
+            SettingsSection::Processors => processors::render_processors(self, cx),
             SettingsSection::ServerSync => sync::render_sync(self, cx),
             SettingsSection::SteamProfile => profile_discord::render_steam_profile(self, cx),
             SettingsSection::Discord => discord_presence::render_discord(self, cx),
@@ -519,6 +556,9 @@ fn section_meta(section: SettingsSection, color: gpui::Hsla) -> (&'static str, g
         SettingsSection::General => ("General & Play", icon(Icon::new(IconName::Settings2))),
         SettingsSection::LibrarySaves => {
             ("Library & Saves", icon(Icon::new(LapisIcon::MemoryCard)))
+        }
+        SettingsSection::Processors => {
+            ("Executable Processors", icon(Icon::new(LapisIcon::ModChip)))
         }
         SettingsSection::ServerSync => (
             "Server & Cloud Sync",

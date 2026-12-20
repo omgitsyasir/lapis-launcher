@@ -270,17 +270,33 @@ pub fn render_saves_launch(
                                             .child(div().text_xs().text_color(muted).child(detail)),
                                     ),
                             )
-                            .child(
-                                Button::new(("sl-restore", i))
-                                    .outline()
-                                    .small()
-                                    .icon(Icon::new(IconName::Undo).with_size(px(12.0)))
-                                    .label("Restore")
-                                    .on_click(cx.listener(move |this, _, _, cx| {
-                                        cx.stop_propagation();
-                                        this.restore_save(save_id.clone(), cx)
-                                    })),
-                            ),
+                            .child({
+                                let confirming =
+                                    view.confirm_restore.as_deref() == Some(save_id.as_str());
+                                if confirming {
+                                    let id = save_id.clone();
+                                    Button::new(("sl-restore-confirm", i))
+                                        .danger()
+                                        .small()
+                                        .label("Confirm restore")
+                                        .on_click(cx.listener(move |this, _, _, cx| {
+                                            cx.stop_propagation();
+                                            this.restore_save(id.clone(), cx)
+                                        }))
+                                } else {
+                                    let id = save_id.clone();
+                                    Button::new(("sl-restore", i))
+                                        .outline()
+                                        .small()
+                                        .icon(Icon::new(IconName::Undo).with_size(px(12.0)))
+                                        .label("Restore")
+                                        .on_click(cx.listener(move |this, _, _, cx| {
+                                            cx.stop_propagation();
+                                            this.confirm_restore = Some(id.clone());
+                                            cx.notify();
+                                        }))
+                                }
+                            }),
                     )
                     .when(expanded, |col| {
                         col.child(

@@ -3,7 +3,8 @@
 use std::collections::BTreeMap;
 
 use gpui::Context;
-use lapis_engine::LaunchRequestDto;
+use lapis_domain::{GameSourceKind, TransferKind};
+use lapis_engine::{LaunchRequestDto, TransferRequestDto};
 
 use crate::runtime::spawn_with_result;
 use crate::state::ToastTone;
@@ -23,12 +24,15 @@ impl GameDetailView {
             .map(str::to_owned);
         let game_id = self.game_id;
         let entity = cx.entity();
+        self.reload_gen = self.reload_gen.wrapping_add(1);
+        let generation = self.reload_gen;
         self.loading = true;
         cx.notify();
 
         spawn_with_result(
             cx,
             async move {
+                let processor_settings = backend.processor_settings().await.ok();
                 let details = match canonical_id {
                     Some(cid) => backend.game_details(cid).await.ok().flatten(),
                     None => None,
@@ -70,6 +74,7 @@ impl GameDetailView {
                     save_history,
                     save_nodes,
                     emulator_status,
+                    processor_settings,
                 )
             },
             move |(
@@ -80,9 +85,13 @@ impl GameDetailView {
                 save_history,
                 save_nodes,
                 emulator_status,
+                processor_settings,
             ),
                   cx| {
                 entity.update(cx, |this, cx| {
+                    if this.reload_gen != generation {
+                        return;
+                    }
                     if let Some(d) = &details {
                         this.queue_detail_images(d, snapshot.as_ref(), cx);
                     }
@@ -93,6 +102,9 @@ impl GameDetailView {
                     this.save_history = save_history;
                     this.save_nodes = save_nodes;
                     this.emulator_status = emulator_status;
+                    if processor_settings.is_some() {
+                        this.processor_settings = processor_settings;
+                    }
                     this.loading = false;
                     cx.notify();
                 });
@@ -136,6 +148,11 @@ impl GameDetailView {
                 sources.push(src.to_string());
             }
         }
+        if self.image_cache.len() >= 220 {
+            self.image_cache
+                .retain(|_, v| matches!(v, crate::image_cache::CachedImage::Loading));
+        }
+        let cache_dir = self.state.read(cx).backend.data_dir();
         for src in sources {
             if src.is_empty() || self.image_cache.contains_key(&src) {
                 continue;
@@ -143,12 +160,16 @@ impl GameDetailView {
             self.image_cache
                 .insert(src.clone(), crate::image_cache::CachedImage::Loading);
             let fetch_src = src.clone();
+            let fetch_cache = cache_dir.clone();
             let weak = cx.entity().downgrade();
             spawn_with_result(
                 cx,
                 async move {
                     tokio::task::spawn_blocking(move || {
-                        crate::image_cache::load_render_image(&fetch_src)
+                        crate::image_cache::load_render_image_cached(
+                            &fetch_src,
+                            fetch_cache.as_deref(),
+                        )
                     })
                     .await
                     .ok()
@@ -206,6 +227,205 @@ impl GameDetailView {
                         cx,
                     ),
                 });
+            },
+        );
+    }
+
+    /// Starts a real acquisition/download for a game that is not installed yet.
+    /// Uses the first deliverable source (Depot tool, else Lapis server).
+    pub fn install_game(&mut self, cx: &mut Context<Self>) {
+        if self.action_busy {
+            return;
+        }
+        let Some(game) = self.game(cx) else {
+            return;
+        };
+        let backend = self.state.read(cx).backend.clone();
+        let Some(data_dir) = backend.data_dir() else {
+            self.state.update(cx, |s, cx| {
+                s.push_toast(
+                    "No data folder available to install into.",
+                    ToastTone::Error,
+                    cx,
+                )
+            });
+            return;
+        };
+        let Some(source) = game
+            .sources
+            .iter()
+            .find(|s| matches!(s.kind, GameSourceKind::Depot | GameSourceKind::Server))
+            .cloned()
+        else {
+            self.state.update(cx, |s, cx| {
+                s.push_toast(
+                    "No download source for this game yet. Add a Lapis server or a depot extension source first.",
+                    ToastTone::Warning,
+                    cx,
+                )
+            });
+            return;
+        };
+        let kind = match source.kind {
+            GameSourceKind::Depot => TransferKind::Depot,
+            _ => TransferKind::ServerDownload,
+        };
+        let driver_key = source.driver_key.clone();
+        let req = TransferRequestDto {
+            canonical_id: game.canonical_id.clone(),
+            title: game.title.clone(),
+            source,
+            driver_key,
+            kind,
+            destination: data_dir
+                .join("games")
+                .join(game.canonical_id.to_string().replace(':', "-")),
+            expected_tree_hash: None,
+            driver_state: None,
+            metadata: game.metadata.clone(),
+        };
+        self.action_busy = true;
+        cx.notify();
+        let state = self.state.clone();
+        let entity = cx.entity();
+        spawn_with_result(
+            cx,
+            async move { backend.enqueue_transfer(req).await },
+            move |res, cx| {
+                entity.update(cx, |this, cx| {
+                    this.action_busy = false;
+                    cx.notify();
+                });
+                state.update(cx, |s, cx| match res {
+                    Ok(enqueued) => {
+                        let title = enqueued.job.title.clone();
+                        let already = enqueued.already_active;
+                        s.apply_transfer_job(enqueued.job, cx);
+                        s.set_drawer_tab(crate::state::DrawerTab::Transfers, cx);
+                        s.refresh_games(cx);
+                        if already {
+                            s.push_toast(
+                                format!("{title} is already downloading"),
+                                ToastTone::Info,
+                                cx,
+                            );
+                        } else {
+                            s.push_toast(
+                                format!("Download queued: {title}"),
+                                ToastTone::Success,
+                                cx,
+                            );
+                        }
+                    }
+                    Err(err) => s.push_toast(
+                        format!("Install failed: {}", err.message),
+                        ToastTone::Error,
+                        cx,
+                    ),
+                });
+            },
+        );
+    }
+
+    /// Enables a processor tool for this game (`None` turns it off). Uses the game's primary
+    /// executable by default.
+    pub fn set_game_processor(&mut self, tool_id: Option<String>, cx: &mut Context<Self>) {
+        let backend = self.state.read(cx).backend.clone();
+        let state = self.state.clone();
+        let entity = cx.entity();
+        let game_id = self.game_id;
+        let config = lapis_engine::GameProcessorConfig {
+            enabled: tool_id.is_some(),
+            tool_id,
+            exe: None,
+        };
+        spawn_with_result(
+            cx,
+            async move { backend.set_game_processor(game_id, config).await },
+            move |res, cx| match res {
+                Ok(_) => {
+                    state.update(cx, |s, cx| {
+                        s.push_toast("Executable processor updated", ToastTone::Success, cx);
+                        s.refresh_games(cx);
+                    });
+                    entity.update(cx, |this, cx| this.reload_all(cx));
+                }
+                Err(err) => state.update(cx, |s, cx| {
+                    s.push_toast(
+                        format!("Processor failed: {}", err.message),
+                        ToastTone::Error,
+                        cx,
+                    )
+                }),
+            },
+        );
+    }
+
+    pub fn rerun_processor(&mut self, cx: &mut Context<Self>) {
+        let backend = self.state.read(cx).backend.clone();
+        let state = self.state.clone();
+        let entity = cx.entity();
+        let game_id = self.game_id;
+        spawn_with_result(
+            cx,
+            async move { backend.rerun_processor(game_id).await },
+            move |res, cx| {
+                state.update(cx, |s, cx| match res {
+                    Ok(record) => {
+                        let label = match record.status {
+                            lapis_domain::ProcessorStatus::Applied => "Processor applied",
+                            lapis_domain::ProcessorStatus::NotNeeded => "No changes needed",
+                            lapis_domain::ProcessorStatus::Failed => "Processor failed",
+                            _ => "Processor ran",
+                        };
+                        let msg = record
+                            .message
+                            .clone()
+                            .map(|m| format!("{label}: {m}"))
+                            .unwrap_or_else(|| label.to_string());
+                        s.push_toast(
+                            msg,
+                            if record.status == lapis_domain::ProcessorStatus::Failed {
+                                ToastTone::Error
+                            } else {
+                                ToastTone::Success
+                            },
+                            cx,
+                        );
+                        s.refresh_games(cx);
+                    }
+                    Err(err) => s.push_toast(
+                        format!("Processor failed: {}", err.message),
+                        ToastTone::Error,
+                        cx,
+                    ),
+                });
+                entity.update(cx, |this, cx| this.reload_all(cx));
+            },
+        );
+    }
+
+    pub fn clear_processor_cache(&mut self, cx: &mut Context<Self>) {
+        let backend = self.state.read(cx).backend.clone();
+        let state = self.state.clone();
+        let entity = cx.entity();
+        let game_id = self.game_id;
+        spawn_with_result(
+            cx,
+            async move { backend.clear_processor_cache(game_id).await },
+            move |res, cx| {
+                state.update(cx, |s, cx| match res {
+                    Ok(_) => {
+                        s.push_toast("Processor cache cleared", ToastTone::Info, cx);
+                        s.refresh_games(cx);
+                    }
+                    Err(err) => s.push_toast(
+                        format!("Clear cache failed: {}", err.message),
+                        ToastTone::Error,
+                        cx,
+                    ),
+                });
+                entity.update(cx, |this, cx| this.reload_all(cx));
             },
         );
     }
@@ -308,6 +528,7 @@ impl GameDetailView {
     }
 
     pub fn restore_save(&mut self, save_id: String, cx: &mut Context<Self>) {
+        self.confirm_restore = None;
         let backend = self.state.read(cx).backend.clone();
         let state = self.state.clone();
         let entity = cx.entity();

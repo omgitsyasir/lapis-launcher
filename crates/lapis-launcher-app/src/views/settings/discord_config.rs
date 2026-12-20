@@ -37,7 +37,7 @@ impl Default for DiscordForm {
         Self {
             enabled: true,
             privacy: "full".to_owned(),
-            browsing: false,
+            browsing: true,
             hide_adult: false,
             hide_unfocused: false,
             idle_hide_minutes: None,
@@ -133,7 +133,7 @@ pub(super) fn load(value: &Value) -> LoadedDiscordConfig {
             &["full", "gameOnly", "generic", "off"],
             "full",
         ),
-        browsing: flag(&value, "browsing", false),
+        browsing: flag(&value, "browsing", true),
         hide_adult: flag(&value, "hideAdult", false),
         hide_unfocused: flag(&value, "hideUnfocused", false),
         idle_hide_minutes: minutes(&value, "idleHideMinutes"),
@@ -297,6 +297,7 @@ mod tests {
         assert_eq!(form.timer, "session");
         assert_eq!(form.large_image_text, "{title}");
         assert_eq!(form.small_image, "lapis");
+        assert!(form.browsing);
         assert!(form.party);
         assert!(form.show_store_button);
         assert!(!form.show_pcgamingwiki_button);

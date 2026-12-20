@@ -7,7 +7,7 @@ members = [
 ]
 
 [workspace.package]
-version = "0.1.5-pre.4"
+version = "0.1.6-pre.1"
 edition = "2024"
 rust-version = "1.90"
 license = "MPL-2.0"
@@ -23,7 +23,7 @@ lapis-extpack = { git = "https://github.com/omgitsyasir/lapis-core", tag = "gpui
 lapis-fs = { git = "https://github.com/omgitsyasir/lapis-core", tag = "gpui-v0.1.2-gpui.1" }
 
 async-channel = "2"
-chrono = { version = "0.4", default-features = false, features = ["std", "serde"] }
+chrono = { version = "0.4", default-features = false, features = ["std", "serde", "clock"] }
 gpui-kit = "1.0.0"
 image = { version = "0.25", default-features = false, features = ["gif", "ico", "jpeg", "png", "webp"] }
 rusqlite = { version = "0.44", features = ["bundled"] }

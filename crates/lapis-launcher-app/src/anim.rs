@@ -4,44 +4,71 @@
 //! element key changes), so idle views schedule no animation frames and the launcher keeps
 //! its low CPU/GPU footprint.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use gpui::{ElementId, IntoElement, ParentElement, Styled, div, px};
 use gpui_kit::base::animation::{EffectTransition, ease_out_cubic};
 
-/// Fast UI motion (150 ms) tuned to feel immediate rather than decorative.
-const FAST: Duration = Duration::from_millis(150);
+static REDUCE_MOTION: AtomicBool = AtomicBool::new(false);
 
-/// Fades a block in and lifts it slightly into place whenever `key` changes.
+/// Honors the Appearance → Reduce Motion preference.
+pub fn set_reduce_motion(reduced: bool) {
+    REDUCE_MOTION.store(reduced, Ordering::Relaxed);
+}
+
+fn reduce_motion() -> bool {
+    REDUCE_MOTION.load(Ordering::Relaxed)
+}
+
+fn motion(duration_ms: u64) -> (Duration, bool) {
+    let reduced = reduce_motion();
+    let d = if reduced {
+        Duration::from_millis(1)
+    } else {
+        Duration::from_millis(duration_ms)
+    };
+    (d, reduced)
+}
+
+/// Fades a block in and lifts it into place whenever `key` changes (260 ms, 14 px).
 pub fn enter_up(key: impl Into<ElementId>, child: impl IntoElement + 'static) -> impl IntoElement {
-    EffectTransition::new(FAST)
+    let (duration, reduced) = motion(260);
+    let distance = if reduced { 0.0 } else { 14.0 };
+    let from = if reduced { 1.0 } else { 0.0 };
+    EffectTransition::new(duration)
         .ease(ease_out_cubic)
-        .fade(0.0, 1.0)
-        .slide_y(px(6.0), px(0.0))
+        .fade(from, 1.0)
+        .slide_y(px(distance), px(0.0))
         .apply(div().relative().child(child), key)
 }
 
-/// Like [`enter_up`], but the wrapper fills its parent so full-size route views animate
-/// inside flex containers without collapsing.
+/// Full-page route transition (320 ms, 18 px lift, slight fade).
 pub fn enter_page(
     key: impl Into<ElementId>,
     child: impl IntoElement + 'static,
 ) -> impl IntoElement {
-    EffectTransition::new(FAST)
+    let (duration, reduced) = motion(320);
+    let distance = if reduced { 0.0 } else { 18.0 };
+    let from = if reduced { 1.0 } else { 0.0 };
+    EffectTransition::new(duration)
         .ease(ease_out_cubic)
-        .fade(0.0, 1.0)
-        .slide_y(px(6.0), px(0.0))
+        .fade(from, 1.0)
+        .slide_y(px(distance), px(0.0))
         .apply(div().relative().size_full().child(child), key)
 }
 
-/// Fades a block in and slides it from the right whenever `key` changes.
+/// Slides a block in from the right whenever `key` changes (300 ms, 40 px).
 pub fn enter_right(
     key: impl Into<ElementId>,
     child: impl IntoElement + 'static,
 ) -> impl IntoElement {
-    EffectTransition::new(FAST)
+    let (duration, reduced) = motion(300);
+    let distance = if reduced { 0.0 } else { 40.0 };
+    let from = if reduced { 1.0 } else { 0.0 };
+    EffectTransition::new(duration)
         .ease(ease_out_cubic)
-        .fade(0.0, 1.0)
-        .slide_x(px(12.0), px(0.0))
+        .fade(from, 1.0)
+        .slide_x(px(distance), px(0.0))
         .apply(div().relative().child(child), key)
 }

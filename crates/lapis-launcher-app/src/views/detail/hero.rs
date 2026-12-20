@@ -122,13 +122,13 @@ pub fn render_hero(
             .text_color(gpui::rgb(0x050811))
             .cursor_pointer()
             .hover(|s| s.opacity(0.90))
-            .on_click(cx.listener(|this, _, _, cx| this.launch_with_action(None, cx)))
+            .on_click(cx.listener(|this, _, _, cx| this.install_game(cx)))
             .child(
                 Icon::new(LapisIcon::DownloadBolt)
                     .with_size(px(14.0 * scale))
                     .text_color(gpui::rgb(0x050811)),
             )
-            .child("Install / Launch")
+            .child("Install")
             .into_any_element()
     };
 

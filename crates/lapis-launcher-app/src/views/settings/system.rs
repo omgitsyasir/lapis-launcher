@@ -97,10 +97,11 @@ pub(super) fn render_general(view: &SettingsView, cx: &mut Context<SettingsView>
     let verbose_logs = st.verbose_logs;
     let nav_state = view.state.clone();
     let proc_desc = if proc_count == 0 {
-        "No executable processor tools are registered yet. Provider extensions and engines live in Extensions.".to_owned()
+        "No executable processor tools configured yet. Add Steamless or another patcher as a tool."
+            .to_owned()
     } else {
         format!(
-            "{proc_count} processor tool(s) registered with the engine. Configure them per game; manage providers in Extensions."
+            "{proc_count} processor tool(s) configured. Enable them per game from the game's Overview tab."
         )
     };
     let hooks_card = settings_card(&theme)
@@ -149,7 +150,12 @@ pub(super) fn render_general(view: &SettingsView, cx: &mut Context<SettingsView>
                     .icon(Icon::new(LapisIcon::ModChip))
                     .label("Manage tools")
                     .on_click(move |_, _, cx| {
-                        nav_state.update(cx, |s, cx| s.navigate(Route::Extensions, cx));
+                        nav_state.update(cx, |s, cx| {
+                            s.navigate(
+                                Route::Settings(crate::state::SettingsSection::Processors),
+                                cx,
+                            )
+                        });
                     }),
                 &theme,
             ),

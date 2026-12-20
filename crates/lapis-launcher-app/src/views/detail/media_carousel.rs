@@ -174,7 +174,10 @@ pub fn render_lightbox(
     let stage_src = match item {
         MediaItem::Video { thumb, .. } => thumb.as_deref(),
         MediaItem::Image { full, thumb } => {
-            if view.image_cache.contains_key(full.as_str()) {
+            if matches!(
+                view.image_cache.get(full.as_str()),
+                Some(CachedImage::Ready(_))
+            ) {
                 Some(full.as_str())
             } else {
                 Some(thumb.as_str())

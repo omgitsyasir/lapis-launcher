@@ -4,7 +4,7 @@ use std::cmp::Ordering;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
-use lapis_domain::{ArtworkKind, GameEntity, GameState, GameSyncKind};
+use lapis_domain::{ArtworkKind, EffectiveDetails, GameEntity, GameState, GameSyncKind};
 use uuid::Uuid;
 
 /// Filter chip selection for the Library toolbar.
@@ -12,6 +12,7 @@ use uuid::Uuid;
 pub enum LibraryFilter {
     #[default]
     All,
+    Favorites,
     Installed,
     Running,
     Conflicts,
@@ -19,13 +20,19 @@ pub enum LibraryFilter {
 
 impl LibraryFilter {
     /// All filter chips in toolbar display order.
-    pub const ALL: &'static [LibraryFilter] =
-        &[Self::All, Self::Installed, Self::Running, Self::Conflicts];
+    pub const ALL: &'static [LibraryFilter] = &[
+        Self::All,
+        Self::Favorites,
+        Self::Installed,
+        Self::Running,
+        Self::Conflicts,
+    ];
 
     /// Short display label for the chip.
     pub fn label(self) -> &'static str {
         match self {
             Self::All => "All",
+            Self::Favorites => "Favorites",
             Self::Installed => "Installed",
             Self::Running => "Running",
             Self::Conflicts => "Conflicts",
@@ -115,6 +122,7 @@ pub fn filter_and_sort_games<'a>(
         .iter()
         .filter(|g| match filter {
             LibraryFilter::All => true,
+            LibraryFilter::Favorites => EffectiveDetails::of(g).favorite,
             LibraryFilter::Installed => matches!(
                 g.state,
                 GameState::Installed
@@ -172,25 +180,53 @@ fn compare_games(a: &GameEntity, b: &GameEntity, sort: LibrarySort) -> Ordering 
     }
 }
 
+/// Resolves the first local artwork file among `kinds` that exists on disk.
+fn resolve_artwork_path(
+    game: &GameEntity,
+    media_root: Option<&Path>,
+    kinds: &[ArtworkKind],
+) -> Option<PathBuf> {
+    for kind in kinds {
+        let Some(img) = game.artwork.first(*kind) else {
+            continue;
+        };
+        let Some(rel) = img.local_path.as_deref() else {
+            continue;
+        };
+        if rel.trim().is_empty() {
+            continue;
+        }
+        let candidate = Path::new(rel);
+        let full = if candidate.is_absolute() {
+            candidate.to_path_buf()
+        } else if let Some(root) = media_root {
+            root.join(candidate)
+        } else {
+            candidate.to_path_buf()
+        };
+        if full.is_file() {
+            return Some(full);
+        }
+    }
+    None
+}
+
 /// Resolves a local poster image path on disk, falling back to `Header` if no poster exists.
 pub fn resolve_cover_path(game: &GameEntity, media_root: Option<&Path>) -> Option<PathBuf> {
-    let img = game
-        .artwork
-        .first(ArtworkKind::Poster)
-        .or_else(|| game.artwork.first(ArtworkKind::Header))?;
-    let rel = img.local_path.as_deref()?;
-    if rel.trim().is_empty() {
-        return None;
-    }
-    let candidate = Path::new(rel);
-    let full = if candidate.is_absolute() {
-        candidate.to_path_buf()
-    } else if let Some(root) = media_root {
-        root.join(candidate)
-    } else {
-        candidate.to_path_buf()
-    };
-    full.is_file().then_some(full)
+    resolve_artwork_path(
+        game,
+        media_root,
+        &[ArtworkKind::Poster, ArtworkKind::Header],
+    )
+}
+
+/// Resolves a landscape Steam-style capsule image path (header, then hero, then poster).
+pub fn resolve_landscape_path(game: &GameEntity, media_root: Option<&Path>) -> Option<PathBuf> {
+    resolve_artwork_path(
+        game,
+        media_root,
+        &[ArtworkKind::Header, ArtworkKind::Hero, ArtworkKind::Poster],
+    )
 }
 
 /// Builds a 1-2 character uppercase monogram from a game title for fallback cover art.

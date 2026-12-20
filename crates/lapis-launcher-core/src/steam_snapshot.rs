@@ -139,13 +139,13 @@ pub fn load_or_fetch(data_dir: Option<&Path>, app_id: &str, force: bool) -> Opti
         return None;
     }
     let now = now_secs();
+    let previous = data_dir.and_then(|dir| read_cached(dir, app_id));
     if !force
-        && let Some(dir) = data_dir
-        && let Some(cached) = read_cached(dir, app_id)
+        && let Some(cached) = previous.as_ref()
         && cached.about_html.is_some()
         && now.saturating_sub(cached.fetched_at) < CACHE_TTL_SECS
     {
-        return Some(cached);
+        return Some(cached.clone());
     }
 
     #[allow(deprecated)]
@@ -218,6 +218,16 @@ pub fn load_or_fetch(data_dir: Option<&Path>, app_id: &str, force: bool) -> Opti
             .collect();
     }
 
+    // Offline or rate-limited fetches return an empty snapshot: keep the last good cache
+    // instead of overwriting it, and never replace good data with nothing.
+    let fetched_anything = snap.about_html.is_some()
+        || !snap.news.is_empty()
+        || !snap.dlc.is_empty()
+        || !snap.launch.is_empty()
+        || snap.review_score_desc.is_some();
+    if !fetched_anything {
+        return previous;
+    }
     if let Some(dir) = data_dir {
         write_cached(dir, &snap);
     }

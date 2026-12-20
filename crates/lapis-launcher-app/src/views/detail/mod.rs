@@ -22,7 +22,7 @@ use gpui_kit::component::{
     button::{Button, ButtonVariants},
     spinner::Spinner,
 };
-use lapis_domain::{GameEntity, SaveLineageEntry};
+use lapis_domain::{GameEntity, ProcessorSettings, SaveLineageEntry};
 use lapis_engine::SaveNodeDto;
 use lapis_launcher_core::{EmulatorStatus, GameDetails, SteamSnapshot, play_info::PlayInfo};
 use uuid::Uuid;
@@ -96,6 +96,9 @@ pub struct GameDetailView {
     pub save_history: Vec<SaveLineageEntry>,
     pub save_nodes: Vec<SaveNodeDto>,
     pub emulator_status: Option<EmulatorStatus>,
+    pub processor_settings: Option<ProcessorSettings>,
+    pub confirm_restore: Option<String>,
+    pub reload_gen: u64,
     pub loading: bool,
     pub action_busy: bool,
     pub image_cache: HashMap<String, CachedImage>,
@@ -130,6 +133,9 @@ impl GameDetailView {
             save_history: Vec::new(),
             save_nodes: Vec::new(),
             emulator_status: None,
+            processor_settings: None,
+            confirm_restore: None,
+            reload_gen: 0,
             loading: true,
             action_busy: false,
             image_cache: HashMap::new(),

@@ -7,6 +7,7 @@ use gpui::{
 use gpui_kit::component::{
     ActiveTheme, Disableable, Icon, IconName, Sizable, Size, StyledExt,
     button::{Button, ButtonVariants},
+    input::{Input, InputState},
     scroll::ScrollableElement,
     theme::Theme,
 };
@@ -26,13 +27,18 @@ pub struct ExtensionsView {
     checking_updates: bool,
     updates: Vec<ExtensionUpdate>,
     config_dialog: Option<Entity<super::ext_config::ExtensionConfigDialog>>,
+    install_open: bool,
+    install_path_input: Entity<InputState>,
     _subscriptions: Vec<Subscription>,
 }
 
 impl ExtensionsView {
     /// Creates a new [`ExtensionsView`] observing [`LauncherState`].
-    pub fn new(state: Entity<LauncherState>, _window: &mut Window, cx: &mut Context<Self>) -> Self {
+    pub fn new(state: Entity<LauncherState>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let sub = cx.observe(&state, |_, _, cx| cx.notify());
+        let install_path_input = cx.new(|cx| {
+            InputState::new(window, cx).placeholder("Path to an extension .zip file or folder...")
+        });
         Self {
             state,
             busy_id: None,
@@ -40,6 +46,8 @@ impl ExtensionsView {
             checking_updates: false,
             updates: Vec::new(),
             config_dialog: None,
+            install_open: false,
+            install_path_input,
             _subscriptions: vec![sub],
         }
     }
@@ -70,6 +78,89 @@ impl ExtensionsView {
         });
         self.config_dialog = Some(dlg);
         cx.notify();
+    }
+
+    fn install_from_path(&mut self, folder: bool, cx: &mut Context<Self>) {
+        if self.busy_id.is_some() {
+            return;
+        }
+        let path = self.install_path_input.read(cx).value().trim().to_string();
+        if path.is_empty() {
+            self.state.update(cx, |s, cx| {
+                s.push_toast(
+                    "Enter a .zip file path or extension folder.",
+                    ToastTone::Warning,
+                    cx,
+                )
+            });
+            return;
+        }
+        self.busy_id = Some("install".to_owned());
+        cx.notify();
+        let backend = self.state.read(cx).backend.clone();
+        self.run_ext_op(
+            async move {
+                if folder {
+                    backend.install_extension_folder(path).await.map(|_| ())
+                } else {
+                    backend.install_extension_file(path).await.map(|_| ())
+                }
+            },
+            |this| {
+                this.busy_id = None;
+                this.install_open = false;
+            },
+            "Extension installed",
+            "Install failed",
+            ToastTone::Success,
+            cx,
+        );
+    }
+
+    fn render_install_panel(&self, theme: &Theme, cx: &mut Context<Self>) -> Div {
+        div()
+            .p(px(14.0))
+            .rounded(px(10.0))
+            .border_1()
+            .border_color(theme.colors.primary.opacity(0.45))
+            .bg(theme.colors.primary.opacity(0.08))
+            .flex()
+            .flex_wrap()
+            .items_center()
+            .gap(px(10.0))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w(px(260.0))
+                    .child(Input::new(&self.install_path_input).cleanable(true)),
+            )
+            .child(
+                Button::new("ext-install-zip")
+                    .primary()
+                    .with_size(Size::Small)
+                    .loading(self.busy_id.as_deref() == Some("install"))
+                    .disabled(self.busy_id.is_some())
+                    .label("Install .zip")
+                    .on_click(cx.listener(|this, _, _, cx| this.install_from_path(false, cx))),
+            )
+            .child(
+                Button::new("ext-install-folder")
+                    .outline()
+                    .with_size(Size::Small)
+                    .disabled(self.busy_id.is_some())
+                    .label("Install folder")
+                    .on_click(cx.listener(|this, _, _, cx| this.install_from_path(true, cx))),
+            )
+            .child(
+                Button::new("ext-install-cancel")
+                    .ghost()
+                    .with_size(Size::Small)
+                    .label("Cancel")
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.install_open = false;
+                        cx.notify();
+                    })),
+            )
     }
 
     fn reload_extensions(&mut self, cx: &mut Context<Self>) {
@@ -129,6 +220,24 @@ impl ExtensionsView {
                     ),
                 });
             },
+        );
+    }
+
+    fn update_extension(&mut self, id: String, cx: &mut Context<Self>) {
+        if self.busy_id.is_some() {
+            return;
+        }
+        self.busy_id = Some(id.clone());
+        self.updates.retain(|u| u.extension_id != id);
+        cx.notify();
+        let backend = self.state.read(cx).backend.clone();
+        self.run_ext_op(
+            async move { backend.update_extension(id).await.map(|_| ()) },
+            |this| this.busy_id = None,
+            "Extension updated",
+            "Update failed",
+            ToastTone::Success,
+            cx,
         );
     }
 
@@ -223,6 +332,17 @@ impl ExtensionsView {
                     .flex()
                     .items_center()
                     .gap(px(8.0))
+                    .child(
+                        Button::new("ext-install-btn")
+                            .outline()
+                            .with_size(Size::Small)
+                            .icon(Icon::new(IconName::Plus).with_size(px(13.0)))
+                            .label("Install")
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.install_open = !this.install_open;
+                                cx.notify();
+                            })),
+                    )
                     .child(
                         Button::new("ext-reload-btn")
                             .outline()
@@ -331,6 +451,8 @@ impl ExtensionsView {
             .iter()
             .find(|u| u.extension_id == ext.id && u.available)
             .and_then(|u| u.latest_tag.clone());
+        let has_update = update_tag.is_some();
+        let update_ext_id = ext.id.clone();
         let (status_label, status_color) = if enabled {
             ("Enabled", theme.colors.success)
         } else {
@@ -377,6 +499,20 @@ impl ExtensionsView {
                         this.toggle_enabled(toggle_ext_id.clone(), enabled, cx)
                     })),
             );
+
+        if has_update {
+            actions = actions.child(
+                Button::new(("ext-update", idx))
+                    .primary()
+                    .with_size(Size::Small)
+                    .loading(is_busy)
+                    .disabled(self.busy_id.is_some())
+                    .label("Update")
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.update_extension(update_ext_id.clone(), cx)
+                    })),
+            );
+        }
 
         if allow_uninstall {
             let uninstall_id = ext.id.clone();
@@ -494,6 +630,9 @@ impl Render for ExtensionsView {
                 .flex_col()
                 .gap(px(18.0))
                 .child(self.render_header(&subtitle, cx, &theme))
+                .when(self.install_open, |col| {
+                    col.child(self.render_install_panel(&theme, cx))
+                })
                 .when(!load_errors.is_empty(), |col| {
                     col.child(render_load_errors(load_errors, &theme))
                 })

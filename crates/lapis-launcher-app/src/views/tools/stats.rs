@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use chrono::{Duration, NaiveDate, Utc};
+use chrono::{Duration, Local, NaiveDate, Utc};
 use gpui::{
     AnyElement, Context, Div, Entity, FontFeatures, Hsla, InteractiveElement, IntoElement,
     ParentElement, Render, StatefulInteractiveElement, Styled, Subscription, Window, div, px,
@@ -29,18 +29,34 @@ pub struct StatsView {
     days: Vec<PlaytimeDay>,
     days_loading: bool,
     days_error: Option<String>,
+    last_sig: u64,
     _subscriptions: Vec<Subscription>,
 }
 
 impl StatsView {
     /// Creates a new [`StatsView`] and loads the last 90 days of playtime activity.
     pub fn new(state: Entity<LauncherState>, _window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let sub = cx.observe(&state, |_, _, cx| cx.notify());
+        let initial_sig = state.read(cx).games.iter().fold(0u64, |acc, g| {
+            acc.wrapping_mul(31)
+                .wrapping_add(g.playtime.total_seconds())
+        });
+        let sub = cx.observe(&state, move |this, state_entity, cx| {
+            let sig = state_entity.read(cx).games.iter().fold(0u64, |acc, g| {
+                acc.wrapping_mul(31)
+                    .wrapping_add(g.playtime.total_seconds())
+            });
+            if sig != this.last_sig && !this.days_loading {
+                this.last_sig = sig;
+                this.load_playtime_days(cx);
+            }
+            cx.notify();
+        });
         let mut view = Self {
             state,
             days: Vec::new(),
             days_loading: false,
             days_error: None,
+            last_sig: initial_sig,
             _subscriptions: vec![sub],
         };
         view.load_playtime_days(cx);
@@ -54,12 +70,13 @@ impl StatsView {
 
         let to = Utc::now();
         let from = to - Duration::days(ACTIVITY_WINDOW_DAYS);
+        let offset_minutes = Local::now().offset().local_minus_utc() / 60;
         let backend = self.state.read(cx).backend.clone();
         let weak = cx.entity().downgrade();
 
         spawn_with_result(
             cx,
-            async move { backend.playtime_days(from, to, 0, None).await },
+            async move { backend.playtime_days(from, to, offset_minutes, None).await },
             move |res, cx| {
                 let _ = weak.update(cx, |this, cx| {
                     this.days_loading = false;

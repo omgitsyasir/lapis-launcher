@@ -73,6 +73,15 @@ pub(super) fn render_discord(view: &SettingsView, cx: &mut Context<SettingsView>
                 .items_center()
                 .gap(px(8.0))
                 .child(
+                    Button::new("discord-test-presence")
+                        .outline()
+                        .with_size(Size::Small)
+                        .disabled(busy || !has_form)
+                        .icon(Icon::new(LapisIcon::Discord).with_size(px(13.0)))
+                        .label("Test presence")
+                        .on_click(cx.listener(|this, _, _, cx| this.test_discord_presence(cx))),
+                )
+                .child(
                     Button::new("discord-reset-settings")
                         .outline()
                         .with_size(Size::Small)
@@ -80,8 +89,7 @@ pub(super) fn render_discord(view: &SettingsView, cx: &mut Context<SettingsView>
                         .label("Reset defaults")
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.discord_form = Some(DiscordForm::default());
-                            this.pending_sync_discord_form = true;
-                            cx.notify();
+                            this.queue_discord_save(cx);
                         })),
                 )
                 .child(
@@ -92,7 +100,7 @@ pub(super) fn render_discord(view: &SettingsView, cx: &mut Context<SettingsView>
                         .disabled(!has_form)
                         .icon(Icon::new(IconName::Check))
                         .label("Save settings")
-                        .on_click(cx.listener(|this, _, _, cx| this.save_discord_config(cx))),
+                        .on_click(cx.listener(|this, _, _, cx| this.queue_discord_save(cx))),
                 ),
         );
 
@@ -683,6 +691,7 @@ fn bool_row(
                 if let Some(form) = this.discord_form.as_mut() {
                     set(form, next);
                 }
+                this.queue_discord_save(cx);
                 cx.notify();
             })),
         theme,
@@ -706,6 +715,7 @@ fn chip_group(
                     if let Some(form) = this.discord_form.as_mut() {
                         apply(form, value);
                     }
+                    this.queue_discord_save(cx);
                     cx.notify();
                 },
             )),
@@ -731,6 +741,7 @@ fn chip_group_count(
                     if let Some(form) = this.discord_form.as_mut() {
                         apply(form, value);
                     }
+                    this.queue_discord_save(cx);
                     cx.notify();
                 },
             )),
@@ -740,6 +751,41 @@ fn chip_group_count(
 }
 
 impl SettingsView {
+    fn queue_discord_save(&mut self, cx: &mut Context<Self>) {
+        if self.busy_discord {
+            self.discord_save_queued = true;
+            return;
+        }
+        self.save_discord_config(cx);
+    }
+
+    fn test_discord_presence(&mut self, cx: &mut Context<SettingsView>) {
+        if let Some(form) = self.discord_form.as_mut() {
+            form.enabled = true;
+            form.browsing = true;
+            form.privacy = if form.privacy == "off" {
+                "full".to_owned()
+            } else {
+                form.privacy.clone()
+            };
+        }
+        // Also make sure the launcher visibility host param is fresh.
+        self.state.update(cx, |s, cx| {
+            s.set_launcher_visible(true, cx);
+            s.set_discord_browse_rpc(true, cx);
+        });
+        self.queue_discord_save(cx);
+        self.state.update(cx, |s, cx| {
+            s.push_toast(
+                "Testing Discord presence — switch to Discord to see Browsing library.",
+                ToastTone::Info,
+                cx,
+            );
+            s.refresh_profile_after(std::time::Duration::from_secs(2), cx);
+        });
+        cx.notify();
+    }
+
     fn save_discord_config(&mut self, cx: &mut Context<Self>) {
         let Some(mut form) = self.discord_form.clone() else {
             return;
@@ -760,6 +806,7 @@ impl SettingsView {
         let browsing = form.browsing;
         self.discord_form = Some(form);
         self.busy_discord = true;
+        self.discord_save_queued = false;
         cx.notify();
 
         let (backend, state, weak) = (
@@ -780,35 +827,54 @@ impl SettingsView {
                 Ok::<_, EngineError>((saved, status))
             },
             move |res, cx| {
-                let _ = weak.update(cx, |this, cx| {
-                    this.busy_discord = false;
-                    cx.notify();
-                });
                 match res {
                     Ok((saved, status)) => {
-                        let LoadedDiscordConfig { original, form } =
+                        let LoadedDiscordConfig { original, .. } =
                             discord_config::load(&saved.value);
-                        let _ = weak.update(cx, |this, cx| {
-                            this.discord_original = original;
-                            this.discord_form = Some(form);
-                            this.pending_sync_discord_form = true;
-                            cx.notify();
-                        });
+                        let queued = weak
+                            .update(cx, |this, cx| {
+                                this.busy_discord = false;
+                                this.discord_original = original;
+                                let queued = this.discord_save_queued;
+                                this.discord_save_queued = false;
+                                if queued {
+                                    // Save the newest form state after the in-flight save.
+                                    this.save_discord_config(cx);
+                                }
+                                cx.notify();
+                                queued
+                            })
+                            .unwrap_or(false);
                         state.update(cx, |s, cx| {
                             if let Some(st) = status {
                                 s.discord_status = Some(st);
                             }
                             s.set_discord_browse_rpc(browsing, cx);
                             s.refresh_extensions(cx);
-                            // The restarted extension needs a moment to connect or to report
-                            // a handshake timeout.
                             s.refresh_profile_after(std::time::Duration::from_millis(1600), cx);
                             s.refresh_profile_after(std::time::Duration::from_secs(11), cx);
-                            s.push_toast("Discord presence settings saved", ToastTone::Success, cx);
+                            if !queued {
+                                s.push_toast(
+                                    "Discord presence settings applied",
+                                    ToastTone::Success,
+                                    cx,
+                                );
+                            }
                         });
                     }
                     Err(err) => {
-                        state.update(cx, |s, cx| s.push_toast(err.message, ToastTone::Error, cx));
+                        let _ = weak.update(cx, |this, cx| {
+                            this.busy_discord = false;
+                            this.discord_save_queued = false;
+                            cx.notify();
+                        });
+                        state.update(cx, |s, cx| {
+                            s.push_toast(
+                                format!("Discord settings failed: {}", err.message),
+                                ToastTone::Error,
+                                cx,
+                            )
+                        });
                     }
                 }
             },

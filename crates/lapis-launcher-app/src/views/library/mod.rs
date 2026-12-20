@@ -305,12 +305,34 @@ impl LibraryView {
             );
         }
 
+        let mode_button = |id: &'static str,
+                           mode: LibraryViewMode,
+                           icon: IconName,
+                           tip: &'static str,
+                           entity: Entity<LauncherState>| {
+            Button::new(id)
+                .with_size(Size::Small)
+                .map(|b| {
+                    if view_mode == mode {
+                        b.primary()
+                    } else {
+                        b.outline()
+                    }
+                })
+                .icon(icon)
+                .tooltip(tip)
+                .on_click(move |_, _, cx| {
+                    entity.update(cx, |s, cx| s.set_library_view_mode(mode, cx));
+                })
+        };
+
         let top_row = div()
             .flex()
             .items_center()
             .justify_between()
             .flex_wrap()
-            .gap(px(12.0))
+            .gap(px(10.0))
+            .w_full()
             .child(
                 div()
                     .flex()
@@ -328,6 +350,8 @@ impl LibraryView {
                 div()
                     .flex()
                     .items_center()
+                    .flex_wrap()
+                    .justify_end()
                     .gap(px(8.0))
                     .child(
                         Button::new("lib-sort")
@@ -341,62 +365,32 @@ impl LibraryView {
                             })),
                     )
                     .child(
-                        Button::new("lib-view-grid")
-                            .with_size(Size::Small)
-                            .map(|b| {
-                                if view_mode == LibraryViewMode::Grid {
-                                    b.primary()
-                                } else {
-                                    b.outline()
-                                }
-                            })
-                            .icon(IconName::LayoutDashboard)
-                            .tooltip("Poster cards with title and playtime")
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.state.update(cx, |s, cx| {
-                                    s.set_library_view_mode(LibraryViewMode::Grid, cx)
-                                });
-                            })),
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(px(4.0))
+                            .child(mode_button(
+                                "lib-view-grid",
+                                LibraryViewMode::Grid,
+                                IconName::LayoutDashboard,
+                                "Poster cards",
+                                self.state.clone(),
+                            ))
+                            .child(mode_button(
+                                "lib-view-steam",
+                                LibraryViewMode::Steam,
+                                IconName::GalleryVerticalEnd,
+                                "Steam-style landscape banners",
+                                self.state.clone(),
+                            ))
+                            .child(mode_button(
+                                "lib-view-list",
+                                LibraryViewMode::List,
+                                IconName::Menu,
+                                "Compact list",
+                                self.state.clone(),
+                            )),
                     )
-                    .child(
-                        Button::new("lib-view-steam")
-                            .with_size(Size::Small)
-                            .map(|b| {
-                                if view_mode == LibraryViewMode::Steam {
-                                    b.primary()
-                                } else {
-                                    b.outline()
-                                }
-                            })
-                            .icon(IconName::GalleryVerticalEnd)
-                            .tooltip("Steam-style grid: art-only wall, hover for actions")
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.state.update(cx, |s, cx| {
-                                    s.set_library_view_mode(LibraryViewMode::Steam, cx)
-                                });
-                            })),
-                    )
-                    .child(
-                        Button::new("lib-view-list")
-                            .with_size(Size::Small)
-                            .map(|b| {
-                                if view_mode == LibraryViewMode::List {
-                                    b.primary()
-                                } else {
-                                    b.outline()
-                                }
-                            })
-                            .icon(IconName::Menu)
-                            .tooltip("Compact list")
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.state.update(cx, |s, cx| {
-                                    s.set_library_view_mode(LibraryViewMode::List, cx)
-                                });
-                            })),
-                    )
-                    .when(view_mode != LibraryViewMode::List, |row| {
-                        row.child(self.render_poster_scale(theme, cx))
-                    })
                     .when(total_games > 0, |row| {
                         row.child(
                             Button::new("lib-add-game")
@@ -416,22 +410,53 @@ impl LibraryView {
             .items_center()
             .justify_between()
             .flex_wrap()
-            .gap(px(12.0))
-            .child(chips)
+            .gap(px(10.0))
+            .w_full()
+            .child(div().flex_1().min_w_0().child(chips))
             .child(
-                div().w(px(280.0)).flex_shrink_0().child(
+                div().w(px(280.0)).max_w_full().flex_shrink_0().child(
                     Input::new(&self.search_input)
                         .prefix(IconName::Search)
                         .cleanable(true),
                 ),
             );
 
+        let scale_row = div()
+            .flex()
+            .items_center()
+            .justify_between()
+            .flex_wrap()
+            .gap(px(10.0))
+            .w_full()
+            .when(view_mode != LibraryViewMode::List, |row| {
+                row.child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(10.0))
+                        .child(
+                            div()
+                                .flex_shrink_0()
+                                .text_xs()
+                                .text_color(theme.colors.muted_foreground)
+                                .child(if view_mode == LibraryViewMode::Steam {
+                                    "Banner size"
+                                } else {
+                                    "Poster size"
+                                }),
+                        )
+                        .child(self.render_poster_scale(theme, cx)),
+                )
+            });
+
         div()
             .flex()
             .flex_col()
-            .gap(px(12.0))
+            .gap(px(10.0))
+            .w_full()
             .child(top_row)
             .child(filter_row)
+            .child(scale_row)
     }
 
     fn render_poster_scale(&self, theme: &Theme, cx: &mut Context<Self>) -> Div {
@@ -439,11 +464,13 @@ impl LibraryView {
         let pct = format!("{}%", (poster_scale * 100.0).round() as i32);
         div()
             .flex()
+            .flex_row()
             .items_center()
-            .gap(px(5.0))
-            .px(px(6.0))
-            .py(px(3.0))
-            .rounded(px(7.0))
+            .flex_shrink_0()
+            .gap(px(4.0))
+            .px(px(8.0))
+            .py(px(4.0))
+            .rounded_full()
             .border_1()
             .border_color(theme.colors.border)
             .bg(theme.colors.secondary)
@@ -451,8 +478,8 @@ impl LibraryView {
                 Button::new("lib-poster-minus")
                     .ghost()
                     .with_size(Size::XSmall)
-                    .label("−")
-                    .tooltip("Smaller posters")
+                    .label("\u{2212}")
+                    .tooltip("Smaller")
                     .on_click(cx.listener(|this, _, window, cx| {
                         let next = crate::prefs::clamp_poster_scale(
                             this.state.read(cx).poster_scale - 0.05,
@@ -464,7 +491,7 @@ impl LibraryView {
                     })),
             )
             .child(
-                div().w(px(116.0)).child(
+                div().w(px(140.0)).flex_shrink_0().child(
                     Slider::new(&self.poster_slider)
                         .horizontal()
                         .accessibility_label("Poster size"),
@@ -475,7 +502,7 @@ impl LibraryView {
                     .ghost()
                     .with_size(Size::XSmall)
                     .label("+")
-                    .tooltip("Larger posters")
+                    .tooltip("Larger")
                     .on_click(cx.listener(|this, _, window, cx| {
                         let next = crate::prefs::clamp_poster_scale(
                             this.state.read(cx).poster_scale + 0.05,
@@ -488,10 +515,12 @@ impl LibraryView {
             )
             .child(
                 div()
-                    .w(px(38.0))
+                    .w(px(50.0))
+                    .flex_shrink_0()
                     .text_right()
-                    .text_xs()
-                    .text_color(theme.colors.muted_foreground)
+                    .text_sm()
+                    .font_medium()
+                    .text_color(theme.colors.foreground)
                     .child(pct),
             )
     }

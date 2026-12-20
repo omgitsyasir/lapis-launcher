@@ -165,17 +165,22 @@ impl ShellView {
         };
 
         let scale = state.ui_scale;
-        let sidebar_width = gpui_kit::base::motion::transition(
-            "sidebar-width",
-            px(if collapsed {
-                48.0 * scale
-            } else {
-                220.0 * scale
-            }),
-            gpui_kit::base::motion::Transition::new(std::time::Duration::from_millis(160)),
-            window,
-            cx,
-        );
+        let target_width = px(if collapsed {
+            48.0 * scale
+        } else {
+            220.0 * scale
+        });
+        let sidebar_width = if state.reduce_motion {
+            target_width
+        } else {
+            gpui_kit::base::motion::transition(
+                "sidebar-width",
+                target_width,
+                gpui_kit::base::motion::Transition::new(std::time::Duration::from_millis(280)),
+                window,
+                cx,
+            )
+        };
         let nav_item = |id: &'static str,
                         icon: LapisIcon,
                         label: &'static str,
