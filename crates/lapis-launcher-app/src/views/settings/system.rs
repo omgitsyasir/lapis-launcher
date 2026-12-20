@@ -547,6 +547,75 @@ pub(super) fn render_about(view: &SettingsView, cx: &mut Context<SettingsView>) 
                     .child(note),
             )
         })
+        .child({
+            let channel = view.state.read(cx).update_channel;
+            div()
+                .pt(px(10.0))
+                .border_t_1()
+                .border_color(theme.colors.border.opacity(0.6))
+                .flex()
+                .flex_wrap()
+                .items_center()
+                .justify_between()
+                .gap(px(10.0))
+                .child(card_title(
+                    "Update Channel",
+                    Some(
+                        "Beta receives tested full releases; Pre-release receives cutting-edge builds.",
+                    ),
+                    &theme,
+                ))
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(6.0))
+                        .child(
+                            Button::new("about-ch-beta")
+                                .with_size(Size::XSmall)
+                                .when(
+                                    channel == lapis_launcher_core::updates::UpdateChannel::Beta,
+                                    |b| b.primary(),
+                                )
+                                .when(
+                                    channel != lapis_launcher_core::updates::UpdateChannel::Beta,
+                                    |b| b.outline(),
+                                )
+                                .label("Beta")
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    this.state.update(cx, |s, cx| {
+                                        s.set_update_channel(
+                                            lapis_launcher_core::updates::UpdateChannel::Beta,
+                                            cx,
+                                        );
+                                    });
+                                })),
+                        )
+                        .child(
+                            Button::new("about-ch-pre")
+                                .with_size(Size::XSmall)
+                                .when(
+                                    channel
+                                        == lapis_launcher_core::updates::UpdateChannel::PreRelease,
+                                    |b| b.primary(),
+                                )
+                                .when(
+                                    channel
+                                        != lapis_launcher_core::updates::UpdateChannel::PreRelease,
+                                    |b| b.outline(),
+                                )
+                                .label("Pre-release")
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    this.state.update(cx, |s, cx| {
+                                        s.set_update_channel(
+                                            lapis_launcher_core::updates::UpdateChannel::PreRelease,
+                                            cx,
+                                        );
+                                    });
+                                })),
+                        ),
+                )
+        })
         .when_some(
             view.update_info
                 .clone()
@@ -823,14 +892,14 @@ impl SettingsView {
         self.checking_update = true;
         self.update_error = None;
         cx.notify();
-        let (backend, state, weak) = (
-            self.state.read(cx).backend.clone(),
+        let (channel, state, weak) = (
+            self.state.read(cx).update_channel,
             self.state.clone(),
             cx.entity().downgrade(),
         );
         spawn_with_result(
             cx,
-            async move { backend.check_update().await },
+            async move { lapis_launcher_core::updates::check_update_for_channel(channel).await },
             move |res, cx| {
                 if let Ok(info) = &res {
                     let info = info.clone();

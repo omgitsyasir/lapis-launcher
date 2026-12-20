@@ -2,7 +2,7 @@ name: release
 
 on:
   push:
-    tags: ['gpui-v*']
+    tags: ['v*', 'gpui-v*']
   workflow_dispatch:
 
 permissions:
@@ -69,7 +69,7 @@ jobs:
               $iscc = $defaultIscc
             }
           }
-          $ver = "${{ github.ref_name }}" -replace '^gpui-v', ''
+          $ver = "${{ github.ref_name }}" -replace '^(gpui-v|v)', ''
           & $iscc `
             "/DAppVersion=$ver" `
             "/DStageDir=$(Resolve-Path $stage)" `
@@ -86,8 +86,8 @@ jobs:
           cp -r resources/extensions/* release-stage/extensions/
           tar -czf "lapis-launcher-${{ github.ref_name }}-linux-x64.tar.gz" -C release-stage .
 
-      - name: Upload prerelease asset
+      - name: Upload release asset
         uses: softprops/action-gh-release@v2
         with:
-          prerelease: true
+          prerelease: ${{ startsWith(github.ref_name, 'gpui-v') || contains(github.ref_name, '-pre.') || contains(github.ref_name, '-rc.') }}
           files: lapis-launcher-*

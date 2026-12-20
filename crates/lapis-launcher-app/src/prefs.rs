@@ -27,6 +27,7 @@ pub struct UiPrefs {
     pub close_to_tray: bool,
     pub start_with_os: bool,
     pub verbose_logs: bool,
+    pub update_channel: String,
     pub ask_launch_games: Vec<String>,
 }
 
@@ -42,6 +43,7 @@ impl Default for UiPrefs {
             close_to_tray: false,
             start_with_os: false,
             verbose_logs: false,
+            update_channel: "beta".to_owned(),
             ask_launch_games: Vec::new(),
         }
     }

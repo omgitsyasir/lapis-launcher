@@ -50,6 +50,7 @@ pub struct LauncherState {
     pub close_to_tray: bool,
     pub start_with_os: bool,
     pub verbose_logs: bool,
+    pub update_channel: lapis_launcher_core::updates::UpdateChannel,
     pub ask_launch_games: HashSet<String>,
     pub add_game_open: bool,
     pub is_syncing: bool,
@@ -94,6 +95,7 @@ impl LauncherState {
             close_to_tray: false,
             start_with_os: false,
             verbose_logs: false,
+            update_channel: lapis_launcher_core::updates::UpdateChannel::Beta,
             ask_launch_games: HashSet::new(),
             add_game_open: false,
             is_syncing: false,
@@ -174,6 +176,8 @@ impl LauncherState {
         self.close_to_tray = prefs.close_to_tray;
         self.start_with_os = prefs.start_with_os;
         self.verbose_logs = prefs.verbose_logs;
+        self.update_channel =
+            lapis_launcher_core::updates::UpdateChannel::from_pref(&prefs.update_channel);
         self.ask_launch_games = prefs.ask_launch_games.iter().cloned().collect();
     }
 
@@ -194,6 +198,7 @@ impl LauncherState {
             close_to_tray: self.close_to_tray,
             start_with_os: self.start_with_os,
             verbose_logs: self.verbose_logs,
+            update_channel: self.update_channel.as_str().to_owned(),
             ask_launch_games: self.ask_launch_games.iter().cloned().collect(),
             ..Default::default()
         };
@@ -753,15 +758,29 @@ impl LauncherState {
         }
     }
 
+    /// Changes the active update channel (`Beta` or `Pre-release`) and re-checks updates.
+    pub fn set_update_channel(
+        &mut self,
+        channel: lapis_launcher_core::updates::UpdateChannel,
+        cx: &mut Context<Self>,
+    ) {
+        self.update_channel = channel;
+        self.available_update = None;
+        self.persist_prefs();
+        self.check_updates_silently(cx);
+        cx.notify();
+    }
+
     /// Silently checks GitHub Releases for a newer version on the active channel.
     pub fn check_updates_silently(&mut self, cx: &mut Context<Self>) {
         if self.backend.is_mock() {
             return;
         }
-        let (backend, weak) = (self.backend.clone(), cx.entity().downgrade());
+        let channel = self.update_channel;
+        let weak = cx.entity().downgrade();
         spawn_with_result(
             cx,
-            async move { backend.check_update().await },
+            async move { lapis_launcher_core::updates::check_update_for_channel(channel).await },
             move |res, cx| {
                 if let Ok(info) = res {
                     let _ = weak.update(cx, |this, cx| {
