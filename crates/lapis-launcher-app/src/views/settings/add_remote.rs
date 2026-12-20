@@ -56,10 +56,12 @@ impl RemoteBackendKind {
     }
 }
 
+type CloseCallback = Rc<dyn Fn(&mut Window, &mut App)>;
+
 /// Modal dialog for configuring and adding a new sync remote (`lapis-remote-store`).
 pub struct AddRemoteDialog {
     state: Entity<LauncherState>,
-    on_close: Rc<dyn Fn(&mut Window, &mut App)>,
+    on_close: CloseCallback,
     kind: RemoteBackendKind,
     name_input: Entity<InputState>,
     fs_path_input: Entity<InputState>,
@@ -84,7 +86,7 @@ impl AddRemoteDialog {
     /// Creates the Add Sync Remote modal dialog and queries build OAuth provider availability.
     pub fn new(
         state: Entity<LauncherState>,
-        on_close: Rc<dyn Fn(&mut Window, &mut App)>,
+        on_close: CloseCallback,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {

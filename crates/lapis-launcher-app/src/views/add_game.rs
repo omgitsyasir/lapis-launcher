@@ -47,10 +47,12 @@ impl WizardStep {
     }
 }
 
+type CloseCallback = Rc<dyn Fn(&mut Window, &mut App)>;
+
 /// Modal overlay wizard for adding a game from disk with explicit store-ID matching.
 pub struct AddGameView {
     state: Entity<LauncherState>,
-    on_close: Rc<dyn Fn(&mut Window, &mut App)>,
+    on_close: CloseCallback,
     step: WizardStep,
     folder_input: Entity<InputState>,
     title_input: Entity<InputState>,
@@ -70,7 +72,7 @@ impl AddGameView {
     /// Creates the Add Game from Disk wizard modal.
     pub fn new(
         state: Entity<LauncherState>,
-        on_close: Rc<dyn Fn(&mut Window, &mut App)>,
+        on_close: CloseCallback,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {

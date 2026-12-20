@@ -118,7 +118,7 @@ pub fn game_accent_color(title: &str, seed: u64) -> Hsla {
     let mut hash = seed ^ 0x9e37_79b9_7f4a_7c15;
     for byte in title.bytes() {
         hash ^= u64::from(byte);
-        hash = hash.wrapping_mul(0x1000_0000_1b3);
+        hash = hash.wrapping_mul(0x0100_0000_01b3);
     }
     let idx = (hash as usize) % 10;
     rgb(ACCENT_SWATCHES[idx].hex).into()

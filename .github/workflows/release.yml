@@ -49,7 +49,7 @@ jobs:
           LAPIS_DISCORD_APP_ID: ${{ vars.LAPIS_DISCORD_APP_ID }}
         run: cargo build --release -p lapis-launcher
 
-      - name: Stage archive (Windows)
+      - name: Stage archive & installer (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
@@ -58,6 +58,25 @@ jobs:
           Copy-Item target/release/lapis-launcher.exe "$stage/"
           Copy-Item resources/extensions/* "$stage/extensions/" -Recurse -Force
           Compress-Archive -Path "$stage/*" -DestinationPath "lapis-launcher-${{ github.ref_name }}-windows-x64.zip" -Force
+
+          $iscc = (Get-Command ISCC.exe -ErrorAction SilentlyContinue).Source
+          if (-not $iscc) {
+            $defaultIscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+            if (Test-Path $defaultIscc) {
+              $iscc = $defaultIscc
+            } else {
+              choco install innosetup -y --no-progress
+              $iscc = $defaultIscc
+            }
+          }
+          $ver = "${{ github.ref_name }}" -replace '^gpui-v', ''
+          & $iscc `
+            "/DAppVersion=$ver" `
+            "/DStageDir=$(Resolve-Path $stage)" `
+            "/DOutputDir=$(Get-Location)" `
+            "/DOutputBaseFilename=lapis-launcher-${{ github.ref_name }}-windows-x64-setup" `
+            "installer/windows/lapis-launcher.iss"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Stage archive (Linux)
         if: runner.os == 'Linux'

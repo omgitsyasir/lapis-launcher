@@ -112,10 +112,11 @@ impl SearchView {
                                 .map(|t| (t.id.clone(), t.name.clone()));
                             this.tags = Some(catalog);
                             this.provider_unavailable = false;
-                            if this.results.is_none() && this.active_tag_id.is_none() {
-                                if let Some((tag_id, tag_name)) = first_tag {
-                                    this.select_tag(tag_id, tag_name, cx);
-                                }
+                            if this.results.is_none()
+                                && this.active_tag_id.is_none()
+                                && let Some((tag_id, tag_name)) = first_tag
+                            {
+                                this.select_tag(tag_id, tag_name, cx);
                             }
                         }
                         Err(err) if err.code == NO_PROVIDER_CODE => {
