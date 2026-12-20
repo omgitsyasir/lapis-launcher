@@ -66,34 +66,46 @@ pub fn unix_ipc_candidates(runtime_dirs: &[PathBuf]) -> Vec<PathBuf> {
     candidates
 }
 
-/// Probes the local OS for a running Discord client's IPC pipe or socket.
+/// Probes the local OS for a running Discord client's IPC pipe, socket, or local RPC TCP port.
 pub fn detect_local_discord() -> bool {
-    #[cfg(windows)]
-    {
-        (0..10).any(|index| {
-            let path = format!(r"\\.\pipe\discord-ipc-{index}");
-            is_pipe_metadata_detected(&std::fs::metadata(&path).map(drop))
-        })
-    }
-    #[cfg(unix)]
-    {
-        let mut dirs: Vec<PathBuf> = ["XDG_RUNTIME_DIR", "TMPDIR", "TMP", "TEMP"]
-            .into_iter()
-            .filter_map(|key| std::env::var_os(key).filter(|v| !v.is_empty()))
-            .map(PathBuf::from)
-            .collect();
-        let tmp = PathBuf::from("/tmp");
-        if !dirs.contains(&tmp) {
-            dirs.push(tmp);
+    let pipe_found = {
+        #[cfg(windows)]
+        {
+            (0..10).any(|index| {
+                let path = format!(r"\\.\pipe\discord-ipc-{index}");
+                is_pipe_metadata_detected(&std::fs::metadata(&path).map(drop))
+            })
         }
-        unix_ipc_candidates(&dirs)
-            .into_iter()
-            .any(|path| std::fs::metadata(&path).is_ok())
-    }
-    #[cfg(not(any(windows, unix)))]
-    {
-        false
-    }
+        #[cfg(unix)]
+        {
+            let mut dirs: Vec<PathBuf> = ["XDG_RUNTIME_DIR", "TMPDIR", "TMP", "TEMP"]
+                .into_iter()
+                .filter_map(|key| std::env::var_os(key).filter(|v| !v.is_empty()))
+                .map(PathBuf::from)
+                .collect();
+            let tmp = PathBuf::from("/tmp");
+            if !dirs.contains(&tmp) {
+                dirs.push(tmp);
+            }
+            unix_ipc_candidates(&dirs)
+                .into_iter()
+                .any(|path| std::fs::metadata(&path).is_ok())
+        }
+        #[cfg(not(any(windows, unix)))]
+        {
+            false
+        }
+    };
+    pipe_found || detect_local_rpc_tcp()
+}
+
+/// Checks Discord's local RPC TCP/WebSocket ports (`127.0.0.1:6463..=6472`).
+pub fn detect_local_rpc_tcp() -> bool {
+    let timeout = Duration::from_millis(80);
+    (6463u16..=6472).any(|port| {
+        let addr = std::net::SocketAddr::from(([127, 0, 0, 1], port));
+        std::net::TcpStream::connect_timeout(&addr, timeout).is_ok()
+    })
 }
 
 fn unreachable_status(

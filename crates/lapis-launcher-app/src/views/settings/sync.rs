@@ -428,6 +428,15 @@ fn render_remotes_card(
         let (ext_a, rid_a) = (remote.extension_id.clone(), remote.remote_id.clone());
         let (ext_u, rid_u) = (remote.extension_id.clone(), remote.remote_id.clone());
         let is_locked = remote.status.state == RemoteState::Locked;
+        let is_uninit = remote
+            .status
+            .message
+            .as_deref()
+            .is_some_and(|m| m.to_ascii_lowercase().contains("nothing is set up"));
+        let unlock_open = view
+            .unlock_remote
+            .as_ref()
+            .is_some_and(|(id, _, _)| id == &remote.remote_id);
         let rid_rm = remote.remote_id.clone();
 
         card = card.child(
@@ -499,14 +508,18 @@ fn render_remotes_card(
                                             .with_size(Size::XSmall)
                                             .disabled(busy)
                                             .icon(Icon::new(IconName::Check))
-                                            .label("Set up / Unlock")
+                                            .label(if is_uninit {
+                                                "Set up Encryption"
+                                            } else {
+                                                "Unlock"
+                                            })
                                             .on_click(cx.listener(move |this, _, _, cx| {
-                                                this.call_remote(
-                                                    ext_u.clone(),
+                                                this.unlock_remote = Some((
                                                     rid_u.clone(),
-                                                    "unlock",
-                                                    cx,
-                                                )
+                                                    ext_u.clone(),
+                                                    is_uninit,
+                                                ));
+                                                cx.notify();
                                             })),
                                     )
                                 })
@@ -555,6 +568,80 @@ fn render_remotes_card(
                                 ),
                         ),
                 )
+                .when(unlock_open, |d| {
+                    let create_new = view
+                        .unlock_remote
+                        .as_ref()
+                        .map(|(_, _, c)| *c)
+                        .unwrap_or(is_uninit);
+                    let (ext_sub, rid_sub) =
+                        (remote.extension_id.clone(), remote.remote_id.clone());
+                    let hint = if create_new {
+                        "Pick a passphrase for end-to-end encryption (Argon2id + XChaCha20-Poly1305). You'll enter it once on each device you connect."
+                    } else {
+                        "Existing encrypted backup detected. Enter its passphrase to continue syncing, or add a separate remote if another person shares this account."
+                    };
+                    d.child(
+                        div()
+                            .p(px(10.0))
+                            .rounded(px(8.0))
+                            .bg(theme.colors.background)
+                            .border_1()
+                            .border_color(theme.colors.primary.opacity(0.4))
+                            .flex()
+                            .flex_col()
+                            .gap(px(8.0))
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(theme.colors.muted_foreground)
+                                    .child(hint),
+                            )
+                            .child(
+                                div()
+                                    .flex()
+                                    .flex_wrap()
+                                    .items_center()
+                                    .gap(px(8.0))
+                                    .child(
+                                        div()
+                                            .flex_1()
+                                            .min_w(px(220.0))
+                                            .child(Input::new(&view.remote_passphrase_input)),
+                                    )
+                                    .child(
+                                        Button::new(("rem-unlock-go", idx))
+                                            .primary()
+                                            .with_size(Size::Small)
+                                            .disabled(busy)
+                                            .label(if create_new {
+                                                "Create Encrypted Sync"
+                                            } else {
+                                                "Unlock & Sync"
+                                            })
+                                            .on_click(cx.listener(move |this, _, w, cx| {
+                                                this.submit_unlock(
+                                                    ext_sub.clone(),
+                                                    rid_sub.clone(),
+                                                    create_new,
+                                                    w,
+                                                    cx,
+                                                )
+                                            })),
+                                    )
+                                    .child(
+                                        Button::new(("rem-unlock-cancel", idx))
+                                            .ghost()
+                                            .with_size(Size::Small)
+                                            .label("Cancel")
+                                            .on_click(cx.listener(|this, _, _, cx| {
+                                                this.unlock_remote = None;
+                                                cx.notify();
+                                            })),
+                                    ),
+                            ),
+                    )
+                })
                 .when_some(remote.status.message.clone(), |d, msg| {
                     d.child(div().text_xs().text_color(theme.colors.warning).child(msg))
                 })
@@ -724,6 +811,83 @@ impl SettingsView {
                         ToastTone::Error,
                         cx,
                     ),
+                });
+            },
+        );
+    }
+
+    fn submit_unlock(
+        &mut self,
+        extension_id: String,
+        remote_id: String,
+        create_new: bool,
+        window: &mut gpui::Window,
+        cx: &mut Context<Self>,
+    ) {
+        let passphrase = self.remote_passphrase_input.read(cx).value().to_string();
+        if passphrase.is_empty() {
+            self.remote_feedback.insert(
+                remote_id,
+                (false, "Please enter a passphrase first.".into()),
+            );
+            cx.notify();
+            return;
+        }
+        self.remote_passphrase_input
+            .update(cx, |s, cx| s.set_value("", window, cx));
+        self.busy_remote = Some(remote_id.clone());
+        cx.notify();
+        let (backend, state, weak, rid) = (
+            self.state.read(cx).backend.clone(),
+            self.state.clone(),
+            cx.entity().downgrade(),
+            remote_id.clone(),
+        );
+        spawn_with_result(
+            cx,
+            async move {
+                backend
+                    .remote_call(
+                        extension_id,
+                        remote_id,
+                        "unlock".to_string(),
+                        json!({ "create": create_new, "passphrase": passphrase }),
+                    )
+                    .await
+            },
+            move |res, cx| {
+                let _ = weak.update(cx, |this, cx| {
+                    this.busy_remote = None;
+                    match &res {
+                        Ok(_) => {
+                            this.unlock_remote = None;
+                            this.remote_feedback
+                                .insert(rid, (true, "Encrypted remote unlocked and ready.".into()));
+                        }
+                        Err(err) => {
+                            this.remote_feedback
+                                .insert(rid, (false, err.message.clone()));
+                        }
+                    }
+                    cx.notify();
+                });
+                state.update(cx, |s, cx| match res {
+                    Ok(_) => {
+                        s.push_toast(
+                            if create_new {
+                                "Encrypted sync initialized"
+                            } else {
+                                "Encrypted remote unlocked"
+                            },
+                            ToastTone::Success,
+                            cx,
+                        );
+                        s.refresh_sync(cx);
+                        s.trigger_sync_now(cx);
+                    }
+                    Err(err) => {
+                        s.push_toast(err.message, ToastTone::Error, cx);
+                    }
                 });
             },
         );

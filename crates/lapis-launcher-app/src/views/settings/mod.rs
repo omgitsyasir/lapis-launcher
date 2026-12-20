@@ -45,6 +45,8 @@ pub struct SettingsView {
     pub(super) busy_conflict: Option<String>,
     pub(super) busy_remote: Option<String>,
     pub(super) remote_feedback: HashMap<String, (bool, String)>,
+    pub(super) unlock_remote: Option<(String, String, bool)>,
+    pub(super) remote_passphrase_input: Entity<InputState>,
     pub(super) busy_identity: bool,
     pub(super) busy_discord: bool,
     pub(super) device_name_input: Entity<InputState>,
@@ -81,6 +83,11 @@ impl SettingsView {
         let steam_id_input = make_input("76561198000000000", initial_sid, window, cx);
         let discord_app_id_input =
             make_input("15–24 digit Discord Application ID…", "", window, cx);
+        let remote_passphrase_input = cx.new(|cx| {
+            let mut s = InputState::new(window, cx).masked(true);
+            s.set_placeholder("Enter encryption passphrase…", window, cx);
+            s
+        });
 
         let lang_items: Vec<SteamLanguageItem> = STEAM_LANGUAGES
             .iter()
@@ -115,6 +122,8 @@ impl SettingsView {
             busy_conflict: None,
             busy_remote: None,
             remote_feedback: HashMap::new(),
+            unlock_remote: None,
+            remote_passphrase_input,
             busy_identity: false,
             busy_discord: false,
             device_name_input,
