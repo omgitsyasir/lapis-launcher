@@ -7,11 +7,14 @@ pub mod drawer;
 pub mod home;
 pub mod install_wizard;
 pub mod library;
+pub mod onboarding;
+mod palette_model;
 pub mod placeholders;
 pub mod scripts;
 pub mod search;
 pub mod settings;
 pub mod shell;
+pub mod toast_center;
 pub mod tools;
 pub mod transfers;
 

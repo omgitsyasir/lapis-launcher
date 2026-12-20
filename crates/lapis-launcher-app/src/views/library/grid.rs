@@ -52,6 +52,7 @@ fn render_card(
     let (is_installed, is_running) = game_flags(game);
     let id_key = game_key(game_id);
     let selected = ctx.is_selected(&game_id);
+    let cursor = ctx.is_cursor(&game_id);
     let pinned = ctx.is_pinned(game_id);
     let highlight = ctx.highlight_for(game_id);
 
@@ -71,10 +72,15 @@ fn render_card(
         render_fallback_poster(game, scale, theme).into_any_element()
     };
 
-    let border_color = if selected || is_running {
-        theme.colors.primary.opacity(0.85)
+    let border_color = if cursor || selected || is_running {
+        theme.colors.primary.opacity(0.9)
     } else {
         theme.colors.border
+    };
+    let lift = if crate::anim::reduce_motion_enabled() {
+        0.0
+    } else {
+        -3.0
     };
 
     let card = div()
@@ -88,16 +94,17 @@ fn render_card(
         .rounded(px(10.0))
         .border_1()
         .border_color(border_color)
-        .when(selected, |c| c.border_2())
-        .bg(if selected {
+        .when(cursor || selected, |c| c.border_2())
+        .bg(if cursor || selected {
             theme.colors.primary.opacity(0.10)
         } else {
             theme.colors.secondary
         })
         .cursor_pointer()
-        .hover(|s| {
+        .hover(move |s| {
             s.border_color(theme.colors.primary)
                 .bg(theme.colors.accent.opacity(0.65))
+                .top(px(lift))
         })
         .on_click(move |_, _, cx| {
             nav_entity.update(cx, |s, cx| s.navigate(Route::GameDetail(game_id), cx));

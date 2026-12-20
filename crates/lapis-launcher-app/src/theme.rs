@@ -17,6 +17,8 @@ pub enum LapisThemePreset {
     Catppuccin,
     /// Crisp high-contrast daylight palette.
     LapisLight,
+    /// Pure black / stark white accessibility-focused dark palette.
+    LapisHighContrast,
 }
 
 impl LapisThemePreset {
@@ -27,6 +29,7 @@ impl LapisThemePreset {
         Self::TokyoNight,
         Self::Catppuccin,
         Self::LapisLight,
+        Self::LapisHighContrast,
     ];
 
     /// Human-readable label for settings and command palette.
@@ -37,6 +40,7 @@ impl LapisThemePreset {
             Self::TokyoNight => "Tokyo Night",
             Self::Catppuccin => "Catppuccin Mocha",
             Self::LapisLight => "Lapis Light",
+            Self::LapisHighContrast => "High Contrast",
         }
     }
 
@@ -45,6 +49,59 @@ impl LapisThemePreset {
         match self {
             Self::LapisLight => ThemeMode::Light,
             _ => ThemeMode::Dark,
+        }
+    }
+}
+
+/// Shared corner rounding density applied through `Theme::radius` tokens.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum CornerRadiusPreset {
+    /// Tight 4px corners for compact, technical layouts.
+    Sharp,
+    /// Balanced default corners.
+    #[default]
+    Default,
+    /// Softer 12/18px corners.
+    Rounded,
+}
+
+impl CornerRadiusPreset {
+    /// All presets in display order.
+    pub const ALL: &'static [CornerRadiusPreset] = &[Self::Sharp, Self::Default, Self::Rounded];
+
+    /// Preference identifier.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Sharp => "sharp",
+            Self::Default => "default",
+            Self::Rounded => "rounded",
+        }
+    }
+
+    /// Parse a stored preference value.
+    pub fn from_pref(raw: &str) -> Self {
+        match raw {
+            "sharp" => Self::Sharp,
+            "rounded" => Self::Rounded,
+            _ => Self::Default,
+        }
+    }
+
+    /// Display label.
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Sharp => "Sharp",
+            Self::Default => "Default",
+            Self::Rounded => "Rounded",
+        }
+    }
+
+    /// `(theme.radius, theme.radius_lg)` in pixels.
+    pub fn tokens(self) -> (f32, f32) {
+        match self {
+            Self::Sharp => (4.0, 7.0),
+            Self::Default => (8.0, 12.0),
+            Self::Rounded => (12.0, 18.0),
         }
     }
 }
@@ -124,15 +181,48 @@ pub fn game_accent_color(title: &str, seed: u64) -> Hsla {
     rgb(ACCENT_SWATCHES[idx].hex).into()
 }
 
-/// Switches base theme mode and applies the selected Lapis preset cleanly.
-pub fn set_theme_preset(preset: LapisThemePreset, accent_override: Option<Hsla>, cx: &mut App) {
+/// Applies preset, accent, high-contrast boost, and corner radius density together.
+pub fn set_theme_full(
+    preset: LapisThemePreset,
+    accent_override: Option<Hsla>,
+    high_contrast: bool,
+    radius: CornerRadiusPreset,
+    cx: &mut App,
+) {
     Theme::change(preset.mode(), None, cx);
     Theme::update(cx, |theme| {
         apply_preset(theme, preset);
         if let Some(accent) = accent_override {
             apply_accent(theme, accent);
         }
+        apply_radius(theme, radius);
+        if high_contrast {
+            apply_high_contrast(theme);
+        }
     });
+}
+
+/// Applies corner radius density tokens.
+pub fn apply_radius(theme: &mut Theme, radius: CornerRadiusPreset) {
+    let (small, large) = radius.tokens();
+    theme.radius = px(small);
+    theme.radius_lg = px(large);
+}
+
+/// Strengthens borders, muted text, and ring tokens for readability.
+pub fn apply_high_contrast(theme: &mut Theme) {
+    let fg = theme.colors.foreground;
+    let strong_border = fg.opacity(0.55);
+    theme.colors.border = strong_border;
+    theme.colors.input = strong_border;
+    theme.colors.sidebar_border = strong_border;
+    theme.colors.title_bar_border = strong_border;
+    theme.colors.status_bar_border = strong_border;
+    theme.colors.muted_foreground = fg.opacity(0.86);
+    theme.colors.tab_foreground = fg.opacity(0.86);
+    theme.colors.sidebar_accent = fg.opacity(0.14);
+    theme.colors.ring = fg;
+    theme.colors.list_active_border = fg;
 }
 
 /// Applies crisp surface, hairline border, text, and accent tokens for `preset`.
@@ -228,6 +318,21 @@ pub fn apply_preset(theme: &mut Theme, preset: LapisThemePreset) {
             warning: 0xd97706,
             danger: 0xdc2626,
             info: 0x0284c7,
+        },
+        LapisThemePreset::LapisHighContrast => Palette {
+            bg: 0x000000,
+            sidebar: 0x0b0b0d,
+            surface: 0x121214,
+            elevated: 0x242428,
+            border: 0x8a8a94,
+            fg: 0xffffff,
+            muted_fg: 0xd4d4dc,
+            accent: hsla(50.0 / 360.0, 0.95, 0.55, 1.0),
+            accent_fg: 0x000000,
+            success: 0x4ade80,
+            warning: 0xfde047,
+            danger: 0xff6b6b,
+            info: 0x67e8f9,
         },
     };
 

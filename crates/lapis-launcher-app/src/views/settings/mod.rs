@@ -2,6 +2,7 @@
 
 mod add_remote;
 mod appearance;
+mod appearance_polish;
 mod discord_activity_ui;
 pub mod discord_art;
 mod discord_art_ui;
@@ -436,7 +437,21 @@ impl Render for SettingsView {
         self.flush_pending_inputs(window, cx);
         let theme = cx.theme().clone();
         let active = self.active_section(cx);
+        let scale = self.state.read(cx).ui_scale;
         let conflicts = self.state.read(cx).conflict_count();
+        const NAV_ROW_H: f32 = 36.0;
+        const NAV_GAP: f32 = 4.0;
+        let active_idx = SettingsSection::ALL
+            .iter()
+            .position(|s| *s == active)
+            .unwrap_or(0) as f32;
+        let indicator_y = anim::slide_to(
+            "settings-nav-indicator",
+            active_idx * (NAV_ROW_H + NAV_GAP),
+            220,
+            window,
+            cx,
+        );
         let discord_detected = self
             .state
             .read(cx)
@@ -444,7 +459,17 @@ impl Render for SettingsView {
             .as_ref()
             .is_some_and(|d| d.detected);
 
-        let mut nav_list = div().flex().flex_col().gap(px(4.0));
+        let mut nav_list = div().relative().flex().flex_col().gap(px(NAV_GAP));
+        nav_list = nav_list.child(
+            div()
+                .absolute()
+                .top(px(indicator_y))
+                .left(px(-16.0))
+                .h(px(NAV_ROW_H))
+                .w(px(3.0))
+                .rounded_full()
+                .bg(theme.colors.primary),
+        );
         for section in SettingsSection::ALL {
             let s = *section;
             let selected = active == s;
@@ -465,8 +490,8 @@ impl Render for SettingsView {
                 .flex()
                 .items_center()
                 .gap(px(10.0))
+                .h(px(NAV_ROW_H))
                 .px(px(10.0))
-                .py(px(8.0))
                 .rounded(px(8.0))
                 .cursor_pointer()
                 .bg(if selected {
@@ -475,6 +500,7 @@ impl Render for SettingsView {
                     gpui::transparent_black()
                 })
                 .hover(|st| st.bg(theme.colors.sidebar_accent.opacity(0.7)))
+                .active(|st| st.opacity(0.84))
                 .child(icon)
                 .child(
                     div()
@@ -512,7 +538,6 @@ impl Render for SettingsView {
             SettingsSection::About => system::render_about(self, cx),
         };
 
-        let scale = self.state.read(cx).ui_scale;
         let section_key = ((active as u64) << 8) | (self.state.read(cx).theme_preset as u64);
         let mut root = div()
             .relative()
@@ -543,13 +568,13 @@ impl Render for SettingsView {
                                     .text_base()
                                     .font_bold()
                                     .text_color(theme.colors.foreground)
-                                    .child("Settings"),
+                                    .child(crate::i18n::tr("settings.title")),
                             )
                             .child(
                                 div()
                                     .text_xs()
                                     .text_color(theme.colors.muted_foreground)
-                                    .child("Preferences, sync & profile"),
+                                    .child(crate::i18n::tr("settings.subtitle")),
                             ),
                     )
                     .child(nav_list),
@@ -601,23 +626,32 @@ fn make_input(
 
 fn section_meta(section: SettingsSection, color: gpui::Hsla) -> (&'static str, gpui::AnyElement) {
     let icon = |el: Icon| el.with_size(px(15.0)).text_color(color).into_any_element();
+    let tr = crate::i18n::tr;
     match section {
-        SettingsSection::Appearance => ("Appearance", icon(Icon::new(IconName::Palette))),
-        SettingsSection::General => ("General & Play", icon(Icon::new(IconName::Settings2))),
-        SettingsSection::LibrarySaves => {
-            ("Library & Saves", icon(Icon::new(LapisIcon::MemoryCard)))
-        }
-        SettingsSection::Processors => {
-            ("Executable Processors", icon(Icon::new(LapisIcon::ModChip)))
-        }
+        SettingsSection::Appearance => (
+            tr("settings.appearance"),
+            icon(Icon::new(IconName::Palette)),
+        ),
+        SettingsSection::General => (tr("settings.general"), icon(Icon::new(IconName::Settings2))),
+        SettingsSection::LibrarySaves => (
+            tr("settings.library_saves"),
+            icon(Icon::new(LapisIcon::MemoryCard)),
+        ),
+        SettingsSection::Processors => (
+            tr("settings.processors"),
+            icon(Icon::new(LapisIcon::ModChip)),
+        ),
         SettingsSection::ServerSync => (
-            "Server & Cloud Sync",
+            tr("settings.server_sync"),
             icon(Icon::new(LapisIcon::ServerNode)),
         ),
-        SettingsSection::SteamProfile => ("Steam & Profile", icon(Icon::new(IconName::User))),
-        SettingsSection::Discord => ("Discord", icon(Icon::new(LapisIcon::Discord))),
-        SettingsSection::Storage => ("Storage", icon(Icon::new(IconName::HardDrive))),
-        SettingsSection::About => ("About", icon(Icon::new(IconName::Info))),
+        SettingsSection::SteamProfile => (
+            tr("settings.steam_profile"),
+            icon(Icon::new(IconName::User)),
+        ),
+        SettingsSection::Discord => (tr("settings.discord"), icon(Icon::new(LapisIcon::Discord))),
+        SettingsSection::Storage => (tr("settings.storage"), icon(Icon::new(IconName::HardDrive))),
+        SettingsSection::About => (tr("settings.about"), icon(Icon::new(IconName::Info))),
     }
 }
 

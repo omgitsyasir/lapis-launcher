@@ -14,9 +14,13 @@ use lapis_engine::{
 use lapis_launcher_core::{Backend, DiscordStatus, EngineStatus, Identity, UpdateInfo};
 use serde_json::Value;
 
-pub use crate::routes::{DrawerTab, LogEntry, Route, SettingsSection, ToastItem, ToastTone};
+use crate::i18n::Lang;
+pub use crate::routes::{
+    DrawerTab, LogEntry, LogFilter, Route, SettingsSection, ToastItem, ToastTone,
+};
 use crate::runtime::{BackendGlobal, spawn_with_result};
-use crate::theme::{LapisThemePreset, set_theme_preset};
+use crate::sidebar::{SidebarEntry, SidebarKey};
+use crate::theme::{CornerRadiusPreset, LapisThemePreset, set_theme_full};
 use crate::views::library::LibraryViewMode;
 use crate::views::library::banner::{BannerArt, BannerConfig, BannerDensity, BannerHover};
 use crate::views::library::filter::{LibraryFilter, LibrarySort};
@@ -100,6 +104,19 @@ pub struct LauncherState {
     pub discord_external_art: Vec<crate::views::settings::discord_art::ExternalArt>,
     pub discord_presence_profiles: Vec<crate::views::settings::discord_profiles::PresenceProfile>,
     pub active_presence_profile: Option<String>,
+    pub sidebar_order: Vec<String>,
+    pub sidebar_hidden: Vec<String>,
+    pub compact_mode: bool,
+    pub corner_radius: CornerRadiusPreset,
+    pub ambient_background: bool,
+    pub high_contrast: bool,
+    pub language: Lang,
+    pub onboarding_complete: bool,
+    pub onboarding_open: bool,
+    pub onboarding_step: usize,
+    pub toast_history: Vec<ToastItem>,
+    pub toast_center_open: bool,
+    pub log_filter: LogFilter,
     pub is_syncing: bool,
     pub available_update: Option<UpdateInfo>,
     pub installing_update: bool,
@@ -176,6 +193,19 @@ impl LauncherState {
             discord_external_art: Vec::new(),
             discord_presence_profiles: Vec::new(),
             active_presence_profile: None,
+            sidebar_order: Vec::new(),
+            sidebar_hidden: Vec::new(),
+            compact_mode: false,
+            corner_radius: CornerRadiusPreset::Default,
+            ambient_background: false,
+            high_contrast: false,
+            language: Lang::English,
+            onboarding_complete: false,
+            onboarding_open: false,
+            onboarding_step: 0,
+            toast_history: Vec::new(),
+            toast_center_open: false,
+            log_filter: LogFilter::All,
             is_syncing: false,
             available_update: None,
             installing_update: false,
@@ -325,6 +355,15 @@ impl LauncherState {
         self.discord_external_art = prefs.discord_external_art.clone();
         self.discord_presence_profiles = prefs.discord_presence_profiles.clone();
         self.active_presence_profile = prefs.active_presence_profile.clone();
+        self.sidebar_order = prefs.sidebar_order.clone();
+        self.sidebar_hidden = prefs.sidebar_hidden.clone();
+        self.compact_mode = prefs.compact_mode;
+        self.corner_radius = prefs.radius_preset();
+        self.ambient_background = prefs.ambient_background;
+        self.high_contrast = prefs.high_contrast;
+        self.language = Lang::from_pref(&prefs.language);
+        crate::i18n::set_language(self.language);
+        self.onboarding_complete = prefs.onboarding_complete;
     }
 
     /// Snapshot of the Steam banner customization preferences.
@@ -383,6 +422,14 @@ impl LauncherState {
             discord_external_art: self.discord_external_art.clone(),
             discord_presence_profiles: self.discord_presence_profiles.clone(),
             active_presence_profile: self.active_presence_profile.clone(),
+            sidebar_order: self.sidebar_order.clone(),
+            sidebar_hidden: self.sidebar_hidden.clone(),
+            compact_mode: self.compact_mode,
+            corner_radius: self.corner_radius.as_str().to_owned(),
+            ambient_background: self.ambient_background,
+            high_contrast: self.high_contrast,
+            language: self.language.as_str().to_owned(),
+            onboarding_complete: self.onboarding_complete,
             ..Default::default()
         };
         prefs.set_preset(self.theme_preset);
@@ -607,8 +654,120 @@ impl LauncherState {
     /// Applies an accent swatch hex override and persists it.
     pub fn apply_accent(&mut self, hex: Option<u32>, cx: &mut Context<Self>) {
         self.accent_hex = hex;
-        let accent = hex.map(crate::theme::swatch_hsla);
-        crate::theme::set_theme_preset(self.theme_preset, accent, cx);
+        self.reapply_theme(cx);
+        self.persist_prefs();
+        cx.notify();
+    }
+
+    /// Re-applies the active theme preset with accent, high contrast, and radius density.
+    pub fn reapply_theme(&mut self, cx: &mut Context<Self>) {
+        let accent = self.accent_hex.map(crate::theme::swatch_hsla);
+        set_theme_full(
+            self.theme_preset,
+            accent,
+            self.high_contrast,
+            self.corner_radius,
+            cx,
+        );
+    }
+
+    /// Effective window rem size honoring UI scale and compact density.
+    pub fn rem_size(&self) -> f32 {
+        16.0 * self.ui_scale * if self.compact_mode { 0.88 } else { 1.0 }
+    }
+
+    /// Toggles the accessibility high-contrast boost over the active theme.
+    pub fn set_high_contrast(&mut self, enabled: bool, cx: &mut Context<Self>) {
+        self.high_contrast = enabled;
+        self.reapply_theme(cx);
+        self.persist_prefs();
+        cx.notify();
+    }
+
+    /// Toggles compact density mode and persists it.
+    pub fn set_compact_mode(&mut self, enabled: bool, cx: &mut Context<Self>) {
+        self.compact_mode = enabled;
+        self.persist_prefs();
+        cx.notify();
+    }
+
+    /// Sets shared corner radius density and persists it.
+    pub fn set_corner_radius(&mut self, radius: CornerRadiusPreset, cx: &mut Context<Self>) {
+        self.corner_radius = radius;
+        self.reapply_theme(cx);
+        self.persist_prefs();
+        cx.notify();
+    }
+
+    /// Toggles the subtle ambient background/translucent chrome option.
+    pub fn set_ambient_background(&mut self, enabled: bool, cx: &mut Context<Self>) {
+        self.ambient_background = enabled;
+        self.persist_prefs();
+        cx.notify();
+    }
+
+    /// Sets the interface language and persists it.
+    pub fn set_language(&mut self, lang: Lang, cx: &mut Context<Self>) {
+        self.language = lang;
+        crate::i18n::set_language(lang);
+        self.persist_prefs();
+        cx.notify();
+    }
+
+    /// Persisted sidebar entries in effective order with visibility flags.
+    pub fn sidebar_entries(&self) -> Vec<SidebarEntry> {
+        crate::sidebar::effective_entries(&self.sidebar_order, &self.sidebar_hidden)
+    }
+
+    /// Shows or hides a sidebar section and persists it.
+    pub fn toggle_sidebar_item(&mut self, key: SidebarKey, cx: &mut Context<Self>) {
+        self.sidebar_hidden =
+            crate::sidebar::toggle_hidden(&self.sidebar_order, &self.sidebar_hidden, key);
+        self.persist_prefs();
+        cx.notify();
+    }
+
+    /// Moves a sidebar section up (`delta = -1`) or down (`delta = 1`) and persists it.
+    pub fn move_sidebar_item(&mut self, key: SidebarKey, delta: i32, cx: &mut Context<Self>) {
+        self.sidebar_order =
+            crate::sidebar::move_entry(&self.sidebar_order, &self.sidebar_hidden, key, delta);
+        self.persist_prefs();
+        cx.notify();
+    }
+
+    /// Restores the default sidebar order and visibility.
+    pub fn reset_sidebar(&mut self, cx: &mut Context<Self>) {
+        self.sidebar_order.clear();
+        self.sidebar_hidden.clear();
+        self.persist_prefs();
+        cx.notify();
+    }
+
+    /// Marks first-run onboarding complete and closes any open onboarding overlay.
+    pub fn complete_onboarding(&mut self, cx: &mut Context<Self>) {
+        self.onboarding_complete = true;
+        self.onboarding_open = false;
+        self.persist_prefs();
+        cx.notify();
+    }
+
+    /// Reopens the onboarding tour from the palette or settings.
+    pub fn open_onboarding(&mut self, cx: &mut Context<Self>) {
+        self.onboarding_open = true;
+        self.onboarding_step = 0;
+        cx.notify();
+    }
+
+    /// Updates the active onboarding wizard step.
+    pub fn set_onboarding_step(&mut self, step: usize, cx: &mut Context<Self>) {
+        self.onboarding_step = step.min(crate::views::onboarding::STEP_COUNT.saturating_sub(1));
+        cx.notify();
+    }
+
+    /// Closes the onboarding overlay without changing completion (used by Skip via complete).
+    pub fn close_onboarding_overlay(&mut self, cx: &mut Context<Self>) {
+        self.onboarding_open = false;
+        self.onboarding_complete = true;
         self.persist_prefs();
         cx.notify();
     }
@@ -685,8 +844,7 @@ impl LauncherState {
 
     pub fn apply_theme(&mut self, preset: LapisThemePreset, cx: &mut Context<Self>) {
         self.theme_preset = preset;
-        let accent = self.accent_hex.map(crate::theme::swatch_hsla);
-        set_theme_preset(preset, accent, cx);
+        self.reapply_theme(cx);
         self.persist_prefs();
         self.push_toast(format!("Theme: {}", preset.label()), ToastTone::Info, cx);
         cx.notify();
@@ -703,11 +861,22 @@ impl LauncherState {
         let msg = message.into();
         self.toasts.push(ToastItem {
             id,
-            message: msg,
+            message: msg.clone(),
             tone,
+            exiting: false,
         });
         if self.toasts.len() > MAX_TOASTS {
             self.toasts.remove(0);
+        }
+        self.toast_history.push(ToastItem {
+            id,
+            message: msg,
+            tone,
+            exiting: false,
+        });
+        if self.toast_history.len() > 40 {
+            let overflow = self.toast_history.len() - 40;
+            self.toast_history.drain(0..overflow);
         }
         cx.notify();
         let entity: Entity<Self> = cx.entity();
@@ -718,7 +887,35 @@ impl LauncherState {
         .detach();
     }
 
+    /// Starts the toast exit transition; the item is removed shortly afterwards.
     pub fn dismiss_toast(&mut self, id: u64, cx: &mut Context<Self>) {
+        let reduce = self.reduce_motion || crate::anim::reduce_motion_enabled();
+        let mut changed = false;
+        if reduce {
+            let before = self.toasts.len();
+            self.toasts.retain(|t| t.id != id);
+            changed = self.toasts.len() != before;
+        } else if let Some(toast) = self.toasts.iter_mut().find(|t| t.id == id)
+            && !toast.exiting
+        {
+            toast.exiting = true;
+            changed = true;
+            let entity: Entity<Self> = cx.entity();
+            cx.spawn(async move |_, cx| {
+                cx.background_executor()
+                    .timer(Duration::from_millis(220))
+                    .await;
+                entity.update(cx, |this, cx| this.remove_toast(id, cx));
+            })
+            .detach();
+        }
+        if changed {
+            cx.notify();
+        }
+    }
+
+    /// Removes a toast immediately (end of exit transition).
+    pub fn remove_toast(&mut self, id: u64, cx: &mut Context<Self>) {
         let before = self.toasts.len();
         self.toasts.retain(|t| t.id != id);
         if self.toasts.len() != before {
@@ -726,12 +923,80 @@ impl LauncherState {
         }
     }
 
+    pub fn toggle_toast_center(&mut self, cx: &mut Context<Self>) {
+        self.toast_center_open = !self.toast_center_open;
+        cx.notify();
+    }
+
+    pub fn close_toast_center(&mut self, cx: &mut Context<Self>) {
+        if self.toast_center_open {
+            self.toast_center_open = false;
+            cx.notify();
+        }
+    }
+
+    pub fn clear_toast_history(&mut self, cx: &mut Context<Self>) {
+        self.toast_history.clear();
+        cx.notify();
+    }
+
+    pub fn set_log_filter(&mut self, filter: LogFilter, cx: &mut Context<Self>) {
+        self.log_filter = filter;
+        cx.notify();
+    }
+
+    /// Runs the configured executable processor (e.g. Steamless) for `game_id`.
+    pub fn run_steamless_on(&mut self, game_id: uuid::Uuid, cx: &mut Context<Self>) {
+        let backend = self.backend.clone();
+        let weak = cx.entity().downgrade();
+        spawn_with_result(
+            cx,
+            async move { backend.rerun_processor(game_id).await },
+            move |res, cx| {
+                let _ = weak.update(cx, |this, cx| match res {
+                    Ok(record) => {
+                        let label = match record.status {
+                            lapis_domain::ProcessorStatus::Applied => "Processor applied",
+                            lapis_domain::ProcessorStatus::NotNeeded => "No changes needed",
+                            lapis_domain::ProcessorStatus::Failed => "Processor failed",
+                            _ => "Processor ran",
+                        };
+                        let msg = record
+                            .message
+                            .clone()
+                            .map(|m| format!("{label}: {m}"))
+                            .unwrap_or_else(|| label.to_string());
+                        this.log_event(msg.clone());
+                        this.push_toast(
+                            msg,
+                            if record.status == lapis_domain::ProcessorStatus::Failed {
+                                ToastTone::Error
+                            } else {
+                                ToastTone::Success
+                            },
+                            cx,
+                        );
+                        this.refresh_games(cx);
+                    }
+                    Err(err) => this.push_toast(
+                        format!("Processor failed: {}", err.message),
+                        ToastTone::Error,
+                        cx,
+                    ),
+                });
+            },
+        );
+    }
+
     pub fn log_event(&mut self, message: impl Into<String>) {
+        let message = message.into();
+        let level = crate::diagnostics::classify_level(&message);
         self.logs.insert(
             0,
             LogEntry {
                 at: Utc::now(),
-                message: message.into(),
+                level,
+                message,
             },
         );
         self.logs.truncate(MAX_LOGS);

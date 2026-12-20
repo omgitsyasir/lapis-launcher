@@ -1,6 +1,8 @@
 //! Right contextual drawer: active Transfers, recent Saves, and live Activity Logs.
 
-use crate::state::{DrawerTab, LauncherState};
+use crate::diagnostics;
+use crate::routes::{DrawerTab, LogFilter, LogLevel, ToastTone};
+use crate::state::LauncherState;
 use crate::widgets::{LapisIcon, format_relative, status_pill};
 use chrono::Utc;
 use gpui::{
@@ -71,10 +73,7 @@ pub fn render_drawer(
             let state = state_entity.read(cx);
             render_saves_tab(state, &theme, now)
         }
-        DrawerTab::Logs => {
-            let state = state_entity.read(cx);
-            render_logs_tab(state, &theme, now)
-        }
+        DrawerTab::Logs => render_logs_tab(state_entity, &theme, now, cx),
     };
 
     let close_entity = state_entity.clone();
@@ -222,40 +221,224 @@ fn render_saves_tab(
     gpui::IntoElement::into_any_element(col)
 }
 
+fn log_badge_color(level: LogLevel, theme: &gpui_kit::component::theme::Theme) -> gpui::Hsla {
+    match level {
+        LogLevel::Info => theme.colors.info,
+        LogLevel::Warn => theme.colors.warning,
+        LogLevel::Error => theme.colors.danger,
+    }
+}
+
 fn render_logs_tab(
-    state: &LauncherState,
+    state_entity: &Entity<LauncherState>,
     theme: &gpui_kit::component::theme::Theme,
     now: chrono::DateTime<Utc>,
+    cx: &mut Context<super::shell::ShellView>,
 ) -> gpui::AnyElement {
-    if state.logs.is_empty() {
-        return empty_drawer_note("No events recorded yet.", theme);
+    let (filter, filtered, note, mock) = {
+        let state = state_entity.read(cx);
+        let filtered: Vec<_> = state
+            .logs
+            .iter()
+            .filter(|e| state.log_filter.matches(e.level))
+            .cloned()
+            .collect();
+        let mode = if state.backend.is_mock() {
+            "mock"
+        } else {
+            "live"
+        };
+        let engine = state
+            .engine_status
+            .as_ref()
+            .map(|s| {
+                if s.connected {
+                    "connected".to_owned()
+                } else {
+                    "disconnected".to_owned()
+                }
+            })
+            .unwrap_or_else(|| "unknown".to_owned());
+        let note = format!(
+            "Lapis Launcher v{} · mode={mode} · engine={engine} · games={} · transfers={} · filter={}",
+            env!("CARGO_PKG_VERSION"),
+            state.games.len(),
+            state.transfers.len(),
+            state.log_filter.label()
+        );
+        (state.log_filter, filtered, note, state.backend.is_mock())
+    };
+
+    let mut chips = div().flex().items_center().flex_wrap().gap(px(4.0));
+    for choice in LogFilter::ALL.iter().copied() {
+        let active = filter == choice;
+        let entity = state_entity.clone();
+        chips = chips.child(
+            div()
+                .id(("log-filter", choice as usize))
+                .px(px(8.0))
+                .py(px(3.0))
+                .rounded_full()
+                .border_1()
+                .border_color(if active {
+                    theme.colors.primary.opacity(0.7)
+                } else {
+                    theme.colors.border
+                })
+                .bg(if active {
+                    theme.colors.primary.opacity(0.16)
+                } else {
+                    theme.colors.muted
+                })
+                .text_xs()
+                .text_color(if active {
+                    theme.colors.primary
+                } else {
+                    theme.colors.muted_foreground
+                })
+                .cursor_pointer()
+                .hover(|s| s.border_color(theme.colors.primary.opacity(0.6)))
+                .active(|s| s.opacity(0.82))
+                .child(choice.label())
+                .on_click(move |_, _, cx| {
+                    entity.update(cx, |s, cx| s.set_log_filter(choice, cx));
+                }),
+        );
     }
-    let mut col = div().flex().flex_col().gap(px(6.0));
-    for entry in &state.logs {
-        col = col.child(
+
+    let copy_entity = state_entity.clone();
+    let export_entity = state_entity.clone();
+    let copy_entries = filtered.clone();
+    let export_entries = filtered.clone();
+    let copy_note = note.clone();
+    let export_note = note.clone();
+    let controls = div()
+        .flex()
+        .items_center()
+        .justify_between()
+        .gap(px(6.0))
+        .child(chips)
+        .child(
             div()
                 .flex()
-                .items_start()
-                .justify_between()
-                .gap(px(8.0))
-                .py(px(6.0))
-                .border_b_1()
-                .border_color(theme.colors.border.opacity(0.6))
-                .text_xs()
+                .items_center()
+                .gap(px(4.0))
                 .child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .text_color(theme.colors.foreground)
-                        .child(entry.message.clone()),
+                    Button::new("logs-copy")
+                        .ghost()
+                        .with_size(Size::XSmall)
+                        .label(crate::i18n::tr("common.copy"))
+                        .tooltip("Copy redacted diagnostic logs")
+                        .on_click(move |_, _, cx| {
+                            let report = diagnostics::format_log_report(
+                                &copy_entries,
+                                &copy_note,
+                                Utc::now(),
+                            );
+                            cx.write_to_clipboard(gpui::ClipboardItem::new_string(report));
+                            copy_entity.update(cx, |s, cx| {
+                                s.push_toast(
+                                    "Diagnostic logs copied (redacted)",
+                                    ToastTone::Success,
+                                    cx,
+                                );
+                            });
+                        }),
                 )
                 .child(
-                    div()
-                        .flex_shrink_0()
-                        .text_color(theme.colors.muted_foreground)
-                        .child(format_relative(entry.at, now)),
+                    Button::new("logs-export")
+                        .ghost()
+                        .with_size(Size::XSmall)
+                        .label(crate::i18n::tr("common.export"))
+                        .tooltip("Export redacted diagnostics file")
+                        .on_click(move |_, _, cx| {
+                            if mock {
+                                export_entity.update(cx, |s, cx| {
+                                    s.push_toast(
+                                        "Log export is disabled in mock mode",
+                                        ToastTone::Warning,
+                                        cx,
+                                    );
+                                });
+                                return;
+                            }
+                            let prefs_dir = crate::prefs::prefs_path()
+                                .and_then(|p| p.parent().map(|d| d.to_path_buf()));
+                            match diagnostics::export_log_file(
+                                &export_entries,
+                                &export_note,
+                                prefs_dir.as_deref(),
+                                Utc::now(),
+                            ) {
+                                Ok(path) => export_entity.update(cx, |s, cx| {
+                                    s.push_toast(
+                                        format!("Diagnostics exported: {}", path.display()),
+                                        ToastTone::Success,
+                                        cx,
+                                    );
+                                }),
+                                Err(err) => export_entity.update(cx, |s, cx| {
+                                    s.push_toast(
+                                        format!("Export failed: {err}"),
+                                        ToastTone::Error,
+                                        cx,
+                                    );
+                                }),
+                            }
+                        }),
                 ),
         );
+
+    let mut col = div().flex().flex_col().gap(px(8.0)).child(controls);
+    if state_entity.read(cx).logs.is_empty() {
+        col = col.child(empty_drawer_note("No events recorded yet.", theme));
+    } else if filtered.is_empty() {
+        col = col.child(empty_drawer_note(
+            "No log entries match this filter.",
+            theme,
+        ));
+    } else {
+        for entry in &filtered {
+            let color = log_badge_color(entry.level, theme);
+            col = col.child(
+                div()
+                    .flex()
+                    .items_start()
+                    .justify_between()
+                    .gap(px(8.0))
+                    .py(px(6.0))
+                    .border_b_1()
+                    .border_color(theme.colors.border.opacity(0.6))
+                    .text_xs()
+                    .child(
+                        div()
+                            .flex()
+                            .items_start()
+                            .gap(px(6.0))
+                            .flex_1()
+                            .min_w_0()
+                            .child(
+                                div()
+                                    .flex_shrink_0()
+                                    .text_color(color)
+                                    .child(entry.level.label().to_uppercase()),
+                            )
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .text_color(theme.colors.foreground)
+                                    .child(entry.message.clone()),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .flex_shrink_0()
+                            .text_color(theme.colors.muted_foreground)
+                            .child(format_relative(entry.at, now)),
+                    ),
+            );
+        }
     }
     gpui::IntoElement::into_any_element(col)
 }

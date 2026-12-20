@@ -11,7 +11,11 @@ use gpui_kit::component::{
     theme::Theme,
 };
 
+use super::appearance_polish::{
+    render_language_card, render_shortcuts_card, render_sidebar_editor, render_visual_polish,
+};
 use super::{SettingsView, card_title, divided_row, section_header, setting_row, settings_card};
+use crate::i18n;
 use crate::state::ToastTone;
 use crate::theme::{ACCENT_SWATCHES, LapisThemePreset, swatch_hsla};
 use crate::widgets::{LapisIcon, status_pill};
@@ -155,15 +159,15 @@ pub(super) fn render_appearance(view: &SettingsView, cx: &mut Context<SettingsVi
         .flex_col()
         .gap(px(18.0))
         .child(section_header(
-            "Appearance",
-            "Customize Lapis Launcher's surface palette, accent behavior, and visual contrast.",
+            i18n::tr("appearance.heading"),
+            i18n::tr("appearance.subtitle"),
             &theme,
         ))
         .child(
             settings_card(&theme)
                 .child(card_title(
-                    "Theme Preset",
-                    Some("Changes take effect immediately across all surfaces and semantic badges."),
+                    i18n::tr("appearance.theme_title"),
+                    Some(i18n::tr("appearance.theme_desc")),
                     &theme,
                 ))
                 .child(chips),
@@ -171,28 +175,27 @@ pub(super) fn render_appearance(view: &SettingsView, cx: &mut Context<SettingsVi
         .child(
             settings_card(&theme)
                 .child(card_title(
-                    "Accent Color",
-                    Some("Pick from 12 distinct highlight colors across buttons, active bars, and focus rings."),
+                    i18n::tr("appearance.accent_title"),
+                    Some(i18n::tr("appearance.accent_desc")),
                     &theme,
                 ))
                 .child(swatches),
         )
         .child(
-            settings_card(&theme)
-                .child(adapt_row)
-                .child(divided_row(
+            settings_card(&theme).child(adapt_row).child(divided_row(
+                &theme,
+                setting_row(
+                    i18n::tr("appearance.reduce_motion"),
+                    Some(i18n::tr("appearance.reduce_motion_desc")),
+                    Switch::new("settings-reduce-motion")
+                        .checked(reduce_motion)
+                        .accessibility_label(i18n::tr("appearance.reduce_motion"))
+                        .on_change(move |&next, _, cx| {
+                            motion_state.update(cx, |s, cx| s.set_reduce_motion(next, cx));
+                        }),
                     &theme,
-                    setting_row(
-                        "Reduce Motion",
-                        Some("Shortens page, panel, toast and sidebar transitions for motion sensitivity or maximum snappiness."),
-                        Switch::new("settings-reduce-motion")
-                            .checked(reduce_motion)
-                            .on_change(move |&next, _, cx| {
-                                motion_state.update(cx, |s, cx| s.set_reduce_motion(next, cx));
-                            }),
-                        &theme,
-                    ),
-                )),
+                ),
+            )),
         )
         .child({
             let scale_down = view.state.clone();
@@ -200,8 +203,8 @@ pub(super) fn render_appearance(view: &SettingsView, cx: &mut Context<SettingsVi
             let scale_reset = view.state.clone();
             let pct = format!("{}%", (ui_scale * 100.0).round() as i32);
             settings_card(&theme).child(setting_row(
-                "UI Scale",
-                Some("Adjust interface scaling for maximized or high-DPI screens (Ctrl +, Ctrl -, Ctrl 0)."),
+                i18n::tr("appearance.ui_scale"),
+                Some(i18n::tr("appearance.ui_scale_desc")),
                 div()
                     .flex()
                     .items_center()
@@ -212,7 +215,8 @@ pub(super) fn render_appearance(view: &SettingsView, cx: &mut Context<SettingsVi
                             .with_size(Size::Small)
                             .label("-")
                             .on_click(move |_, _, cx| {
-                                scale_down.update(cx, |s, cx| s.set_ui_scale(s.ui_scale - 0.05, cx));
+                                scale_down
+                                    .update(cx, |s, cx| s.set_ui_scale(s.ui_scale - 0.05, cx));
                             }),
                     )
                     .child(
@@ -245,7 +249,11 @@ pub(super) fn render_appearance(view: &SettingsView, cx: &mut Context<SettingsVi
                 &theme,
             ))
         })
+        .child(render_visual_polish(view, cx))
+        .child(render_language_card(view, cx))
+        .child(render_shortcuts_card(&theme))
         .child(render_preview_card(current_preset, &theme))
+        .child(render_sidebar_editor(view, cx))
 }
 
 fn render_preview_card(preset: LapisThemePreset, theme: &Theme) -> Div {
@@ -343,5 +351,6 @@ fn preset_swatches(preset: LapisThemePreset) -> (u32, u32) {
         LapisThemePreset::TokyoNight => (0x1a1b26, 0x7aa2f7),
         LapisThemePreset::Catppuccin => (0x1e1e2e, 0x89b4fa),
         LapisThemePreset::LapisLight => (0xf5f7fb, 0x1d4ed8),
+        LapisThemePreset::LapisHighContrast => (0x000000, 0xffe14d),
     }
 }

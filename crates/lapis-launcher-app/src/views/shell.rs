@@ -1,9 +1,10 @@
 //! Main 3-zone Lapis Launcher shell: collapsible left rail, top bar, viewport, drawer, toasts.
 
 use gpui::{
-    AppContext, Context, Entity, FocusHandle, InteractiveElement, IntoElement, ParentElement,
-    Render, StatefulInteractiveElement, Styled, Subscription, Window, WindowControlArea,
-    WindowVisibility, div, prelude::FluentBuilder, px,
+    AppContext, Context, ElementId, Entity, FocusHandle, InteractiveElement, IntoElement,
+    ParentElement, Render, StatefulInteractiveElement, Styled, Subscription, Window,
+    WindowControlArea, WindowVisibility, div, linear_color_stop, linear_gradient,
+    prelude::FluentBuilder, px,
 };
 use gpui_kit::component::{
     ActiveTheme, Disableable, Icon, IconName, Sizable, Size,
@@ -14,7 +15,9 @@ use gpui_kit::component::{
 use uuid::Uuid;
 
 use crate::anim;
-use crate::state::{DrawerTab, LauncherState, Route, SettingsSection, ToastTone};
+use crate::i18n;
+use crate::sidebar::SidebarKey;
+use crate::state::{DrawerTab, LauncherState, Route, SettingsSection};
 use crate::views::add_game::AddGameView;
 use crate::views::command_palette::render_command_palette;
 use crate::views::detail::GameDetailView;
@@ -22,15 +25,31 @@ use crate::views::drawer::render_drawer;
 use crate::views::home::HomeView;
 use crate::views::install_wizard::{InstallWizardRequest, InstallWizardView};
 use crate::views::library::LibraryView;
+use crate::views::onboarding::render_onboarding;
 use crate::views::placeholders::render_route;
 use crate::views::search::SearchView;
 use crate::views::settings::SettingsView;
+use crate::views::toast_center::{render_toast_center, render_toasts};
 use crate::views::tools::{ExtensionsView, SavesView, StatsView};
 use crate::widgets::{LapisIcon, SyncBadgeTone, brand_gem, count_pill, sync_indicator};
 
 gpui_kit::actions!(
     lapis,
-    [OpenCommandPalette, CloseOverlay, ZoomIn, ZoomOut, ZoomReset]
+    [
+        OpenCommandPalette,
+        CloseOverlay,
+        ZoomIn,
+        ZoomOut,
+        ZoomReset,
+        FocusLibrarySearch,
+        NavUp,
+        NavDown,
+        NavLeft,
+        NavRight,
+        OpenSelected,
+        TogglePlaySelected,
+        ToggleFavoriteSelected
+    ]
 );
 
 /// Root application view hosting the shell chrome and active route viewport.
@@ -49,6 +68,7 @@ pub struct ShellView {
     add_game_view: Option<Entity<AddGameView>>,
     install_wizard_view: Option<(InstallWizardRequest, Entity<InstallWizardView>)>,
     focus_handle: FocusHandle,
+    last_focused_route: Option<Route>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -109,6 +129,7 @@ impl ShellView {
             add_game_view: None,
             install_wizard_view: None,
             focus_handle: cx.focus_handle(),
+            last_focused_route: None,
             _subscriptions: vec![input_sub, state_sub, visibility_sub],
         }
     }
@@ -119,6 +140,9 @@ impl ShellView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if !self.state.read(cx).onboarding_complete || self.state.read(cx).onboarding_open {
+            return;
+        }
         self.palette_input.update(cx, |input, cx| {
             input.set_value("", window, cx);
             input.focus(window, cx);
@@ -126,11 +150,44 @@ impl ShellView {
         self.state.update(cx, |s, cx| s.open_command_palette(cx));
     }
 
+    fn on_focus_library_search(
+        &mut self,
+        _: &FocusLibrarySearch,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let route = self.state.read(cx).route;
+        match route {
+            Route::Installed => self
+                .installed_view
+                .update(cx, |view, cx| view.focus_search(window, cx)),
+            Route::Library => self
+                .library_view
+                .update(cx, |view, cx| view.focus_search(window, cx)),
+            _ => {
+                self.state
+                    .update(cx, |s, cx| s.navigate(Route::Library, cx));
+                self.library_view
+                    .update(cx, |view, cx| view.focus_search(window, cx));
+            }
+        }
+    }
+
     fn on_close_overlay(&mut self, _: &CloseOverlay, _: &mut Window, cx: &mut Context<Self>) {
+        let detail = self.detail_view.as_ref().map(|(_, view)| view.clone());
+        if let Some(view) = detail {
+            view.update(cx, |view, cx| {
+                view.dismiss_overlays(cx);
+            });
+        }
         self.state.update(cx, |s, cx| {
             s.close_command_palette(cx);
             s.close_add_game(cx);
             s.close_install_wizard(cx);
+            s.close_toast_center(cx);
+            if s.onboarding_open || !s.onboarding_complete {
+                s.close_onboarding_overlay(cx);
+            }
         });
         self.add_game_view = None;
         self.install_wizard_view = None;
@@ -139,20 +196,21 @@ impl ShellView {
     fn on_zoom_in(&mut self, _: &ZoomIn, window: &mut Window, cx: &mut Context<Self>) {
         let next = self.state.read(cx).ui_scale + 0.05;
         self.state.update(cx, |s, cx| s.set_ui_scale(next, cx));
-        let scale = self.state.read(cx).ui_scale;
-        window.set_rem_size(px(16.0 * scale));
+        let rem = self.state.read(cx).rem_size();
+        window.set_rem_size(px(rem));
     }
 
     fn on_zoom_out(&mut self, _: &ZoomOut, window: &mut Window, cx: &mut Context<Self>) {
         let next = self.state.read(cx).ui_scale - 0.05;
         self.state.update(cx, |s, cx| s.set_ui_scale(next, cx));
-        let scale = self.state.read(cx).ui_scale;
-        window.set_rem_size(px(16.0 * scale));
+        let rem = self.state.read(cx).rem_size();
+        window.set_rem_size(px(rem));
     }
 
     fn on_zoom_reset(&mut self, _: &ZoomReset, window: &mut Window, cx: &mut Context<Self>) {
         self.state.update(cx, |s, cx| s.set_ui_scale(1.0, cx));
-        window.set_rem_size(px(16.0));
+        let rem = self.state.read(cx).rem_size();
+        window.set_rem_size(px(rem));
     }
 
     fn render_sidebar(&self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -165,7 +223,7 @@ impl ShellView {
         let total_games = state.games.len();
         let tone = state.sync_tone();
         let sync_label = if state.is_syncing {
-            "Syncing…"
+            i18n::tr("topbar.syncing")
         } else if conflicts > 0 {
             "Conflicts"
         } else if tone == SyncBadgeTone::Ok {
@@ -175,6 +233,8 @@ impl ShellView {
         };
 
         let scale = state.ui_scale;
+        let ambient = state.ambient_background;
+        let entries = state.sidebar_entries();
         let target_width = px(if collapsed {
             48.0 * scale
         } else {
@@ -191,9 +251,9 @@ impl ShellView {
                 cx,
             )
         };
-        let nav_item = |id: &'static str,
+        let nav_item = |id: ElementId,
                         icon: LapisIcon,
-                        label: &'static str,
+                        label: String,
                         route: Route,
                         badge: Option<(usize, gpui::Hsla)>,
                         entity: Entity<LauncherState>| {
@@ -213,6 +273,7 @@ impl ShellView {
             } else {
                 theme.colors.muted_foreground
             };
+            let tip = label.clone();
             let mut row = div()
                 .id(id)
                 .flex()
@@ -225,6 +286,10 @@ impl ShellView {
                 .bg(bg)
                 .cursor_pointer()
                 .hover(|s| s.bg(theme.colors.sidebar_accent.opacity(0.75)))
+                .active(|s| s.opacity(0.85))
+                .tooltip(move |window, cx| {
+                    gpui_kit::component::tooltip::Tooltip::new(tip.clone()).build(window, cx)
+                })
                 .child(
                     Icon::new(icon)
                         .with_size(px(16.0 * scale))
@@ -259,6 +324,28 @@ impl ShellView {
         let sync_nav_entity = self.state.clone();
         let settings_entity = self.state.clone();
 
+        let mut nav_col = div().flex().flex_col().gap(px(4.0));
+        for entry in entries {
+            if !entry.visible {
+                continue;
+            }
+            let key = entry.key;
+            let badge = match key {
+                SidebarKey::Library => Some((total_games, theme.colors.muted_foreground)),
+                SidebarKey::Installed => Some((installed, theme.colors.primary)),
+                SidebarKey::Saves => Some((conflicts, theme.colors.warning)),
+                _ => None,
+            };
+            nav_col = nav_col.child(nav_item(
+                ElementId::from(("nav", key as usize)),
+                key.icon(),
+                i18n::tr(key.label_key()).to_owned(),
+                key.route(),
+                badge,
+                self.state.clone(),
+            ));
+        }
+
         div()
             .w(sidebar_width)
             .h_full()
@@ -269,84 +356,19 @@ impl ShellView {
             .justify_between()
             .border_r_1()
             .border_color(theme.colors.sidebar_border)
-            .bg(theme.colors.sidebar)
+            .bg(if ambient {
+                theme.colors.sidebar.opacity(0.78)
+            } else {
+                theme.colors.sidebar
+            })
             .p(px(if collapsed { 6.0 * scale } else { 10.0 * scale }))
             .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap(px(14.0))
-                    .child(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .gap(px(4.0))
-                            .child(nav_item(
-                                "nav-home",
-                                LapisIcon::ArcadeCompass,
-                                "Home",
-                                Route::Home,
-                                None,
-                                self.state.clone(),
-                            ))
-                            .child(nav_item(
-                                "nav-library",
-                                LapisIcon::Cartridge,
-                                "Library",
-                                Route::Library,
-                                Some((total_games, theme.colors.muted_foreground)),
-                                self.state.clone(),
-                            ))
-                            .child(nav_item(
-                                "nav-installed",
-                                LapisIcon::Gamepad,
-                                "Installed",
-                                Route::Installed,
-                                Some((installed, theme.colors.primary)),
-                                self.state.clone(),
-                            ))
-                            .child(nav_item(
-                                "nav-discover",
-                                LapisIcon::ArcadeCompass,
-                                "Discover",
-                                Route::Search,
-                                None,
-                                self.state.clone(),
-                            )),
-                    )
-                    .child(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .gap(px(4.0))
-                            .pt(px(8.0))
-                            .border_t_1()
-                            .border_color(theme.colors.sidebar_border.opacity(0.6))
-                            .child(nav_item(
-                                "nav-saves",
-                                LapisIcon::MemoryCard,
-                                "Saves",
-                                Route::Saves,
-                                Some((conflicts, theme.colors.warning)),
-                                self.state.clone(),
-                            ))
-                            .child(nav_item(
-                                "nav-stats",
-                                LapisIcon::Leaderboard,
-                                "Stats",
-                                Route::Stats,
-                                None,
-                                self.state.clone(),
-                            ))
-                            .child(nav_item(
-                                "nav-ext",
-                                LapisIcon::ModChip,
-                                "Extensions",
-                                Route::Extensions,
-                                None,
-                                self.state.clone(),
-                            )),
-                    ),
+                div().flex().flex_col().gap(px(14.0)).child(nav_col).child(
+                    div()
+                        .h(px(1.0))
+                        .w_full()
+                        .bg(theme.colors.sidebar_border.opacity(0.6)),
+                ),
             )
             .child(
                 div()
@@ -408,6 +430,11 @@ impl ShellView {
                             .bg(bg)
                             .cursor_pointer()
                             .hover(|s| s.bg(theme.colors.sidebar_accent.opacity(0.75)))
+                            .active(|s| s.opacity(0.85))
+                            .tooltip(|window, cx| {
+                                gpui_kit::component::tooltip::Tooltip::new(i18n::tr("nav.settings"))
+                                    .build(window, cx)
+                            })
                             .child(
                                 Icon::new(IconName::Settings)
                                     .with_size(px(16.0 * scale))
@@ -421,7 +448,7 @@ impl ShellView {
                                     .text_sm()
                                     .font_weight(gpui::FontWeight::NORMAL)
                                     .text_color(fg)
-                                    .child("Settings"),
+                                    .child(i18n::tr("nav.settings")),
                             );
                         }
                         row.on_click(move |_, _, cx| {
@@ -443,15 +470,19 @@ impl ShellView {
         let is_syncing = state.is_syncing;
         let available_update = state.available_update.clone();
         let drawer_open = state.drawer_open;
+        let toast_center_open = state.toast_center_open;
+        let ambient = state.ambient_background;
         let title = state.route.title();
 
         let collapse_e = self.state.clone();
         let back_e = self.state.clone();
         let fwd_e = self.state.clone();
         let pal_e = self.state.clone();
+        let pal_input = self.palette_input.clone();
         let update_e = self.state.clone();
         let sync_e = self.state.clone();
         let drawer_e = self.state.clone();
+        let bell_e = self.state.clone();
         let scale = state.ui_scale;
 
         div()
@@ -462,7 +493,11 @@ impl ShellView {
             .items_center()
             .border_b_1()
             .border_color(theme.colors.border)
-            .bg(theme.colors.title_bar)
+            .bg(if ambient {
+                theme.colors.title_bar.opacity(0.78)
+            } else {
+                theme.colors.title_bar
+            })
             .pl(px(if collapsed {
                 10.0 * scale
             } else {
@@ -493,6 +528,10 @@ impl ShellView {
                             .hover(|s| s.bg(theme.colors.accent))
                             .on_click(move |_, _, cx| {
                                 collapse_e.update(cx, |s, cx| s.toggle_sidebar(cx));
+                            })
+                            .tooltip(|window, cx| {
+                                gpui_kit::component::tooltip::Tooltip::new("Toggle sidebar")
+                                    .build(window, cx)
                             })
                             .child(
                                 div()
@@ -534,6 +573,8 @@ impl ShellView {
                             .ghost()
                             .with_size(Size::XSmall)
                             .disabled(!can_back)
+                            .tooltip("Back")
+                            .accessibility_label("Back")
                             .icon(Icon::new(IconName::ArrowLeft))
                             .on_click(move |_, _, cx| {
                                 back_e.update(cx, |s, cx| s.go_back(cx));
@@ -544,6 +585,8 @@ impl ShellView {
                             .ghost()
                             .with_size(Size::XSmall)
                             .disabled(!can_fwd)
+                            .tooltip("Forward")
+                            .accessibility_label("Forward")
                             .icon(Icon::new(IconName::ArrowRight))
                             .on_click(move |_, _, cx| {
                                 fwd_e.update(cx, |s, cx| s.go_forward(cx));
@@ -587,9 +630,21 @@ impl ShellView {
                     .text_color(theme.colors.muted_foreground)
                     .cursor_pointer()
                     .hover(|s| s.border_color(theme.colors.primary.opacity(0.65)))
-                    .child("Search games & actions…")
+                    .active(|s| s.opacity(0.85))
+                    .child(i18n::tr("topbar.search"))
                     .child("Ctrl+K")
-                    .on_click(move |_, _, cx| {
+                    .on_click(move |_, window, cx| {
+                        let blocked = {
+                            let s = pal_e.read(cx);
+                            !s.onboarding_complete || s.onboarding_open
+                        };
+                        if blocked {
+                            return;
+                        }
+                        pal_input.update(cx, |input, cx| {
+                            input.set_value("", window, cx);
+                            input.focus(window, cx);
+                        });
                         pal_e.update(cx, |s, cx| s.open_command_palette(cx));
                     }),
             )
@@ -644,10 +699,28 @@ impl ShellView {
                         Button::new("topbar-sync")
                             .ghost()
                             .with_size(Size::XSmall)
+                            .tooltip("Sync now")
+                            .accessibility_label(i18n::tr("topbar.sync"))
                             .icon(Icon::new(LapisIcon::CloudSync))
-                            .label(if is_syncing { "Syncing…" } else { "Sync" })
+                            .label(if is_syncing {
+                                i18n::tr("topbar.syncing")
+                            } else {
+                                i18n::tr("topbar.sync")
+                            })
                             .on_click(move |_, _, cx| {
                                 sync_e.update(cx, |s, cx| s.trigger_sync_now(cx));
+                            }),
+                    )
+                    .child(
+                        Button::new("topbar-toast-center")
+                            .with_size(Size::XSmall)
+                            .when(toast_center_open, |b| b.primary())
+                            .when(!toast_center_open, |b| b.ghost())
+                            .tooltip(i18n::tr("topbar.activity"))
+                            .accessibility_label(i18n::tr("topbar.activity"))
+                            .icon(Icon::new(IconName::Bell))
+                            .on_click(move |_, _, cx| {
+                                bell_e.update(cx, |s, cx| s.toggle_toast_center(cx));
                             }),
                     )
                     .child(
@@ -655,6 +728,8 @@ impl ShellView {
                             .with_size(Size::XSmall)
                             .when(drawer_open, |b| b.primary())
                             .when(!drawer_open, |b| b.ghost())
+                            .tooltip("Activity drawer")
+                            .accessibility_label("Activity drawer")
                             .icon(Icon::new(IconName::PanelRightOpen))
                             .label(if active_transfers > 0 {
                                 format!("{active_transfers}")
@@ -728,50 +803,6 @@ impl ShellView {
                     ),
             )
     }
-
-    fn render_toasts(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = cx.theme().clone();
-        let toasts = self.state.read(cx).toasts.clone();
-        let mut stack = div()
-            .absolute()
-            .bottom(px(16.0))
-            .right(px(16.0))
-            .flex()
-            .flex_col()
-            .gap(px(8.0));
-        for item in toasts {
-            let color = match item.tone {
-                ToastTone::Info => theme.colors.info,
-                ToastTone::Success => theme.colors.success,
-                ToastTone::Warning => theme.colors.warning,
-                ToastTone::Error => theme.colors.danger,
-            };
-            let entity = self.state.clone();
-            let id = item.id;
-            let toast = div()
-                .id(("toast", id))
-                .flex()
-                .items_center()
-                .gap(px(10.0))
-                .px(px(12.0))
-                .py(px(8.0))
-                .rounded(px(8.0))
-                .border_1()
-                .border_color(color.opacity(0.45))
-                .bg(theme.colors.popover)
-                .shadow_md()
-                .text_xs()
-                .text_color(theme.colors.foreground)
-                .cursor_pointer()
-                .child(div().w(px(6.0)).h(px(6.0)).rounded_full().bg(color))
-                .child(item.message)
-                .on_click(move |_, _, cx| {
-                    entity.update(cx, |s, cx| s.dismiss_toast(id, cx));
-                });
-            stack = stack.child(anim::enter_right(("toast-enter", id), toast));
-        }
-        stack
-    }
 }
 
 fn route_anim_key(route: Route) -> u64 {
@@ -799,9 +830,26 @@ impl Render for ShellView {
         let drawer_open = self.state.read(cx).drawer_open;
         let palette_open = self.state.read(cx).command_palette_open;
         let add_game_open = self.state.read(cx).add_game_open;
+        let toast_center_open = self.state.read(cx).toast_center_open;
+        let onboarding_visible = {
+            let s = self.state.read(cx);
+            !s.onboarding_complete || s.onboarding_open
+        };
+        let ambient = self.state.read(cx).ambient_background;
         let drawer_key = self.state.read(cx).drawer_tab as u64;
         let route_key = route_anim_key(route);
         let wizard_req = self.state.read(cx).install_wizard;
+        if self.last_focused_route != Some(route) {
+            self.last_focused_route = Some(route);
+            let focus_target = match route {
+                Route::Library => Some(self.library_view.read(cx).library_focus_handle()),
+                Route::Installed => Some(self.installed_view.read(cx).library_focus_handle()),
+                _ => None,
+            };
+            if let Some(handle) = focus_target {
+                window.focus(&handle, cx);
+            }
+        }
         match (wizard_req, self.install_wizard_view.as_ref()) {
             (Some(req), Some((cached, _))) if *cached == req => {}
             (Some(req), _) => {
@@ -868,7 +916,8 @@ impl Render for ShellView {
                 .unwrap_or_else(|| render_route(&self.state, cx).into_any_element()),
         };
 
-        window.set_rem_size(px(16.0 * self.state.read(cx).ui_scale));
+        let rem = self.state.read(cx).rem_size();
+        window.set_rem_size(px(rem));
         div()
             .key_context("LapisShell")
             .track_focus(&self.focus_handle)
@@ -877,6 +926,7 @@ impl Render for ShellView {
             .on_action(cx.listener(Self::on_zoom_in))
             .on_action(cx.listener(Self::on_zoom_out))
             .on_action(cx.listener(Self::on_zoom_reset))
+            .on_action(cx.listener(Self::on_focus_library_search))
             .relative()
             .w_full()
             .h_full()
@@ -885,6 +935,13 @@ impl Render for ShellView {
             .overflow_hidden()
             .bg(theme.colors.background)
             .text_color(theme.colors.foreground)
+            .when(ambient, |root| {
+                root.child(div().absolute().inset(px(0.0)).bg(linear_gradient(
+                    125.0,
+                    linear_color_stop(theme.colors.primary.opacity(0.11), 0.0),
+                    linear_color_stop(theme.colors.background.opacity(0.0), 1.0),
+                )))
+            })
             .child(self.render_topbar(cx))
             .child(
                 div()
@@ -910,7 +967,10 @@ impl Render for ShellView {
                             }),
                     ),
             )
-            .child(self.render_toasts(cx))
+            .child(render_toasts(&self.state, cx))
+            .when(toast_center_open, |this| {
+                this.child(render_toast_center(&self.state, cx))
+            })
             .when(palette_open, |this| {
                 this.child(render_command_palette(&self.state, &self.palette_input, cx))
             })
@@ -921,5 +981,8 @@ impl Render for ShellView {
                     .map(|(_, view)| view.clone()),
                 |this, view| this.child(view),
             )
+            .when(onboarding_visible, |this| {
+                this.child(render_onboarding(&self.state, cx))
+            })
     }
 }

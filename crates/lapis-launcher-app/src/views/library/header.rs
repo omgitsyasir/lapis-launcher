@@ -48,12 +48,11 @@ impl LibraryView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Div {
-        let _ = window;
         let top_row =
             self.render_top_row(title, filtered_count, total_games, visible_ids, theme, cx);
-        let filter_row = self.render_filter_row(theme, cx);
+        let filter_row = self.render_filter_row(theme, window, cx);
         let meta_row = self.render_meta_row(theme, cx);
-        let shelves_row = self.render_shelves_row(theme, cx);
+        let shelves_row = self.render_shelves_row(theme, window, cx);
         let scale_row = self.render_scale_and_banner_row(theme, cx);
         let panel = if self.advanced_open {
             Some(self.render_filter_panel(theme, cx))
@@ -241,14 +240,24 @@ impl LibraryView {
             )
     }
 
-    fn render_filter_row(&self, theme: &Theme, cx: &mut Context<Self>) -> Div {
+    fn render_filter_row(&self, theme: &Theme, window: &mut Window, cx: &mut Context<Self>) -> Div {
         let mut chips = div().flex().items_center().flex_wrap().gap(px(6.0));
         for chip in LibraryFilter::ALL.iter().copied() {
             let active = self.filter == chip;
             let (fg, bg, border) = chip_style(active, theme);
+            let idx = chip as usize;
+            let fg = crate::anim::animate_color(format!("lib-chip-fg-{idx}"), fg, 180, window, cx);
+            let bg = crate::anim::animate_color(format!("lib-chip-bg-{idx}"), bg, 180, window, cx);
+            let border = crate::anim::animate_color(
+                format!("lib-chip-border-{idx}"),
+                border,
+                180,
+                window,
+                cx,
+            );
             chips = chips.child(
                 div()
-                    .id(("lib-chip", chip as usize))
+                    .id(("lib-chip", idx))
                     .px(px(10.0))
                     .py(px(4.0))
                     .rounded_full()
@@ -259,7 +268,8 @@ impl LibraryView {
                     .font_medium()
                     .text_color(fg)
                     .cursor_pointer()
-                    .hover(|s| s.border_color(theme.colors.primary.opacity(0.6)))
+                    .hover(|s| s.border_color(theme.colors.primary.opacity(0.65)))
+                    .active(|s| s.opacity(0.82))
                     .child(chip.label())
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.filter = if this.filter == chip {
@@ -271,6 +281,7 @@ impl LibraryView {
                         } else {
                             chip
                         };
+                        this.refocus = true;
                         this.persist_view_prefs(cx);
                         cx.notify();
                     })),
@@ -508,7 +519,12 @@ impl LibraryView {
         )
     }
 
-    fn render_shelves_row(&self, theme: &Theme, cx: &mut Context<Self>) -> Option<Div> {
+    fn render_shelves_row(
+        &self,
+        theme: &Theme,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<Div> {
         let games = self.state.read(cx).games.clone();
         let tag_shelves = collect_tag_shelves(&games);
         let mut row = div().flex().items_center().flex_wrap().gap(px(6.0));
@@ -516,6 +532,15 @@ impl LibraryView {
         for (idx, shelf) in SmartShelf::BUILTIN.iter().enumerate() {
             let active = &self.shelf == shelf;
             let (fg, bg, border) = chip_style(active, theme);
+            let fg = crate::anim::animate_color(format!("lib-shelf-fg-{idx}"), fg, 180, window, cx);
+            let bg = crate::anim::animate_color(format!("lib-shelf-bg-{idx}"), bg, 180, window, cx);
+            let border = crate::anim::animate_color(
+                format!("lib-shelf-border-{idx}"),
+                border,
+                180,
+                window,
+                cx,
+            );
             let target = shelf.clone();
             row = row.child(
                 div()
@@ -530,7 +555,8 @@ impl LibraryView {
                     .font_medium()
                     .text_color(fg)
                     .cursor_pointer()
-                    .hover(|s| s.border_color(theme.colors.primary.opacity(0.6)))
+                    .hover(|s| s.border_color(theme.colors.primary.opacity(0.65)))
+                    .active(|s| s.opacity(0.82))
                     .child(shelf.label())
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.shelf = if this.shelf == target {
@@ -538,6 +564,7 @@ impl LibraryView {
                         } else {
                             target.clone()
                         };
+                        this.refocus = true;
                         cx.notify();
                     })),
             );
@@ -554,6 +581,15 @@ impl LibraryView {
         for (idx, name) in tag_shelves.iter().take(20).enumerate() {
             let active = self.shelf == SmartShelf::Tag(name.clone());
             let (fg, bg, border) = chip_style(active, theme);
+            let fg = crate::anim::animate_color(format!("lib-tag-fg-{idx}"), fg, 180, window, cx);
+            let bg = crate::anim::animate_color(format!("lib-tag-bg-{idx}"), bg, 180, window, cx);
+            let border = crate::anim::animate_color(
+                format!("lib-tag-border-{idx}"),
+                border,
+                180,
+                window,
+                cx,
+            );
             let target = SmartShelf::Tag(name.clone());
             row = row.child(
                 div()
@@ -567,7 +603,8 @@ impl LibraryView {
                     .text_xs()
                     .text_color(fg)
                     .cursor_pointer()
-                    .hover(|s| s.border_color(theme.colors.primary.opacity(0.6)))
+                    .hover(|s| s.border_color(theme.colors.primary.opacity(0.65)))
+                    .active(|s| s.opacity(0.82))
                     .child(name.clone())
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.shelf = if this.shelf == target {
@@ -575,6 +612,7 @@ impl LibraryView {
                         } else {
                             target.clone()
                         };
+                        this.refocus = true;
                         cx.notify();
                     })),
             );

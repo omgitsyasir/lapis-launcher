@@ -151,7 +151,14 @@ pub fn render_hero(game: &GameEntity, ctx: &HomeCtx<'_>) -> impl IntoElement {
         })
         .bg(theme.colors.secondary)
         .cursor_pointer()
-        .hover(|s| s.border_color(theme.colors.primary))
+        .hover(|s| {
+            s.border_color(theme.colors.primary)
+                .top(px(if crate::anim::reduce_motion_enabled() {
+                    0.0
+                } else {
+                    -3.0
+                }))
+        })
         .on_click(move |_, _, cx| {
             nav_entity.update(cx, |s, cx| s.navigate(Route::GameDetail(game_id), cx));
         })

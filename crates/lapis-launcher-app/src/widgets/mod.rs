@@ -3,6 +3,7 @@
 pub mod activity_feed;
 pub mod format;
 pub mod icons;
+pub mod progress;
 pub mod status;
 
 pub use format::{format_bytes, format_playtime, format_relative, format_speed};

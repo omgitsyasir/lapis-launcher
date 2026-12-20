@@ -117,11 +117,69 @@ pub struct ToastItem {
     pub id: u64,
     pub message: String,
     pub tone: ToastTone,
+    /// True while the exit transition is playing; the item is removed afterwards.
+    pub exiting: bool,
+}
+
+/// Coarse severity level for activity log entries.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum LogLevel {
+    #[default]
+    Info,
+    Warn,
+    Error,
+}
+
+impl LogLevel {
+    /// Display label used in the drawer filter chips and exported logs.
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Info => "Info",
+            Self::Warn => "Warn",
+            Self::Error => "Error",
+        }
+    }
+}
+
+/// Active log level filter in the Activity drawer Logs tab.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum LogFilter {
+    #[default]
+    All,
+    Info,
+    Warn,
+    Error,
+}
+
+impl LogFilter {
+    /// All filter choices in display order.
+    pub const ALL: &'static [LogFilter] = &[Self::All, Self::Info, Self::Warn, Self::Error];
+
+    /// Display label for filter chips.
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::All => "All",
+            Self::Info => "Info",
+            Self::Warn => "Warn",
+            Self::Error => "Error",
+        }
+    }
+
+    /// Whether `level` passes this filter.
+    pub fn matches(self, level: LogLevel) -> bool {
+        match self {
+            Self::All => true,
+            Self::Info => level == LogLevel::Info,
+            Self::Warn => level == LogLevel::Warn,
+            Self::Error => level == LogLevel::Error,
+        }
+    }
 }
 
 /// One line in the contextual drawer's live activity log.
 #[derive(Debug, Clone)]
 pub struct LogEntry {
     pub at: DateTime<Utc>,
+    pub level: LogLevel,
     pub message: String,
 }

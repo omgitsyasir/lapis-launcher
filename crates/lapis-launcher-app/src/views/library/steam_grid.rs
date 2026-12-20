@@ -59,6 +59,7 @@ fn render_banner(
     let pad = (14.0 * scale).max(10.0);
     let id_key = game_key(game_id);
     let selected = ctx.is_selected(&game_id);
+    let cursor = ctx.is_cursor(&game_id);
     let pinned = ctx.is_pinned(game_id);
     let highlight = ctx.highlight_for(game_id);
 
@@ -106,8 +107,8 @@ fn render_banner(
     let recent_total = window_total(&buckets);
     let played_text = played_indicator(details.last_played, ctx.now);
 
-    let border_base = if selected {
-        theme.colors.primary.opacity(0.85)
+    let border_base = if cursor || selected {
+        theme.colors.primary.opacity(0.9)
     } else if is_running {
         theme.colors.success.opacity(0.65)
     } else {
@@ -168,8 +169,8 @@ fn render_banner(
         .rounded(px(10.0))
         .border_1()
         .border_color(border_base)
-        .when(selected, |r| r.border_2())
-        .bg(if selected {
+        .when(cursor || selected, |r| r.border_2())
+        .bg(if cursor || selected {
             theme.colors.primary.opacity(0.08)
         } else {
             theme.colors.secondary

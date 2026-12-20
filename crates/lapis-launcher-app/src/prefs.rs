@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::identity_profiles::IdentityProfile;
 use crate::processor_presets::ProcessorPreset;
-use crate::theme::LapisThemePreset;
+use crate::theme::{CornerRadiusPreset, LapisThemePreset};
 use crate::views::library::query::{LibraryQuery, SavedLibraryFilter};
 use crate::views::settings::discord_art::ExternalArt;
 use crate::views::settings::discord_profiles::PresenceProfile;
@@ -84,6 +84,22 @@ pub struct UiPrefs {
     pub discord_presence_profiles: Vec<PresenceProfile>,
     /// Name of the last applied Discord presence profile, when any.
     pub active_presence_profile: Option<String>,
+    /// Persisted sidebar section order (stable ids from `sidebar::SidebarKey`).
+    pub sidebar_order: Vec<String>,
+    /// Persisted hidden sidebar section ids.
+    pub sidebar_hidden: Vec<String>,
+    /// Compact density mode (tighter spacing/text scale).
+    pub compact_mode: bool,
+    /// Shared corner radius density preset (`sharp` / `default` / `rounded`).
+    pub corner_radius: String,
+    /// Optional subtle ambient background glow + translucent chrome.
+    pub ambient_background: bool,
+    /// Accessibility high-contrast boost over the active theme.
+    pub high_contrast: bool,
+    /// Interface language code (`en` / `es`).
+    pub language: String,
+    /// First-run onboarding completion flag.
+    pub onboarding_complete: bool,
 }
 
 impl Default for UiPrefs {
@@ -126,6 +142,14 @@ impl Default for UiPrefs {
             discord_external_art: Vec::new(),
             discord_presence_profiles: Vec::new(),
             active_presence_profile: None,
+            sidebar_order: Vec::new(),
+            sidebar_hidden: Vec::new(),
+            compact_mode: false,
+            corner_radius: "default".to_owned(),
+            ambient_background: false,
+            high_contrast: false,
+            language: "en".to_owned(),
+            onboarding_complete: false,
         }
     }
 }
@@ -139,6 +163,7 @@ impl UiPrefs {
             "tokyo-night" => LapisThemePreset::TokyoNight,
             "catppuccin" => LapisThemePreset::Catppuccin,
             "lapis-light" => LapisThemePreset::LapisLight,
+            "lapis-high-contrast" => LapisThemePreset::LapisHighContrast,
             _ => LapisThemePreset::LapisOled,
         }
     }
@@ -151,8 +176,14 @@ impl UiPrefs {
             LapisThemePreset::TokyoNight => "tokyo-night",
             LapisThemePreset::Catppuccin => "catppuccin",
             LapisThemePreset::LapisLight => "lapis-light",
+            LapisThemePreset::LapisHighContrast => "lapis-high-contrast",
         }
         .to_owned();
+    }
+
+    /// Resolve the persisted corner radius density preset.
+    pub fn radius_preset(&self) -> CornerRadiusPreset {
+        CornerRadiusPreset::from_pref(&self.corner_radius)
     }
 }
 
@@ -300,6 +331,14 @@ mod tests {
             crate::views::settings::discord_config::DiscordForm::default(),
         ));
         prefs.active_presence_profile = Some("Standard".to_owned());
+        prefs.sidebar_order = vec!["library".to_owned(), "home".to_owned()];
+        prefs.sidebar_hidden = vec!["stats".to_owned()];
+        prefs.compact_mode = true;
+        prefs.corner_radius = "rounded".to_owned();
+        prefs.ambient_background = true;
+        prefs.high_contrast = true;
+        prefs.language = "es".to_owned();
+        prefs.onboarding_complete = true;
 
         save_prefs(&path, &prefs)?;
         let loaded = load_prefs(&path);

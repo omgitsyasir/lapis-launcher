@@ -404,51 +404,135 @@ impl GameDetailView {
             .cloned()
     }
 
-    fn render_tabs(&self, game_accent: Hsla, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = cx.theme();
+    /// Closes transient detail overlays (lightbox, icon zoom, dialogs). Returns true if
+    /// anything was closed so callers can stop propagation cleanly.
+    pub fn dismiss_overlays(&mut self, cx: &mut Context<Self>) -> bool {
+        let mut closed = false;
+        if self.lightbox_idx.take().is_some() {
+            self.lightbox_zoom = 1.0;
+            self.lightbox_pan = (0.0, 0.0);
+            closed = true;
+        }
+        if self.ach_zoom.take().is_some() {
+            closed = true;
+        }
+        if self.inline_edit.take().is_some() {
+            closed = true;
+        }
+        if self.edit_dialog.take().is_some() {
+            closed = true;
+        }
+        if self.uninstall_dialog.take().is_some() {
+            closed = true;
+        }
+        if self.emu_dialog.take().is_some() {
+            closed = true;
+        }
+        if self.artwork_dialog.take().is_some() {
+            closed = true;
+        }
+        if self.actions_dialog.take().is_some() {
+            closed = true;
+        }
+        if self.media_manager_dialog.take().is_some() {
+            closed = true;
+        }
+        if self.discord_dialog.take().is_some() {
+            closed = true;
+        }
+        if self.script_dialog.take().is_some() {
+            closed = true;
+        }
+        if closed {
+            cx.notify();
+        }
+        closed
+    }
+
+    fn render_tabs(
+        &self,
+        game_accent: Hsla,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
+        let theme = cx.theme().clone();
         let border = theme.colors.border;
         let fg = theme.colors.foreground;
         let muted = theme.colors.muted_foreground;
         let active = self.active_tab;
+        let widths = tab_widths();
+        let active_idx = DetailTab::ALL
+            .iter()
+            .position(|t| *t == active)
+            .unwrap_or(0);
+        let target_x: f32 = widths.iter().take(active_idx).sum();
+        let target_w = widths.get(active_idx).copied().unwrap_or(80.0);
+        let marker_x = crate::anim::slide_to("detail-tab-marker-x", target_x, 240, window, cx);
+        let marker_w = crate::anim::slide_to("detail-tab-marker-w", target_w, 240, window, cx);
 
         div()
+            .relative()
             .flex()
             .flex_row()
             .items_center()
-            .gap(px(4.0))
             .w_full()
             .border_b_1()
             .border_color(border)
             .px(px(28.0))
             .flex_shrink_0()
-            .children(DetailTab::ALL.iter().copied().map(|tab| {
-                let is_active = tab == active;
-                let indicator = if is_active {
-                    game_accent
-                } else {
-                    gpui::transparent_black()
-                };
+            .child(
                 div()
-                    .id(("detail-tab", tab as usize))
-                    .cursor_pointer()
-                    .px(px(14.0))
-                    .py(px(11.0))
-                    .border_b_2()
-                    .border_color(indicator)
-                    .text_sm()
-                    .text_color(if is_active { fg } else { muted })
-                    .hover(|s| s.text_color(fg))
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.active_tab = tab;
-                        cx.notify();
-                    }))
-                    .child(tab.label())
-            }))
+                    .absolute()
+                    .bottom(px(-1.0))
+                    .left(px(28.0 + marker_x))
+                    .w(px(marker_w))
+                    .h(px(2.0))
+                    .rounded_full()
+                    .bg(game_accent),
+            )
+            .children(
+                DetailTab::ALL
+                    .iter()
+                    .copied()
+                    .enumerate()
+                    .map(|(idx, tab)| {
+                        let is_active = tab == active;
+                        let w = widths.get(idx).copied().unwrap_or(80.0);
+                        div()
+                            .id(("detail-tab", tab as usize))
+                            .cursor_pointer()
+                            .w(px(w))
+                            .flex()
+                            .justify_center()
+                            .py(px(11.0))
+                            .text_sm()
+                            .font_weight(if is_active {
+                                gpui::FontWeight::SEMIBOLD
+                            } else {
+                                gpui::FontWeight::NORMAL
+                            })
+                            .text_color(if is_active { fg } else { muted })
+                            .hover(|s| s.text_color(fg))
+                            .active(|s| s.opacity(0.8))
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.active_tab = tab;
+                                cx.notify();
+                            }))
+                            .child(tab.label())
+                    }),
+            )
     }
 }
 
+fn tab_widths() -> Vec<f32> {
+    DetailTab::ALL
+        .iter()
+        .map(|tab| (tab.label().chars().count() as f32 * 7.4 + 28.0).max(64.0))
+        .collect()
+}
+
 impl Render for GameDetailView {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let Some(game) = self.game(cx) else {
             let theme = cx.theme();
             let state = self.state.clone();
@@ -556,7 +640,7 @@ impl Render for GameDetailView {
                 .size_full()
                 .overflow_y_scroll()
                 .child(hero::render_hero(self, &game, cx))
-                .child(self.render_tabs(game_accent, cx))
+                .child(self.render_tabs(game_accent, window, cx))
                 .child(div().w_full().p(px(28.0)).child(body)),
         );
         if let Some(dlg) = self.edit_dialog.clone() {

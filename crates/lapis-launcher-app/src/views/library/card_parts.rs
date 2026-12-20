@@ -37,6 +37,8 @@ pub struct LibraryRenderCtx<'a> {
     pub theme: &'a Theme,
     pub highlights: &'a HashMap<Uuid, Vec<usize>>,
     pub selected: &'a HashSet<Uuid>,
+    /// Keyboard cursor game (arrow-key navigation), rendered with a focus ring.
+    pub cursor: Option<Uuid>,
     pub pinned: &'a HashSet<Uuid>,
     pub banner: BannerConfig,
     pub playtime_days: &'a [PlaytimeDay],
@@ -60,6 +62,11 @@ impl LibraryRenderCtx<'_> {
     /// Whether `game_id` is currently selected for bulk actions.
     pub fn is_selected(&self, game_id: &Uuid) -> bool {
         self.selected.contains(game_id)
+    }
+
+    /// Whether `game_id` is the keyboard navigation cursor.
+    pub fn is_cursor(&self, game_id: &Uuid) -> bool {
+        self.cursor.as_ref() == Some(game_id)
     }
 }
 

@@ -7,7 +7,6 @@ use gpui::{
 use gpui_kit::component::{
     Sizable, Size,
     button::{Button, ButtonVariants},
-    progress::Progress,
     theme::Theme,
 };
 use lapis_domain::{TransferJob, TransferState};
@@ -121,14 +120,16 @@ pub(super) fn render_transfer_details(
                     ),
             );
             if let Some(pct) = pct {
-                row = row.child(
-                    Progress::new((
+                row = row.child(crate::widgets::progress::progress_with_shimmer(
+                    gpui::ElementId::from((
                         "transfer-step-prog",
                         job_key ^ (idx as u64).wrapping_mul(31),
-                    ))
-                    .value(pct)
-                    .with_size(Size::XSmall),
-                );
+                    )),
+                    pct,
+                    job.state == TransferState::Running,
+                    None,
+                    theme,
+                ));
             }
             col = col.child(row);
         }

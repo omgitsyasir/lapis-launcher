@@ -14,7 +14,6 @@ use gpui::{
 use gpui_kit::component::{
     Disableable, Sizable, Size,
     button::{Button, ButtonVariants},
-    progress::Progress,
     theme::Theme,
 };
 use lapis_domain::{TransferJob, TransferState};
@@ -166,11 +165,13 @@ fn render_transfer_card(
                 )
                 .child(state_pill(job, theme)),
         )
-        .child(
-            Progress::new(("transfer-prog", key))
-                .value(pct)
-                .with_size(Size::Small),
-        )
+        .child(crate::widgets::progress::progress_with_shimmer(
+            gpui::ElementId::from(("transfer-prog", key)),
+            pct,
+            job.state == TransferState::Running,
+            None,
+            theme,
+        ))
         .child(
             div()
                 .flex()

@@ -11,6 +11,7 @@ pub mod filter;
 pub mod filter_panel;
 pub mod grid;
 pub mod header;
+pub mod keyboard;
 pub mod list;
 pub mod ops;
 pub mod prefs_ops;
@@ -24,8 +25,8 @@ use std::collections::{HashMap, HashSet};
 
 use gpui::prelude::FluentBuilder;
 use gpui::{
-    App, AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled, Subscription,
-    Window, div, px,
+    App, AppContext, Context, Entity, FocusHandle, InteractiveElement, IntoElement, ParentElement,
+    Render, Styled, Subscription, Window, div, px,
 };
 use gpui_kit::component::{
     ActiveTheme,
@@ -37,6 +38,7 @@ use lapis_engine::LaunchRequestDto;
 use uuid::Uuid;
 
 use crate::anim;
+use crate::i18n;
 use crate::routes::ToastTone;
 use crate::runtime::{BackendGlobal, spawn_with_result};
 use crate::state::LauncherState;
@@ -70,6 +72,15 @@ pub struct LibraryView {
     #[allow(dead_code)]
     pub open_add_game: bool,
     pub(super) batch_patch_dialog: Option<Entity<batch_patch::BatchPatchDialog>>,
+    pub(super) focus_handle: FocusHandle,
+    /// Keyboard cursor game highlighted by arrow navigation.
+    pub(super) cursor: Option<Uuid>,
+    /// Last rendered filtered game order used for cursor movement.
+    pub(super) visible_ids: Vec<Uuid>,
+    /// Approximate grid columns for up/down navigation.
+    pub(super) columns: usize,
+    /// Set by chip/search handlers to return focus to the library root after render.
+    pub(super) refocus: bool,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -96,6 +107,8 @@ impl LibraryView {
                         let query = this.search_query.clone();
                         this.state
                             .update(cx, |s, cx| s.push_search_recent(&query, cx));
+                        this.refocus = true;
+                        cx.notify();
                     }
                     _ => {}
                 },
@@ -179,6 +192,11 @@ impl LibraryView {
             poster_slider,
             open_add_game: false,
             batch_patch_dialog: None,
+            focus_handle: cx.focus_handle(),
+            cursor: None,
+            visible_ids: Vec::new(),
+            columns: 1,
+            refocus: false,
             _subscriptions: vec![input_sub, save_sub, tag_sub, state_sub, slider_sub],
         }
     }
@@ -368,6 +386,19 @@ impl Render for LibraryView {
                 .update(cx, |input, cx| input.set_value("", window, cx));
         }
         let theme = cx.theme().clone();
+        if self.refocus {
+            self.refocus = false;
+            window.focus(&self.focus_handle, cx);
+        }
+        let viewport_width: f32 = window.viewport_size().width.into();
+        let sidebar_est = if self.state.read(cx).sidebar_collapsed {
+            60.0
+        } else {
+            240.0
+        };
+        let usable = (viewport_width - sidebar_est - 64.0).max(240.0);
+        let scale = self.state.read(cx).poster_scale;
+        let grid_columns = ((usable / (178.0 * scale + 16.0 * scale)).floor() as usize).max(1);
 
         let (body, filtered_count, total_games, visible_ids) = {
             let state = self.state.read(cx);
@@ -431,6 +462,7 @@ impl Render for LibraryView {
                 theme: &theme,
                 highlights: &highlights,
                 selected: &selected,
+                cursor: self.cursor,
                 pinned: &pinned,
                 banner,
                 playtime_days: &playtime_days,
@@ -458,8 +490,16 @@ impl Render for LibraryView {
             (body, filtered_count, total_games, visible_ids)
         };
 
+        self.visible_ids = visible_ids.clone();
         let view_mode = self.state.read(cx).library_view_mode;
+        self.columns = match view_mode {
+            LibraryViewMode::Grid => grid_columns,
+            _ => 1,
+        };
+        self.sync_cursor();
         let theme_key = self.state.read(cx).theme_preset as u64;
+        let has_cursor = self.cursor.is_some();
+        let input_focused = self.input_focused(window, cx);
         let has_selection = !self.state.read(cx).library_selection.is_empty();
         let title = if self.installed_only {
             "Installed"
@@ -486,6 +526,44 @@ impl Render for LibraryView {
         };
 
         div()
+            .id("library-keyboard-root")
+            .when(!input_focused, |root| root.key_context("LapisLibrary"))
+            .track_focus(&self.focus_handle)
+            .on_action(
+                cx.listener(|this, _: &crate::views::shell::NavUp, window, cx| {
+                    this.handle_nav(0, -1, window, cx)
+                }),
+            )
+            .on_action(
+                cx.listener(|this, _: &crate::views::shell::NavDown, window, cx| {
+                    this.handle_nav(0, 1, window, cx)
+                }),
+            )
+            .on_action(
+                cx.listener(|this, _: &crate::views::shell::NavLeft, window, cx| {
+                    this.handle_nav(-1, 0, window, cx)
+                }),
+            )
+            .on_action(
+                cx.listener(|this, _: &crate::views::shell::NavRight, window, cx| {
+                    this.handle_nav(1, 0, window, cx)
+                }),
+            )
+            .on_action(
+                cx.listener(|this, _: &crate::views::shell::OpenSelected, window, cx| {
+                    this.open_cursor(window, cx)
+                }),
+            )
+            .on_action(cx.listener(
+                |this, _: &crate::views::shell::TogglePlaySelected, window, cx| {
+                    this.toggle_play_cursor(window, cx)
+                },
+            ))
+            .on_action(cx.listener(
+                |this, _: &crate::views::shell::ToggleFavoriteSelected, window, cx| {
+                    this.toggle_favorite_cursor(window, cx)
+                },
+            ))
             .relative()
             .size_full()
             .flex()
@@ -499,6 +577,21 @@ impl Render for LibraryView {
                 ("library-body", body_key),
                 div().w_full().child(body),
             ))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .gap(px(8.0))
+                    .pt(px(4.0))
+                    .text_xs()
+                    .text_color(theme.colors.muted_foreground.opacity(if has_cursor {
+                        0.95
+                    } else {
+                        0.65
+                    }))
+                    .child(i18n::tr("library.cursor_hint")),
+            )
             .when_some(self.batch_patch_dialog.clone(), |root, dlg| root.child(dlg))
     }
 }

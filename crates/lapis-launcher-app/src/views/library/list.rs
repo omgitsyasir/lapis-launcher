@@ -91,6 +91,7 @@ fn render_row(
     let (is_installed, is_running) = game_flags(game);
     let id_key = game_key(game_id);
     let selected = ctx.is_selected(&game_id);
+    let cursor = ctx.is_cursor(&game_id);
     let pinned = ctx.is_pinned(game_id);
     let highlight = ctx.highlight_for(game_id);
 
@@ -160,7 +161,12 @@ fn render_row(
         .px(px(14.0))
         .py(px(8.0))
         .cursor_pointer()
-        .when(selected, |r| r.bg(theme.colors.primary.opacity(0.10)))
+        .when(cursor || selected, |r| {
+            r.bg(theme.colors.primary.opacity(0.14))
+        })
+        .when(cursor, |r| {
+            r.border_l_2().border_color(theme.colors.primary)
+        })
         .hover(|s| s.bg(theme.colors.accent.opacity(0.75)))
         .on_click(move |_, _, cx| {
             nav_entity.update(cx, |s, cx| s.navigate(Route::GameDetail(game_id), cx));

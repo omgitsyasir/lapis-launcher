@@ -1,4 +1,4 @@
-//! `Ctrl+K` command palette overlay filtering games, navigation routes, and quick actions.
+//! `Ctrl+K` command palette overlay: games, recents, install/launch, routes, settings, actions.
 
 use gpui::{
     Context, Entity, InteractiveElement, IntoElement, ParentElement, StatefulInteractiveElement,
@@ -11,8 +11,11 @@ use gpui_kit::component::{
     scroll::ScrollableElement,
 };
 
-use crate::state::{DrawerTab, LauncherState, Route, SettingsSection};
+use crate::routes::Route;
+use crate::state::LauncherState;
 use crate::theme::LapisThemePreset;
+use crate::views::library::launch_or_stop_game;
+use crate::views::palette_model::{PaletteCommand, PaletteGame, build_groups};
 use crate::widgets::LapisIcon;
 
 /// Renders the centered command palette modal overlay when open.
@@ -25,134 +28,74 @@ pub fn render_command_palette(
     let state = state_entity.read(cx);
     let query = state.search_query.trim().to_lowercase();
 
-    let routes: &[(Route, &str, LapisIcon)] = &[
-        (Route::Home, "Go to Home", LapisIcon::ArcadeCompass),
-        (Route::Library, "Go to Library", LapisIcon::Cartridge),
-        (Route::Installed, "Go to Installed", LapisIcon::Gamepad),
-        (Route::Search, "Go to Discover", LapisIcon::ArcadeCompass),
-        (Route::Saves, "Go to Cloud Saves", LapisIcon::MemoryCard),
-        (
-            Route::Stats,
-            "Go to Stats & Playtime",
-            LapisIcon::Leaderboard,
-        ),
-        (Route::Extensions, "Go to Extensions", LapisIcon::ModChip),
-        (
-            Route::Settings(SettingsSection::ServerSync),
-            "Settings: Server & Sync",
-            LapisIcon::ServerNode,
-        ),
-        (
-            Route::Settings(SettingsSection::Appearance),
-            "Settings: Appearance",
-            LapisIcon::LapisMono,
-        ),
-    ];
-
-    let matching_games: Vec<_> = state
+    let games: Vec<PaletteGame> = state
         .games
         .iter()
-        .filter(|g| query.is_empty() || g.title.to_lowercase().contains(&query))
-        .take(6)
-        .map(|g| (g.id, g.title.clone()))
+        .map(|g| PaletteGame {
+            id: g.id,
+            title: g.title.clone(),
+            installed: matches!(
+                g.state,
+                lapis_domain::GameState::Installed
+                    | lapis_domain::GameState::Running
+                    | lapis_domain::GameState::Suspended
+            ),
+            running: g.state.is_running(),
+            last_played: lapis_domain::EffectiveDetails::of(g).last_played,
+        })
         .collect();
-
-    let matching_routes: Vec<_> = routes
+    let steamless_target = state
+        .library_selection
         .iter()
-        .filter(|(_, label, _)| query.is_empty() || label.to_lowercase().contains(&query))
-        .copied()
-        .collect();
+        .find_map(|id| {
+            games
+                .iter()
+                .find(|g| g.id == *id && g.installed)
+                .map(|g| (g.id, g.title.clone()))
+        })
+        .or_else(|| {
+            games
+                .iter()
+                .find(|g| g.installed)
+                .map(|g| (g.id, g.title.clone()))
+        });
+    let groups = build_groups(&query, &games, state.theme_preset, steamless_target);
 
     let mut list = div().flex().flex_col().gap(px(2.0));
-
-    if !matching_games.is_empty() {
-        list = list.child(section_label("GAMES", &theme));
-        for (id, title) in matching_games {
+    if groups.is_empty() {
+        list = list.child(
+            div()
+                .px(px(10.0))
+                .py(px(18.0))
+                .text_xs()
+                .text_color(theme.colors.muted_foreground)
+                .child("No matching games, routes, or actions."),
+        );
+    }
+    for (group_idx, group) in groups.into_iter().enumerate() {
+        list = list.child(section_label(group.title, &theme));
+        for (entry_idx, entry) in group.entries.into_iter().enumerate() {
             let entity = state_entity.clone();
+            let command = entry.command;
+            let launch_title = match command {
+                PaletteCommand::LaunchGame(id, _) => games
+                    .iter()
+                    .find(|g| g.id == id)
+                    .map(|g| g.title.clone())
+                    .unwrap_or_default(),
+                _ => String::new(),
+            };
             list = list.child(palette_row(
-                (
-                    "pal-game",
-                    id.as_u64_pair().0 ^ id.as_u64_pair().1.rotate_left(17),
-                ),
-                LapisIcon::Gamepad,
-                title,
-                "Open",
+                ("pal-entry", group_idx * 1000 + entry_idx),
+                entry.icon,
+                entry.label,
+                entry.tag,
                 &theme,
                 move |_, _, cx| {
-                    entity.update(cx, |s, cx| s.navigate(Route::GameDetail(id), cx));
+                    handle_command(&entity, command, &launch_title, cx);
                 },
             ));
         }
-    }
-
-    if !matching_routes.is_empty() {
-        list = list.child(section_label("NAVIGATION", &theme));
-        for (idx, (route, label, icon)) in matching_routes.into_iter().enumerate() {
-            let entity = state_entity.clone();
-            list = list.child(palette_row(
-                ("pal-route", idx),
-                icon,
-                label,
-                "Route",
-                &theme,
-                move |_, _, cx| {
-                    entity.update(cx, |s, cx| s.navigate(route, cx));
-                },
-            ));
-        }
-    }
-
-    if query.is_empty() || "sync now".contains(&query) {
-        list = list.child(section_label("QUICK ACTIONS", &theme));
-        let sync_entity = state_entity.clone();
-        list = list.child(palette_row(
-            "pal-action-sync",
-            LapisIcon::CloudSync,
-            "Sync Now",
-            "Action",
-            &theme,
-            move |_, _, cx| {
-                sync_entity.update(cx, |s, cx| {
-                    s.close_command_palette(cx);
-                    s.trigger_sync_now(cx);
-                });
-            },
-        ));
-        let drawer_entity = state_entity.clone();
-        list = list.child(palette_row(
-            "pal-action-transfers",
-            LapisIcon::DownloadBolt,
-            "Open Transfers Drawer",
-            "Action",
-            &theme,
-            move |_, _, cx| {
-                drawer_entity.update(cx, |s, cx| {
-                    s.close_command_palette(cx);
-                    s.set_drawer_tab(DrawerTab::Transfers, cx);
-                });
-            },
-        ));
-    }
-
-    for (idx, preset) in LapisThemePreset::ALL.iter().copied().enumerate() {
-        let label = format!("Theme: {}", preset.label());
-        if !query.is_empty() && !label.to_lowercase().contains(&query) {
-            continue;
-        }
-        let entity = state_entity.clone();
-        list = list.child(palette_row(
-            ("pal-theme", idx),
-            LapisIcon::LapisMono,
-            label,
-            "Theme",
-            &theme,
-            move |_, _, cx| {
-                entity.update(cx, |s, cx| {
-                    s.close_command_palette(cx);
-                    s.apply_theme(preset, cx);
-                });
-            },
-        ));
     }
 
     let backdrop_entity = state_entity.clone();
@@ -173,8 +116,8 @@ pub fn render_command_palette(
         .child(
             div()
                 .id("command-palette-card")
-                .w(px(560.0))
-                .max_h(px(460.0))
+                .w(px(580.0))
+                .max_h(px(500.0))
                 .flex()
                 .flex_col()
                 .overflow_hidden()
@@ -208,6 +151,7 @@ pub fn render_command_palette(
                                 .ghost()
                                 .with_size(Size::XSmall)
                                 .label("Esc")
+                                .tooltip("Close command palette")
                                 .on_click(move |_, _, cx| {
                                     close_entity.update(cx, |s, cx| s.close_command_palette(cx));
                                 }),
@@ -223,6 +167,104 @@ pub fn render_command_palette(
                         .child(list),
                 ),
         )
+}
+
+fn handle_command(
+    entity: &Entity<LauncherState>,
+    command: PaletteCommand,
+    launch_title: &str,
+    cx: &mut gpui::App,
+) {
+    match command {
+        PaletteCommand::OpenGame(id) => {
+            entity.update(cx, |s, cx| s.navigate(Route::GameDetail(id), cx));
+        }
+        PaletteCommand::LaunchGame(id, running) => {
+            let title = launch_title.to_owned();
+            entity.update(cx, |s, cx| s.close_command_palette(cx));
+            launch_or_stop_game(entity.clone(), id, title, running, cx);
+        }
+        PaletteCommand::InstallGame(id) => {
+            entity.update(cx, |s, cx| {
+                s.close_command_palette(cx);
+                s.open_install_wizard(id, false, cx);
+            });
+        }
+        PaletteCommand::Navigate(route) => {
+            entity.update(cx, |s, cx| s.navigate(route, cx));
+        }
+        PaletteCommand::OpenSettings(section) => {
+            entity.update(cx, |s, cx| {
+                s.close_command_palette(cx);
+                s.navigate(Route::Settings(section), cx);
+            });
+        }
+        PaletteCommand::SyncNow => {
+            entity.update(cx, |s, cx| {
+                s.close_command_palette(cx);
+                s.trigger_sync_now(cx);
+            });
+        }
+        PaletteCommand::OpenDrawer(tab) => {
+            entity.update(cx, |s, cx| {
+                s.close_command_palette(cx);
+                s.set_drawer_tab(tab, cx);
+            });
+        }
+        PaletteCommand::RefreshLibrary => {
+            entity.update(cx, |s, cx| {
+                s.close_command_palette(cx);
+                s.refresh_all(cx);
+                s.push_toast("Refreshing library…", crate::state::ToastTone::Info, cx);
+            });
+        }
+        PaletteCommand::RunSteamless(id) => {
+            entity.update(cx, |s, cx| {
+                s.close_command_palette(cx);
+                s.run_steamless_on(id, cx);
+            });
+        }
+        PaletteCommand::ApplyTheme(preset) => {
+            entity.update(cx, |s, cx| {
+                s.close_command_palette(cx);
+                s.apply_theme(preset, cx);
+            });
+        }
+        PaletteCommand::CycleTheme => {
+            let current = entity.read(cx).theme_preset;
+            let next = next_theme(current);
+            entity.update(cx, |s, cx| {
+                s.close_command_palette(cx);
+                s.apply_theme(next, cx);
+            });
+        }
+        PaletteCommand::ToggleHighContrast => {
+            let next = !entity.read(cx).high_contrast;
+            entity.update(cx, |s, cx| {
+                s.close_command_palette(cx);
+                s.set_high_contrast(next, cx);
+            });
+        }
+        PaletteCommand::ToggleReduceMotion => {
+            let next = !entity.read(cx).reduce_motion;
+            entity.update(cx, |s, cx| {
+                s.close_command_palette(cx);
+                s.set_reduce_motion(next, cx);
+            });
+        }
+        PaletteCommand::OpenOnboarding => {
+            entity.update(cx, |s, cx| {
+                s.close_command_palette(cx);
+                s.open_onboarding(cx);
+            });
+        }
+    }
+}
+
+fn next_theme(current: LapisThemePreset) -> LapisThemePreset {
+    let all = LapisThemePreset::ALL;
+    let idx = all.iter().position(|p| *p == current).unwrap_or(0);
+    all[(idx + 1) % all.len()]
 }
 
 fn section_label(
@@ -258,6 +300,7 @@ fn palette_row(
         .rounded(px(6.0))
         .cursor_pointer()
         .hover(|s| s.bg(theme.colors.accent))
+        .active(|s| s.opacity(0.82))
         .child(
             div()
                 .flex()

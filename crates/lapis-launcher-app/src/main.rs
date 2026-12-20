@@ -6,13 +6,16 @@ extern crate gpui_kit as gpui;
 
 mod anim;
 mod assets;
+mod diagnostics;
 mod discord_diag;
+mod i18n;
 mod identity_profiles;
 mod image_cache;
 mod prefs;
 mod processor_presets;
 mod routes;
 mod runtime;
+mod sidebar;
 mod state;
 mod theme;
 mod user_details;
@@ -25,11 +28,14 @@ use lapis_launcher_core::{Backend, LiveBackendOptions};
 use crate::assets::LapisAssets;
 use crate::runtime::{BackendGlobal, TokioHandle};
 use crate::state::LauncherState;
-use crate::theme::set_theme_preset;
+use crate::theme::set_theme_full;
 use crate::views::ShellView;
 use gpui_kit::component::TitleBar;
 
-use crate::views::shell::{CloseOverlay, OpenCommandPalette, ZoomIn, ZoomOut, ZoomReset};
+use crate::views::shell::{
+    CloseOverlay, FocusLibrarySearch, NavDown, NavLeft, NavRight, NavUp, OpenCommandPalette,
+    OpenSelected, ToggleFavoriteSelected, TogglePlaySelected, ZoomIn, ZoomOut, ZoomReset,
+};
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
@@ -81,6 +87,9 @@ fn main() {
     };
     let initial_preset = initial_prefs.preset();
     let initial_accent = initial_prefs.accent_hex.map(theme::swatch_hsla);
+    let initial_radius = initial_prefs.radius_preset();
+    let initial_high_contrast = initial_prefs.high_contrast;
+    let initial_language = i18n::Lang::from_pref(&initial_prefs.language);
 
     gpui_kit::application()
         .with_assets(LapisAssets)
@@ -99,11 +108,20 @@ fn main() {
             );
             cx.set_global(TokioHandle(rt_handle.clone()));
             cx.set_global(BackendGlobal(backend.clone()));
-            set_theme_preset(initial_preset, initial_accent, cx);
+            set_theme_full(
+                initial_preset,
+                initial_accent,
+                initial_high_contrast,
+                initial_radius,
+                cx,
+            );
+            i18n::set_language(initial_language);
 
             cx.bind_keys([
                 KeyBinding::new("ctrl-k", OpenCommandPalette, None),
                 KeyBinding::new("cmd-k", OpenCommandPalette, None),
+                KeyBinding::new("ctrl-f", FocusLibrarySearch, None),
+                KeyBinding::new("cmd-f", FocusLibrarySearch, None),
                 KeyBinding::new("ctrl-=", ZoomIn, None),
                 KeyBinding::new("ctrl-+", ZoomIn, None),
                 KeyBinding::new("cmd-=", ZoomIn, None),
@@ -112,6 +130,13 @@ fn main() {
                 KeyBinding::new("ctrl-0", ZoomReset, None),
                 KeyBinding::new("cmd-0", ZoomReset, None),
                 KeyBinding::new("escape", CloseOverlay, Some("LapisShell")),
+                KeyBinding::new("up", NavUp, Some("LapisLibrary")),
+                KeyBinding::new("down", NavDown, Some("LapisLibrary")),
+                KeyBinding::new("left", NavLeft, Some("LapisLibrary")),
+                KeyBinding::new("right", NavRight, Some("LapisLibrary")),
+                KeyBinding::new("enter", OpenSelected, Some("LapisLibrary")),
+                KeyBinding::new("space", TogglePlaySelected, Some("LapisLibrary")),
+                KeyBinding::new("f", ToggleFavoriteSelected, Some("LapisLibrary")),
             ]);
 
             let bounds = Bounds::centered(None, size(px(1280.0), px(800.0)), cx);
