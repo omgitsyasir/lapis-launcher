@@ -156,3 +156,38 @@ fn check_error_maps_404_and_network_errors() {
     assert_eq!(net.code, "update.checkFailed");
     assert!(net.message.starts_with("The update check failed: "));
 }
+
+#[test]
+fn gpui_branch_ignores_legacy_tags() {
+    let body = json!([
+        {
+            "tag_name": "v0.5.0-beta.1",
+            "draft": false,
+            "prerelease": true,
+            "html_url": "https://example.invalid/tauri"
+        },
+        {
+            "tag_name": "gpui-v0.1.0-gpui.4",
+            "draft": false,
+            "prerelease": true,
+            "html_url": "https://example.invalid/gpui-4"
+        },
+        {
+            "tag_name": "gpui-v0.1.0-gpui.2",
+            "draft": false,
+            "prerelease": true,
+            "html_url": "https://example.invalid/gpui-2"
+        }
+    ])
+    .to_string();
+
+    let found = parse_releases_json(&body, "0.1.0-gpui.3").ok().flatten();
+    assert_eq!(
+        found.as_ref().map(|u| u.version.as_str()),
+        Some("0.1.0-gpui.4")
+    );
+    assert_eq!(
+        found.as_ref().map(|u| u.html_url.as_str()),
+        Some("https://example.invalid/gpui-4")
+    );
+}

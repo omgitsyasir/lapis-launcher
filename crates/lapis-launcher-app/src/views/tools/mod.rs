@@ -1,5 +1,6 @@
 //! Utility & management views: cross-game Saves, Playtime Stats, and Extensions.
 
+pub mod ext_config;
 pub mod extensions;
 pub mod saves;
 pub mod stats;

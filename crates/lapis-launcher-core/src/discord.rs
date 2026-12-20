@@ -33,11 +33,12 @@ pub struct DiscordStatus {
 
 /// Interprets a `std::fs::metadata` result on a Windows Discord named pipe.
 ///
-/// `Ok(())` or `ERROR_PIPE_BUSY` (`231`) means Discord is actively holding the IPC pipe.
+/// `Ok(())`, `ERROR_PIPE_BUSY` (`231`), or `ERROR_ACCESS_DENIED` (`5`) means Discord is actively
+/// holding the IPC pipe (even if elevated or busy serving another client).
 pub fn is_pipe_metadata_detected(result: &std::io::Result<()>) -> bool {
     match result {
         Ok(()) => true,
-        Err(err) => err.raw_os_error() == Some(231),
+        Err(err) => matches!(err.raw_os_error(), Some(5 | 231)),
     }
 }
 

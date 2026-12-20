@@ -13,7 +13,7 @@ pub const CURRENT_VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// GitHub Releases API endpoint (returns latest releases including prereleases).
 pub const RELEASES_API_URL: &str =
-    "https://api.github.com/repos/omgitsyasir/lapis-launcher/releases?per_page=10";
+    "https://api.github.com/repos/omgitsyasir/lapis-launcher/releases?per_page=30";
 
 /// Application version and updater capability info exposed to the UI.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -57,13 +57,22 @@ pub fn app_info() -> AppInfo {
     }
 }
 
-fn parse_version(raw: &str) -> Option<Version> {
+fn parse_version_for_channel(raw: &str, gpui_only: bool) -> Option<Version> {
     let trimmed = raw.trim();
-    let stripped = trimmed
-        .strip_prefix('v')
-        .or_else(|| trimmed.strip_prefix('V'))
-        .unwrap_or(trimmed);
+    let stripped = if gpui_only {
+        trimmed.strip_prefix("gpui-v")?
+    } else {
+        trimmed
+            .strip_prefix("gpui-v")
+            .or_else(|| trimmed.strip_prefix('v'))
+            .or_else(|| trimmed.strip_prefix('V'))
+            .unwrap_or(trimmed)
+    };
     Version::parse(stripped).ok()
+}
+
+fn parse_version(raw: &str) -> Option<Version> {
+    parse_version_for_channel(raw, false)
 }
 
 /// Parses a GitHub Releases JSON array, optionally including prereleases.
@@ -72,6 +81,7 @@ pub fn parse_releases_with_channel(
     current_version: &str,
     include_prereleases: bool,
 ) -> Result<Option<UpdateInfo>, EngineError> {
+    let gpui_only = current_version.contains("-gpui");
     let current = parse_version(current_version).ok_or_else(|| {
         engine_error(
             "update.checkFailed",
@@ -90,7 +100,7 @@ pub fn parse_releases_with_channel(
         if release.draft {
             continue;
         }
-        let Some(ver) = parse_version(&release.tag_name) else {
+        let Some(ver) = parse_version_for_channel(&release.tag_name, gpui_only) else {
             continue;
         };
         let is_pre = release.prerelease || !ver.pre.is_empty();

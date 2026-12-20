@@ -8,7 +8,7 @@ use gpui::{
 use gpui_kit::component::{ActiveTheme, Icon, Sizable, button::Button, progress::Progress};
 use lapis_domain::GameEntity;
 
-use crate::views::detail::{GameDetailView, detail_card, local_path_if_exists, lucide_icon};
+use crate::views::detail::{GameDetailView, detail_card, lucide_icon};
 use crate::widgets::{LapisIcon, format_bytes, format_relative};
 
 pub fn render_overview(
@@ -132,7 +132,7 @@ pub fn render_overview(
                     .child(div().text_base().text_color(fg).child("Screenshots"))
                     .child(div().flex().flex_row().flex_wrap().gap(px(10.0)).children(
                         shots.into_iter().enumerate().map(|(i, raw)| {
-                            let local = local_path_if_exists(Some(raw.as_str()));
+                            let cached = view.image_cache.get(raw.as_str());
                             div()
                                 .id(("ov-shot", i))
                                 .w(px(180.0))
@@ -145,11 +145,11 @@ pub fn render_overview(
                                 .flex()
                                 .items_center()
                                 .justify_center()
-                                .map(|tile| match local {
-                                    Some(p) => {
-                                        tile.child(img(p).size_full().object_fit(ObjectFit::Cover))
-                                    }
-                                    None => tile.child(
+                                .map(|tile| match cached {
+                                    Some(crate::image_cache::CachedImage::Ready(r)) => tile.child(
+                                        img(r.clone()).size_full().object_fit(ObjectFit::Cover),
+                                    ),
+                                    _ => tile.child(
                                         lucide_icon("icons/image.svg", 20.0).text_color(muted),
                                     ),
                                 })

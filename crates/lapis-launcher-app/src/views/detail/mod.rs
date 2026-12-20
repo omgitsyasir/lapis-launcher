@@ -8,6 +8,7 @@ mod media_dlc;
 mod overview;
 mod saves_launch;
 
+use std::collections::HashMap;
 use std::path::PathBuf;
 
 use gpui::{
@@ -15,14 +16,16 @@ use gpui::{
     Render, StatefulInteractiveElement, Styled, Subscription, Window, div, px,
 };
 use gpui_kit::component::{
-    ActiveTheme, Icon, Sizable,
+    ActiveTheme, Icon, Sizable, Size,
     button::{Button, ButtonVariants},
+    spinner::Spinner,
 };
 use lapis_domain::{GameEntity, SaveLineageEntry};
 use lapis_engine::SaveNodeDto;
 use lapis_launcher_core::{EmulatorStatus, GameDetails, play_info::PlayInfo};
 use uuid::Uuid;
 
+use crate::image_cache::CachedImage;
 use crate::state::{LauncherState, Route};
 use crate::widgets::LapisIcon;
 
@@ -89,6 +92,7 @@ pub struct GameDetailView {
     pub emulator_status: Option<EmulatorStatus>,
     pub loading: bool,
     pub action_busy: bool,
+    pub image_cache: HashMap<String, CachedImage>,
     edit_dialog: Option<Entity<dialogs::EditGameDialog>>,
     uninstall_dialog: Option<Entity<dialogs::UninstallDialog>>,
     emu_dialog: Option<Entity<dialogs::EmulatorBindDialog>>,
@@ -117,6 +121,7 @@ impl GameDetailView {
             emulator_status: None,
             loading: true,
             action_busy: false,
+            image_cache: HashMap::new(),
             edit_dialog: None,
             uninstall_dialog: None,
             emu_dialog: None,
@@ -299,15 +304,52 @@ impl Render for GameDetailView {
 
         let game_accent = crate::theme::game_accent_color(&game.title, game.id.as_u64_pair().1);
         let bg = cx.theme().colors.background;
-        let body = match self.active_tab {
-            DetailTab::Overview => overview::render_overview(self, &game, cx).into_any_element(),
-            DetailTab::SavesLaunch => {
-                saves_launch::render_saves_launch(self, &game, cx).into_any_element()
+        let body = if self.loading && self.details.is_none() {
+            let theme = cx.theme();
+            div()
+                .flex()
+                .items_center()
+                .gap(px(12.0))
+                .p(px(24.0))
+                .rounded(px(10.0))
+                .border_1()
+                .border_color(theme.colors.border)
+                .bg(theme.colors.secondary)
+                .child(Spinner::new().with_size(Size::Medium).color(game_accent))
+                .child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap(px(2.0))
+                        .child(
+                            div()
+                                .text_sm()
+                                .text_color(theme.colors.foreground)
+                                .child("Loading game details & artwork…"),
+                        )
+                        .child(
+                            div()
+                                .text_xs()
+                                .text_color(theme.colors.muted_foreground)
+                                .child("Fetching store metadata, achievements, and screenshots."),
+                        ),
+                )
+                .into_any_element()
+        } else {
+            match self.active_tab {
+                DetailTab::Overview => {
+                    overview::render_overview(self, &game, cx).into_any_element()
+                }
+                DetailTab::SavesLaunch => {
+                    saves_launch::render_saves_launch(self, &game, cx).into_any_element()
+                }
+                DetailTab::Achievements => {
+                    achievements::render_achievements(self, cx).into_any_element()
+                }
+                DetailTab::MediaDlc => {
+                    media_dlc::render_media_dlc(self, &game, cx).into_any_element()
+                }
             }
-            DetailTab::Achievements => {
-                achievements::render_achievements(self, cx).into_any_element()
-            }
-            DetailTab::MediaDlc => media_dlc::render_media_dlc(self, &game, cx).into_any_element(),
         };
 
         let mut root = div().relative().size_full().overflow_hidden().bg(bg).child(

@@ -40,6 +40,9 @@ impl GameDetailView {
             },
             move |(details, play_info, save_history, save_nodes, emulator_status), cx| {
                 entity.update(cx, |this, cx| {
+                    if let Some(d) = &details {
+                        this.queue_detail_images(d, cx);
+                    }
                     this.details = details;
                     this.play_info = play_info;
                     this.save_history = save_history;
@@ -50,6 +53,58 @@ impl GameDetailView {
                 });
             },
         );
+    }
+
+    /// Loads screenshot thumbnails and achievement icons into the BGRA render-image cache.
+    pub fn queue_detail_images(
+        &mut self,
+        details: &lapis_launcher_core::GameDetails,
+        cx: &mut Context<Self>,
+    ) {
+        let mut sources = Vec::new();
+        for shot in &details.screenshots {
+            sources.push(shot.thumb.clone());
+        }
+        for ach in &details.achievements {
+            let chosen = if ach.unlocked {
+                ach.icon.as_deref().or(ach.icon_gray.as_deref())
+            } else {
+                ach.icon_gray.as_deref().or(ach.icon.as_deref())
+            };
+            if let Some(src) = chosen {
+                sources.push(src.to_string());
+            }
+        }
+        for src in sources {
+            if src.is_empty() || self.image_cache.contains_key(&src) {
+                continue;
+            }
+            self.image_cache
+                .insert(src.clone(), crate::image_cache::CachedImage::Loading);
+            let fetch_src = src.clone();
+            let weak = cx.entity().downgrade();
+            spawn_with_result(
+                cx,
+                async move {
+                    tokio::task::spawn_blocking(move || {
+                        crate::image_cache::load_render_image(&fetch_src)
+                    })
+                    .await
+                    .ok()
+                    .flatten()
+                },
+                move |maybe_img, cx| {
+                    let _ = weak.update(cx, |this, cx| {
+                        let next = maybe_img.map_or(
+                            crate::image_cache::CachedImage::Failed,
+                            crate::image_cache::CachedImage::Ready,
+                        );
+                        this.image_cache.insert(src, next);
+                        cx.notify();
+                    });
+                },
+            );
+        }
     }
 
     pub fn launch_with_action(&mut self, action: Option<String>, cx: &mut Context<Self>) {

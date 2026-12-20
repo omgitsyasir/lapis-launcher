@@ -1,6 +1,9 @@
 //! Achievements tab: progress bar, filter chips, and crisp trophy cards.
 
-use gpui::{Context, IntoElement, ParentElement, Styled, div, prelude::FluentBuilder, px};
+use gpui::{
+    Context, IntoElement, ObjectFit, ParentElement, Styled, StyledImage, div, img,
+    prelude::FluentBuilder, px,
+};
 use gpui_kit::component::{
     ActiveTheme, Icon, Sizable,
     button::{Button, ButtonVariants},
@@ -158,6 +161,35 @@ pub fn render_achievements(
                         "No description provided."
                     });
 
+                let icon_src = if ach.unlocked {
+                    ach.icon.as_deref().or(ach.icon_gray.as_deref())
+                } else {
+                    ach.icon_gray.as_deref().or(ach.icon.as_deref())
+                };
+                let cached_icon = icon_src.and_then(|s| view.image_cache.get(s));
+                let icon_el = match cached_icon {
+                    Some(crate::image_cache::CachedImage::Ready(r)) => div()
+                        .w(px(40.0))
+                        .h(px(40.0))
+                        .rounded(px(8.0))
+                        .overflow_hidden()
+                        .bg(icon_color.opacity(0.14))
+                        .flex_shrink_0()
+                        .child(img(r.clone()).size_full().object_fit(ObjectFit::Cover))
+                        .into_any_element(),
+                    _ => div()
+                        .w(px(40.0))
+                        .h(px(40.0))
+                        .rounded(px(8.0))
+                        .bg(icon_color.opacity(0.14))
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .flex_shrink_0()
+                        .child(Icon::new(icon).with_size(px(20.0)).text_color(icon_color))
+                        .into_any_element(),
+                };
+
                 div()
                     .flex()
                     .items_center()
@@ -179,20 +211,7 @@ pub fn render_achievements(
                             .gap(px(12.0))
                             .min_w_0()
                             .flex_1()
-                            .child(
-                                div()
-                                    .w(px(40.0))
-                                    .h(px(40.0))
-                                    .rounded(px(8.0))
-                                    .bg(icon_color.opacity(0.14))
-                                    .flex()
-                                    .items_center()
-                                    .justify_center()
-                                    .flex_shrink_0()
-                                    .child(
-                                        Icon::new(icon).with_size(px(20.0)).text_color(icon_color),
-                                    ),
-                            )
+                            .child(icon_el)
                             .child(
                                 div()
                                     .flex()

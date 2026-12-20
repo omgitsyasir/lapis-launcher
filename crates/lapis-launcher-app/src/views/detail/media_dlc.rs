@@ -177,7 +177,7 @@ pub fn render_media_dlc(
             } else {
                 p.child(div().flex().flex_wrap().gap(px(12.0)).children(
                     screenshots.iter().enumerate().map(|(i, shot)| {
-                        let local = local_path_if_exists(Some(shot.thumb.as_str()));
+                        let cached = view.image_cache.get(shot.thumb.as_str());
                         div()
                             .id(("media-shot", i))
                             .w(px(220.0))
@@ -190,11 +190,10 @@ pub fn render_media_dlc(
                             .flex()
                             .items_center()
                             .justify_center()
-                            .map(|tile| match local {
-                                Some(path) => {
-                                    tile.child(img(path).size_full().object_fit(ObjectFit::Cover))
-                                }
-                                None => tile
+                            .map(|tile| match cached {
+                                Some(crate::image_cache::CachedImage::Ready(r)) => tile
+                                    .child(img(r.clone()).size_full().object_fit(ObjectFit::Cover)),
+                                _ => tile
                                     .child(lucide_icon("icons/image.svg", 22.0).text_color(muted)),
                             })
                     }),

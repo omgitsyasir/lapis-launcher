@@ -426,6 +426,8 @@ fn render_remotes_card(
         let feedback = view.remote_feedback.get(&remote.remote_id).cloned();
         let (ext_t, rid_t) = (remote.extension_id.clone(), remote.remote_id.clone());
         let (ext_a, rid_a) = (remote.extension_id.clone(), remote.remote_id.clone());
+        let (ext_u, rid_u) = (remote.extension_id.clone(), remote.remote_id.clone());
+        let is_locked = remote.status.state == RemoteState::Locked;
         let rid_rm = remote.remote_id.clone();
 
         card = card.child(
@@ -490,6 +492,24 @@ fn render_remotes_card(
                                 .flex()
                                 .items_center()
                                 .gap(px(6.0))
+                                .when(is_locked, |row| {
+                                    row.child(
+                                        Button::new(("rem-unlock", idx))
+                                            .primary()
+                                            .with_size(Size::XSmall)
+                                            .disabled(busy)
+                                            .icon(Icon::new(IconName::Check))
+                                            .label("Set up / Unlock")
+                                            .on_click(cx.listener(move |this, _, _, cx| {
+                                                this.call_remote(
+                                                    ext_u.clone(),
+                                                    rid_u.clone(),
+                                                    "unlock",
+                                                    cx,
+                                                )
+                                            })),
+                                    )
+                                })
                                 .child(
                                     Button::new(("rem-test", idx))
                                         .secondary()
@@ -727,8 +747,13 @@ impl SettingsView {
         spawn_with_result(
             cx,
             async move {
+                let params = if method == "unlock" {
+                    json!({ "create": true })
+                } else {
+                    json!({})
+                };
                 let val = backend
-                    .remote_call(extension_id, remote_id, method.to_string(), json!({}))
+                    .remote_call(extension_id, remote_id, method.to_string(), params)
                     .await?;
                 let opened = if method == "authorize" {
                     if let Some(url) = extract_auth_url(&val) {
@@ -750,6 +775,9 @@ impl SettingsView {
                         Ok(false) if method == "authorize" => {
                             (true, "Authorization check completed.".into())
                         }
+                        Ok(false) if method == "unlock" => {
+                            (true, "Remote initialized and unlocked.".into())
+                        }
                         Ok(false) => (true, "Remote connection test passed.".into()),
                         Err(err) => (false, err.message.clone()),
                     };
@@ -761,6 +789,8 @@ impl SettingsView {
                         s.push_toast(
                             if method == "authorize" {
                                 "Authorization triggered"
+                            } else if method == "unlock" {
+                                "Remote initialized & unlocked"
                             } else {
                                 "Remote test succeeded"
                             },
@@ -768,6 +798,9 @@ impl SettingsView {
                             cx,
                         );
                         s.refresh_sync(cx);
+                        if method == "unlock" {
+                            s.trigger_sync_now(cx);
+                        }
                     }
                     Err(err) => s.push_toast(err.message, ToastTone::Error, cx),
                 });

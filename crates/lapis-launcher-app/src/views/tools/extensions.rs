@@ -1,11 +1,11 @@
 //! Extensions manager view: Official (Bundled) and Added extensions with reload/update/toggle.
 
 use gpui::{
-    AnyElement, Context, Div, Entity, InteractiveElement, IntoElement, ParentElement, Render,
-    Styled, Subscription, Window, div, prelude::FluentBuilder, px,
+    AnyElement, AppContext, Context, Div, Entity, InteractiveElement, IntoElement, ParentElement,
+    Render, Styled, Subscription, Window, div, prelude::FluentBuilder, px,
 };
 use gpui_kit::component::{
-    ActiveTheme, Disableable, Icon, Sizable, Size, StyledExt,
+    ActiveTheme, Disableable, Icon, IconName, Sizable, Size, StyledExt,
     button::{Button, ButtonVariants},
     scroll::ScrollableElement,
     theme::Theme,
@@ -25,6 +25,7 @@ pub struct ExtensionsView {
     reloading: bool,
     checking_updates: bool,
     updates: Vec<ExtensionUpdate>,
+    config_dialog: Option<Entity<super::ext_config::ExtensionConfigDialog>>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -38,8 +39,37 @@ impl ExtensionsView {
             reloading: false,
             checking_updates: false,
             updates: Vec::new(),
+            config_dialog: None,
             _subscriptions: vec![sub],
         }
+    }
+
+    fn open_config(
+        &mut self,
+        ext_id: String,
+        display_name: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let state = self.state.clone();
+        let weak = cx.entity().downgrade();
+        let dlg = cx.new(|cx| {
+            super::ext_config::ExtensionConfigDialog::new(
+                state,
+                ext_id,
+                display_name,
+                move |_, cx| {
+                    let _ = weak.update(cx, |this, cx| {
+                        this.config_dialog = None;
+                        cx.notify();
+                    });
+                },
+                window,
+                cx,
+            )
+        });
+        self.config_dialog = Some(dlg);
+        cx.notify();
     }
 
     fn reload_extensions(&mut self, cx: &mut Context<Self>) {
@@ -312,12 +342,29 @@ impl ExtensionsView {
             "ext-toggle-official"
         };
         let toggle_ext_id = ext.id.clone();
+        let cfg_ext_id = ext.id.clone();
+        let cfg_display_name = ext.display_name.clone();
+        let cfg_prefix = if allow_uninstall {
+            "ext-cfg-added"
+        } else {
+            "ext-cfg-official"
+        };
 
         let mut actions = div()
             .flex()
             .items_center()
             .gap(px(8.0))
             .flex_shrink_0()
+            .child(
+                Button::new((cfg_prefix, idx))
+                    .ghost()
+                    .with_size(Size::Small)
+                    .icon(Icon::new(IconName::Settings2).with_size(px(14.0)))
+                    .label("Configure")
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.open_config(cfg_ext_id.clone(), cfg_display_name.clone(), window, cx)
+                    })),
+            )
             .child(
                 Button::new((toggle_prefix, idx))
                     .with_size(Size::Small)
@@ -437,34 +484,40 @@ impl Render for ExtensionsView {
             added.len()
         );
 
-        div()
-            .id("tools-extensions-scroll")
-            .size_full()
-            .overflow_y_scrollbar()
-            .p(px(24.0))
-            .flex()
-            .flex_col()
-            .gap(px(18.0))
-            .child(self.render_header(&subtitle, cx, &theme))
-            .when(!load_errors.is_empty(), |col| {
-                col.child(render_load_errors(load_errors, &theme))
-            })
-            .child(self.render_section(
-                "Official (Bundled)",
-                "Shipped with Lapis Launcher. Can be disabled, never uninstalled.",
-                &official,
-                false,
-                cx,
-                &theme,
-            ))
-            .child(self.render_section(
-                "Added",
-                "Community or local packages installed into your extensions folder.",
-                &added,
-                true,
-                cx,
-                &theme,
-            ))
+        let mut root = div().relative().size_full().overflow_hidden().child(
+            div()
+                .id("tools-extensions-scroll")
+                .size_full()
+                .overflow_y_scrollbar()
+                .p(px(24.0))
+                .flex()
+                .flex_col()
+                .gap(px(18.0))
+                .child(self.render_header(&subtitle, cx, &theme))
+                .when(!load_errors.is_empty(), |col| {
+                    col.child(render_load_errors(load_errors, &theme))
+                })
+                .child(self.render_section(
+                    "Official (Bundled)",
+                    "Shipped with Lapis Launcher. Can be disabled, never uninstalled.",
+                    &official,
+                    false,
+                    cx,
+                    &theme,
+                ))
+                .child(self.render_section(
+                    "Added",
+                    "Community or local packages installed into your extensions folder.",
+                    &added,
+                    true,
+                    cx,
+                    &theme,
+                )),
+        );
+        if let Some(dlg) = self.config_dialog.clone() {
+            root = root.child(dlg);
+        }
+        root
     }
 }
 
