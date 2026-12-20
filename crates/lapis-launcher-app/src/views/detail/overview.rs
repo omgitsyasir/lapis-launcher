@@ -41,9 +41,10 @@ pub fn render_overview(
             "No store description cached yet. Refresh metadata to fetch details.".to_string()
         });
     let full_about = view
-        .details
+        .snapshot
         .as_ref()
-        .and_then(|d| d.about.clone())
+        .and_then(|s| s.about_html.clone())
+        .or_else(|| view.details.as_ref().and_then(|d| d.about.clone()))
         .or_else(|| game.metadata.description.clone())
         .filter(|s| !s.trim().is_empty() && s.trim() != short_about.trim());
     let about_genres: Vec<String> = if !game.metadata.genres.is_empty() {
@@ -200,15 +201,14 @@ pub fn render_overview(
                                     })),
                             )
                             .when(expanded, |c| {
-                                c.child(
-                                    div().w_full().flex().justify_center().pt(px(4.0)).child(
-                                        div()
-                                            .max_w(px(760.0))
-                                            .text_sm()
-                                            .text_color(muted)
-                                            .child(full),
+                                c.child(div().w_full().flex().justify_center().pt(px(4.0)).child(
+                                    div().max_w(px(760.0)).text_sm().text_color(muted).child(
+                                        gpui_kit::component::text::TextView::html(
+                                            "ov-about-html",
+                                            full,
+                                        ),
                                     ),
-                                )
+                                ))
                             }),
                     )
                 }),

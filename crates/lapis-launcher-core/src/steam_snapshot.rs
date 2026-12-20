@@ -27,6 +27,8 @@ pub struct SteamSnapshot {
     pub installdir: Option<String>,
     pub pc_min: Option<String>,
     pub pc_rec: Option<String>,
+    /// Raw HTML `about_the_game` / `detailed_description` from Steam Store API for `TextView::html`.
+    pub about_html: Option<String>,
     pub save_rules: Vec<UfsSaveRule>,
     pub branches: Vec<BranchInfo>,
     pub launch: Vec<LaunchInfo>,
@@ -236,6 +238,13 @@ fn parse_appdetails(snap: &mut SteamSnapshot, data: &Value, agent: &ureq::Agent)
         snap.linux = p.get("linux").and_then(Value::as_bool).unwrap_or(false);
         snap.mac = p.get("mac").and_then(Value::as_bool).unwrap_or(false);
     }
+    snap.about_html = data
+        .get("about_the_game")
+        .or_else(|| data.get("detailed_description"))
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_owned);
     if let Some(req) = data.get("pc_requirements") {
         snap.pc_min = req
             .get("minimum")
