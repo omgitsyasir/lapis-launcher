@@ -16,6 +16,7 @@ pub mod error;
 pub mod events;
 pub mod extension_install;
 pub mod host_params;
+pub mod host_scan;
 pub mod identity;
 pub mod identity_store;
 pub mod legacy_provider_key;

@@ -15,6 +15,7 @@ impl GameDetailView {
         let backend = self.state.read(cx).backend.clone();
         let data_dir = backend.data_dir();
         let is_mock = backend.is_mock();
+        let install_dir = self.game(cx).and_then(|g| g.install_dir);
         let canonical_id = self.game(cx).map(|g| g.canonical_id.to_string());
         let steam_app_id = canonical_id
             .as_deref()
@@ -49,22 +50,45 @@ impl GameDetailView {
                     .flatten(),
                     _ => None,
                 };
+                let host_scan = match (is_mock, snapshot.as_ref()) {
+                    (false, Some(snap)) => {
+                        let rules = snap.save_rules.clone();
+                        let dir = install_dir.clone();
+                        tokio::task::spawn_blocking(move || {
+                            lapis_launcher_core::host_scan::scan_host(&rules, dir.as_deref())
+                        })
+                        .await
+                        .ok()
+                    }
+                    _ => None,
+                };
                 (
                     details,
                     snapshot,
+                    host_scan,
                     play_info,
                     save_history,
                     save_nodes,
                     emulator_status,
                 )
             },
-            move |(details, snapshot, play_info, save_history, save_nodes, emulator_status), cx| {
+            move |(
+                details,
+                snapshot,
+                host_scan,
+                play_info,
+                save_history,
+                save_nodes,
+                emulator_status,
+            ),
+                  cx| {
                 entity.update(cx, |this, cx| {
                     if let Some(d) = &details {
                         this.queue_detail_images(d, snapshot.as_ref(), cx);
                     }
                     this.details = details;
                     this.snapshot = snapshot;
+                    this.host_scan = host_scan;
                     this.play_info = play_info;
                     this.save_history = save_history;
                     this.save_nodes = save_nodes;

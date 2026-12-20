@@ -91,7 +91,7 @@ pub fn render_media_tile(
         .border_color(border)
         .bg(bg)
         .cursor_pointer()
-        .hover(|s| s.border_color(accent))
+        .hover(|s| s.border_color(accent).mt(px(-3.0)).shadow_md())
         .flex()
         .items_center()
         .justify_center()

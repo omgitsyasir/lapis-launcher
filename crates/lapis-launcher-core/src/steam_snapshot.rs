@@ -284,7 +284,7 @@ fn parse_appdetails(snap: &mut SteamSnapshot, data: &Value, agent: &ureq::Agent)
                 short_description: dv
                     .get("short_description")
                     .and_then(Value::as_str)
-                    .map(str::to_owned)
+                    .map(decode_html_entities)
                     .filter(|s| !s.is_empty()),
                 header_image: dv
                     .get("header_image")
@@ -431,9 +431,25 @@ pub fn strip_markup(input: &str) -> String {
             _ => {}
         }
     }
-    out.lines()
-        .map(str::trim)
-        .filter(|l| !l.is_empty())
-        .collect::<Vec<_>>()
-        .join("\n")
+    decode_html_entities(
+        &out.lines()
+            .map(str::trim)
+            .filter(|l| !l.is_empty())
+            .collect::<Vec<_>>()
+            .join("\n"),
+    )
+}
+
+/// Decodes common HTML entities returned by Steam's Store API (`&amp;`, `&quot;`, etc.).
+pub fn decode_html_entities(input: &str) -> String {
+    input
+        .replace("&amp;", "&")
+        .replace("&quot;", "\"")
+        .replace("&#39;", "'")
+        .replace("&apos;", "'")
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&nbsp;", " ")
+        .replace("&reg;", "®")
+        .replace("&trade;", "™")
 }

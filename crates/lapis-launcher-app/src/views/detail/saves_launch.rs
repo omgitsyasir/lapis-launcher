@@ -24,7 +24,7 @@ pub fn render_saves_launch(
         theme.colors.muted_foreground,
     );
     let (primary, success, warning) = (
-        theme.colors.primary,
+        crate::theme::game_accent_color(&game.title, game.id.as_u64_pair().1),
         theme.colors.success,
         theme.colors.warning,
     );
@@ -454,6 +454,66 @@ pub fn render_saves_launch(
         .child(rules_card)
         .child(actions_card)
         .child(emu_card);
+
+    if let Some(scan) = &view.host_scan {
+        let inset = theme.colors.background;
+        let mut host_card = detail_card(card_bg, border).child(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(8.0))
+                .child(lucide_icon("icons/cpu.svg", 15.0).text_color(accent))
+                .child(
+                    div()
+                        .text_base()
+                        .text_color(fg)
+                        .child("Host Scan (Saves & Runtimes)"),
+                ),
+        );
+        if !scan.redistributables.is_empty() {
+            host_card = host_card.child(div().flex().flex_wrap().gap(px(6.0)).children(
+                scan.redistributables.iter().map(|r| {
+                    status_pill(
+                        if r.present {
+                            format!("{} ✓", r.name)
+                        } else {
+                            format!("Missing: {}", r.name)
+                        },
+                        if r.present { success } else { warning },
+                    )
+                }),
+            ));
+        }
+        if !scan.discovered_saves.is_empty() {
+            for (i, ds) in scan.discovered_saves.iter().enumerate() {
+                let open_path = std::path::PathBuf::from(&ds.resolved_path);
+                let meta = if ds.steam_id_dirs.len() > 1 {
+                    format!(
+                        "{} files · {} · {} SteamID folders detected",
+                        ds.file_count,
+                        format_bytes(ds.total_bytes),
+                        ds.steam_id_dirs.len()
+                    )
+                } else {
+                    format!("{} files · {}", ds.file_count, format_bytes(ds.total_bytes))
+                };
+                host_card = host_card.child(crate::views::detail::media_carousel::render_path_bar(
+                    ("sl-host-save", i),
+                    Some(&ds.rule_root),
+                    &ds.resolved_path,
+                    Some(&meta),
+                    accent,
+                    inset,
+                    border,
+                    fg,
+                    muted,
+                    move |this, cx| this.open_host_folder(open_path.clone(), cx),
+                    cx,
+                ));
+            }
+        }
+        stack = stack.child(host_card);
+    }
 
     if let Some(snap) = &view.snapshot {
         let install_dir = game.install_dir.clone();

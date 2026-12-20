@@ -22,7 +22,10 @@ pub fn render_achievements(
     let border = theme.colors.border;
     let fg = theme.colors.foreground;
     let muted = theme.colors.muted_foreground;
-    let primary = theme.colors.primary;
+    let primary = view
+        .game(cx)
+        .map(|g| crate::theme::game_accent_color(&g.title, g.id.as_u64_pair().1))
+        .unwrap_or(theme.colors.primary);
     let success = theme.colors.success;
 
     let all = view

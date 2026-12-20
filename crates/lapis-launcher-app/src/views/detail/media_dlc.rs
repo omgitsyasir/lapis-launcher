@@ -106,8 +106,8 @@ pub fn render_media_dlc(
                         render_media_tile(
                             item,
                             i,
-                            220.0,
-                            124.0,
+                            280.0,
+                            158.0,
                             view,
                             border,
                             theme.colors.background,

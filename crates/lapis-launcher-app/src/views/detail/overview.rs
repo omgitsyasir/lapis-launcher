@@ -2,7 +2,11 @@
 
 use chrono::Utc;
 use gpui::{Context, Hsla, IntoElement, ParentElement, Styled, div, prelude::FluentBuilder, px};
-use gpui_kit::component::{ActiveTheme, Icon, Sizable, button::Button, progress::Progress};
+use gpui_kit::component::{
+    ActiveTheme, Icon, Sizable,
+    button::{Button, ButtonVariants},
+    progress::Progress,
+};
 use lapis_domain::GameEntity;
 
 use crate::views::detail::media_carousel::{build_media_items, render_media_tile, render_path_bar};
@@ -28,19 +32,28 @@ pub fn render_overview(
     let scale = view.state.read(cx).ui_scale;
     let game_accent = crate::theme::game_accent_color(&game.title, game.id.as_u64_pair().1);
 
-    let about = view
+    let short_about = view
         .details
         .as_ref()
-        .and_then(|d| d.about.clone().or_else(|| d.short_description.clone()))
-        .or_else(|| {
-            game.metadata
-                .description
-                .clone()
-                .or_else(|| game.metadata.short_description.clone())
-        })
+        .and_then(|d| d.short_description.clone())
+        .or_else(|| game.metadata.short_description.clone())
         .unwrap_or_else(|| {
             "No store description cached yet. Refresh metadata to fetch details.".to_string()
         });
+    let full_about = view
+        .details
+        .as_ref()
+        .and_then(|d| d.about.clone())
+        .or_else(|| game.metadata.description.clone())
+        .filter(|s| !s.trim().is_empty() && s.trim() != short_about.trim());
+    let about_genres: Vec<String> = if !game.metadata.genres.is_empty() {
+        game.metadata.genres.clone()
+    } else {
+        view.details
+            .as_ref()
+            .map(|d| d.genres.clone())
+            .unwrap_or_default()
+    };
 
     let media_items = view
         .details
@@ -119,16 +132,81 @@ pub fn render_overview(
         .gap(px(16.0))
         .child(
             detail_card(card_bg, border)
-                .child(div().text_base().text_color(fg).child("About"))
                 .child(
-                    div().w_full().flex().justify_center().child(
+                    div()
+                        .flex()
+                        .flex_wrap()
+                        .items_center()
+                        .justify_between()
+                        .gap(px(8.0))
+                        .child(
+                            div()
+                                .flex()
+                                .items_center()
+                                .gap(px(8.0))
+                                .child(
+                                    lucide_icon("icons/brand-steam.svg", 15.0)
+                                        .text_color(game_accent),
+                                )
+                                .child(div().text_base().text_color(fg).child("About")),
+                        )
+                        .when(!about_genres.is_empty(), |r| {
+                            r.child(div().flex().flex_wrap().gap(px(6.0)).children(
+                                about_genres.into_iter().take(4).map(|g| {
+                                    div()
+                                        .px(px(8.0))
+                                        .py(px(3.0))
+                                        .rounded_full()
+                                        .border_1()
+                                        .border_color(border)
+                                        .bg(theme.colors.background)
+                                        .text_xs()
+                                        .text_color(muted)
+                                        .child(g)
+                                }),
+                            ))
+                        }),
+                )
+                .child(
+                    div()
+                        .text_sm()
+                        .text_color(fg.opacity(0.9))
+                        .child(short_about),
+                )
+                .when_some(full_about, |card, full| {
+                    let expanded = view.about_expanded;
+                    card.child(
                         div()
-                            .max_w(px(760.0))
-                            .text_sm()
-                            .text_color(muted)
-                            .child(about),
-                    ),
-                ),
+                            .flex()
+                            .flex_col()
+                            .gap(px(10.0))
+                            .child(
+                                Button::new("ov-about-toggle")
+                                    .ghost()
+                                    .xsmall()
+                                    .label(if expanded {
+                                        "▾ Hide full description"
+                                    } else {
+                                        "▸ Show full description"
+                                    })
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        this.about_expanded = !this.about_expanded;
+                                        cx.notify();
+                                    })),
+                            )
+                            .when(expanded, |c| {
+                                c.child(
+                                    div().w_full().flex().justify_center().pt(px(4.0)).child(
+                                        div()
+                                            .max_w(px(760.0))
+                                            .text_sm()
+                                            .text_color(muted)
+                                            .child(full),
+                                    ),
+                                )
+                            }),
+                    )
+                }),
         )
         .when(!media_items.is_empty(), |col| {
             col.child(
@@ -166,8 +244,8 @@ pub fn render_overview(
                             render_media_tile(
                                 item,
                                 i,
-                                192.0,
-                                108.0,
+                                268.0,
+                                151.0,
                                 view,
                                 border,
                                 theme.colors.background,
