@@ -101,6 +101,17 @@ fn scan_redists() -> Vec<RedistStatus> {
     }
 }
 
+/// Resolves a Steam UFS `(root, path)` rule to a concrete host directory path.
+pub fn resolve_ufs_path(root: &str, subpath: &str, install_dir: Option<&Path>) -> Option<PathBuf> {
+    let base = expand_ufs_root(root, install_dir)?;
+    let cleaned = clean_ufs_subpath(subpath);
+    if cleaned.is_empty() {
+        Some(base)
+    } else {
+        Some(base.join(cleaned))
+    }
+}
+
 /// Resolves a Steam UFS root token (`WinAppDataRoaming`, etc.) to a host directory.
 pub fn expand_ufs_root(root: &str, install_dir: Option<&Path>) -> Option<PathBuf> {
     let key = root.to_ascii_lowercase();

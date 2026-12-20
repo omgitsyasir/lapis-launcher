@@ -297,7 +297,12 @@ pub fn render_ufs_saves_card(
             )),
     );
     for (i, rule) in snap.save_rules.iter().take(3).enumerate() {
-        let open_dir = install_dir.clone();
+        let open_dir = lapis_launcher_core::host_scan::resolve_ufs_path(
+            &rule.root,
+            &rule.path,
+            install_dir.as_deref(),
+        )
+        .or_else(|| install_dir.clone());
         card = card.child(render_path_bar(
             ("ov-ufs-path", i),
             Some(&rule.root),

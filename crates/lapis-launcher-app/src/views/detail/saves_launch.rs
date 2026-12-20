@@ -1,9 +1,12 @@
 //! Saves & Launch tab: merged Steam Cloud save rules & snapshots, launch configs, emulator, host scan, branches, depots.
 
 use chrono::{DateTime, Utc};
-use gpui::{Context, IntoElement, ParentElement, Styled, div, prelude::FluentBuilder, px};
+use gpui::{
+    Context, InteractiveElement, IntoElement, ParentElement, StatefulInteractiveElement, Styled,
+    div, prelude::FluentBuilder, px,
+};
 use gpui_kit::component::{
-    ActiveTheme, Icon, Sizable,
+    ActiveTheme, Icon, IconName, Sizable,
     button::{Button, ButtonVariants},
 };
 use lapis_domain::GameEntity;
@@ -96,7 +99,12 @@ pub fn render_saves_launch(
 
     if !steam_rules.is_empty() {
         for (i, rule) in steam_rules.iter().enumerate() {
-            let dir_open = install_dir.clone();
+            let dir_open = lapis_launcher_core::host_scan::resolve_ufs_path(
+                &rule.root,
+                &rule.path,
+                install_dir.as_deref(),
+            )
+            .or_else(|| install_dir.clone());
             cloud_card = cloud_card.child(crate::views::detail::media_carousel::render_path_bar(
                 ("sl-ufs", i),
                 Some(&rule.root),
@@ -145,7 +153,7 @@ pub fn render_saves_launch(
         );
     }
 
-    // Inline local snapshots list inside the merged Steam Cloud Save Rules card.
+    // Collapsible snapshot history list inside the merged Steam Cloud Save Rules card.
     if view.save_history.is_empty() {
         cloud_card = cloud_card.child(
             div()
@@ -154,9 +162,19 @@ pub fn render_saves_launch(
                 .border_color(border.opacity(0.6))
                 .text_xs()
                 .text_color(muted)
-                .child("No local snapshots yet."),
+                .child("No snapshots recorded yet."),
         );
     } else {
+        let resolved_dirs: Vec<std::path::PathBuf> = view
+            .host_scan
+            .as_ref()
+            .map(|h| {
+                h.discovered_saves
+                    .iter()
+                    .map(|d| std::path::PathBuf::from(&d.resolved_path))
+                    .collect()
+            })
+            .unwrap_or_default();
         cloud_card = cloud_card
             .child(
                 div()
@@ -165,17 +183,22 @@ pub fn render_saves_launch(
                     .border_color(border.opacity(0.6))
                     .text_xs()
                     .text_color(muted)
-                    .child(format!("Local snapshots ({})", view.save_history.len())),
+                    .child(format!(
+                        "Snapshot history ({}) · click to inspect files",
+                        view.save_history.len()
+                    )),
             )
             .children(view.save_history.iter().enumerate().map(|(i, entry)| {
                 let save_id = entry.save_id.clone();
+                let toggle_id = entry.save_id.clone();
+                let expanded = view.expanded_snapshots.contains(&entry.save_id);
                 let label = entry
                     .label
                     .clone()
                     .or_else(|| entry.reason.clone())
                     .unwrap_or_else(|| entry.save_id.clone());
                 let detail = format!(
-                    "{} · {} · {}",
+                    "source: {} · {} · {}",
                     entry.provider,
                     format_relative(entry.saved_at, now),
                     entry
@@ -183,42 +206,151 @@ pub fn render_saves_launch(
                         .map(format_bytes)
                         .unwrap_or_else(|| "—".to_string())
                 );
+                let tree_lines = if expanded {
+                    build_save_tree(&resolved_dirs)
+                } else {
+                    Vec::new()
+                };
+                let dev_line = entry.device_id.clone();
+                let parent_line = entry.parent_save_id.clone();
                 div()
                     .flex()
-                    .items_center()
-                    .justify_between()
-                    .gap(px(12.0))
-                    .py(px(6.0))
+                    .flex_col()
                     .border_b_1()
                     .border_color(border.opacity(0.5))
                     .child(
                         div()
+                            .id(("sl-snap-row", i))
                             .flex()
-                            .flex_col()
-                            .gap(px(2.0))
-                            .min_w_0()
+                            .items_center()
+                            .justify_between()
+                            .gap(px(12.0))
+                            .py(px(7.0))
+                            .cursor_pointer()
+                            .hover(|s| s.bg(inset.opacity(0.55)))
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                if !this.expanded_snapshots.remove(&toggle_id) {
+                                    this.expanded_snapshots.insert(toggle_id.clone());
+                                }
+                                cx.notify();
+                            }))
                             .child(
                                 div()
                                     .flex()
                                     .items_center()
                                     .gap(px(8.0))
-                                    .child(div().text_sm().text_color(fg).truncate().child(label))
-                                    .when(entry.conflict, |r| {
-                                        r.child(status_pill("Conflict", warning))
-                                    }),
+                                    .min_w_0()
+                                    .child(div().text_xs().text_color(primary).child(if expanded {
+                                        "▾"
+                                    } else {
+                                        "▸"
+                                    }))
+                                    .child(
+                                        div()
+                                            .flex()
+                                            .flex_col()
+                                            .gap(px(2.0))
+                                            .min_w_0()
+                                            .child(
+                                                div()
+                                                    .flex()
+                                                    .items_center()
+                                                    .gap(px(8.0))
+                                                    .child(
+                                                        div()
+                                                            .text_sm()
+                                                            .text_color(fg)
+                                                            .truncate()
+                                                            .child(label),
+                                                    )
+                                                    .when(entry.conflict, |r| {
+                                                        r.child(status_pill("Conflict", warning))
+                                                    }),
+                                            )
+                                            .child(div().text_xs().text_color(muted).child(detail)),
+                                    ),
                             )
-                            .child(div().text_xs().text_color(muted).child(detail)),
+                            .child(
+                                Button::new(("sl-restore", i))
+                                    .outline()
+                                    .small()
+                                    .icon(Icon::new(IconName::Undo).with_size(px(12.0)))
+                                    .label("Restore")
+                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                        cx.stop_propagation();
+                                        this.restore_save(save_id.clone(), cx)
+                                    })),
+                            ),
                     )
-                    .child(
-                        Button::new(("sl-restore", i))
-                            .outline()
-                            .small()
-                            .icon(lucide_icon("icons/rotate-ccw.svg", 12.0).text_color(fg))
-                            .label("Restore")
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                this.restore_save(save_id.clone(), cx)
-                            })),
-                    )
+                    .when(expanded, |col| {
+                        col.child(
+                            div()
+                                .ml(px(18.0))
+                                .mb(px(8.0))
+                                .p(px(10.0))
+                                .rounded(px(7.0))
+                                .bg(inset)
+                                .border_1()
+                                .border_color(border.opacity(0.75))
+                                .flex()
+                                .flex_col()
+                                .gap(px(3.0))
+                                .when_some(dev_line, |t, dev| {
+                                    t.child(
+                                        div()
+                                            .text_xs()
+                                            .text_color(muted)
+                                            .child(format!("Device: {dev}")),
+                                    )
+                                })
+                                .when_some(parent_line, |t, par| {
+                                    t.child(
+                                        div()
+                                            .text_xs()
+                                            .text_color(muted)
+                                            .truncate()
+                                            .child(format!("Parent: {par}")),
+                                    )
+                                })
+                                .map(|t| {
+                                    if tree_lines.is_empty() {
+                                        t.child(
+                                            div().text_xs().text_color(muted).child(
+                                                "No save files found at resolved host path.",
+                                            ),
+                                        )
+                                    } else {
+                                        t.children(tree_lines.into_iter().map(
+                                            |(depth, is_dir, text)| {
+                                                div()
+                                                    .flex()
+                                                    .items_center()
+                                                    .gap(px(6.0))
+                                                    .pl(px((depth as f32) * 14.0))
+                                                    .text_xs()
+                                                    .text_color(if is_dir { fg } else { muted })
+                                                    .child(
+                                                        lucide_icon(
+                                                            if is_dir {
+                                                                "icons/folder.svg"
+                                                            } else {
+                                                                "icons/file-text.svg"
+                                                            },
+                                                            12.0,
+                                                        )
+                                                        .text_color(if is_dir {
+                                                            primary
+                                                        } else {
+                                                            muted
+                                                        }),
+                                                    )
+                                                    .child(text)
+                                            },
+                                        ))
+                                    }
+                                }),
+                        )
+                    })
             }));
     }
 
@@ -701,4 +833,58 @@ pub fn render_saves_launch(
     }
 
     stack
+}
+
+fn build_save_tree(roots: &[std::path::PathBuf]) -> Vec<(usize, bool, String)> {
+    const MAX_ENTRIES: usize = 40;
+    const MAX_DEPTH: usize = 4;
+
+    fn walk(dir: &std::path::Path, depth: usize, out: &mut Vec<(usize, bool, String)>) {
+        if depth > MAX_DEPTH || out.len() >= MAX_ENTRIES {
+            return;
+        }
+        let Ok(read) = std::fs::read_dir(dir) else {
+            return;
+        };
+        let mut entries: Vec<(bool, String, std::path::PathBuf, u64)> = read
+            .filter_map(|e| e.ok())
+            .map(|e| {
+                let p = e.path();
+                let meta = e.metadata().ok();
+                let is_dir = meta.as_ref().is_some_and(|m| m.is_dir());
+                let size = meta.as_ref().map(|m| m.len()).unwrap_or(0);
+                let name = e.file_name().to_string_lossy().into_owned();
+                (is_dir, name, p, size)
+            })
+            .collect();
+        entries.sort_by(|a, b| {
+            b.0.cmp(&a.0)
+                .then_with(|| a.1.to_ascii_lowercase().cmp(&b.1.to_ascii_lowercase()))
+        });
+        for (is_dir, name, path, size) in entries {
+            if out.len() >= MAX_ENTRIES {
+                out.push((depth, false, "… (truncated)".to_string()));
+                return;
+            }
+            if is_dir {
+                out.push((depth, true, format!("{name}/")));
+                walk(&path, depth + 1, out);
+            } else {
+                out.push((depth, false, format!("{name} ({})", format_bytes(size))));
+            }
+        }
+    }
+
+    let mut out = Vec::new();
+    for root in roots {
+        if root.is_dir() && out.len() < MAX_ENTRIES {
+            let label = root
+                .file_name()
+                .map(|n| format!("{}/", n.to_string_lossy()))
+                .unwrap_or_else(|| root.to_string_lossy().into_owned());
+            out.push((0, true, label));
+            walk(root, 1, &mut out);
+        }
+    }
+    out
 }
