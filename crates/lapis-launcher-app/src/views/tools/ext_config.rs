@@ -10,7 +10,7 @@ use gpui::{
 use gpui_kit::component::{
     ActiveTheme, Disableable, Icon, IconName, Sizable, Size, StyledExt,
     button::{Button, ButtonVariants},
-    input::{Input, InputState},
+    input::{Input, InputState, Textarea, TextareaState},
     scroll::ScrollableElement,
     spinner::Spinner,
     switch::Switch,
@@ -32,6 +32,8 @@ enum FieldKind {
     Integer,
     Boolean,
     Enum(Vec<String>),
+    /// `type: "array"` with string `items`: one entry per line in a textarea.
+    StringList,
 }
 
 #[derive(Clone)]
@@ -56,6 +58,7 @@ pub struct ExtensionConfigDialog {
     fields: Vec<SchemaField>,
     original_value: Map<String, Value>,
     inputs: BTreeMap<String, Entity<InputState>>,
+    textareas: BTreeMap<String, Entity<TextareaState>>,
     bools: BTreeMap<String, bool>,
     enums: BTreeMap<String, String>,
 }
@@ -102,6 +105,7 @@ impl ExtensionConfigDialog {
             fields: Vec::new(),
             original_value: Map::new(),
             inputs: BTreeMap::new(),
+            textareas: BTreeMap::new(),
             bools: BTreeMap::new(),
             enums: BTreeMap::new(),
         }
@@ -189,6 +193,49 @@ impl ExtensionConfigDialog {
                         .unwrap_or_default();
                     self.enums.insert(key.clone(), initial);
                 }
+                FieldKind::StringList => {
+                    let rows: Vec<String> = current
+                        .and_then(Value::as_array)
+                        .map(|items| {
+                            items
+                                .iter()
+                                .filter_map(Value::as_str)
+                                .map(str::to_string)
+                                .collect()
+                        })
+                        .unwrap_or_else(|| {
+                            prop.get("default")
+                                .and_then(Value::as_array)
+                                .map(|items| {
+                                    items
+                                        .iter()
+                                        .filter_map(Value::as_str)
+                                        .map(str::to_string)
+                                        .collect()
+                                })
+                                .unwrap_or_default()
+                        });
+                    let initial = string_list_text(&rows);
+                    let placeholder = format!(
+                        "One value per line{}",
+                        field
+                            .description
+                            .as_deref()
+                            .and_then(|text| text
+                                .contains("{appId}")
+                                .then_some(" — use {appId} as the Steam App ID placeholder"))
+                            .unwrap_or("")
+                    );
+                    let area = cx.new(|cx| {
+                        let mut state = TextareaState::new(window, cx).auto_grow(2, 8);
+                        state.set_placeholder(placeholder, window, cx);
+                        if !initial.is_empty() {
+                            state.set_value(initial, window, cx);
+                        }
+                        state
+                    });
+                    self.textareas.insert(key.clone(), area);
+                }
             }
             self.fields.push(field);
         }
@@ -234,6 +281,16 @@ impl ExtensionConfigDialog {
                 FieldKind::Enum(_) => {
                     if let Some(val) = self.enums.get(&field.key) {
                         next.insert(field.key.clone(), Value::String(val.clone()));
+                    }
+                }
+                FieldKind::StringList => {
+                    if let Some(area) = self.textareas.get(&field.key) {
+                        let text = area.read(cx).value().to_string();
+                        let items = string_list_lines(&text)
+                            .into_iter()
+                            .map(Value::String)
+                            .collect();
+                        next.insert(field.key.clone(), Value::Array(items));
                     }
                 }
             }
@@ -345,6 +402,11 @@ impl ExtensionConfigDialog {
                     row = row.child(if selected { btn.primary() } else { btn.ghost() });
                 }
                 col = col.child(row);
+            }
+            FieldKind::StringList => {
+                if let Some(area) = self.textareas.get(&field.key) {
+                    col = col.child(Textarea::new(area).appearance(false));
+                }
             }
         }
         col
@@ -527,6 +589,8 @@ fn parse_field(key: &str, prop: &Value, secrets_set: &BTreeSet<String>) -> Optio
             return None;
         }
         FieldKind::Enum(opts)
+    } else if ty == "array" && items_are_strings(prop) {
+        FieldKind::StringList
     } else {
         match ty {
             "string" => FieldKind::Text,
@@ -544,4 +608,67 @@ fn parse_field(key: &str, prop: &Value, secrets_set: &BTreeSet<String>) -> Optio
         kind,
         secret_saved,
     })
+}
+
+fn items_are_strings(prop: &Value) -> bool {
+    prop.get("items")
+        .and_then(|items| items.get("type"))
+        .is_some_and(|ty| ty.as_str() == Some("string"))
+}
+
+/// Splits a string-list textarea into trimmed, non-empty entries (order preserved).
+fn string_list_lines(text: &str) -> Vec<String> {
+    text.lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty())
+        .map(str::to_owned)
+        .collect()
+}
+
+/// Renders a string list one entry per line.
+fn string_list_text(items: &[String]) -> String {
+    items.join("\n")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn string_lists_split_on_lines_and_drop_blanks() {
+        assert_eq!(
+            string_list_lines(" https://a/{appId}\r\n\r\n  https://b/{appId} \n"),
+            vec!["https://a/{appId}", "https://b/{appId}"]
+        );
+        assert!(string_list_lines("  \n\n").is_empty());
+        assert_eq!(
+            string_list_text(&[
+                "https://a/{appId}".to_owned(),
+                "https://b/{appId}".to_owned()
+            ]),
+            "https://a/{appId}\nhttps://b/{appId}"
+        );
+    }
+
+    #[test]
+    fn array_of_strings_becomes_an_editable_list_field() {
+        let secrets = BTreeSet::new();
+        let prop = serde_json::json!({
+            "type": "array",
+            "items": { "type": "string" },
+            "title": "Manifest endpoint URLs"
+        });
+        let field = parse_field("manifest_url_templates", &prop, &secrets);
+        assert!(field.is_some());
+        if let Some(field) = field {
+            assert!(matches!(field.kind, FieldKind::StringList));
+            assert_eq!(field.title, "Manifest endpoint URLs");
+        }
+
+        let object_items = serde_json::json!({
+            "type": "array",
+            "items": { "type": "object", "properties": {} }
+        });
+        assert!(parse_field("rules", &object_items, &secrets).is_none());
+    }
 }

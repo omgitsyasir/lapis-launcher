@@ -83,11 +83,9 @@ folder installs nothing and is not an error.
 
 | Id | Repo | Tag |
 | :-- | :-- | :-- |
+| `lapis-acquire-depot` | `omgitsyasir/lapis-extensions-official` | `lapis-acquire-depot-v0.1.0-beta.1` |
 | `lapis-meta-steam` | `omgitsyasir/lapis-extensions-official` | `lapis-meta-steam-v0.7.0-beta.1` |
-| `lapis-discord` | `omgitsyasir/lapis-extensions-official` | `lapis-discord-v0.1.0-beta.4` |
-| `lapis-p2p` | `omgitsyasir/lapis-extensions-official` | `lapis-p2p-v0.2.0-beta.2` |
-| `lapis-p2p-sync` | `omgitsyasir/lapis-extensions-official` | `lapis-p2p-sync-v0.1.1-beta.1` |
-| `lapis-p2p-friends` | `omgitsyasir/lapis-extensions-official` | `lapis-p2p-friends-v0.1.0-beta.1` |
+| `lapis-discord` | `omgitsyasir/lapis-extensions-official` | `lapis-discord-v0.1.0-beta.5` |
 | `lapis-remote-store` | `omgitsyasir/lapis-extensions-official` | `lapis-remote-store-v0.1.0-beta.2` |
 | `lapis-emu-steam` | `omgitsyasir/lapis-emu` | `v0.3.0-beta.2` |
 | `lapis-hud` | `omgitsyasir/lapis-hud` | `v0.2.0-beta.1` |

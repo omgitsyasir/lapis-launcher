@@ -1,6 +1,7 @@
 {
   "version": 1,
   "extensions": [
+    { "id": "lapis-acquire-depot", "repo": "omgitsyasir/lapis-extensions-official", "tag": "lapis-acquire-depot-v0.1.0-beta.1" },
     { "id": "lapis-meta-steam", "repo": "omgitsyasir/lapis-extensions-official", "tag": "lapis-meta-steam-v0.7.0-beta.1" },
     { "id": "lapis-discord", "repo": "omgitsyasir/lapis-extensions-official", "tag": "lapis-discord-v0.1.0-beta.5" },
     { "id": "lapis-remote-store", "repo": "omgitsyasir/lapis-extensions-official", "tag": "lapis-remote-store-v0.1.0-beta.2" },

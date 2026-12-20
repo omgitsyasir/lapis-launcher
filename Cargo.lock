@@ -3420,7 +3420,7 @@ dependencies = [
  "js-sys",
  "log",
  "wasm-bindgen",
- "windows-core 0.61.2",
+ "windows-core 0.57.0",
 ]
 
 [[package]]
@@ -3981,7 +3981,7 @@ dependencies = [
 
 [[package]]
 name = "lapis-domain"
-version = "0.1.1-gpui.1"
+version = "0.1.2-gpui.1"
 dependencies = [
  "blake3",
  "chrono",
@@ -3995,7 +3995,7 @@ dependencies = [
 
 [[package]]
 name = "lapis-engine"
-version = "0.1.1-gpui.1"
+version = "0.1.2-gpui.1"
 dependencies = [
  "blake3",
  "chacha20poly1305",
@@ -4022,7 +4022,7 @@ dependencies = [
 
 [[package]]
 name = "lapis-extensions"
-version = "0.1.1-gpui.1"
+version = "0.1.2-gpui.1"
 dependencies = [
  "chrono",
  "keyring",
@@ -4044,7 +4044,7 @@ dependencies = [
 
 [[package]]
 name = "lapis-extpack"
-version = "0.1.1-gpui.1"
+version = "0.1.2-gpui.1"
 dependencies = [
  "lapis-domain",
  "lapis-extensions",
@@ -4059,7 +4059,7 @@ dependencies = [
 
 [[package]]
 name = "lapis-fs"
-version = "0.1.1-gpui.1"
+version = "0.1.2-gpui.1"
 dependencies = [
  "blake3",
  "chrono",
@@ -4073,7 +4073,7 @@ dependencies = [
 
 [[package]]
 name = "lapis-ipc-types"
-version = "0.1.1-gpui.1"
+version = "0.1.2-gpui.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -4081,7 +4081,7 @@ dependencies = [
 
 [[package]]
 name = "lapis-launch"
-version = "0.1.1-gpui.1"
+version = "0.1.2-gpui.1"
 dependencies = [
  "chrono",
  "lapis-domain",
@@ -4146,7 +4146,7 @@ dependencies = [
 
 [[package]]
 name = "lapis-proc"
-version = "0.1.1-gpui.1"
+version = "0.1.2-gpui.1"
 dependencies = [
  "rustix",
  "thiserror 2.0.21",
@@ -4156,7 +4156,7 @@ dependencies = [
 
 [[package]]
 name = "lapis-rpc"
-version = "0.1.1-gpui.1"
+version = "0.1.2-gpui.1"
 dependencies = [
  "lapis-ipc-types",
  "lapis-proc",
@@ -4170,7 +4170,7 @@ dependencies = [
 
 [[package]]
 name = "lapis-saves"
-version = "0.1.1-gpui.1"
+version = "0.1.2-gpui.1"
 dependencies = [
  "chrono",
  "lapis-domain",
@@ -4184,7 +4184,7 @@ dependencies = [
 
 [[package]]
 name = "lapis-store"
-version = "0.1.1-gpui.1"
+version = "0.1.2-gpui.1"
 dependencies = [
  "chrono",
  "lapis-domain",
@@ -4197,7 +4197,7 @@ dependencies = [
 
 [[package]]
 name = "lapis-transfers"
-version = "0.1.1-gpui.1"
+version = "0.1.2-gpui.1"
 dependencies = [
  "chrono",
  "lapis-domain",
@@ -7150,7 +7150,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
 dependencies = [
  "fastrand",
- "getrandom 0.4.4",
+ "getrandom 0.3.4",
  "once_cell",
  "rustix",
  "windows-sys 0.61.2",
