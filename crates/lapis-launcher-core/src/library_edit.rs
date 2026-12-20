@@ -25,6 +25,10 @@ pub struct AddGameInput {
     /// Like `steam:1740300`; empty or absent makes a `local:` id.
     #[serde(default)]
     pub canonical_id: Option<String>,
+    /// Selected executable path relative to `install_dir` (or absolute). When set, the game is
+    /// added with a primary launch action so it immediately becomes `Installed` and launchable.
+    #[serde(default)]
+    pub executable: Option<String>,
 }
 
 pub async fn add_local(
@@ -44,12 +48,19 @@ pub async fn add_local(
             )
         })?),
     };
+    let actions = input
+        .executable
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(|exe| vec![LaunchAction::primary("Play", exe)])
+        .unwrap_or_default();
     engine
         .add_local_game(LocalGameDto {
             title: title.to_owned(),
             install_dir: PathBuf::from(input.install_dir.trim()),
             canonical_id,
-            actions: Vec::new(),
+            actions,
             roms: Vec::new(),
             save_paths: Vec::new(),
             metadata: Default::default(),

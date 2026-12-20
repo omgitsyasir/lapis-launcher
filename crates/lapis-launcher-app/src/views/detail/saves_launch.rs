@@ -228,17 +228,51 @@ pub fn render_saves_launch(
         .as_ref()
         .map(|s| s.launch.as_slice())
         .unwrap_or(&[]);
+    let ask_each_time = view
+        .state
+        .read(cx)
+        .ask_launch_games
+        .contains(&game.id.to_string());
+    let active_primary_exe = game
+        .actions
+        .iter()
+        .find(|a| a.is_primary)
+        .or_else(|| game.actions.first())
+        .map(|a| a.executable.clone());
+    let gid_ask = game.id;
     let mut launch_card = detail_card(card_bg, border).child(
         div()
             .flex()
             .items_center()
-            .gap(px(8.0))
-            .child(lucide_icon("icons/terminal.svg", 15.0).text_color(primary))
+            .justify_between()
+            .gap(px(10.0))
             .child(
                 div()
-                    .text_base()
-                    .text_color(fg)
-                    .child("Steam Launch Configurations"),
+                    .flex()
+                    .items_center()
+                    .gap(px(8.0))
+                    .child(lucide_icon("icons/terminal.svg", 15.0).text_color(primary))
+                    .child(
+                        div()
+                            .text_base()
+                            .text_color(fg)
+                            .child("Steam Launch Configurations"),
+                    ),
+            )
+            .child(
+                Button::new("sl-ask-each-time")
+                    .when(ask_each_time, |b| b.primary())
+                    .when(!ask_each_time, |b| b.outline())
+                    .small()
+                    .label(if ask_each_time {
+                        "Ask each time: On"
+                    } else {
+                        "Ask each time"
+                    })
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.state
+                            .update(cx, |s, cx| s.toggle_ask_launch(gid_ask, cx));
+                    })),
             ),
     );
     if !steam_launches.is_empty() {
@@ -248,6 +282,13 @@ pub fn render_saves_launch(
                 Some(a) if !a.is_empty() => format!("{} {a}", l.executable),
                 _ => l.executable.clone(),
             };
+            let is_primary = active_primary_exe
+                .as_deref()
+                .is_some_and(|exe| exe.eq_ignore_ascii_case(&l.executable))
+                || (active_primary_exe.is_none() && i == 0);
+            let set_label = title.to_string();
+            let set_exe = l.executable.clone();
+            let set_args = l.arguments.clone();
             launch_card = launch_card.child(
                 div()
                     .flex()
@@ -258,7 +299,11 @@ pub fn render_saves_launch(
                     .rounded(px(8.0))
                     .bg(inset)
                     .border_1()
-                    .border_color(border)
+                    .border_color(if is_primary {
+                        primary.opacity(0.45)
+                    } else {
+                        border
+                    })
                     .child(
                         div()
                             .flex()
@@ -271,16 +316,38 @@ pub fn render_saves_launch(
                                     .items_center()
                                     .gap(px(6.0))
                                     .child(div().text_sm().text_color(fg).child(title.to_string()))
-                                    .when(i == 0, |r| r.child(status_pill("Primary", primary))),
+                                    .when(is_primary, |r| r.child(status_pill("Primary", primary))),
                             )
                             .child(div().text_xs().text_color(muted).truncate().child(cmd)),
                     )
-                    .child(crate::views::detail::media_carousel::os_icons_only(
-                        l.os_list.as_deref(),
-                        border,
-                        card_bg,
-                        fg,
-                    )),
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(px(8.0))
+                            .when(!is_primary || active_primary_exe.is_none(), |r| {
+                                r.child(
+                                    Button::new(("sl-set-primary", i))
+                                        .outline()
+                                        .small()
+                                        .label("Set Primary")
+                                        .on_click(cx.listener(move |this, _, _, cx| {
+                                            this.set_primary_launch(
+                                                set_label.clone(),
+                                                set_exe.clone(),
+                                                set_args.clone(),
+                                                cx,
+                                            );
+                                        })),
+                                )
+                            })
+                            .child(crate::views::detail::media_carousel::os_icons_only(
+                                l.os_list.as_deref(),
+                                border,
+                                card_bg,
+                                fg,
+                            )),
+                    ),
             );
         }
     } else if !game.actions.is_empty() {

@@ -46,6 +46,10 @@ pub struct LauncherState {
     #[allow(dead_code)]
     pub adapt_artwork: bool,
     pub ui_scale: f32,
+    pub discord_browse_rpc: bool,
+    pub close_to_tray: bool,
+    pub start_with_os: bool,
+    pub ask_launch_games: HashSet<String>,
     pub add_game_open: bool,
     pub is_syncing: bool,
     pub available_update: Option<UpdateInfo>,
@@ -85,6 +89,10 @@ impl LauncherState {
             accent_hex: None,
             adapt_artwork: true,
             ui_scale: 1.0,
+            discord_browse_rpc: false,
+            close_to_tray: false,
+            start_with_os: false,
+            ask_launch_games: HashSet::new(),
             add_game_open: false,
             is_syncing: false,
             available_update: None,
@@ -160,6 +168,10 @@ impl LauncherState {
         self.adapt_artwork = prefs.adapt_artwork;
         self.ui_scale = crate::prefs::clamp_ui_scale(prefs.ui_scale);
         self.sidebar_collapsed = prefs.sidebar_collapsed;
+        self.discord_browse_rpc = prefs.discord_browse_rpc;
+        self.close_to_tray = prefs.close_to_tray;
+        self.start_with_os = prefs.start_with_os;
+        self.ask_launch_games = prefs.ask_launch_games.iter().cloned().collect();
     }
 
     /// Saves current UI preferences to disk (no-op in mock mode).
@@ -175,10 +187,76 @@ impl LauncherState {
             adapt_artwork: self.adapt_artwork,
             ui_scale: self.ui_scale,
             sidebar_collapsed: self.sidebar_collapsed,
+            discord_browse_rpc: self.discord_browse_rpc,
+            close_to_tray: self.close_to_tray,
+            start_with_os: self.start_with_os,
+            ask_launch_games: self.ask_launch_games.iter().cloned().collect(),
             ..Default::default()
         };
         prefs.set_preset(self.theme_preset);
         let _ = crate::prefs::save_prefs(&path, &prefs);
+    }
+
+    /// Toggles Discord Rich Presence while browsing the launcher (no game running).
+    pub fn set_discord_browse_rpc(&mut self, enabled: bool, cx: &mut Context<Self>) {
+        self.discord_browse_rpc = enabled;
+        self.last_rpc_game = None;
+        self.persist_prefs();
+        self.sync_discord_presence_ws(cx);
+        cx.notify();
+    }
+
+    /// Toggles keeping Lapis Launcher minimized to the system tray on close.
+    pub fn set_close_to_tray(&mut self, enabled: bool, cx: &mut Context<Self>) {
+        self.close_to_tray = enabled;
+        self.persist_prefs();
+        cx.notify();
+    }
+
+    /// Toggles launching Lapis Launcher automatically on Windows sign-in.
+    pub fn set_start_with_os(&mut self, enabled: bool, cx: &mut Context<Self>) {
+        self.start_with_os = enabled;
+        self.persist_prefs();
+        #[cfg(target_os = "windows")]
+        {
+            if let Ok(exe) = std::env::current_exe() {
+                let exe_str = format!("\"{}\"", exe.display());
+                let mut cmd = std::process::Command::new("reg");
+                if enabled {
+                    cmd.args([
+                        "add",
+                        r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run",
+                        "/v",
+                        "LapisLauncher",
+                        "/t",
+                        "REG_SZ",
+                        "/d",
+                        &exe_str,
+                        "/f",
+                    ]);
+                } else {
+                    cmd.args([
+                        "delete",
+                        r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run",
+                        "/v",
+                        "LapisLauncher",
+                        "/f",
+                    ]);
+                }
+                let _ = cmd.output();
+            }
+        }
+        cx.notify();
+    }
+
+    /// Toggles "Ask which launch command each time" for a game.
+    pub fn toggle_ask_launch(&mut self, game_id: uuid::Uuid, cx: &mut Context<Self>) {
+        let key = game_id.to_string();
+        if !self.ask_launch_games.remove(&key) {
+            self.ask_launch_games.insert(key);
+        }
+        self.persist_prefs();
+        cx.notify();
     }
 
     /// Applies an accent swatch hex override and persists it.
@@ -372,10 +450,17 @@ impl LauncherState {
             .iter()
             .find(|g| g.state == GameState::Running)
             .map(|g| g.title.clone());
-        if running == self.last_rpc_game {
+        let desired = running.or_else(|| {
+            if self.discord_browse_rpc {
+                Some("__browsing__".to_string())
+            } else {
+                None
+            }
+        });
+        if desired == self.last_rpc_game {
             return;
         }
-        self.last_rpc_game = running.clone();
+        self.last_rpc_game = desired.clone();
         let backend = self.backend.clone();
         let weak = cx.entity().downgrade();
         spawn_with_result(
@@ -390,11 +475,19 @@ impl LauncherState {
                 let Some(app_id) = app_id.filter(|id| !id.trim().is_empty()) else {
                     return Ok::<bool, String>(false);
                 };
-                let activity = running.as_deref().map(|title| {
-                    lapis_launcher_core::discord_rpc::PresenceActivity {
-                        details: format!("Playing {title}"),
-                        state: Some("via Lapis Launcher".to_string()),
-                        started_unix: Some(Utc::now().timestamp()),
+                let activity = desired.as_deref().map(|key| {
+                    if key == "__browsing__" {
+                        lapis_launcher_core::discord_rpc::PresenceActivity {
+                            details: "Browsing library".to_string(),
+                            state: Some("Lapis Launcher".to_string()),
+                            started_unix: Some(Utc::now().timestamp()),
+                        }
+                    } else {
+                        lapis_launcher_core::discord_rpc::PresenceActivity {
+                            details: format!("Playing {key}"),
+                            state: Some("via Lapis Launcher".to_string()),
+                            started_unix: Some(Utc::now().timestamp()),
+                        }
                     }
                 });
                 lapis_launcher_core::discord_rpc::send_presence_ws(&app_id, activity.as_ref()).await

@@ -183,6 +183,27 @@ pub(super) fn render_discord(view: &SettingsView, cx: &mut Context<SettingsView>
                 .bg(theme.colors.warning.opacity(0.10)).text_xs().text_color(theme.colors.warning).child(msg))
         });
 
+    let browse_rpc = view.state.read(cx).discord_browse_rpc;
+    let browse_card = settings_card(&theme).child(
+        div()
+            .flex()
+            .items_center()
+            .justify_between()
+            .gap(px(16.0))
+            .child(card_title(
+                "Show Presence While Browsing Launcher",
+                Some("Displays 'Browsing library' on Discord when no game is running (useful for testing RPC too)."),
+                &theme,
+            ))
+            .child(
+                gpui_kit::component::switch::Switch::new("discord-browse-rpc-switch")
+                    .checked(browse_rpc)
+                    .on_change(cx.listener(|this, &next, _, cx| {
+                        this.state.update(cx, |s, cx| s.set_discord_browse_rpc(next, cx));
+                    })),
+            ),
+    );
+
     let app_id_card = settings_card(&theme)
         .child(card_title("Custom Discord Application ID", Some("Optional 15–24 digit override stored in host settings and forwarded to lapis-discord."), &theme))
         .child(
@@ -198,6 +219,7 @@ pub(super) fn render_discord(view: &SettingsView, cx: &mut Context<SettingsView>
     div().flex().flex_col().gap(px(18.0))
         .child(section_header("Discord Rich Presence", "Inspect live Discord client detection and customize your Rich Presence Application ID.", &theme))
         .child(status_card)
+        .child(browse_card)
         .child(app_id_card)
 }
 

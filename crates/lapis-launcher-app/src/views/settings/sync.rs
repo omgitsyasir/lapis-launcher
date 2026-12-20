@@ -461,11 +461,40 @@ fn render_remotes_card(
                                 .flex()
                                 .items_center()
                                 .gap(px(10.0))
-                                .child(
-                                    Icon::new(LapisIcon::ServerNode)
-                                        .with_size(px(18.0))
-                                        .text_color(theme.colors.primary),
-                                )
+                                .child({
+                                    let backend_kind = remote
+                                        .config
+                                        .get("backend")
+                                        .and_then(|v| v.as_str())
+                                        .or_else(|| {
+                                            remote.config.get("kind").and_then(|v| v.as_str())
+                                        })
+                                        .unwrap_or("")
+                                        .to_ascii_lowercase();
+                                    let name_lower = remote.name.to_ascii_lowercase();
+                                    let icon = if backend_kind.contains("gdrive")
+                                        || backend_kind.contains("google")
+                                        || name_lower.contains("google")
+                                    {
+                                        Icon::default().path("icons/brand-google.svg")
+                                    } else if backend_kind.contains("s3")
+                                        || name_lower.contains("s3")
+                                    {
+                                        Icon::default().path("icons/brand-s3.svg")
+                                    } else if backend_kind.contains("webdav")
+                                        || name_lower.contains("webdav")
+                                    {
+                                        Icon::new(IconName::Globe)
+                                    } else if backend_kind == "fs"
+                                        || backend_kind.contains("local")
+                                        || name_lower.contains("local")
+                                    {
+                                        Icon::new(IconName::Folder)
+                                    } else {
+                                        Icon::new(LapisIcon::ServerNode)
+                                    };
+                                    icon.with_size(px(18.0)).text_color(theme.colors.primary)
+                                })
                                 .child(
                                     div()
                                         .flex()

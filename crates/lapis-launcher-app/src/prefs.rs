@@ -23,6 +23,10 @@ pub struct UiPrefs {
     pub adapt_artwork: bool,
     pub ui_scale: f32,
     pub sidebar_collapsed: bool,
+    pub discord_browse_rpc: bool,
+    pub close_to_tray: bool,
+    pub start_with_os: bool,
+    pub ask_launch_games: Vec<String>,
 }
 
 impl Default for UiPrefs {
@@ -33,6 +37,10 @@ impl Default for UiPrefs {
             adapt_artwork: true,
             ui_scale: UI_SCALE_DEFAULT,
             sidebar_collapsed: false,
+            discord_browse_rpc: false,
+            close_to_tray: false,
+            start_with_os: false,
+            ask_launch_games: Vec::new(),
         }
     }
 }

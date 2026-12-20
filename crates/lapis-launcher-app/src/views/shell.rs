@@ -183,8 +183,9 @@ impl ShellView {
                 .id(id)
                 .flex()
                 .items_center()
+                .when(collapsed, |r| r.justify_center().px(px(0.0)))
+                .when(!collapsed, |r| r.px(px(10.0 * scale)))
                 .gap(px(10.0 * scale))
-                .px(px(10.0 * scale))
                 .py(px(8.0 * scale))
                 .rounded(px(8.0 * scale))
                 .bg(bg)
@@ -226,7 +227,7 @@ impl ShellView {
 
         div()
             .w(px(if collapsed {
-                58.0 * scale
+                48.0 * scale
             } else {
                 220.0 * scale
             }))
@@ -238,7 +239,7 @@ impl ShellView {
             .border_r_1()
             .border_color(theme.colors.sidebar_border)
             .bg(theme.colors.sidebar)
-            .p(px(10.0))
+            .p(px(if collapsed { 6.0 * scale } else { 10.0 * scale }))
             .child(
                 div()
                     .flex()
@@ -360,8 +361,9 @@ impl ShellView {
                             .id("nav-settings")
                             .flex()
                             .items_center()
+                            .when(collapsed, |r| r.justify_center().px(px(0.0)))
+                            .when(!collapsed, |r| r.px(px(10.0 * scale)))
                             .gap(px(10.0 * scale))
-                            .px(px(10.0 * scale))
                             .py(px(8.0 * scale))
                             .rounded(px(8.0 * scale))
                             .bg(bg)
@@ -422,7 +424,11 @@ impl ShellView {
             .border_b_1()
             .border_color(theme.colors.border)
             .bg(theme.colors.title_bar)
-            .pl(px(12.0 * scale))
+            .pl(px(if collapsed {
+                10.0 * scale
+            } else {
+                12.0 * scale
+            }))
             .child(
                 // Left clickable navigation group (fixed flex_1 so center search stays locked!)
                 div()

@@ -256,6 +256,7 @@ impl AddGameView {
             title: title.clone(),
             install_dir: install_dir.clone(),
             canonical_id: cid_opt.clone(),
+            executable: self.selected_exe.clone(),
         };
         self.step = WizardStep::Assets;
         self.submitting = true;

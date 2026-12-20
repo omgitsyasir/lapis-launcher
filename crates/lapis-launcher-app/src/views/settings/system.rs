@@ -93,9 +93,55 @@ pub(super) fn render_general(view: &SettingsView, cx: &mut Context<SettingsView>
                 ),
         );
 
+    let close_to_tray = st.close_to_tray;
+    let start_with_os = st.start_with_os;
     let hooks_card = settings_card(&theme)
         .child(
             div()
+                .flex()
+                .items_center()
+                .justify_between()
+                .gap(px(16.0))
+                .child(card_title(
+                    "Minimize to System Tray on Close",
+                    Some("Preference for keeping Lapis Launcher running in the background when the window closes (tray host ships in the next update)."),
+                    &theme,
+                ))
+                .child(
+                    Switch::new("gen-tray-switch")
+                        .checked(close_to_tray)
+                        .on_change(cx.listener(|this, &next, _, cx| {
+                            this.state.update(cx, |s, cx| s.set_close_to_tray(next, cx));
+                        })),
+                ),
+        )
+        .child(
+            div()
+                .pt(px(10.0))
+                .border_t_1()
+                .border_color(theme.colors.border.opacity(0.6))
+                .flex()
+                .items_center()
+                .justify_between()
+                .gap(px(16.0))
+                .child(card_title(
+                    "Start with Windows",
+                    Some("Automatically start Lapis Launcher when you sign in to Windows."),
+                    &theme,
+                ))
+                .child(
+                    Switch::new("gen-startup-switch")
+                        .checked(start_with_os)
+                        .on_change(cx.listener(|this, &next, _, cx| {
+                            this.state.update(cx, |s, cx| s.set_start_with_os(next, cx));
+                        })),
+                ),
+        )
+        .child(
+            div()
+                .pt(px(10.0))
+                .border_t_1()
+                .border_color(theme.colors.border.opacity(0.6))
                 .flex()
                 .items_center()
                 .justify_between()

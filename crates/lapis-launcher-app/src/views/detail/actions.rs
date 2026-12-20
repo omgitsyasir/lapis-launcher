@@ -429,6 +429,41 @@ impl GameDetailView {
         );
     }
 
+    pub fn set_primary_launch(
+        &mut self,
+        label: String,
+        executable: String,
+        args: Option<String>,
+        cx: &mut Context<Self>,
+    ) {
+        let backend = self.state.read(cx).backend.clone();
+        let state = self.state.clone();
+        let entity = cx.entity();
+        let game_id = self.game_id;
+        let mut action = lapis_domain::LaunchAction::primary(label, executable);
+        if let Some(a) = args.filter(|s| !s.trim().is_empty()) {
+            action.arguments = a.split_whitespace().map(str::to_owned).collect();
+        }
+        spawn_with_result(
+            cx,
+            async move { backend.set_game_actions(game_id, vec![action]).await },
+            move |res, cx| {
+                state.update(cx, |s, cx| match res {
+                    Ok(_) => {
+                        s.push_toast("Primary launch command updated", ToastTone::Success, cx);
+                        s.refresh_games(cx);
+                    }
+                    Err(err) => s.push_toast(
+                        format!("Update launch failed: {}", err.message),
+                        ToastTone::Error,
+                        cx,
+                    ),
+                });
+                entity.update(cx, |this, cx| this.reload_all(cx));
+            },
+        );
+    }
+
     pub fn clear_emulator(&mut self, cx: &mut Context<Self>) {
         let backend = self.state.read(cx).backend.clone();
         let state = self.state.clone();

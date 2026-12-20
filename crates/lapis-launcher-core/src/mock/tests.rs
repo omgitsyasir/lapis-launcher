@@ -300,6 +300,7 @@ async fn validation_and_mutating_helpers_behave_accurately() {
             title: "Hades".into(),
             install_dir: "/mock/games/Hades".into(),
             canonical_id: Some("steam:1145360".into()),
+            executable: None,
         })
         .await
     else {

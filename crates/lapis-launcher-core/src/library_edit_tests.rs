@@ -48,6 +48,7 @@ fn input(title: &str, dir: &std::path::Path, id: Option<&str>) -> AddGameInput {
         title: title.to_owned(),
         install_dir: dir.to_string_lossy().into_owned(),
         canonical_id: id.map(str::to_owned),
+        executable: None,
     }
 }
 
