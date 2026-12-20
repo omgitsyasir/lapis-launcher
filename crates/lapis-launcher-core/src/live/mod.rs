@@ -25,8 +25,8 @@ use crate::error::engine_error;
 use crate::events::{EventHub, forward};
 use crate::host_params::{
     DISCORD_APP_ID_KEY, DISCORD_ID, HOST_ID, OauthProviders, build_discord_with_override,
-    env_or_build, extract_discord_override, providers_from, resolve_discord_app_id, send,
-    validate_discord_app_id,
+    build_with_discord_override, env_or_build, extract_discord_override, providers_from,
+    resolve_discord_app_id, send, validate_discord_app_id,
 };
 use crate::identity::{Identity, regenerated, validate};
 use crate::identity_store::{load_or_create, save};
@@ -139,7 +139,7 @@ impl LiveBackend {
             events,
             launcher_visible: Mutex::new(visible),
         };
-        backend.send_discord_params().await;
+        backend.send_all_host_params().await;
         backend
     }
 
@@ -164,6 +164,15 @@ impl LiveBackend {
     async fn discord_override(&self) -> Option<String> {
         let settings = self.engine().ok()?.host_settings(HOST_ID).await.ok()?;
         extract_discord_override(&settings)
+    }
+
+    /// Sends all extension host params (`lapis-remote-store` OAuth clients + `lapis-discord`).
+    async fn send_all_host_params(&self) {
+        let Ok(engine) = self.engine() else { return };
+        let visible = *self.visible();
+        let override_id = self.discord_override().await;
+        let all = build_with_discord_override(env_or_build, override_id.as_deref(), visible);
+        send(engine, all).await;
     }
 
     /// Sends the `lapis-discord` host params: override > runtime env > build-time value.

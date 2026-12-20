@@ -1,5 +1,7 @@
 //! Lapis Launcher binary entry point (GPUI + `gpui-component` + `lapis-launcher-core`).
 
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
 extern crate gpui_kit as gpui;
 
 mod assets;

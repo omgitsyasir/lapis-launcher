@@ -239,15 +239,17 @@ impl AddGameView {
         self.submitting = true;
         self.error = None;
         cx.notify();
-        let (backend, state, on_close, entity) = (
+        let (backend, state, on_close, entity, win) = (
             self.state.read(cx).backend.clone(),
             self.state.clone(),
             self.on_close.clone(),
             cx.entity(),
+            window.window_handle(),
         );
-        cx.spawn_in(window, async move |_, cx| {
-            let res = backend.add_local_game(input).await;
-            let _ = cx.update(|window, cx| match res {
+        spawn_with_result(
+            cx,
+            async move { backend.add_local_game(input).await },
+            move |res, cx| match res {
                 Ok(game) => {
                     let (id, name) = (game.id, game.title.clone());
                     state.update(cx, |s, cx| {
@@ -255,16 +257,15 @@ impl AddGameView {
                         s.push_toast(format!("Added {name}"), ToastTone::Success, cx);
                         s.navigate(Route::GameDetail(id), cx);
                     });
-                    (on_close)(window, cx);
+                    let _ = win.update(cx, |_, window, cx| (on_close)(window, cx));
                 }
                 Err(err) => entity.update(cx, |this, cx| {
                     this.submitting = false;
                     this.error = Some(err.message);
                     cx.notify();
                 }),
-            });
-        })
-        .detach();
+            },
+        );
     }
 }
 

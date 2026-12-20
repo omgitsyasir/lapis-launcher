@@ -3,11 +3,14 @@
 mod header;
 mod results;
 
+use std::collections::HashMap;
 use std::future::Future;
+use std::sync::Arc;
+use std::time::Duration;
 
 use gpui::{
     AnyElement, AppContext, Context, Entity, InteractiveElement, IntoElement, ParentElement,
-    Render, Styled, Subscription, Window, div, px,
+    Render, RenderImage, Styled, Subscription, Window, div, px,
 };
 use gpui_kit::component::{
     ActiveTheme, Sizable, Size,
@@ -16,6 +19,7 @@ use gpui_kit::component::{
     spinner::Spinner,
     theme::Theme,
 };
+use image::Frame;
 use lapis_engine::{EngineError, SearchResult, TagCatalog};
 
 use crate::runtime::spawn_with_result;
@@ -24,6 +28,13 @@ use crate::widgets::LapisIcon;
 
 const DISCOVER_LIMIT: u32 = 24;
 const NO_PROVIDER_CODE: &str = "metadata.noProvider";
+
+/// Cached state of a remote Discover card artwork image.
+pub(super) enum ArtState {
+    Loading,
+    Ready(Arc<RenderImage>),
+    Failed,
+}
 
 /// Interactive catalog search and genre/tag discovery view.
 pub struct SearchView {
@@ -39,6 +50,7 @@ pub struct SearchView {
     provider_unavailable: bool,
     error_message: Option<String>,
     search_seq: u64,
+    art_cache: HashMap<String, ArtState>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -83,6 +95,7 @@ impl SearchView {
             provider_unavailable: false,
             error_message: None,
             search_seq: 0,
+            art_cache: HashMap::new(),
             _subscriptions: vec![input_sub, state_sub],
         };
         view.load_tags(cx);
@@ -185,6 +198,7 @@ impl SearchView {
         self.results_loading = false;
         match res {
             Ok(result) => {
+                self.queue_artwork_fetches(&result, cx);
                 self.results = Some(result);
                 self.provider_unavailable = false;
             }
@@ -260,6 +274,44 @@ impl SearchView {
         );
     }
 
+    fn queue_artwork_fetches(&mut self, results: &SearchResult, cx: &mut Context<Self>) {
+        for item in &results.candidates {
+            let Some(url) = item
+                .candidate
+                .artwork
+                .capsule_url
+                .as_deref()
+                .or(item.candidate.artwork.cover_url.as_deref())
+                .filter(|u| u.starts_with("https://") || u.starts_with("http://"))
+            else {
+                continue;
+            };
+            if self.art_cache.contains_key(url) {
+                continue;
+            }
+            let url_owned = url.to_string();
+            self.art_cache.insert(url_owned.clone(), ArtState::Loading);
+            let fetch_url = url_owned.clone();
+            let weak = cx.entity().downgrade();
+            spawn_with_result(
+                cx,
+                async move {
+                    tokio::task::spawn_blocking(move || fetch_render_image(&fetch_url))
+                        .await
+                        .ok()
+                        .flatten()
+                },
+                move |maybe_img, cx| {
+                    let _ = weak.update(cx, |this, cx| {
+                        let next = maybe_img.map_or(ArtState::Failed, ArtState::Ready);
+                        this.art_cache.insert(url_owned, next);
+                        cx.notify();
+                    });
+                },
+            );
+        }
+    }
+
     fn render_body(
         &self,
         view: &Entity<Self>,
@@ -300,6 +352,7 @@ impl SearchView {
                 self.active_tag_name.as_deref(),
                 &state.games,
                 self.adding_canonical_id.as_deref(),
+                &self.art_cache,
                 view,
                 &self.state,
                 theme,
@@ -359,4 +412,27 @@ fn has_active_metadata_provider(state: &LauncherState) -> bool {
                 && ext.provides.iter().any(|cap| cap.starts_with("metadata:"))
         })
     })
+}
+
+fn fetch_render_image(url: &str) -> Option<Arc<RenderImage>> {
+    #[allow(deprecated)]
+    let _ = rustls::crypto::ring::default_provider().install_default();
+    let config = ureq::Agent::config_builder()
+        .timeout_global(Some(Duration::from_secs(12)))
+        .build();
+    let agent = ureq::Agent::new_with_config(config);
+    let bytes = agent
+        .get(url)
+        .call()
+        .ok()?
+        .into_body()
+        .with_config()
+        .limit(4 * 1024 * 1024)
+        .read_to_vec()
+        .ok()?;
+    let mut rgba = image::load_from_memory(&bytes).ok()?.to_rgba8();
+    for pixel in rgba.as_chunks_mut::<4>().0 {
+        pixel.swap(0, 2);
+    }
+    Some(Arc::new(RenderImage::new(vec![Frame::new(rgba)])))
 }

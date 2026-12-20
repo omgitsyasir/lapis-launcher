@@ -1,8 +1,10 @@
 //! Catalog search candidate grid and library-status action cards.
 
+use std::collections::HashMap;
+
 use gpui::{
-    AnyElement, Entity, FontWeight, IntoElement, ParentElement, SharedString, Styled, div,
-    prelude::FluentBuilder, px,
+    AnyElement, Entity, FontWeight, IntoElement, ObjectFit, ParentElement, SharedString, Styled,
+    StyledImage, div, img, prelude::FluentBuilder, px,
 };
 use gpui_kit::component::{
     Disableable, Icon, Sizable, Size,
@@ -13,16 +15,20 @@ use lapis_domain::GameEntity;
 use lapis_engine::{LibraryCandidate, SearchResult};
 use uuid::Uuid;
 
-use super::{SearchView, header::notice_card};
+use super::{ArtState, SearchView, header::notice_card};
 use crate::state::{LauncherState, Route};
+use crate::theme::game_accent_color;
+use crate::views::library::filter::game_monogram;
 use crate::widgets::{LapisIcon, status_pill};
 
 /// Renders the catalog search results section (header, empty state, or candidate card grid).
+#[allow(clippy::too_many_arguments)]
 pub(super) fn render_results(
     results: &SearchResult,
     active_tag_name: Option<&str>,
     games: &[GameEntity],
     adding_canonical_id: Option<&str>,
+    art_cache: &HashMap<String, ArtState>,
     view: &Entity<SearchView>,
     state: &Entity<LauncherState>,
     theme: &Theme,
@@ -92,6 +98,7 @@ pub(super) fn render_results(
             item,
             library_id,
             adding_canonical_id,
+            art_cache,
             view,
             state,
             theme,
@@ -107,11 +114,13 @@ pub(super) fn render_results(
         .into_any_element()
 }
 
+#[allow(clippy::too_many_arguments)]
 fn render_candidate_card(
     idx: usize,
     item: &LibraryCandidate,
     library_id: Option<Uuid>,
     adding_canonical_id: Option<&str>,
+    art_cache: &HashMap<String, ArtState>,
     view: &Entity<SearchView>,
     state: &Entity<LauncherState>,
     theme: &Theme,
@@ -120,6 +129,41 @@ fn render_candidate_card(
     let canonical_id = candidate.canonical_id.to_string();
     let is_adding = adding_canonical_id == Some(canonical_id.as_str());
     let any_adding = adding_canonical_id.is_some();
+    let art_url = candidate
+        .artwork
+        .capsule_url
+        .as_deref()
+        .or(candidate.artwork.cover_url.as_deref());
+    let accent = game_accent_color(&candidate.title, idx as u64);
+    let banner: AnyElement = match art_url.and_then(|u| art_cache.get(u)) {
+        Some(ArtState::Ready(render_img)) => div()
+            .w_full()
+            .h(px(138.0))
+            .overflow_hidden()
+            .bg(theme.colors.background)
+            .child(
+                img(render_img.clone())
+                    .w_full()
+                    .h(px(138.0))
+                    .object_fit(ObjectFit::Cover),
+            )
+            .into_any_element(),
+        _ => div()
+            .w_full()
+            .h(px(138.0))
+            .bg(accent.opacity(0.18))
+            .flex()
+            .items_center()
+            .justify_center()
+            .child(
+                div()
+                    .text_xl()
+                    .font_weight(FontWeight::BOLD)
+                    .text_color(accent.opacity(0.75))
+                    .child(game_monogram(&candidate.title)),
+            )
+            .into_any_element(),
+    };
 
     let summary = candidate
         .short_description
@@ -237,46 +281,54 @@ fn render_candidate_card(
 
     div()
         .w(px(296.0))
-        .p(px(16.0))
         .rounded(px(10.0))
+        .overflow_hidden()
         .border_1()
         .border_color(theme.colors.border)
         .bg(theme.colors.muted)
         .flex()
         .flex_col()
-        .justify_between()
-        .gap(px(10.0))
+        .child(banner)
         .child(
             div()
+                .flex_1()
+                .p(px(14.0))
                 .flex()
                 .flex_col()
-                .gap(px(8.0))
-                .min_w_0()
-                .child(meta_row)
+                .justify_between()
+                .gap(px(10.0))
                 .child(
                     div()
+                        .flex()
+                        .flex_col()
+                        .gap(px(8.0))
                         .min_w_0()
-                        .w_full()
-                        .overflow_hidden()
-                        .text_ellipsis()
-                        .text_base()
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(theme.colors.foreground)
-                        .child(candidate.title.clone()),
+                        .child(meta_row)
+                        .child(
+                            div()
+                                .min_w_0()
+                                .w_full()
+                                .overflow_hidden()
+                                .text_ellipsis()
+                                .text_base()
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .text_color(theme.colors.foreground)
+                                .child(candidate.title.clone()),
+                        )
+                        .child(
+                            div()
+                                .min_w_0()
+                                .w_full()
+                                .overflow_hidden()
+                                .text_ellipsis()
+                                .text_xs()
+                                .text_color(theme.colors.muted_foreground)
+                                .child(summary),
+                        )
+                        .when(!candidate.tags.is_empty(), |this| this.child(tags_row)),
                 )
-                .child(
-                    div()
-                        .min_w_0()
-                        .w_full()
-                        .overflow_hidden()
-                        .text_ellipsis()
-                        .text_xs()
-                        .text_color(theme.colors.muted_foreground)
-                        .child(summary),
-                )
-                .when(!candidate.tags.is_empty(), |this| this.child(tags_row)),
+                .child(footer),
         )
-        .child(footer)
         .into_any_element()
 }
 
