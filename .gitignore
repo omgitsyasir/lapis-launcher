@@ -29,4 +29,6 @@ mock_dumps/
 /resources/extensions/
 /release-dist/
 /showcase_assets/
+.env
+.env.*
 
