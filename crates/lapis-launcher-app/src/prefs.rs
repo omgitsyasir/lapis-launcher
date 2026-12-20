@@ -11,6 +11,8 @@ use crate::identity_profiles::IdentityProfile;
 use crate::processor_presets::ProcessorPreset;
 use crate::theme::LapisThemePreset;
 use crate::views::library::query::{LibraryQuery, SavedLibraryFilter};
+use crate::views::settings::discord_art::ExternalArt;
+use crate::views::settings::discord_profiles::PresenceProfile;
 
 const APP_DIR_NAME: &str = "dev.lapis.launcher-gpui";
 const PREFS_FILE_NAME: &str = "ui-prefs.json";
@@ -74,6 +76,14 @@ pub struct UiPrefs {
     pub active_identity_profile: Option<String>,
     /// User-saved custom executable processor presets.
     pub processor_presets: Vec<ProcessorPreset>,
+    /// Discord asset keys the user marked as uploaded to their Discord application.
+    pub discord_uploaded_assets: Vec<String>,
+    /// User-saved external https image URLs for Discord Rich Presence previews/notes.
+    pub discord_external_art: Vec<ExternalArt>,
+    /// Named Discord presence profiles.
+    pub discord_presence_profiles: Vec<PresenceProfile>,
+    /// Name of the last applied Discord presence profile, when any.
+    pub active_presence_profile: Option<String>,
 }
 
 impl Default for UiPrefs {
@@ -112,6 +122,10 @@ impl Default for UiPrefs {
             identity_profiles: Vec::new(),
             active_identity_profile: None,
             processor_presets: Vec::new(),
+            discord_uploaded_assets: Vec::new(),
+            discord_external_art: Vec::new(),
+            discord_presence_profiles: Vec::new(),
+            active_presence_profile: None,
         }
     }
 }
@@ -276,6 +290,16 @@ mod tests {
             output_pattern: "{exeName}".to_owned(),
             timeout_sec: 60,
         });
+        prefs.discord_uploaded_assets.push("lapis".to_owned());
+        prefs.discord_external_art.push(ExternalArt {
+            name: "Banner".to_owned(),
+            url: "https://cdn.example.com/banner.png".to_owned(),
+        });
+        prefs.discord_presence_profiles.push(PresenceProfile::new(
+            "Standard",
+            crate::views::settings::discord_config::DiscordForm::default(),
+        ));
+        prefs.active_presence_profile = Some("Standard".to_owned());
 
         save_prefs(&path, &prefs)?;
         let loaded = load_prefs(&path);

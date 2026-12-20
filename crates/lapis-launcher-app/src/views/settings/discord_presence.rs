@@ -1,25 +1,22 @@
-//! Discord Rich Presence settings: live status, App ID, and lapis-discord customization.
+//! Discord Rich Presence settings page: live status/preview, profiles, templates, behavior,
+//! lines, artwork, buttons, rules, art assets, diagnostics, and local activity feed.
 
-use gpui::{Context, Div, Entity, ParentElement, StatefulInteractiveElement, Styled, div, px};
+use gpui::{Context, Div, ParentElement, Styled, div, px};
 use gpui_kit::component::{
-    ActiveTheme, Disableable, Icon, IconName, Sizable, Size, StyledExt,
+    ActiveTheme, Disableable, Icon, IconName, Sizable, Size,
     button::{Button, ButtonVariants},
-    input::{Input, InputState},
-    switch::Switch,
+    input::Input,
     theme::Theme,
 };
 use lapis_engine::EngineError;
-use lapis_launcher_core::DiscordStatus;
 use serde_json::Value;
 
 use super::discord_config::{self, DiscordForm, LoadedDiscordConfig};
-use super::{
-    SettingsView, card_title, choice_chip, divided_row, section_header, setting_block, setting_row,
-    settings_card,
-};
+use super::discord_ui::{bool_row, chip_group, chip_group_count, text_block};
+use super::{SettingsView, card_title, divided_row, section_header, setting_block, settings_card};
 use crate::runtime::spawn_with_result;
 use crate::state::ToastTone;
-use crate::widgets::{LapisIcon, status_pill};
+use crate::widgets::LapisIcon;
 
 type Chip<T> = (&'static str, T);
 
@@ -62,7 +59,7 @@ pub(super) fn render_discord(view: &SettingsView, cx: &mut Context<SettingsView>
         .child(
             div().flex_1().min_w_0().child(section_header(
                 "Discord Rich Presence",
-                "Live diagnostics, your Discord App ID, and presence options for the lapis-discord extension.",
+                "Live diagnostics, a live presence preview, your Discord App ID, and presence options for the lapis-discord extension.",
                 &theme,
             )),
         )
@@ -87,9 +84,8 @@ pub(super) fn render_discord(view: &SettingsView, cx: &mut Context<SettingsView>
                         .with_size(Size::Small)
                         .disabled(busy || !has_form)
                         .label("Reset defaults")
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.discord_form = Some(DiscordForm::default());
-                            this.queue_discord_save(cx);
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.reset_discord_form(window, cx);
                         })),
                 )
                 .child(
@@ -109,14 +105,42 @@ pub(super) fn render_discord(view: &SettingsView, cx: &mut Context<SettingsView>
         .flex_col()
         .gap(px(18.0))
         .child(header)
-        .child(render_status_card(status.as_ref(), &theme, cx))
+        .child(super::discord_diag_ui::render_status_card(
+            status.as_ref(),
+            &theme,
+            cx,
+        ))
         .child(render_app_id_card(view, &theme, cx));
 
     match view.discord_form.as_ref() {
         Some(form) => page
+            .child(super::discord_preview::render_preview_card(
+                view, form, &theme, cx,
+            ))
+            .child(super::discord_templates_ui::render_templates_card(
+                view, &theme, cx,
+            ))
+            .child(super::discord_profiles_ui::render_profiles_card(
+                view, &theme, cx,
+            ))
             .child(render_behavior_card(form, &theme, cx))
             .child(render_content_card(view, form, &theme, cx))
-            .child(render_artwork_card(view, form, &theme, cx)),
+            .child(render_artwork_card(view, form, &theme, cx))
+            .child(super::discord_buttons::render_buttons_card(
+                view, form, &theme, cx,
+            ))
+            .child(super::discord_art_ui::render_art_card(
+                view, form, &theme, cx,
+            ))
+            .child(super::discord_rules::render_rules_card(
+                view, form, &theme, cx,
+            ))
+            .child(super::discord_diag_ui::render_diagnostics_card(
+                view, &theme, cx,
+            ))
+            .child(super::discord_activity_ui::render_activity_card(
+                view, &theme, cx,
+            )),
         None => page.child(
             settings_card(&theme)
                 .child(card_title(
@@ -137,141 +161,6 @@ pub(super) fn render_discord(view: &SettingsView, cx: &mut Context<SettingsView>
                 ),
         ),
     }
-}
-
-fn render_status_card(
-    status: Option<&DiscordStatus>,
-    theme: &Theme,
-    cx: &mut Context<SettingsView>,
-) -> Div {
-    let (detected_label, detected_color) = match status.map(|d| d.detected) {
-        Some(true) => ("Discord detected", theme.colors.success),
-        Some(false) => ("Not detected", theme.colors.warning),
-        None => ("Checking…", theme.colors.muted_foreground),
-    };
-    let (ext_label, ext_color) = match status.map(|d| d.extension.as_str()) {
-        Some("running") => ("Extension: running", theme.colors.success),
-        Some("notRunning") => ("Extension: stopped", theme.colors.warning),
-        Some("notInstalled") => ("Extension: not installed", theme.colors.danger),
-        Some(_) => ("Extension: active", theme.colors.info),
-        None => ("Extension: —", theme.colors.muted_foreground),
-    };
-    let (presence_label, presence_color) = match status {
-        Some(d) if d.showing => ("Presence showing", theme.colors.success),
-        Some(d) if d.discord == "connected" => ("Connected (idle / hidden)", theme.colors.info),
-        Some(_) => ("Presence not showing", theme.colors.muted_foreground),
-        None => ("Presence unknown", theme.colors.muted_foreground),
-    };
-    let app_id_ok = status.is_some_and(|d| d.application_id_configured);
-    let problem = status.and_then(|d| d.problem.as_ref());
-    let problem_msg = problem.map(|p| format!("{}: {}", p.code, p.message));
-    let hint = status.is_some_and(|d| {
-        d.extension == "running"
-            && d.detected
-            && !d.showing
-            && d.problem.as_ref().is_none_or(|p| {
-                matches!(
-                    p.code.as_str(),
-                    "discord.handshake" | "discord.closed" | "discord.io"
-                )
-            })
-    });
-
-    let mut card = settings_card(theme)
-        .child(
-            div()
-                .flex()
-                .items_start()
-                .justify_between()
-                .gap(px(16.0))
-                .child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .flex()
-                        .items_start()
-                        .gap(px(10.0))
-                        .child(
-                            Icon::new(LapisIcon::Discord)
-                                .with_size(px(20.0))
-                                .flex_shrink_0()
-                                .text_color(theme.colors.primary),
-                        )
-                        .child(card_title(
-                            "Live Discord Connection",
-                            Some("Probes local Discord IPC pipes/sockets and the lapis-discord extension status."),
-                            theme,
-                        )),
-                )
-                .child(
-                    Button::new("discord-refresh-btn")
-                        .secondary()
-                        .with_size(Size::Small)
-                        .flex_shrink_0()
-                        .icon(Icon::new(IconName::RefreshCw))
-                        .label("Refresh")
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.state.update(cx, |s, cx| {
-                                s.refresh_profile(cx);
-                                s.push_toast("Refreshing Discord status…", ToastTone::Info, cx);
-                            });
-                        })),
-                ),
-        )
-        .child(
-            div()
-                .flex()
-                .flex_wrap()
-                .gap(px(8.0))
-                .child(status_pill(detected_label, detected_color))
-                .child(status_pill(ext_label, ext_color))
-                .child(status_pill(presence_label, presence_color))
-                .child(status_pill(
-                    if app_id_ok { "App ID configured" } else { "No App ID set" },
-                    if app_id_ok { theme.colors.success } else { theme.colors.warning },
-                )),
-        );
-    if let Some(msg) = problem_msg {
-        card = card.child(
-            div()
-                .p(px(10.0))
-                .rounded(px(8.0))
-                .border_1()
-                .border_color(theme.colors.warning.opacity(0.45))
-                .bg(theme.colors.warning.opacity(0.10))
-                .text_xs()
-                .text_color(theme.colors.warning)
-                .child(msg),
-        );
-    }
-    if hint {
-        card = card.child(
-            div()
-                .flex()
-                .flex_col()
-                .gap(px(4.0))
-                .p(px(10.0))
-                .rounded(px(8.0))
-                .border_1()
-                .border_color(theme.colors.info.opacity(0.4))
-                .bg(theme.colors.info.opacity(0.08))
-                .text_xs()
-                .text_color(theme.colors.muted_foreground)
-                .child(
-                    div()
-                        .font_semibold()
-                        .text_color(theme.colors.info)
-                        .child("RPC handshake did not complete"),
-                )
-                .child(
-                    "If this Discord application was created recently, enable Discord Social SDK for it: \
-                     Discord Developer Portal → your app → Discord Social SDK → Getting Started → Submit. \
-                     Discord accepts the App ID but silently ignores the RPC handshake until the Social SDK is enabled. \
-                     Invalid IDs are closed immediately with “Invalid Client ID”.",
-                ),
-        );
-    }
-    card
 }
 
 fn render_app_id_card(view: &SettingsView, theme: &Theme, cx: &mut Context<SettingsView>) -> Div {
@@ -336,79 +225,64 @@ fn render_behavior_card(form: &DiscordForm, theme: &Theme, cx: &mut Context<Sett
             |f, v| f.enabled = v,
             cx,
         ))
-        .child(divided_row(
+        .child(divided_row(theme, bool_row(
             theme,
-            bool_row(
+            "discord-cfg-browsing",
+            "Show presence while browsing",
+            "Show “Browsing library” while the launcher window is visible and no game is running.",
+            form.browsing,
+            |f, v| f.browsing = v,
+            cx,
+        )))
+        .child(divided_row(theme, setting_block(
+            "Privacy level",
+            Some("Full shows game details; Game only hides secondary lines; Generic shows a plain “Playing a game”; Off hides everything. Rules below can make individual tags/collections stricter."),
+            chip_group(
                 theme,
-                "discord-cfg-browsing",
-                "Show presence while browsing",
-                "Show “Browsing library” while the launcher window is visible and no game is running.",
-                form.browsing,
-                |f, v| f.browsing = v,
+                "discord-privacy",
+                &[
+                    ("Full", "full"),
+                    ("Game only", "gameOnly"),
+                    ("Generic", "generic"),
+                    ("Off", "off"),
+                ],
+                form.privacy.as_str(),
+                |f, v| f.privacy = v.to_owned(),
                 cx,
             ),
-        ))
-        .child(divided_row(
             theme,
-            setting_block(
-                "Privacy level",
-                Some("Full shows game details; Game only hides secondary lines; Generic shows a plain “Playing a game”; Off hides everything."),
-                chip_group(
-                    theme,
-                    "discord-privacy",
-                    &[
-                        ("Full", "full"),
-                        ("Game only", "gameOnly"),
-                        ("Generic", "generic"),
-                        ("Off", "off"),
-                    ],
-                    form.privacy.as_str(),
-                    |f, v| f.privacy = v.to_owned(),
-                    cx,
-                ),
-                theme,
-            ),
-        ))
-        .child(divided_row(
+        )))
+        .child(divided_row(theme, bool_row(
             theme,
-            bool_row(
+            "discord-cfg-hide-adult",
+            "Hide adult games",
+            "Show nothing for games tagged NSFW or adult.",
+            form.hide_adult,
+            |f, v| f.hide_adult = v,
+            cx,
+        )))
+        .child(divided_row(theme, bool_row(
+            theme,
+            "discord-cfg-hide-unfocused",
+            "Hide when unfocused",
+            "Hide the card while the game window is not in front (when Lapis can read the foreground process). Use “Pretend unfocused” in the preview to test.",
+            form.hide_unfocused,
+            |f, v| f.hide_unfocused = v,
+            cx,
+        )))
+        .child(divided_row(theme, setting_block(
+            "Hide when idle",
+            Some("Hide the presence after this much keyboard/mouse inactivity (also applies while browsing). Use “Pretend idle” in the preview to test."),
+            chip_group_count(
                 theme,
-                "discord-cfg-hide-adult",
-                "Hide adult games",
-                "Show nothing for games tagged NSFW or adult.",
-                form.hide_adult,
-                |f, v| f.hide_adult = v,
+                "discord-idle",
+                IDLE_OPTIONS,
+                form.idle_hide_minutes,
+                |f, v| f.idle_hide_minutes = v,
                 cx,
             ),
-        ))
-        .child(divided_row(
             theme,
-            bool_row(
-                theme,
-                "discord-cfg-hide-unfocused",
-                "Hide when unfocused",
-                "Hide the card while the game window is not in front (when Lapis can read the foreground process).",
-                form.hide_unfocused,
-                |f, v| f.hide_unfocused = v,
-                cx,
-            ),
-        ))
-        .child(divided_row(
-            theme,
-            setting_block(
-                "Hide when idle",
-                Some("Hide the presence after this much keyboard/mouse inactivity (also applies while browsing)."),
-                chip_group_count(
-                    theme,
-                    "discord-idle",
-                    IDLE_OPTIONS,
-                    form.idle_hide_minutes,
-                    |f, v| f.idle_hide_minutes = v,
-                    cx,
-                ),
-                theme,
-            ),
-        ))
+        )))
 }
 
 fn render_content_card(
@@ -441,38 +315,32 @@ fn render_content_card(
             ),
             theme,
         ))
-        .child(divided_row(
-            theme,
-            setting_block(
-                "Shown name",
-                Some("Use the game title when Discord allows it, or always show “Lapis”."),
-                chip_group(
-                    theme,
-                    "discord-name",
-                    &[("Game title", "game"), ("Lapis", "lapis")],
-                    form.name.as_str(),
-                    |f, v| f.name = v.to_owned(),
-                    cx,
-                ),
+        .child(divided_row(theme, setting_block(
+            "Shown name",
+            Some("Use the game title when Discord allows it, or always show “Lapis”."),
+            chip_group(
                 theme,
+                "discord-name",
+                &[("Game title", "game"), ("Lapis", "lapis")],
+                form.name.as_str(),
+                |f, v| f.name = v.to_owned(),
+                cx,
             ),
-        ))
-        .child(divided_row(
             theme,
-            setting_block(
-                "Line 1",
-                Some("First line under the game name. Custom templates support {title}, {status}, {achievements}, {playtime}, and {field:key} tokens."),
-                chip_group(
-                    theme,
-                    "discord-line1",
-                    LINE_PRESETS,
-                    form.line1_preset.as_str(),
-                    |f, v| f.line1_preset = v.to_owned(),
-                    cx,
-                ),
+        )))
+        .child(divided_row(theme, setting_block(
+            "Line 1",
+            Some("First line under the game name. Custom templates support {title}, {status}, {achievements}, {playtime}, {session}, {platform}, {device}, and {field:key} tokens."),
+            chip_group(
                 theme,
+                "discord-line1",
+                LINE_PRESETS,
+                form.line1_preset.as_str(),
+                |f, v| f.line1_preset = v.to_owned(),
+                cx,
             ),
-        ));
+            theme,
+        )));
     if form.line1_preset == "custom" {
         card = card.child(text_block(
             theme,
@@ -505,22 +373,19 @@ fn render_content_card(
             &view.discord_line2_template_input,
         ));
     }
-    card.child(divided_row(
-        theme,
-        setting_block(
-            "Timer",
-            Some("Session shows elapsed time; None hides it; Total playtime adds the total as text to line 2."),
-            chip_group(
-                theme,
-                "discord-timer",
-                &[("Session", "session"), ("None", "none"), ("Total playtime", "total")],
-                form.timer.as_str(),
-                |f, v| f.timer = v.to_owned(),
-                cx,
-            ),
+    card.child(divided_row(theme, setting_block(
+        "Timer",
+        Some("Session shows elapsed time; None hides it; Total playtime adds the total as text to line 2."),
+        chip_group(
             theme,
+            "discord-timer",
+            &[("Session", "session"), ("None", "none"), ("Total playtime", "total")],
+            form.timer.as_str(),
+            |f, v| f.timer = v.to_owned(),
+            cx,
         ),
-    ))
+        theme,
+    )))
 }
 
 fn render_artwork_card(
@@ -532,24 +397,21 @@ fn render_artwork_card(
     settings_card(theme)
         .child(card_title(
             "Artwork, Links & Extras",
-            Some("The large cover image, corner badge, click-through, party size, and buttons."),
+            Some("The large cover image, corner badge, click-through, achievement flash, and party size. Buttons and asset keys have their own cards below."),
             theme,
         ))
-        .child(divided_row(
-            theme,
-            setting_block(
-                "Large image",
-                Some("Artwork shown as the main card image; games without it show the Lapis logo."),
-                chip_group(
-                    theme,
-                    "discord-large-image",
-                    &[("Cover", "cover"), ("Hero", "hero"), ("Icon", "icon"), ("Lapis logo", "logo")],
-                    form.large_image.as_str(),
-                    |f, v| f.large_image = v.to_owned(),
-                    cx,
-                ),
+        .child(setting_block(
+            "Large image",
+            Some("Artwork shown as the main card image; games without a remote https image fall back to the Lapis logo asset key."),
+            chip_group(
                 theme,
+                "discord-large-image",
+                &[("Cover", "cover"), ("Hero", "hero"), ("Icon", "icon"), ("Logo", "logo")],
+                form.large_image.as_str(),
+                |f, v| f.large_image = v.to_owned(),
+                cx,
             ),
+            theme,
         ))
         .child(text_block(
             theme,
@@ -557,201 +419,64 @@ fn render_artwork_card(
             "Tokens work here, e.g. {title}",
             &view.discord_large_text_input,
         ))
-        .child(divided_row(
-            theme,
-            setting_block(
-                "Small image badge",
-                Some("Corner badge on top of the large image."),
-                chip_group(
-                    theme,
-                    "discord-small-image",
-                    &[("Lapis logo", "lapis"), ("Platform", "platform"), ("Device", "device"), ("None", "none")],
-                    form.small_image.as_str(),
-                    |f, v| f.small_image = v.to_owned(),
-                    cx,
-                ),
+        .child(divided_row(theme, setting_block(
+            "Small image badge",
+            Some("Corner badge on top of the large image. Uses uploaded asset keys (lapis, device, platform-<platform>)."),
+            chip_group(
                 theme,
+                "discord-small-image",
+                &[("Lapis logo", "lapis"), ("Platform", "platform"), ("Device", "device"), ("None", "none")],
+                form.small_image.as_str(),
+                |f, v| f.small_image = v.to_owned(),
+                cx,
             ),
-        ))
+            theme,
+        )))
         .child(text_block(
             theme,
             "Small image hover text",
             "Shown when hovering the badge, e.g. Lapis",
             &view.discord_small_text_input,
         ))
-        .child(divided_row(
-            theme,
-            setting_block(
-                "Clickable area",
-                Some("Which part of the card links to the game's store page."),
-                chip_group(
-                    theme,
-                    "discord-clickable",
-                    &[("Off", "off"), ("Title", "title"), ("Line 2", "line2"), ("Artwork", "art")],
-                    form.clickable.as_str(),
-                    |f, v| f.clickable = v.to_owned(),
-                    cx,
-                ),
+        .child(divided_row(theme, setting_block(
+            "Clickable area",
+            Some("Which part of the card links to the game's store page."),
+            chip_group(
                 theme,
-            ),
-        ))
-        .child(divided_row(
-            theme,
-            setting_block(
-                "Achievement flash",
-                Some("Temporarily show a newly unlocked achievement before returning to the normal text."),
-                chip_group_count(
-                    theme,
-                    "discord-flash",
-                    FLASH_OPTIONS,
-                    form.achievement_flash_seconds,
-                    |f, v| f.achievement_flash_seconds = v,
-                    cx,
-                ),
-                theme,
-            ),
-        ))
-        .child(divided_row(
-            theme,
-            bool_row(
-                theme,
-                "discord-cfg-party",
-                "Party size",
-                "Show the party size when the game reports one.",
-                form.party,
-                |f, v| f.party = v,
+                "discord-clickable",
+                &[("Off", "off"), ("Title", "title"), ("Line 2", "line2"), ("Artwork", "art")],
+                form.clickable.as_str(),
+                |f, v| f.clickable = v.to_owned(),
                 cx,
             ),
-        ))
-        .child(divided_row(
             theme,
-            bool_row(
+        )))
+        .child(divided_row(theme, setting_block(
+            "Achievement flash",
+            Some("Temporarily show a newly unlocked achievement before returning to the normal text."),
+            chip_group_count(
                 theme,
-                "discord-cfg-store-button",
-                "Steam store page button",
-                "Adds a link button under the card (only other users see buttons).",
-                form.show_store_button,
-                |f, v| f.show_store_button = v,
+                "discord-flash",
+                FLASH_OPTIONS,
+                form.achievement_flash_seconds,
+                |f, v| f.achievement_flash_seconds = v,
                 cx,
             ),
-        ))
-        .child(divided_row(
             theme,
-            bool_row(
-                theme,
-                "discord-cfg-wiki-button",
-                "PCGamingWiki button",
-                "Adds a PCGamingWiki link button when the game has a Steam App ID.",
-                form.show_pcgamingwiki_button,
-                |f, v| f.show_pcgamingwiki_button = v,
-                cx,
-            ),
-        ))
-        .child(
-            div()
-                .pt(px(4.0))
-                .text_xs()
-                .text_color(theme.colors.muted_foreground)
-                .child(
-                    "Advanced options (privacy rules by tag/collection, Steam rich-presence fields, custom buttons, \
-                     and per-game overrides) stay in the extension config and each game's settings; saving here \
-                     preserves them.",
-                ),
-        )
-}
-
-fn text_block(theme: &Theme, title: &str, desc: &str, input: &Entity<InputState>) -> Div {
-    setting_block(
-        title,
-        Some(desc),
-        div()
-            .w_full()
-            .max_w(px(460.0))
-            .child(Input::new(input).cleanable(false)),
-        theme,
-    )
-}
-
-#[allow(clippy::too_many_arguments)]
-fn bool_row(
-    theme: &Theme,
-    id: &'static str,
-    title: &'static str,
-    desc: &'static str,
-    checked: bool,
-    set: fn(&mut DiscordForm, bool),
-    cx: &mut Context<SettingsView>,
-) -> Div {
-    setting_row(
-        title,
-        Some(desc),
-        Switch::new(id)
-            .checked(checked)
-            .on_change(cx.listener(move |this, &next, _, cx| {
-                if let Some(form) = this.discord_form.as_mut() {
-                    set(form, next);
-                }
-                this.queue_discord_save(cx);
-                cx.notify();
-            })),
-        theme,
-    )
-}
-
-fn chip_group(
-    theme: &Theme,
-    prefix: &'static str,
-    options: &[Chip<&'static str>],
-    selected: &str,
-    apply: fn(&mut DiscordForm, &'static str),
-    cx: &mut Context<SettingsView>,
-) -> Div {
-    let mut row = div().flex().items_center().flex_wrap().gap(px(6.0));
-    for (idx, (label, value)) in options.iter().enumerate() {
-        let value = *value;
-        row = row.child(
-            choice_chip((prefix, idx), label, value == selected, theme).on_click(cx.listener(
-                move |this, _, _, cx| {
-                    if let Some(form) = this.discord_form.as_mut() {
-                        apply(form, value);
-                    }
-                    this.queue_discord_save(cx);
-                    cx.notify();
-                },
-            )),
-        );
-    }
-    row
-}
-
-fn chip_group_count(
-    theme: &Theme,
-    prefix: &'static str,
-    options: &[Chip<Option<u32>>],
-    selected: Option<u32>,
-    apply: fn(&mut DiscordForm, Option<u32>),
-    cx: &mut Context<SettingsView>,
-) -> Div {
-    let mut row = div().flex().items_center().flex_wrap().gap(px(6.0));
-    for (idx, (label, value)) in options.iter().enumerate() {
-        let value = *value;
-        row = row.child(
-            choice_chip((prefix, idx), label, selected == value, theme).on_click(cx.listener(
-                move |this, _, _, cx| {
-                    if let Some(form) = this.discord_form.as_mut() {
-                        apply(form, value);
-                    }
-                    this.queue_discord_save(cx);
-                    cx.notify();
-                },
-            )),
-        );
-    }
-    row
+        )))
+        .child(divided_row(theme, bool_row(
+            theme,
+            "discord-cfg-party",
+            "Party size",
+            "Show the party size when the game reports one.",
+            form.party,
+            |f, v| f.party = v,
+            cx,
+        )))
 }
 
 impl SettingsView {
-    fn queue_discord_save(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn queue_discord_save(&mut self, cx: &mut Context<Self>) {
         if self.busy_discord {
             self.discord_save_queued = true;
             return;
@@ -759,7 +484,14 @@ impl SettingsView {
         self.save_discord_config(cx);
     }
 
-    fn test_discord_presence(&mut self, cx: &mut Context<SettingsView>) {
+    fn reset_discord_form(&mut self, window: &mut gpui::Window, cx: &mut Context<Self>) {
+        self.apply_discord_form(DiscordForm::default(), window, cx);
+        self.state.update(cx, |s, cx| {
+            s.push_toast("Discord settings reset to defaults", ToastTone::Info, cx);
+        });
+    }
+
+    pub(super) fn test_discord_presence(&mut self, cx: &mut Context<SettingsView>) {
         if let Some(form) = self.discord_form.as_mut() {
             form.enabled = true;
             form.browsing = true;
@@ -847,7 +579,7 @@ impl SettingsView {
                             .unwrap_or(false);
                         state.update(cx, |s, cx| {
                             if let Some(st) = status {
-                                s.discord_status = Some(st);
+                                s.apply_discord_status(st);
                             }
                             s.set_discord_browse_rpc(browsing, cx);
                             s.refresh_extensions(cx);

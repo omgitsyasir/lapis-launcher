@@ -478,7 +478,7 @@ impl SettingsView {
                         });
                         state.update(cx, |s, cx| {
                             if let Some(st) = status {
-                                s.discord_status = Some(st);
+                                s.apply_discord_status(st);
                             }
                             s.refresh_profile_after(std::time::Duration::from_millis(1600), cx);
                             s.refresh_profile_after(std::time::Duration::from_secs(11), cx);

@@ -326,6 +326,39 @@ impl Render for HomeView {
             body = body.child(render_hero(featured, &ctx));
         }
 
+        let activity_feed = crate::widgets::activity_feed::render_local_activity_feed(
+            &games,
+            &theme,
+            now,
+            5,
+            &self.state,
+        );
+        body = body.child(
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(10.0))
+                .w_full()
+                .child(section_title(
+                    "Now playing",
+                    "Local activity from this device (no network/P2P)",
+                    &theme,
+                ))
+                .child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap(px(6.0))
+                        .w_full()
+                        .p(px(12.0))
+                        .rounded(px(12.0))
+                        .border_1()
+                        .border_color(theme.colors.border.opacity(0.8))
+                        .bg(theme.colors.secondary.opacity(0.55))
+                        .child(activity_feed),
+                ),
+        );
+
         let continue_list = continue_playing(&visible);
         if !continue_list.is_empty() {
             body = body.child(row_section(

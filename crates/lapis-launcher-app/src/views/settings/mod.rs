@@ -2,8 +2,22 @@
 
 mod add_remote;
 mod appearance;
-mod discord_config;
+mod discord_activity_ui;
+pub mod discord_art;
+mod discord_art_ui;
+mod discord_buttons;
+pub(crate) mod discord_config;
+mod discord_diag_ui;
 mod discord_presence;
+mod discord_preview;
+mod discord_preview_model;
+pub mod discord_profiles;
+mod discord_profiles_ui;
+mod discord_rules;
+mod discord_template;
+mod discord_templates;
+mod discord_templates_ui;
+mod discord_ui;
 mod processors;
 mod profile_discord;
 mod scripts;
@@ -18,7 +32,7 @@ use gpui::{
 };
 use gpui_kit::component::{
     ActiveTheme, Icon, IconName, IndexPath, Sizable, StyledExt,
-    input::InputState,
+    input::{InputEvent, InputState},
     scroll::ScrollableElement,
     select::{SearchableVec, SelectState},
     theme::Theme,
@@ -82,6 +96,7 @@ pub struct SettingsView {
     pub(super) discord_line2_template_input: Entity<InputState>,
     pub(super) discord_large_text_input: Entity<InputState>,
     pub(super) discord_small_text_input: Entity<InputState>,
+    pub(super) discord_ui: discord_ui::DiscordUi,
     pub(super) pending_sync_identity: bool,
     pub(super) pending_sync_discord: Option<Option<String>>,
     pub(super) pending_sync_discord_form: bool,
@@ -167,6 +182,20 @@ impl SettingsView {
         });
 
         let state_sub = cx.observe(&state, |_, _, cx| cx.notify());
+        let discord_ui = discord_ui::DiscordUi::new(window, cx);
+        let mut subs = vec![state_sub];
+        for input in [
+            &discord_line1_template_input,
+            &discord_line2_template_input,
+            &discord_large_text_input,
+            &discord_small_text_input,
+        ] {
+            subs.push(cx.subscribe(input, |_, _, event: &InputEvent, cx| {
+                if matches!(event, InputEvent::Change) {
+                    cx.notify();
+                }
+            }));
+        }
         let mut view = Self {
             state,
             devices: Vec::new(),
@@ -211,12 +240,13 @@ impl SettingsView {
             discord_line2_template_input,
             discord_large_text_input,
             discord_small_text_input,
+            discord_ui,
             pending_sync_identity: false,
             pending_sync_discord: None,
             pending_sync_discord_form: false,
             pending_sync_device_name: None,
             add_remote_dialog: None,
-            _subscriptions: vec![state_sub],
+            _subscriptions: subs,
         };
         view.reload_all(cx);
         view

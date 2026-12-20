@@ -6,6 +6,7 @@ extern crate gpui_kit as gpui;
 
 mod anim;
 mod assets;
+mod discord_diag;
 mod identity_profiles;
 mod image_cache;
 mod prefs;

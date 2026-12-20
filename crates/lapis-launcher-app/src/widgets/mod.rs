@@ -1,5 +1,6 @@
 //! Shared UI widgets, custom gaming icons, status pills, and formatting helpers.
 
+pub mod activity_feed;
 pub mod format;
 pub mod icons;
 pub mod status;

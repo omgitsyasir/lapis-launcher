@@ -93,6 +93,13 @@ pub struct LauncherState {
     pub identity_profiles: Vec<crate::identity_profiles::IdentityProfile>,
     pub active_identity_profile: Option<String>,
     pub processor_presets: Vec<crate::processor_presets::ProcessorPreset>,
+    pub discord_history: Vec<crate::discord_diag::DiscordDiagnosticSnapshot>,
+    pub discord_checked_at: Option<chrono::DateTime<Utc>>,
+    pub discord_status_error: Option<String>,
+    pub discord_uploaded_assets: Vec<String>,
+    pub discord_external_art: Vec<crate::views::settings::discord_art::ExternalArt>,
+    pub discord_presence_profiles: Vec<crate::views::settings::discord_profiles::PresenceProfile>,
+    pub active_presence_profile: Option<String>,
     pub is_syncing: bool,
     pub available_update: Option<UpdateInfo>,
     pub installing_update: bool,
@@ -162,6 +169,13 @@ impl LauncherState {
             identity_profiles: Vec::new(),
             active_identity_profile: None,
             processor_presets: Vec::new(),
+            discord_history: Vec::new(),
+            discord_checked_at: None,
+            discord_status_error: None,
+            discord_uploaded_assets: Vec::new(),
+            discord_external_art: Vec::new(),
+            discord_presence_profiles: Vec::new(),
+            active_presence_profile: None,
             is_syncing: false,
             available_update: None,
             installing_update: false,
@@ -307,6 +321,10 @@ impl LauncherState {
         self.identity_profiles = prefs.identity_profiles.clone();
         self.active_identity_profile = prefs.active_identity_profile.clone();
         self.processor_presets = prefs.processor_presets.clone();
+        self.discord_uploaded_assets = prefs.discord_uploaded_assets.clone();
+        self.discord_external_art = prefs.discord_external_art.clone();
+        self.discord_presence_profiles = prefs.discord_presence_profiles.clone();
+        self.active_presence_profile = prefs.active_presence_profile.clone();
     }
 
     /// Snapshot of the Steam banner customization preferences.
@@ -361,6 +379,10 @@ impl LauncherState {
             identity_profiles: self.identity_profiles.clone(),
             active_identity_profile: self.active_identity_profile.clone(),
             processor_presets: self.processor_presets.clone(),
+            discord_uploaded_assets: self.discord_uploaded_assets.clone(),
+            discord_external_art: self.discord_external_art.clone(),
+            discord_presence_profiles: self.discord_presence_profiles.clone(),
+            active_presence_profile: self.active_presence_profile.clone(),
             ..Default::default()
         };
         prefs.set_preset(self.theme_preset);
@@ -370,6 +392,67 @@ impl LauncherState {
     /// Mirrors the lapis-discord `browsing` option into the local preferences.
     pub fn set_discord_browse_rpc(&mut self, enabled: bool, cx: &mut Context<Self>) {
         self.discord_browse_rpc = enabled;
+        self.persist_prefs();
+        cx.notify();
+    }
+
+    /// Stores a fresh `DiscordStatus` and records it in the diagnostics history.
+    pub fn apply_discord_status(&mut self, status: DiscordStatus) {
+        let now = Utc::now();
+        self.discord_checked_at = Some(now);
+        self.discord_status_error = None;
+        crate::discord_diag::record_snapshot(
+            &mut self.discord_history,
+            crate::discord_diag::DiscordDiagnosticSnapshot::from_status(&status, now),
+        );
+        self.discord_status = Some(status);
+    }
+
+    /// Records why the launcher could not read the Discord status.
+    pub fn record_discord_error(&mut self, message: String) {
+        self.discord_checked_at = Some(Utc::now());
+        self.discord_status_error = Some(message);
+    }
+
+    /// Saves or replaces a named Discord presence profile and marks it active.
+    pub fn save_presence_profile(
+        &mut self,
+        profile: crate::views::settings::discord_profiles::PresenceProfile,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let name = profile.name.clone();
+        let ok = crate::views::settings::discord_profiles::upsert_profile(
+            &mut self.discord_presence_profiles,
+            profile,
+        );
+        if ok {
+            self.active_presence_profile = Some(name);
+            self.persist_prefs();
+            cx.notify();
+        }
+        ok
+    }
+
+    /// Removes a named Discord presence profile.
+    pub fn delete_presence_profile(&mut self, name: &str, cx: &mut Context<Self>) {
+        crate::views::settings::discord_profiles::remove_profile(
+            &mut self.discord_presence_profiles,
+            name,
+        );
+        if self
+            .active_presence_profile
+            .as_deref()
+            .is_some_and(|active| active.eq_ignore_ascii_case(name.trim()))
+        {
+            self.active_presence_profile = None;
+        }
+        self.persist_prefs();
+        cx.notify();
+    }
+
+    /// Marks the named Discord presence profile as active (or clears it).
+    pub fn set_active_presence_profile(&mut self, name: Option<String>, cx: &mut Context<Self>) {
+        self.active_presence_profile = name;
         self.persist_prefs();
         cx.notify();
     }
@@ -1225,8 +1308,11 @@ impl LauncherState {
                     if let Ok(id) = identity {
                         this.identity = Some(id);
                     }
-                    if let Ok(d) = discord {
-                        this.discord_status = Some(d);
+                    match discord {
+                        Ok(d) => this.apply_discord_status(d),
+                        Err(err) => {
+                            this.record_discord_error(format!("{}: {}", err.code, err.message))
+                        }
                     }
                     if let Ok(e) = engine {
                         this.engine_status = Some(e);
