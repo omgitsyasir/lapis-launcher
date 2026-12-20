@@ -6,7 +6,8 @@ use std::path::PathBuf;
 use chrono::{DateTime, Utc};
 use lapis_domain::{
     AchievementSource, ConfigPathRule, Dataset, EmulatorSaves, GameScripts, LaunchAction,
-    PlaytimeDay, ProcessorSettings, SaveLineageEntry, SavePathRule, ScriptHook, ScriptsSettings,
+    PlaytimeDay, ProcessorSettings, ProcessorTool, SaveLineageEntry, SavePathRule, ScriptHook,
+    ScriptsSettings,
 };
 use lapis_engine::{
     AchievementFormatDto, AchievementSourceTest, ConfigPathTest, ConflictChoice, DeviceDto,
@@ -122,6 +123,7 @@ dispatch! {
     fn set_scripts_settings(&self, settings: ScriptsSettings) -> Result<(), EngineError>;
     fn processor_settings(&self) -> Result<ProcessorSettings, EngineError>;
     fn set_processor_settings(&self, settings: ProcessorSettings) -> Result<(), EngineError>;
+    fn download_steamless_tool(&self) -> Result<ProcessorTool, EngineError>;
     fn test_script(&self, game_id: Option<Uuid>, hook: Hook, _script: ScriptHook) -> Result<ScriptReport, EngineError>;
     fn recalculate_install_size(&self, game_id: Uuid) -> Result<u64, EngineError>;
     fn cancel_metadata_refresh(&self, game_id: Uuid) -> Result<bool, EngineError>;

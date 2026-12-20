@@ -28,6 +28,7 @@ pub mod open_path;
 pub mod open_url;
 pub mod overlay_rules;
 pub mod play_info;
+pub mod processor_bootstrap;
 pub mod remote_schema;
 pub mod run_attributes;
 pub mod secret_scope;

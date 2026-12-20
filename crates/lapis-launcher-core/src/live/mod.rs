@@ -9,7 +9,7 @@ use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
 
-use lapis_domain::{ProcessorSettings, ScriptsSettings};
+use lapis_domain::{ProcessorSettings, ProcessorTool, ScriptsSettings};
 use lapis_engine::{
     EngineConfig, EngineError, EngineEvent, KeyringSecretStore, LapisEngine, SecretStore,
     StartupReport, StorageUsage,
@@ -353,5 +353,13 @@ impl LiveBackend {
         settings: ProcessorSettings,
     ) -> Result<(), EngineError> {
         self.engine()?.set_processor_settings(settings).await
+    }
+
+    pub async fn download_steamless_tool(&self) -> Result<ProcessorTool, EngineError> {
+        let dir = self
+            .data_dir
+            .clone()
+            .ok_or_else(|| engine_error("internal", "The engine's data folder is not known."))?;
+        crate::processor_bootstrap::download_steamless(&dir).await
     }
 }

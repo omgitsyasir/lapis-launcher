@@ -103,10 +103,10 @@ impl SettingsView {
         let steam_id_input = make_input("76561198000000000", initial_sid, window, cx);
         let discord_app_id_input =
             make_input("17-20 digit Discord Application ID.", "", window, cx);
-        let proc_id_input = make_input("Tool id (lowercase, e.g. steamless).", "", window, cx);
-        let proc_name_input = make_input("Display name (e.g. Steamless).", "", window, cx);
+        let proc_id_input = make_input("e.g. steamless", "", window, cx);
+        let proc_name_input = make_input("e.g. Steamless CLI", "", window, cx);
         let proc_path_input = make_input(
-            "Absolute path to the tool executable or script.",
+            "e.g. C:\\\\Tools\\\\Steamless\\\\Steamless.CLI.exe",
             "",
             window,
             cx,

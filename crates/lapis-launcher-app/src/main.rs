@@ -67,6 +67,17 @@ fn main() {
         .with_assets(LapisAssets)
         .run(move |cx| {
             gpui_kit::init(cx);
+            // GPUI follows the OS "Animation effects" toggle by default. Lapis owns motion via
+            // its own Appearance → Reduce Motion preference so transitions run even when Windows
+            // visual animations are switched off.
+            gpui_kit::base::set_reduce_motion_preference(
+                if initial_prefs.reduce_motion {
+                    gpui_kit::base::ReduceMotionPreference::Reduce
+                } else {
+                    gpui_kit::base::ReduceMotionPreference::Allow
+                },
+                cx,
+            );
             cx.set_global(TokioHandle(rt_handle.clone()));
             cx.set_global(BackendGlobal(backend.clone()));
             set_theme_preset(initial_preset, initial_accent, cx);

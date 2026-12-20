@@ -165,6 +165,8 @@ pub fn render_media_dlc(
                     div()
                         .flex()
                         .flex_row()
+                        .items_stretch()
+                        .min_h(px(104.0))
                         .gap(px(14.0))
                         .rounded(px(10.0))
                         .overflow_hidden()
@@ -173,8 +175,8 @@ pub fn render_media_dlc(
                         .bg(theme.colors.background)
                         .child(
                             div()
+                                .relative()
                                 .w(px(230.0))
-                                .h(px(108.0))
                                 .flex_shrink_0()
                                 .overflow_hidden()
                                 .bg(card_bg)
@@ -217,6 +219,8 @@ pub fn render_media_dlc(
                                                 .gap(px(8.0))
                                                 .child(
                                                     div()
+                                                        .flex_1()
+                                                        .min_w_0()
                                                         .text_sm()
                                                         .text_color(fg)
                                                         .truncate()

@@ -12,7 +12,7 @@ use lapis_domain::{ProcessorSettings, ProcessorTool};
 use super::{SettingsView, card_title, section_header, settings_card};
 use crate::runtime::spawn_with_result;
 use crate::state::ToastTone;
-use crate::widgets::status_pill;
+use crate::widgets::{LapisIcon, status_pill};
 
 /// Renders the Executable Processors settings section.
 pub(super) fn render_processors(view: &SettingsView, cx: &mut Context<SettingsView>) -> Div {
@@ -139,19 +139,24 @@ pub(super) fn render_processors(view: &SettingsView, cx: &mut Context<SettingsVi
         .child(
             div()
                 .flex()
+                .flex_wrap()
                 .items_center()
                 .justify_between()
                 .gap(px(12.0))
+                .w_full()
                 .child(
                     div()
+                        .flex_1()
+                        .min_w(px(220.0))
                         .text_xs()
                         .text_color(theme.colors.muted_foreground)
-                        .child("The program must be an absolute path to an existing file. Default for Steamless: args `{input} {output}`."),
+                        .child("The program must be an absolute path to an existing file."),
                 )
                 .child(
                     Button::new("processor-add")
                         .primary()
                         .with_size(Size::Small)
+                        .flex_shrink_0()
                         .loading(view.busy_processor)
                         .disabled(view.busy_processor)
                         .icon(Icon::new(IconName::Plus))
@@ -164,11 +169,36 @@ pub(super) fn render_processors(view: &SettingsView, cx: &mut Context<SettingsVi
         .flex()
         .flex_col()
         .gap(px(18.0))
-        .child(section_header(
-            "Executable Processors",
-            "Configure command-line tools that patch a copy of a game executable at launch.",
-            &theme,
-        ))
+        .child(
+            div()
+                .flex()
+                .flex_wrap()
+                .items_end()
+                .justify_between()
+                .gap(px(12.0))
+                .w_full()
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w(px(260.0))
+                        .child(section_header(
+                            "Executable Processors",
+                            "Configure command-line tools that patch a copy of a game executable at launch.",
+                            &theme,
+                        )),
+                )
+                .child(
+                    Button::new("processor-download-steamless")
+                        .primary()
+                        .with_size(Size::Small)
+                        .flex_shrink_0()
+                        .loading(view.busy_processor)
+                        .disabled(view.busy_processor)
+                        .icon(Icon::new(LapisIcon::DownloadBolt).with_size(px(13.0)))
+                        .label("Download Steamless CLI")
+                        .on_click(cx.listener(|this, _, _, cx| this.download_steamless(cx))),
+                ),
+        )
         .child(list_card)
         .child(add_card)
 }
@@ -241,6 +271,51 @@ impl SettingsView {
             timeout_sec,
         });
         self.save_processor_settings(next, cx);
+    }
+
+    fn download_steamless(&mut self, cx: &mut Context<Self>) {
+        if self.busy_processor {
+            return;
+        }
+        self.busy_processor = true;
+        cx.notify();
+        let backend = self.state.read(cx).backend.clone();
+        let state = self.state.clone();
+        let weak = cx.entity().downgrade();
+        spawn_with_result(
+            cx,
+            async move {
+                let tool = backend.download_steamless_tool().await?;
+                let mut settings = backend.processor_settings().await?;
+                settings
+                    .tools
+                    .retain(|t| !t.id.eq_ignore_ascii_case(&tool.id));
+                settings.tools.push(tool);
+                backend.set_processor_settings(settings.clone()).await?;
+                Ok::<_, lapis_engine::EngineError>(settings)
+            },
+            move |res, cx| {
+                let _ = weak.update(cx, |this, cx| {
+                    this.busy_processor = false;
+                    if let Ok(settings) = &res {
+                        this.processor_settings = Some(settings.clone());
+                    }
+                    cx.notify();
+                });
+                state.update(cx, |s, cx| match res {
+                    Ok(_) => s.push_toast(
+                        "Steamless CLI downloaded and configured (--quiet {input}, output {exeName}.unpacked.exe)",
+                        ToastTone::Success,
+                        cx,
+                    ),
+                    Err(err) => s.push_toast(
+                        format!("Steamless download failed: {}", err.message),
+                        ToastTone::Error,
+                        cx,
+                    ),
+                });
+            },
+        );
     }
 
     fn remove_processor_tool(&mut self, id: String, cx: &mut Context<Self>) {

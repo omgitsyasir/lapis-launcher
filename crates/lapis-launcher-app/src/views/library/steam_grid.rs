@@ -129,11 +129,12 @@ fn render_banner(
         .collect::<Vec<_>>()
         .join("  ");
     let playtime = format_playtime(details.playtime_seconds);
-    let size_text = game
-        .install_size_bytes
-        .filter(|&b| b > 0)
-        .map(format_bytes)
-        .unwrap_or_else(|| state_label(game.state).to_string());
+    let playtime_label = if details.playtime_seconds == 0 {
+        "Unplayed".to_string()
+    } else {
+        format!("Playtime {playtime}")
+    };
+    let size_text = game.install_size_bytes.filter(|&b| b > 0).map(format_bytes);
 
     let overlay_btn = div()
         .id(("steam-row-act", id_key))
@@ -198,7 +199,6 @@ fn render_banner(
             div()
                 .relative()
                 .w(px(width))
-                .h(px(height))
                 .flex_shrink_0()
                 .overflow_hidden()
                 .bg(theme.colors.muted)
@@ -314,8 +314,10 @@ fn render_banner(
                                 .gap(px(8.0))
                                 .text_xs()
                                 .text_color(theme.colors.muted_foreground)
-                                .child(format!("Playtime {playtime}"))
-                                .child(format!("\u{2022}  {size_text}"))
+                                .child(playtime_label)
+                                .when_some(size_text, |row, size| {
+                                    row.child(format!("\u{2022}  {size}"))
+                                })
                                 .child(format!("\u{2022}  {}", state_label(game.state))),
                         )
                         .child(overlay_btn),

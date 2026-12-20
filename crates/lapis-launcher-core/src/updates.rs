@@ -112,6 +112,14 @@ fn parse_version(raw: &str) -> Option<Version> {
     parse_version_for_channel(raw, false)
 }
 
+/// The retired Tauri launcher used unprefixed v0.2–v0.5 tags. A 0.1.x GPUI build must never
+/// offer those as updates just because 0.5 sorts above 0.1 in SemVer.
+fn is_retired_tauri_release(current: &Version, tag: &str, candidate: &Version) -> bool {
+    let gpui_line = current.major == 0 && current.minor <= 1;
+    let gpui_tag = tag.trim().starts_with("gpui-v");
+    gpui_line && !gpui_tag && (candidate.major != 0 || candidate.minor > 1)
+}
+
 /// Parses a GitHub Releases JSON array, optionally including prereleases.
 pub fn parse_releases_with_channel(
     json_body: &str,
@@ -140,6 +148,9 @@ pub fn parse_releases_with_channel(
         let Some(ver) = parse_version_for_channel(&release.tag_name, gpui_only) else {
             continue;
         };
+        if is_retired_tauri_release(&current, &release.tag_name, &ver) {
+            continue;
+        }
         let is_pre = release.prerelease || !ver.pre.is_empty();
         if !include_prereleases && is_pre {
             continue;
@@ -277,6 +288,9 @@ pub fn parse_releases_for_channel(
         let Some(ver) = parse_version_for_channel(&release.tag_name, false) else {
             continue;
         };
+        if is_retired_tauri_release(&current, &release.tag_name, &ver) {
+            continue;
+        }
         if ver <= current {
             continue;
         }

@@ -623,7 +623,14 @@ pub(super) fn render_about(view: &SettingsView, cx: &mut Context<SettingsView>) 
                                         .child(format!("Update available: v{}", info.version)),
                                 )
                                 .when(info.prerelease, |d| {
-                                    d.child(status_pill("Beta", theme.colors.warning))
+                                    let label = if info.version.contains("-pre.")
+                                        || info.version.contains("-rc.")
+                                    {
+                                        "Pre-release"
+                                    } else {
+                                        "Beta"
+                                    };
+                                    d.child(status_pill(label, theme.colors.warning))
                                 }),
                         )
                         .when_some(notes, |d, notes| {
@@ -631,7 +638,7 @@ pub(super) fn render_about(view: &SettingsView, cx: &mut Context<SettingsView>) 
                                 div()
                                     .text_xs()
                                     .text_color(theme.colors.muted_foreground)
-                                    .child(notes),
+                                    .child(plain_notes(&notes)),
                             )
                         })
                         .child(
@@ -906,4 +913,28 @@ impl SettingsView {
             },
         );
     }
+}
+
+/// Renders release notes from GitHub Markdown as readable plain text (no raw `**`).
+fn plain_notes(notes: &str) -> String {
+    notes
+        .replace("**", "")
+        .replace("__", "")
+        .lines()
+        .map(|line| {
+            let trimmed = line.trim_start();
+            if let Some(rest) = trimmed.strip_prefix("### ") {
+                rest.to_string()
+            } else if let Some(rest) = trimmed.strip_prefix("## ") {
+                rest.to_string()
+            } else if let Some(rest) = trimmed.strip_prefix("# ") {
+                rest.to_string()
+            } else if let Some(rest) = trimmed.strip_prefix("- ") {
+                format!("\u{2022} {rest}")
+            } else {
+                line.to_string()
+            }
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
 }

@@ -274,6 +274,14 @@ impl LauncherState {
     pub fn set_reduce_motion(&mut self, reduced: bool, cx: &mut Context<Self>) {
         self.reduce_motion = reduced;
         crate::anim::set_reduce_motion(reduced);
+        gpui_kit::base::set_reduce_motion_preference(
+            if reduced {
+                gpui_kit::base::ReduceMotionPreference::Reduce
+            } else {
+                gpui_kit::base::ReduceMotionPreference::Allow
+            },
+            cx,
+        );
         self.persist_prefs();
         cx.notify();
     }

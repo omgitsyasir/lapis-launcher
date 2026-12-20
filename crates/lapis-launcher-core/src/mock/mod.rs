@@ -15,7 +15,9 @@ use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard};
 
 use chrono::Utc;
-use lapis_domain::{ProcessorSettings, ScriptHook, ScriptsSettings, overlay_settings};
+use lapis_domain::{
+    ProcessorSettings, ProcessorTool, ScriptHook, ScriptsSettings, overlay_settings,
+};
 use lapis_engine::{
     BundledReport, EngineError, EngineEvent, GameEntity, Hook, LaunchRecovery, ScriptReport,
     StartupReport, StorageUsage, TransferRecovery,
@@ -309,6 +311,17 @@ impl MockBackend {
     ) -> Result<(), EngineError> {
         self.lock().processor_settings = settings;
         Ok(())
+    }
+
+    pub async fn download_steamless_tool(&self) -> Result<ProcessorTool, EngineError> {
+        Ok(ProcessorTool {
+            id: "steamless".to_owned(),
+            name: "Steamless CLI".to_owned(),
+            path: "/mock/tools/steamless/Steamless.CLI.exe".to_owned(),
+            args: "--quiet {input}".to_owned(),
+            output_pattern: "{exeName}.unpacked.exe".to_owned(),
+            timeout_sec: 120,
+        })
     }
 
     pub async fn test_script(

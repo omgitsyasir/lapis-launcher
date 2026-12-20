@@ -193,3 +193,65 @@ fn gpui_branch_ignores_legacy_tags() {
         Some("https://example.invalid/gpui-4")
     );
 }
+
+#[test]
+fn legacy_tauri_releases_never_show_up_for_gpui_builds() {
+    let body = json!([
+        {
+            "tag_name": "v0.5.0-beta.1",
+            "draft": false,
+            "prerelease": true,
+            "body": "legacy",
+            "html_url": "https://example.invalid/legacy"
+        },
+        {
+            "tag_name": "v0.4.1-beta.1",
+            "draft": false,
+            "prerelease": true,
+            "html_url": "https://example.invalid/legacy2"
+        },
+        {
+            "tag_name": "gpui-v0.1.6-pre.1",
+            "draft": false,
+            "prerelease": true,
+            "html_url": "https://example.invalid/gpui"
+        },
+        {
+            "tag_name": "v0.1.4-beta.1",
+            "draft": false,
+            "prerelease": false,
+            "html_url": "https://example.invalid/beta"
+        }
+    ])
+    .to_string();
+
+    // Current release is newer than every legacy/0.1.x release: no update on either channel.
+    assert_eq!(
+        parse_releases_for_channel(&body, "0.1.6-pre.1", UpdateChannel::PreRelease)
+            .ok()
+            .flatten(),
+        None
+    );
+    assert_eq!(
+        parse_releases_for_channel(&body, "0.1.6-pre.1", UpdateChannel::Beta)
+            .ok()
+            .flatten(),
+        None
+    );
+
+    // 0.1.4-beta.1 (Beta channel) must not be offered the retired 0.5.0 beta on Pre-release.
+    let older = parse_releases_for_channel(&body, "0.1.4-beta.1", UpdateChannel::PreRelease)
+        .ok()
+        .flatten();
+    assert_eq!(
+        older.as_ref().map(|u| u.version.as_str()),
+        Some("0.1.6-pre.1")
+    );
+    assert_eq!(
+        parse_releases_for_channel(&body, "0.1.4-beta.1", UpdateChannel::Beta)
+            .ok()
+            .flatten()
+            .map(|u| u.version),
+        None
+    );
+}
