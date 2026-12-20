@@ -9,8 +9,14 @@ pub const BRAND_GEM_PATH: &str = "brand/lapis-gem.png";
 pub const BRAND_GEM_SVG_PATH: &str = "brand/lapis-gem.svg";
 
 const EMBEDDED_ASSETS: &[(&str, &[u8])] = &[
-    (BRAND_GEM_PATH, include_bytes!("../assets/brand/lapis-gem.png")),
-    (BRAND_GEM_SVG_PATH, include_bytes!("../assets/brand/lapis-gem.svg")),
+    (
+        BRAND_GEM_PATH,
+        include_bytes!("../assets/brand/lapis-gem.png"),
+    ),
+    (
+        BRAND_GEM_SVG_PATH,
+        include_bytes!("../assets/brand/lapis-gem.svg"),
+    ),
     (
         "icons/arcade-compass.svg",
         include_bytes!("../assets/icons/arcade-compass.svg"),

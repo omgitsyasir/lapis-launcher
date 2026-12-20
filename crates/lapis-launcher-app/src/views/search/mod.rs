@@ -51,11 +51,16 @@ impl SearchView {
             input
         });
 
-        let input_sub = cx.subscribe(&query_input, |this, _, event: &InputEvent, cx| match event {
-            InputEvent::PressEnter { secondary: false, .. } => this.submit_search(cx),
-            InputEvent::Change => cx.notify(),
-            _ => {}
-        });
+        let input_sub = cx.subscribe(
+            &query_input,
+            |this, _, event: &InputEvent, cx| match event {
+                InputEvent::PressEnter {
+                    secondary: false, ..
+                } => this.submit_search(cx),
+                InputEvent::Change => cx.notify(),
+                _ => {}
+            },
+        );
 
         let state_sub = cx.observe(&state, |this, state, cx| {
             if this.provider_unavailable && has_active_metadata_provider(state.read(cx)) {
@@ -91,31 +96,37 @@ impl SearchView {
 
         let backend = self.state.read(cx).backend.clone();
         let weak = cx.entity().downgrade();
-        spawn_with_result(cx, async move { backend.discover_tags(None).await }, move |res, cx| {
-            let _ = weak.update(cx, |this, cx| {
-                this.tags_loading = false;
-                match res {
-                    Ok(catalog) => {
-                        let first_tag = catalog
-                            .groups
-                            .iter()
-                            .flat_map(|g| g.tags.iter())
-                            .next()
-                            .map(|t| (t.id.clone(), t.name.clone()));
-                        this.tags = Some(catalog);
-                        this.provider_unavailable = false;
-                        if this.results.is_none() && this.active_tag_id.is_none() {
-                            if let Some((tag_id, tag_name)) = first_tag {
-                                this.select_tag(tag_id, tag_name, cx);
+        spawn_with_result(
+            cx,
+            async move { backend.discover_tags(None).await },
+            move |res, cx| {
+                let _ = weak.update(cx, |this, cx| {
+                    this.tags_loading = false;
+                    match res {
+                        Ok(catalog) => {
+                            let first_tag = catalog
+                                .groups
+                                .iter()
+                                .flat_map(|g| g.tags.iter())
+                                .next()
+                                .map(|t| (t.id.clone(), t.name.clone()));
+                            this.tags = Some(catalog);
+                            this.provider_unavailable = false;
+                            if this.results.is_none() && this.active_tag_id.is_none() {
+                                if let Some((tag_id, tag_name)) = first_tag {
+                                    this.select_tag(tag_id, tag_name, cx);
+                                }
                             }
                         }
+                        Err(err) if err.code == NO_PROVIDER_CODE => {
+                            this.provider_unavailable = true
+                        }
+                        Err(err) => this.error_message = Some(err.message),
                     }
-                    Err(err) if err.code == NO_PROVIDER_CODE => this.provider_unavailable = true,
-                    Err(err) => this.error_message = Some(err.message),
-                }
-                cx.notify();
-            });
-        });
+                    cx.notify();
+                });
+            },
+        );
     }
 
     pub(super) fn submit_search(&mut self, cx: &mut Context<Self>) {
@@ -129,14 +140,20 @@ impl SearchView {
         self.active_tag_id = None;
         self.active_tag_name = None;
         let backend = self.state.read(cx).backend.clone();
-        self.run_catalog_query(async move { backend.search_games(query, DISCOVER_LIMIT, None).await }, cx);
+        self.run_catalog_query(
+            async move { backend.search_games(query, DISCOVER_LIMIT, None).await },
+            cx,
+        );
     }
 
     pub(super) fn select_tag(&mut self, tag_id: String, tag_name: String, cx: &mut Context<Self>) {
         self.active_tag_id = Some(tag_id.clone());
         self.active_tag_name = Some(tag_name);
         let backend = self.state.read(cx).backend.clone();
-        self.run_catalog_query(async move { backend.list_by_tag(tag_id, DISCOVER_LIMIT, None).await }, cx);
+        self.run_catalog_query(
+            async move { backend.list_by_tag(tag_id, DISCOVER_LIMIT, None).await },
+            cx,
+        );
     }
 
     fn run_catalog_query<F>(&mut self, fut: F, cx: &mut Context<Self>)
@@ -159,7 +176,11 @@ impl SearchView {
         });
     }
 
-    fn handle_search_response(&mut self, res: Result<SearchResult, EngineError>, cx: &mut Context<Self>) {
+    fn handle_search_response(
+        &mut self,
+        res: Result<SearchResult, EngineError>,
+        cx: &mut Context<Self>,
+    ) {
         self.results_loading = false;
         match res {
             Ok(result) => {
@@ -189,7 +210,12 @@ impl SearchView {
         cx.notify();
     }
 
-    pub(super) fn add_candidate(&mut self, canonical_id: String, title: String, cx: &mut Context<Self>) {
+    pub(super) fn add_candidate(
+        &mut self,
+        canonical_id: String,
+        title: String,
+        cx: &mut Context<Self>,
+    ) {
         if self.adding_canonical_id.is_some() {
             return;
         }
@@ -198,32 +224,47 @@ impl SearchView {
 
         let backend = self.state.read(cx).backend.clone();
         let weak = cx.entity().downgrade();
-        spawn_with_result(cx, async move { backend.add_catalog_game(canonical_id, title).await }, move |res, cx| {
-            let _ = weak.update(cx, |this, cx| {
-                this.adding_canonical_id = None;
-                match res {
-                    Ok(game) => {
-                        let game_id = game.id;
-                        let game_title = game.title.clone();
-                        this.state.update(cx, |s, cx| {
-                            if !s.games.iter().any(|g| g.id == game_id) {
-                                s.games.push(game);
-                            }
-                            s.refresh_games(cx);
-                            s.push_toast(format!("Added {game_title} to library"), ToastTone::Success, cx);
-                            s.navigate(Route::GameDetail(game_id), cx);
-                        });
+        spawn_with_result(
+            cx,
+            async move { backend.add_catalog_game(canonical_id, title).await },
+            move |res, cx| {
+                let _ = weak.update(cx, |this, cx| {
+                    this.adding_canonical_id = None;
+                    match res {
+                        Ok(game) => {
+                            let game_id = game.id;
+                            let game_title = game.title.clone();
+                            this.state.update(cx, |s, cx| {
+                                if !s.games.iter().any(|g| g.id == game_id) {
+                                    s.games.push(game);
+                                }
+                                s.refresh_games(cx);
+                                s.push_toast(
+                                    format!("Added {game_title} to library"),
+                                    ToastTone::Success,
+                                    cx,
+                                );
+                                s.navigate(Route::GameDetail(game_id), cx);
+                            });
+                        }
+                        Err(err) => {
+                            this.state.update(cx, |s, cx| {
+                                s.push_toast(err.message, ToastTone::Error, cx)
+                            });
+                        }
                     }
-                    Err(err) => {
-                        this.state.update(cx, |s, cx| s.push_toast(err.message, ToastTone::Error, cx));
-                    }
-                }
-                cx.notify();
-            });
-        });
+                    cx.notify();
+                });
+            },
+        );
     }
 
-    fn render_body(&self, view: &Entity<Self>, theme: &Theme, cx: &mut Context<Self>) -> AnyElement {
+    fn render_body(
+        &self,
+        view: &Entity<Self>,
+        theme: &Theme,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let state = self.state.read(cx);
         let no_provider = self.provider_unavailable
             || (state.extensions.is_some() && !has_active_metadata_provider(state));
@@ -231,16 +272,26 @@ impl SearchView {
             return header::render_provider_unavailable(&self.state, view, theme);
         }
         if self.results_loading {
-            let msg = self
-                .active_tag_name
-                .as_ref()
-                .map_or_else(|| "Searching catalog…".to_string(), |n| format!("Loading {n} titles…"));
-            let spinner = Spinner::new().with_size(Size::Medium).color(theme.colors.primary).into_any_element();
+            let msg = self.active_tag_name.as_ref().map_or_else(
+                || "Searching catalog…".to_string(),
+                |n| format!("Loading {n} titles…"),
+            );
+            let spinner = Spinner::new()
+                .with_size(Size::Medium)
+                .color(theme.colors.primary)
+                .into_any_element();
             return header::notice_card(theme, Some(spinner), None, "Fetching catalog", msg, None);
         }
         if let Some(err) = &self.error_message {
             let icon = Some((LapisIcon::CloudAlert, theme.colors.danger));
-            return header::notice_card(theme, None, icon, "Catalog request failed", err.clone(), None);
+            return header::notice_card(
+                theme,
+                None,
+                icon,
+                "Catalog request failed",
+                err.clone(),
+                None,
+            );
         }
         if let Some(results) = &self.results {
             return results::render_results(

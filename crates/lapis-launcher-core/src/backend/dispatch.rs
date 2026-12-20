@@ -180,4 +180,3 @@ dispatch! {
     fn extension_config(&self, id: String) -> Result<ExtensionConfigDto, EngineError>;
     fn set_extension_config(&self, id: String, value: Value) -> Result<ExtensionConfigDto, EngineError>;
 }
-

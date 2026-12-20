@@ -5,17 +5,17 @@ use std::path::PathBuf;
 
 use chrono::{DateTime, Utc};
 use lapis_domain::{
-    assign_action_ids, Achievement, CapabilityContext, ConnectivityMode, ConnectivityState, Dataset,
-    EmulatorSaves, GameEntity, GameSyncKind, InstalledExtension, OverlayBinding, PlayInterval,
-    ProcessorSettings, SaveLineageEntry, ScriptsSettings, SnapshotCategory, TransferJob,
-    TransferState,
+    Achievement, CapabilityContext, ConnectivityMode, ConnectivityState, Dataset, EmulatorSaves,
+    GameEntity, GameSyncKind, InstalledExtension, OverlayBinding, PlayInterval, ProcessorSettings,
+    SaveLineageEntry, ScriptsSettings, SnapshotCategory, TransferJob, TransferState,
+    assign_action_ids,
 };
 use lapis_engine::{
     CapabilityDto, DeviceDto, EngineError, ExtensionConfigDto, ExtensionProcessDto,
     ExtensionUpdate, PendingActionDto, RegistryDto, RemoteDto, SaveNodeDto, SearchCandidate,
     StorageUsage, SyncConflictDto, SyncStatusDto, SyncStatusState, TagCatalog,
 };
-use serde_json::{json, Map, Value};
+use serde_json::{Map, Value, json};
 use uuid::Uuid;
 
 use crate::error::engine_error;
@@ -124,10 +124,16 @@ impl MockState {
             scripts_settings: ScriptsSettings::default(),
             processor_settings: ProcessorSettings::default(),
             emulator_saves_mode: EmulatorSaves::PerGame,
-            storage_usage: StorageUsage { measured_at: now, categories: Default::default() },
+            storage_usage: StorageUsage {
+                measured_at: now,
+                categories: Default::default(),
+            },
             last_sync_at: None,
             search_catalog: Vec::new(),
-            tag_catalog: TagCatalog { provider: "lapis-meta-steam".to_owned(), groups: Vec::new() },
+            tag_catalog: TagCatalog {
+                provider: "lapis-meta-steam".to_owned(),
+                groups: Vec::new(),
+            },
             tag_members: HashMap::new(),
             next_seq: 1,
         }
@@ -147,9 +153,17 @@ impl MockState {
             .find(|r| r.extension_id == "lapis-remote-server")
             .map(|r| r.remote_id.clone());
         let server_remote = server_key.is_some();
-        let mode = if server_remote { ConnectivityMode::ServerConnected } else { ConnectivityMode::Local };
+        let mode = if server_remote {
+            ConnectivityMode::ServerConnected
+        } else {
+            ConnectivityMode::Local
+        };
         CapabilityContext {
-            connectivity: ConnectivityState { mode, server_key, peer_count: 0 },
+            connectivity: ConnectivityState {
+                mode,
+                server_key,
+                peer_count: 0,
+            },
             sync_remote,
             server_remote,
         }
@@ -160,16 +174,26 @@ impl MockState {
     }
 
     pub fn game(&self, id: Uuid) -> Result<&GameEntity, EngineError> {
-        self.games.iter().find(|g| g.id == id).ok_or_else(|| engine_error("game.notFound", "No such game."))
+        self.games
+            .iter()
+            .find(|g| g.id == id)
+            .ok_or_else(|| engine_error("game.notFound", "No such game."))
     }
 
     pub fn game_mut(&mut self, id: Uuid) -> Result<&mut GameEntity, EngineError> {
-        self.games.iter_mut().find(|g| g.id == id).ok_or_else(|| engine_error("game.notFound", "No such game."))
+        self.games
+            .iter_mut()
+            .find(|g| g.id == id)
+            .ok_or_else(|| engine_error("game.notFound", "No such game."))
     }
 
     pub fn registry(&self) -> RegistryDto {
         let mut dto = RegistryDto::default();
-        for ext in self.extensions.iter().filter(|e| e.enabled && e.problem.is_none()) {
+        for ext in self
+            .extensions
+            .iter()
+            .filter(|e| e.enabled && e.problem.is_none())
+        {
             for key in &ext.provides {
                 let is_overlay = key.starts_with("overlay:");
                 let is_emu = ext.id.contains("emu");
@@ -180,32 +204,57 @@ impl MockState {
                     key: key.clone(),
                     permissions: ext.permissions.clone(),
                     entry_points: vec!["main.js".to_owned()],
-                    role: is_overlay.then_some(if is_emu { lapis_domain::OverlayRole::Emulator } else { lapis_domain::OverlayRole::Patch }),
+                    role: is_overlay.then_some(if is_emu {
+                        lapis_domain::OverlayRole::Emulator
+                    } else {
+                        lapis_domain::OverlayRole::Patch
+                    }),
                     emulates: (is_overlay && is_emu).then(|| "steam".to_owned()),
                     prepare: is_overlay.then_some(true),
                     prepare_optional: is_overlay.then_some(false),
                 };
-                if key.starts_with("acquisition:") { dto.acquisition.push(cap); }
-                else if is_overlay { dto.overlay.push(cap); }
-                else if key.starts_with("metadata:") { dto.metadata.push(cap); }
-                else if key.starts_with("companion:") { dto.companion.push(cap); }
-                else if key.starts_with("remote:") { dto.remote.push(cap); }
-                else if key.starts_with("service:") { dto.service.push(cap); }
+                if key.starts_with("acquisition:") {
+                    dto.acquisition.push(cap);
+                } else if is_overlay {
+                    dto.overlay.push(cap);
+                } else if key.starts_with("metadata:") {
+                    dto.metadata.push(cap);
+                } else if key.starts_with("companion:") {
+                    dto.companion.push(cap);
+                } else if key.starts_with("remote:") {
+                    dto.remote.push(cap);
+                } else if key.starts_with("service:") {
+                    dto.service.push(cap);
+                }
             }
         }
         dto
     }
 
     pub fn sync_status(&self) -> SyncStatusDto {
-        let initial_pull_done = Dataset::SELECTABLE.into_iter().map(|d| (d, !self.remotes.is_empty())).collect();
+        let initial_pull_done = Dataset::SELECTABLE
+            .into_iter()
+            .map(|d| (d, !self.remotes.is_empty()))
+            .collect();
         SyncStatusDto {
-            state: if self.remotes.is_empty() { SyncStatusState::Disabled } else { SyncStatusState::Idle },
+            state: if self.remotes.is_empty() {
+                SyncStatusState::Disabled
+            } else {
+                SyncStatusState::Idle
+            },
             device_id: self.device_id.clone(),
             clock: format!("0000019b-0000-{}", self.next_seq),
             pending_ops: u32::from(!self.conflicts.is_empty()),
             last_sync_at: self.last_sync_at,
             conflicts: u32::try_from(self.conflicts.len()).unwrap_or(u32::MAX),
-            missing_blobs: u32::try_from(self.save_nodes.values().flatten().filter(|n| !n.blobs_local).count()).unwrap_or(u32::MAX),
+            missing_blobs: u32::try_from(
+                self.save_nodes
+                    .values()
+                    .flatten()
+                    .filter(|n| !n.blobs_local)
+                    .count(),
+            )
+            .unwrap_or(u32::MAX),
             initial_pull_done,
             remotes: self.remotes.clone(),
         }
@@ -214,42 +263,97 @@ impl MockState {
     pub fn remove_finished_transfers(&mut self) -> Vec<Uuid> {
         let mut removed = Vec::new();
         self.transfers.retain(|job| {
-            let done = matches!(job.state, TransferState::Completed | TransferState::Failed | TransferState::Cancelled);
-            if done { removed.push(job.id); }
+            let done = matches!(
+                job.state,
+                TransferState::Completed | TransferState::Failed | TransferState::Cancelled
+            );
+            if done {
+                removed.push(job.id);
+            }
             !done
         });
         removed
     }
 
-    pub fn resolve_conflict_state(&mut self, conflict_id: &str) -> Result<(Uuid, String, String), EngineError> {
-        let pos = self.conflicts.iter().position(|c| c.id == conflict_id)
+    pub fn resolve_conflict_state(
+        &mut self,
+        conflict_id: &str,
+    ) -> Result<(Uuid, String, String), EngineError> {
+        let pos = self
+            .conflicts
+            .iter()
+            .position(|c| c.id == conflict_id)
             .ok_or_else(|| engine_error("sync.conflictNotFound", "No such conflict."))?;
         let conflict = self.conflicts.remove(pos);
-        let (game_id, save_id, now, dev) = (conflict.game_id, self.next_id("merge"), Utc::now(), self.device_id.clone());
+        let (game_id, save_id, now, dev) = (
+            conflict.game_id,
+            self.next_id("merge"),
+            Utc::now(),
+            self.device_id.clone(),
+        );
         let parents: Vec<String> = conflict.sides.iter().map(|s| s.save_id.clone()).collect();
         if let Some(nodes) = self.save_nodes.get_mut(&game_id) {
             nodes.iter_mut().for_each(|n| n.conflict = false);
-            nodes.insert(0, SaveNodeDto {
-                save_id: save_id.clone(), parents, device_id: dev.clone(), device_name: Some("Mock Device".into()),
-                saved_at: now, label: Some("Resolved merge".into()), reason: None, size_bytes: 65_536,
-                playtime_seconds: None, conflict: false, is_head: true, head_of: vec![dev.clone()], blobs_local: true,
-            });
+            nodes.insert(
+                0,
+                SaveNodeDto {
+                    save_id: save_id.clone(),
+                    parents,
+                    device_id: dev.clone(),
+                    device_name: Some("Mock Device".into()),
+                    saved_at: now,
+                    label: Some("Resolved merge".into()),
+                    reason: None,
+                    size_bytes: 65_536,
+                    playtime_seconds: None,
+                    conflict: false,
+                    is_head: true,
+                    head_of: vec![dev.clone()],
+                    blobs_local: true,
+                },
+            );
         }
-        self.saves.entry(game_id).or_default().insert(0, SaveLineageEntry {
-            game_id, provider: "local".into(), save_id: save_id.clone(), parent_save_id: None,
-            device_id: Some(dev.clone()), saved_at: now, recorded_at: now, note: None,
-            label: Some("Resolved merge".into()), size_bytes: Some(65_536), conflict: false,
-            reason: None, categories: vec![SnapshotCategory::Save],
-        });
-        if let Ok(g) = self.game_mut(game_id) { g.sync.state = GameSyncKind::Synced; g.sync.pending_ops = 0; }
+        self.saves.entry(game_id).or_default().insert(
+            0,
+            SaveLineageEntry {
+                game_id,
+                provider: "local".into(),
+                save_id: save_id.clone(),
+                parent_save_id: None,
+                device_id: Some(dev.clone()),
+                saved_at: now,
+                recorded_at: now,
+                note: None,
+                label: Some("Resolved merge".into()),
+                size_bytes: Some(65_536),
+                conflict: false,
+                reason: None,
+                categories: vec![SnapshotCategory::Save],
+            },
+        );
+        if let Ok(g) = self.game_mut(game_id) {
+            g.sync.state = GameSyncKind::Synced;
+            g.sync.pending_ops = 0;
+        }
         Ok((game_id, save_id, dev))
     }
 
-    pub fn accept_actions_state(&mut self, game_id: Uuid, ids: &[String]) -> Result<(), EngineError> {
+    pub fn accept_actions_state(
+        &mut self,
+        game_id: Uuid,
+        ids: &[String],
+    ) -> Result<(), EngineError> {
         let _ = self.game(game_id)?;
         let mut accepted = Vec::new();
         if let Some(list) = self.pending_actions.get_mut(&game_id) {
-            list.retain(|p| if ids.contains(&p.action_id) { accepted.push(p.action.clone()); false } else { true });
+            list.retain(|p| {
+                if ids.contains(&p.action_id) {
+                    accepted.push(p.action.clone());
+                    false
+                } else {
+                    true
+                }
+            });
         }
         if !accepted.is_empty() {
             let ctx = self.capability_context();
@@ -263,5 +367,11 @@ impl MockState {
 }
 
 fn current_os_name() -> &'static str {
-    if cfg!(target_os = "windows") { "windows" } else if cfg!(target_os = "macos") { "macos" } else { "linux" }
+    if cfg!(target_os = "windows") {
+        "windows"
+    } else if cfg!(target_os = "macos") {
+        "macos"
+    } else {
+        "linux"
+    }
 }

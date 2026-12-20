@@ -10,11 +10,8 @@ use gpui::{
     relative,
 };
 use gpui_kit::component::{
-    ActiveTheme, Icon, Sizable, Size, StyledExt,
-    button::Button,
-    scroll::ScrollableElement,
-    spinner::Spinner,
-    theme::Theme,
+    ActiveTheme, Icon, Sizable, Size, StyledExt, button::Button, scroll::ScrollableElement,
+    spinner::Spinner, theme::Theme,
 };
 use lapis_domain::{PlaytimeDay, RemoteState};
 
@@ -60,19 +57,23 @@ impl StatsView {
         let backend = self.state.read(cx).backend.clone();
         let weak = cx.entity().downgrade();
 
-        spawn_with_result(cx, async move { backend.playtime_days(from, to, 0, None).await }, move |res, cx| {
-            let _ = weak.update(cx, |this, cx| {
-                this.days_loading = false;
-                match res {
-                    Ok(days) => {
-                        this.days = days;
-                        this.days_error = None;
+        spawn_with_result(
+            cx,
+            async move { backend.playtime_days(from, to, 0, None).await },
+            move |res, cx| {
+                let _ = weak.update(cx, |this, cx| {
+                    this.days_loading = false;
+                    match res {
+                        Ok(days) => {
+                            this.days = days;
+                            this.days_error = None;
+                        }
+                        Err(err) => this.days_error = Some(err.message),
                     }
-                    Err(err) => this.days_error = Some(err.message),
-                }
-                cx.notify();
-            });
-        });
+                    cx.notify();
+                });
+            },
+        );
     }
 }
 
@@ -84,15 +85,53 @@ impl Render for StatsView {
         let total_secs: u64 = state.games.iter().map(|g| g.playtime.total_seconds()).sum();
         let installed_count = state.installed_game_count();
         let total_games = state.games.len();
-        let total_disk_bytes: u64 = state.games.iter().filter_map(|g| g.install_size_bytes).sum();
-        let active_remotes = state.remotes.iter().filter(|r| r.status.state == RemoteState::Ok).count();
+        let total_disk_bytes: u64 = state
+            .games
+            .iter()
+            .filter_map(|g| g.install_size_bytes)
+            .sum();
+        let active_remotes = state
+            .remotes
+            .iter()
+            .filter(|r| r.status.state == RemoteState::Ok)
+            .count();
 
         let kpis = div()
-            .flex().flex_wrap().gap(px(12.0))
-            .child(kpi_card(LapisIcon::Trophy, "Total Playtime", format_playtime(total_secs), format!("Across {total_games} title(s)"), theme.colors.primary, &theme))
-            .child(kpi_card(LapisIcon::Gamepad, "Installed Games", installed_count.to_string(), format!("{total_games} in library"), theme.colors.success, &theme))
-            .child(kpi_card(LapisIcon::Cartridge, "Total Disk Size", format_bytes(total_disk_bytes), "Local install footprint", theme.colors.info, &theme))
-            .child(kpi_card(LapisIcon::ServerNode, "Active Remotes", format!("{active_remotes} / {}", state.remotes.len()), "Connected sync targets", theme.colors.cyan, &theme));
+            .flex()
+            .flex_wrap()
+            .gap(px(12.0))
+            .child(kpi_card(
+                LapisIcon::Trophy,
+                "Total Playtime",
+                format_playtime(total_secs),
+                format!("Across {total_games} title(s)"),
+                theme.colors.primary,
+                &theme,
+            ))
+            .child(kpi_card(
+                LapisIcon::Gamepad,
+                "Installed Games",
+                installed_count.to_string(),
+                format!("{total_games} in library"),
+                theme.colors.success,
+                &theme,
+            ))
+            .child(kpi_card(
+                LapisIcon::Cartridge,
+                "Total Disk Size",
+                format_bytes(total_disk_bytes),
+                "Local install footprint",
+                theme.colors.info,
+                &theme,
+            ))
+            .child(kpi_card(
+                LapisIcon::ServerNode,
+                "Active Remotes",
+                format!("{active_remotes} / {}", state.remotes.len()),
+                "Connected sync targets",
+                theme.colors.cyan,
+                &theme,
+            ));
 
         let top_games = render_top_games(&self.state, state, &theme);
 
@@ -101,20 +140,39 @@ impl Render for StatsView {
             .size_full()
             .overflow_y_scrollbar()
             .p(px(24.0))
-            .flex().flex_col().gap(px(18.0))
+            .flex()
+            .flex_col()
+            .gap(px(18.0))
             .child(render_header(cx, &theme))
             .child(kpis)
             .child(top_games)
-            .child(render_activity_strip(&self.days, self.days_loading, self.days_error.as_deref(), &theme))
+            .child(render_activity_strip(
+                &self.days,
+                self.days_loading,
+                self.days_error.as_deref(),
+                &theme,
+            ))
     }
 }
 
 fn render_header(cx: &mut Context<StatsView>, theme: &Theme) -> Div {
     div()
-        .flex().flex_wrap().items_center().justify_between().gap(px(12.0))
-        .child(div().text_xs().text_color(theme.colors.muted_foreground).child("Library playtime breakdown, storage usage, and 90-day cadence"))
+        .flex()
+        .flex_wrap()
+        .items_center()
+        .justify_between()
+        .gap(px(12.0))
         .child(
-            Button::new("stats-refresh-btn").outline().with_size(Size::Small).label("Refresh 90d")
+            div()
+                .text_xs()
+                .text_color(theme.colors.muted_foreground)
+                .child("Library playtime breakdown, storage usage, and 90-day cadence"),
+        )
+        .child(
+            Button::new("stats-refresh-btn")
+                .outline()
+                .with_size(Size::Small)
+                .label("Refresh 90d")
                 .on_click(cx.listener(|this, _, _, cx| this.load_playtime_days(cx))),
         )
 }
@@ -128,17 +186,44 @@ fn kpi_card(
     theme: &Theme,
 ) -> Div {
     div()
-        .flex_1().min_w(px(190.0)).p(px(16.0)).rounded(px(10.0))
-        .border_1().border_color(theme.colors.border).bg(theme.colors.muted)
-        .flex().items_center().justify_between().gap(px(12.0))
+        .flex_1()
+        .min_w(px(190.0))
+        .p(px(16.0))
+        .rounded(px(10.0))
+        .border_1()
+        .border_color(theme.colors.border)
+        .bg(theme.colors.muted)
+        .flex()
+        .items_center()
+        .justify_between()
+        .gap(px(12.0))
         .child(
-            div().flex().flex_col().gap(px(6.0)).min_w_0()
-                .child(div().text_xs().font_medium().text_color(theme.colors.muted_foreground).child(label))
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(6.0))
+                .min_w_0()
                 .child(
-                    div().text_xl().font_bold().font_features(tabular_nums())
-                        .text_color(theme.colors.foreground).child(value),
+                    div()
+                        .text_xs()
+                        .font_medium()
+                        .text_color(theme.colors.muted_foreground)
+                        .child(label),
                 )
-                .child(div().text_xs().text_color(theme.colors.muted_foreground).child(caption.into())),
+                .child(
+                    div()
+                        .text_xl()
+                        .font_bold()
+                        .font_features(tabular_nums())
+                        .text_color(theme.colors.foreground)
+                        .child(value),
+                )
+                .child(
+                    div()
+                        .text_xs()
+                        .text_color(theme.colors.muted_foreground)
+                        .child(caption.into()),
+                ),
         )
         .child(
             div()
@@ -150,11 +235,19 @@ fn kpi_card(
                 .flex()
                 .items_center()
                 .justify_center()
-                .child(Icon::new(icon).with_size(px(32.0)).text_color(accent.opacity(0.92))),
+                .child(
+                    Icon::new(icon)
+                        .with_size(px(32.0))
+                        .text_color(accent.opacity(0.92)),
+                ),
         )
 }
 
-fn render_top_games(state_entity: &Entity<LauncherState>, state: &LauncherState, theme: &Theme) -> AnyElement {
+fn render_top_games(
+    state_entity: &Entity<LauncherState>,
+    state: &LauncherState,
+    theme: &Theme,
+) -> AnyElement {
     let mut ranked: Vec<_> = state
         .games
         .iter()
@@ -167,21 +260,53 @@ fn render_top_games(state_entity: &Entity<LauncherState>, state: &LauncherState,
     ranked.truncate(TOP_GAMES_LIMIT);
 
     let card = div()
-        .p(px(18.0)).rounded(px(10.0)).border_1().border_color(theme.colors.border).bg(theme.colors.muted)
-        .flex().flex_col().gap(px(12.0))
+        .p(px(18.0))
+        .rounded(px(10.0))
+        .border_1()
+        .border_color(theme.colors.border)
+        .bg(theme.colors.muted)
+        .flex()
+        .flex_col()
+        .gap(px(12.0))
         .child(
-            div().flex().items_center().justify_between()
+            div()
+                .flex()
+                .items_center()
+                .justify_between()
                 .child(
-                    div().flex().items_center().gap(px(8.0))
-                        .child(Icon::new(LapisIcon::Leaderboard).with_size(px(16.0)).text_color(theme.colors.primary))
-                        .child(div().text_base().font_semibold().text_color(theme.colors.foreground).child("Top Games")),
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(8.0))
+                        .child(
+                            Icon::new(LapisIcon::Leaderboard)
+                                .with_size(px(16.0))
+                                .text_color(theme.colors.primary),
+                        )
+                        .child(
+                            div()
+                                .text_base()
+                                .font_semibold()
+                                .text_color(theme.colors.foreground)
+                                .child("Top Games"),
+                        ),
                 )
-                .child(div().text_xs().text_color(theme.colors.muted_foreground).child(format!("Top {}", ranked.len()))),
+                .child(
+                    div()
+                        .text_xs()
+                        .text_color(theme.colors.muted_foreground)
+                        .child(format!("Top {}", ranked.len())),
+                ),
         );
 
     if ranked.is_empty() {
         return card
-            .child(div().text_sm().text_color(theme.colors.muted_foreground).child("Play a game to populate your playtime leaderboard."))
+            .child(
+                div()
+                    .text_sm()
+                    .text_color(theme.colors.muted_foreground)
+                    .child("Play a game to populate your playtime leaderboard."),
+            )
             .into_any_element();
     }
 
@@ -191,22 +316,59 @@ fn render_top_games(state_entity: &Entity<LauncherState>, state: &LauncherState,
         let ratio = (secs as f32 / max_secs as f32).clamp(0.03, 1.0);
         let nav = state_entity.clone();
         rows = rows.child(
-            div().flex().items_center().gap(px(12.0))
-                .child(div().w(px(22.0)).text_xs().font_features(tabular_nums()).text_color(theme.colors.muted_foreground).child(format!("#{}", idx + 1)))
+            div()
+                .flex()
+                .items_center()
+                .gap(px(12.0))
                 .child(
-                    div().id(("stats-top-game", idx)).w(px(180.0)).flex_shrink_0().cursor_pointer()
-                        .text_xs().font_medium().text_color(theme.colors.foreground).truncate()
+                    div()
+                        .w(px(22.0))
+                        .text_xs()
+                        .font_features(tabular_nums())
+                        .text_color(theme.colors.muted_foreground)
+                        .child(format!("#{}", idx + 1)),
+                )
+                .child(
+                    div()
+                        .id(("stats-top-game", idx))
+                        .w(px(180.0))
+                        .flex_shrink_0()
+                        .cursor_pointer()
+                        .text_xs()
+                        .font_medium()
+                        .text_color(theme.colors.foreground)
+                        .truncate()
                         .hover(|s| s.text_color(theme.colors.primary))
-                        .on_click(move |_, _, cx| nav.update(cx, |s, cx| s.navigate(Route::GameDetail(game_id), cx)))
+                        .on_click(move |_, _, cx| {
+                            nav.update(cx, |s, cx| s.navigate(Route::GameDetail(game_id), cx))
+                        })
                         .child(title),
                 )
                 .child(
-                    div().flex_1().min_w(px(80.0)).h(px(10.0)).rounded_full().bg(theme.colors.background).overflow_hidden()
-                        .child(div().h_full().w(relative(ratio)).rounded_full().bg(theme.colors.primary)),
+                    div()
+                        .flex_1()
+                        .min_w(px(80.0))
+                        .h(px(10.0))
+                        .rounded_full()
+                        .bg(theme.colors.background)
+                        .overflow_hidden()
+                        .child(
+                            div()
+                                .h_full()
+                                .w(relative(ratio))
+                                .rounded_full()
+                                .bg(theme.colors.primary),
+                        ),
                 )
                 .child(
-                    div().w(px(76.0)).text_right().text_xs().font_medium().font_features(tabular_nums())
-                        .text_color(theme.colors.foreground).child(format_playtime(secs)),
+                    div()
+                        .w(px(76.0))
+                        .text_right()
+                        .text_xs()
+                        .font_medium()
+                        .font_features(tabular_nums())
+                        .text_color(theme.colors.foreground)
+                        .child(format_playtime(secs)),
                 ),
         );
     }
@@ -238,41 +400,93 @@ fn render_activity_strip(
     let peak_secs = series.iter().map(|(_, s)| *s).max().unwrap_or(0);
 
     let card = div()
-        .p(px(18.0)).rounded(px(10.0)).border_1().border_color(theme.colors.border).bg(theme.colors.muted)
-        .flex().flex_col().gap(px(12.0))
+        .p(px(18.0))
+        .rounded(px(10.0))
+        .border_1()
+        .border_color(theme.colors.border)
+        .bg(theme.colors.muted)
+        .flex()
+        .flex_col()
+        .gap(px(12.0))
         .child(
-            div().flex().flex_wrap().items_center().justify_between().gap(px(8.0))
+            div()
+                .flex()
+                .flex_wrap()
+                .items_center()
+                .justify_between()
+                .gap(px(8.0))
                 .child(
-                    div().flex().items_center().gap(px(8.0))
-                        .child(Icon::new(LapisIcon::Gamepad).with_size(px(16.0)).text_color(theme.colors.primary))
-                        .child(div().text_base().font_semibold().text_color(theme.colors.foreground).child("Last 90 Days Activity")),
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(8.0))
+                        .child(
+                            Icon::new(LapisIcon::Gamepad)
+                                .with_size(px(16.0))
+                                .text_color(theme.colors.primary),
+                        )
+                        .child(
+                            div()
+                                .text_base()
+                                .font_semibold()
+                                .text_color(theme.colors.foreground)
+                                .child("Last 90 Days Activity"),
+                        ),
                 )
                 .child(
-                    div().text_xs().font_features(tabular_nums()).text_color(theme.colors.muted_foreground)
-                        .child(format!("{} total · {active_days} / 90 active days · Peak {}", format_playtime(total_90d), format_playtime(peak_secs))),
+                    div()
+                        .text_xs()
+                        .font_features(tabular_nums())
+                        .text_color(theme.colors.muted_foreground)
+                        .child(format!(
+                            "{} total · {active_days} / 90 active days · Peak {}",
+                            format_playtime(total_90d),
+                            format_playtime(peak_secs)
+                        )),
                 ),
         );
 
     if loading {
         return card
             .child(
-                div().h(px(56.0)).flex().items_center().gap(px(8.0))
+                div()
+                    .h(px(56.0))
+                    .flex()
+                    .items_center()
+                    .gap(px(8.0))
                     .child(Spinner::new().with_size(Size::Small))
-                    .child(div().text_xs().text_color(theme.colors.muted_foreground).child("Loading 90-day playtime history…")),
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(theme.colors.muted_foreground)
+                            .child("Loading 90-day playtime history…"),
+                    ),
             )
             .into_any_element();
     }
 
     if let Some(err) = error {
         return card
-            .child(div().text_xs().text_color(theme.colors.danger).child(format!("Could not load activity history: {err}")))
+            .child(
+                div()
+                    .text_xs()
+                    .text_color(theme.colors.danger)
+                    .child(format!("Could not load activity history: {err}")),
+            )
             .into_any_element();
     }
 
     let max_bar = peak_secs.max(1);
     let mut strip = div()
-        .h(px(56.0)).w_full().px(px(8.0)).py(px(6.0)).rounded(px(8.0)).bg(theme.colors.background)
-        .flex().items_end().gap(px(2.0));
+        .h(px(56.0))
+        .w_full()
+        .px(px(8.0))
+        .py(px(6.0))
+        .rounded(px(8.0))
+        .bg(theme.colors.background)
+        .flex()
+        .items_end()
+        .gap(px(2.0));
 
     for (_, secs) in series {
         let (bar_h, color) = if secs == 0 {
@@ -282,7 +496,11 @@ fn render_activity_strip(
             (ratio, theme.colors.primary.opacity(0.45 + 0.55 * ratio))
         };
         strip = strip.child(
-            div().flex_1().h_full().flex().items_end()
+            div()
+                .flex_1()
+                .h_full()
+                .flex()
+                .items_end()
                 .child(div().w_full().h(relative(bar_h)).rounded(px(2.0)).bg(color)),
         );
     }

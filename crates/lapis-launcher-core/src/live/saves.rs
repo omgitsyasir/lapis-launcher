@@ -9,7 +9,7 @@ use uuid::Uuid;
 
 use super::LiveBackend;
 use crate::emulator_binding;
-use crate::emulator_status::{status, EmulatorStatus};
+use crate::emulator_status::{EmulatorStatus, status};
 use crate::error::engine_error;
 use crate::open_path;
 

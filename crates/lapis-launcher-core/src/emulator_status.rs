@@ -5,13 +5,13 @@ use serde::Serialize;
 use uuid::Uuid;
 
 use crate::emulator_binding::{
-    app_id_from_canonical, candidates, emulator_ids, known_game, overview_and_registry, same,
-    targets_of, EmulatorCandidate,
+    EmulatorCandidate, app_id_from_canonical, candidates, emulator_ids, known_game,
+    overview_and_registry, same, targets_of,
 };
 use crate::emulator_build::PREPARE_NOTE;
 use crate::emulator_targets::{probe_libraries, target_dirs};
 use crate::error::engine_error;
-use crate::play_info::{play_info, PlayInfo};
+use crate::play_info::{PlayInfo, play_info};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]

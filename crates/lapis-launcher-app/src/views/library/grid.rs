@@ -138,7 +138,8 @@ fn render_card(
                             cx,
                         );
                     } else {
-                        action_entity.update(cx, |s, cx| s.navigate(Route::GameDetail(game_id), cx));
+                        action_entity
+                            .update(cx, |s, cx| s.navigate(Route::GameDetail(game_id), cx));
                     }
                 }),
         );
@@ -155,7 +156,10 @@ fn render_card(
         .border_color(border_color)
         .bg(theme.colors.secondary)
         .cursor_pointer()
-        .hover(|s| s.border_color(theme.colors.primary).bg(theme.colors.accent.opacity(0.65)))
+        .hover(|s| {
+            s.border_color(theme.colors.primary)
+                .bg(theme.colors.accent.opacity(0.65))
+        })
         .on_click(move |_, _, cx| {
             nav_entity.update(cx, |s, cx| s.navigate(Route::GameDetail(game_id), cx));
         })
@@ -172,7 +176,12 @@ fn render_card(
                         .absolute()
                         .top(px(8.0))
                         .right(px(8.0))
-                        .child(render_cloud_badge(game.sync.state, has_conflict, is_running, theme)),
+                        .child(render_cloud_badge(
+                            game.sync.state,
+                            has_conflict,
+                            is_running,
+                            theme,
+                        )),
                 )
                 .child(
                     div()
@@ -283,7 +292,9 @@ fn render_cloud_badge(
     } else {
         match sync_state {
             GameSyncKind::Conflict => (LapisIcon::CloudAlert, theme.colors.warning),
-            GameSyncKind::Syncing | GameSyncKind::Pending => (LapisIcon::CloudSync, theme.colors.primary),
+            GameSyncKind::Syncing | GameSyncKind::Pending => {
+                (LapisIcon::CloudSync, theme.colors.primary)
+            }
             GameSyncKind::Synced => (LapisIcon::CloudSave, theme.colors.success),
             GameSyncKind::NotSynced => (LapisIcon::CloudSave, theme.colors.muted_foreground),
         }

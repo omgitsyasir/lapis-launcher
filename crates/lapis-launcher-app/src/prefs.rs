@@ -85,7 +85,12 @@ pub fn prefs_path() -> Option<PathBuf> {
             return Some(PathBuf::from(xdg).join(APP_DIR_NAME).join(PREFS_FILE_NAME));
         }
         let home = std::env::var_os("HOME").filter(|v| !v.is_empty())?;
-        Some(PathBuf::from(home).join(".config").join(APP_DIR_NAME).join(PREFS_FILE_NAME))
+        Some(
+            PathBuf::from(home)
+                .join(".config")
+                .join(APP_DIR_NAME)
+                .join(PREFS_FILE_NAME),
+        )
     }
 }
 
@@ -171,7 +176,10 @@ mod tests {
         assert_eq!(load_prefs(&low_path).ui_scale, UI_SCALE_MIN);
 
         let high_path = dir.join("high.json");
-        let prefs = UiPrefs { ui_scale: 3.0, ..UiPrefs::default() };
+        let prefs = UiPrefs {
+            ui_scale: 3.0,
+            ..UiPrefs::default()
+        };
         save_prefs(&high_path, &prefs)?;
         assert_eq!(load_prefs(&high_path).ui_scale, UI_SCALE_MAX);
         assert_eq!(clamp_ui_scale(f32::NAN), UI_SCALE_DEFAULT);

@@ -63,7 +63,11 @@ pub fn render_achievements(
                         .flex()
                         .items_center()
                         .gap(px(8.0))
-                        .child(Icon::new(LapisIcon::Trophy).with_size(px(18.0)).text_color(primary))
+                        .child(
+                            Icon::new(LapisIcon::Trophy)
+                                .with_size(px(18.0))
+                                .text_color(primary),
+                        )
                         .child(
                             div()
                                 .text_base()
@@ -78,24 +82,24 @@ pub fn render_achievements(
                         .child(format!("{pct:.0}%")),
                 ),
         )
-        .child(Progress::new("detail-ach-progress").value(pct).color(primary))
         .child(
-            div()
-                .flex()
-                .items_center()
-                .gap(px(8.0))
-                .children(AchFilter::ALL.iter().copied().map(|filter| {
-                    let active = filter == view.ach_filter;
-                    let btn = Button::new(("ach-filter", filter as usize))
-                        .small()
-                        .label(filter.label())
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            this.ach_filter = filter;
-                            cx.notify();
-                        }));
-                    if active { btn.primary() } else { btn.ghost() }
-                })),
-        );
+            Progress::new("detail-ach-progress")
+                .value(pct)
+                .color(primary),
+        )
+        .child(div().flex().items_center().gap(px(8.0)).children(
+            AchFilter::ALL.iter().copied().map(|filter| {
+                let active = filter == view.ach_filter;
+                let btn = Button::new(("ach-filter", filter as usize))
+                    .small()
+                    .label(filter.label())
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.ach_filter = filter;
+                        cx.notify();
+                    }));
+                if active { btn.primary() } else { btn.ghost() }
+            }),
+        ));
 
     let list = if total == 0 {
         div()
@@ -109,8 +113,17 @@ pub fn render_achievements(
             .border_1()
             .border_color(border)
             .bg(card_bg)
-            .child(Icon::new(LapisIcon::TrophyLocked).with_size(px(28.0)).text_color(muted))
-            .child(div().text_sm().text_color(muted).child("No achievements metadata available."))
+            .child(
+                Icon::new(LapisIcon::TrophyLocked)
+                    .with_size(px(28.0))
+                    .text_color(muted),
+            )
+            .child(
+                div()
+                    .text_sm()
+                    .text_color(muted)
+                    .child("No achievements metadata available."),
+            )
             .into_any_element()
     } else if filtered.is_empty() {
         div()
@@ -176,7 +189,9 @@ pub fn render_achievements(
                                     .items_center()
                                     .justify_center()
                                     .flex_shrink_0()
-                                    .child(Icon::new(icon).with_size(px(20.0)).text_color(icon_color)),
+                                    .child(
+                                        Icon::new(icon).with_size(px(20.0)).text_color(icon_color),
+                                    ),
                             )
                             .child(
                                 div()
@@ -189,17 +204,26 @@ pub fn render_achievements(
                                             .flex()
                                             .items_center()
                                             .gap(px(8.0))
-                                            .child(div().text_sm().text_color(fg).truncate().child(ach.name.clone()))
+                                            .child(
+                                                div()
+                                                    .text_sm()
+                                                    .text_color(fg)
+                                                    .truncate()
+                                                    .child(ach.name.clone()),
+                                            )
                                             .when_some(ach.tier.clone(), |r, tier| {
                                                 r.child(status_pill(tier, primary))
                                             })
                                             .when(ach.hidden, |r| {
                                                 r.child(
-                                                    lucide_icon("icons/eye-off.svg", 12.0).text_color(muted),
+                                                    lucide_icon("icons/eye-off.svg", 12.0)
+                                                        .text_color(muted),
                                                 )
                                             }),
                                     )
-                                    .child(div().text_xs().text_color(muted).child(desc.to_string())),
+                                    .child(
+                                        div().text_xs().text_color(muted).child(desc.to_string()),
+                                    ),
                             ),
                     )
                     .child(
@@ -220,7 +244,11 @@ pub fn render_achievements(
                             .child(if ach.unlocked {
                                 status_pill("Unlocked", success).into_any_element()
                             } else {
-                                div().text_xs().text_color(muted).child("Locked").into_any_element()
+                                div()
+                                    .text_xs()
+                                    .text_color(muted)
+                                    .child("Locked")
+                                    .into_any_element()
                             }),
                     )
             }))

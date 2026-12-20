@@ -12,7 +12,7 @@ use uuid::Uuid;
 use super::LiveBackend;
 use crate::error::engine_error;
 use crate::extension_install::{
-    check_folder_path, check_zip_path, ensure_enableable, InstallSourceDto,
+    InstallSourceDto, check_folder_path, check_zip_path, ensure_enableable,
 };
 use crate::remote_schema::{self, RemoteSchemaDto};
 use crate::sync_remotes::{check_remote_method, check_remote_owner, with_remote_id};
@@ -90,7 +90,9 @@ impl LiveBackend {
         remote_id: String,
         datasets: Vec<Dataset>,
     ) -> Result<RemoteDto, EngineError> {
-        self.engine()?.set_remote_datasets(&remote_id, datasets).await
+        self.engine()?
+            .set_remote_datasets(&remote_id, datasets)
+            .await
     }
 
     pub async fn remove_remote(&self, remote_id: String) -> Result<(), EngineError> {
@@ -121,7 +123,10 @@ impl LiveBackend {
         engine.extension_call(&extension_id, &method, params).await
     }
 
-    pub async fn remote_schema(&self, extension_id: String) -> Result<RemoteSchemaDto, EngineError> {
+    pub async fn remote_schema(
+        &self,
+        extension_id: String,
+    ) -> Result<RemoteSchemaDto, EngineError> {
         let overview = self.engine()?.extensions().await?;
         let extension = overview
             .extensions
@@ -143,7 +148,11 @@ impl LiveBackend {
         self.engine()?.reload().await
     }
 
-    pub async fn set_extension_enabled(&self, id: String, enabled: bool) -> Result<(), EngineError> {
+    pub async fn set_extension_enabled(
+        &self,
+        id: String,
+        enabled: bool,
+    ) -> Result<(), EngineError> {
         let engine = self.engine()?;
         if enabled {
             ensure_enableable(&engine.extensions().await?, &id, true)?;

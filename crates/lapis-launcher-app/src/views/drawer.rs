@@ -2,7 +2,7 @@
 
 use chrono::Utc;
 use gpui::{
-    Context, Entity, IntoElement, InteractiveElement, ParentElement, StatefulInteractiveElement,
+    Context, Entity, InteractiveElement, IntoElement, ParentElement, StatefulInteractiveElement,
     Styled, Window, div, px,
 };
 use gpui_kit::component::{
@@ -27,40 +27,41 @@ pub fn render_drawer(
     let active_tab = state.drawer_tab;
     let now = Utc::now();
 
-    let tab_btn = |tab: DrawerTab, id: &'static str, icon: LapisIcon, entity: Entity<LauncherState>| {
-        let selected = active_tab == tab;
-        let bg = if selected {
-            theme.colors.accent
-        } else {
-            gpui::transparent_black()
+    let tab_btn =
+        |tab: DrawerTab, id: &'static str, icon: LapisIcon, entity: Entity<LauncherState>| {
+            let selected = active_tab == tab;
+            let bg = if selected {
+                theme.colors.accent
+            } else {
+                gpui::transparent_black()
+            };
+            let fg = if selected {
+                theme.colors.foreground
+            } else {
+                theme.colors.muted_foreground
+            };
+            div()
+                .id(id)
+                .flex_1()
+                .min_w_0()
+                .flex()
+                .items_center()
+                .justify_center()
+                .gap(px(6.0))
+                .py(px(6.0))
+                .px(px(8.0))
+                .rounded(px(6.0))
+                .bg(bg)
+                .text_xs()
+                .text_color(fg)
+                .cursor_pointer()
+                .hover(|s| s.bg(theme.colors.accent.opacity(0.7)))
+                .child(Icon::new(icon).with_size(px(13.0)).text_color(fg))
+                .child(tab.label())
+                .on_click(move |_, _, cx| {
+                    entity.update(cx, |s, cx| s.set_drawer_tab(tab, cx));
+                })
         };
-        let fg = if selected {
-            theme.colors.foreground
-        } else {
-            theme.colors.muted_foreground
-        };
-        div()
-            .id(id)
-            .flex_1()
-            .min_w_0()
-            .flex()
-            .items_center()
-            .justify_center()
-            .gap(px(6.0))
-            .py(px(6.0))
-            .px(px(8.0))
-            .rounded(px(6.0))
-            .bg(bg)
-            .text_xs()
-            .text_color(fg)
-            .cursor_pointer()
-            .hover(|s| s.bg(theme.colors.accent.opacity(0.7)))
-            .child(Icon::new(icon).with_size(px(13.0)).text_color(fg))
-            .child(tab.label())
-            .on_click(move |_, _, cx| {
-                entity.update(cx, |s, cx| s.set_drawer_tab(tab, cx));
-            })
-    };
 
     let body = match active_tab {
         DrawerTab::Transfers => render_transfers_tab(state, &theme),
@@ -207,7 +208,14 @@ fn render_transfers_tab(
                         )
                         .child(status_pill(state_label, color)),
                 )
-                .child(Progress::new(("transfer-prog", job.id.as_u64_pair().0 ^ job.id.as_u64_pair().1.rotate_left(17))).value(pct).with_size(Size::Small))
+                .child(
+                    Progress::new((
+                        "transfer-prog",
+                        job.id.as_u64_pair().0 ^ job.id.as_u64_pair().1.rotate_left(17),
+                    ))
+                    .value(pct)
+                    .with_size(Size::Small),
+                )
                 .child(
                     div()
                         .flex()
@@ -275,7 +283,10 @@ fn render_saves_tab(
                                 .text_color(theme.colors.foreground)
                                 .child(game_title),
                         )
-                        .child(status_pill(if entry.conflict { "Conflict" } else { "Synced" }, tone)),
+                        .child(status_pill(
+                            if entry.conflict { "Conflict" } else { "Synced" },
+                            tone,
+                        )),
                 )
                 .child(
                     div()

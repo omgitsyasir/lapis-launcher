@@ -1,5 +1,5 @@
 use lapis_engine::{ArtworkImage, ArtworkKind, CanonicalId, GameEntity, StreamKind};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 use super::{logo, screenshots, trailers};
 

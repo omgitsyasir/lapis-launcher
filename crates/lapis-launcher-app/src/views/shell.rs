@@ -190,7 +190,11 @@ impl ShellView {
                 .bg(bg)
                 .cursor_pointer()
                 .hover(|s| s.bg(theme.colors.sidebar_accent.opacity(0.75)))
-                .child(Icon::new(icon).with_size(px(16.0 * scale)).text_color(icon_color));
+                .child(
+                    Icon::new(icon)
+                        .with_size(px(16.0 * scale))
+                        .text_color(icon_color),
+                );
 
             if !collapsed {
                 row = row
@@ -205,7 +209,11 @@ impl ShellView {
                             .text_color(fg)
                             .child(label),
                     )
-                    .children(badge.filter(|(c, _)| *c > 0).map(|(c, col)| count_pill(c, col, active)));
+                    .children(
+                        badge
+                            .filter(|(c, _)| *c > 0)
+                            .map(|(c, col)| count_pill(c, col, active)),
+                    );
             }
 
             row.on_click(move |_, _, cx| {
@@ -217,7 +225,11 @@ impl ShellView {
         let settings_entity = self.state.clone();
 
         div()
-            .w(px(if collapsed { 58.0 * scale } else { 220.0 * scale }))
+            .w(px(if collapsed {
+                58.0 * scale
+            } else {
+                220.0 * scale
+            }))
             .h_full()
             .flex_shrink_0()
             .flex()
@@ -237,9 +249,30 @@ impl ShellView {
                             .flex()
                             .flex_col()
                             .gap(px(4.0))
-                            .child(nav_item("nav-library", LapisIcon::Cartridge, "Library", Route::Library, Some((total_games, theme.colors.muted_foreground)), self.state.clone()))
-                            .child(nav_item("nav-installed", LapisIcon::Gamepad, "Installed", Route::Installed, Some((installed, theme.colors.primary)), self.state.clone()))
-                            .child(nav_item("nav-discover", LapisIcon::ArcadeCompass, "Discover", Route::Search, None, self.state.clone())),
+                            .child(nav_item(
+                                "nav-library",
+                                LapisIcon::Cartridge,
+                                "Library",
+                                Route::Library,
+                                Some((total_games, theme.colors.muted_foreground)),
+                                self.state.clone(),
+                            ))
+                            .child(nav_item(
+                                "nav-installed",
+                                LapisIcon::Gamepad,
+                                "Installed",
+                                Route::Installed,
+                                Some((installed, theme.colors.primary)),
+                                self.state.clone(),
+                            ))
+                            .child(nav_item(
+                                "nav-discover",
+                                LapisIcon::ArcadeCompass,
+                                "Discover",
+                                Route::Search,
+                                None,
+                                self.state.clone(),
+                            )),
                     )
                     .child(
                         div()
@@ -249,9 +282,30 @@ impl ShellView {
                             .pt(px(8.0))
                             .border_t_1()
                             .border_color(theme.colors.sidebar_border.opacity(0.6))
-                            .child(nav_item("nav-saves", LapisIcon::MemoryCard, "Saves", Route::Saves, Some((conflicts, theme.colors.warning)), self.state.clone()))
-                            .child(nav_item("nav-stats", LapisIcon::Leaderboard, "Stats", Route::Stats, None, self.state.clone()))
-                            .child(nav_item("nav-ext", LapisIcon::ModChip, "Extensions", Route::Extensions, None, self.state.clone())),
+                            .child(nav_item(
+                                "nav-saves",
+                                LapisIcon::MemoryCard,
+                                "Saves",
+                                Route::Saves,
+                                Some((conflicts, theme.colors.warning)),
+                                self.state.clone(),
+                            ))
+                            .child(nav_item(
+                                "nav-stats",
+                                LapisIcon::Leaderboard,
+                                "Stats",
+                                Route::Stats,
+                                None,
+                                self.state.clone(),
+                            ))
+                            .child(nav_item(
+                                "nav-ext",
+                                LapisIcon::ModChip,
+                                "Extensions",
+                                Route::Extensions,
+                                None,
+                                self.state.clone(),
+                            )),
                     ),
             )
             .child(
@@ -273,14 +327,16 @@ impl ShellView {
                             })
                             .child(if collapsed {
                                 gpui::IntoElement::into_any_element(
-                                    div()
-                                        .flex()
-                                        .justify_center()
-                                        .py(px(6.0))
-                                        .child(Icon::new(LapisIcon::ServerNode).with_size(px(16.0 * scale)).text_color(tone.color(&theme))),
+                                    div().flex().justify_center().py(px(6.0)).child(
+                                        Icon::new(LapisIcon::ServerNode)
+                                            .with_size(px(16.0 * scale))
+                                            .text_color(tone.color(&theme)),
+                                    ),
                                 )
                             } else {
-                                gpui::IntoElement::into_any_element(sync_indicator(tone, sync_label, &theme))
+                                gpui::IntoElement::into_any_element(sync_indicator(
+                                    tone, sync_label, &theme,
+                                ))
                             }),
                     )
                     .child({
@@ -311,7 +367,11 @@ impl ShellView {
                             .bg(bg)
                             .cursor_pointer()
                             .hover(|s| s.bg(theme.colors.sidebar_accent.opacity(0.75)))
-                            .child(Icon::new(IconName::Settings).with_size(px(16.0 * scale)).text_color(icon_color));
+                            .child(
+                                Icon::new(IconName::Settings)
+                                    .with_size(px(16.0 * scale))
+                                    .text_color(icon_color),
+                            );
                         if !collapsed {
                             row = row.child(
                                 div()
@@ -517,7 +577,10 @@ impl ShellView {
                                     .items_center()
                                     .justify_center()
                                     .text_color(theme.colors.muted_foreground)
-                                    .hover(|s| s.bg(theme.colors.accent).text_color(theme.colors.foreground))
+                                    .hover(|s| {
+                                        s.bg(theme.colors.accent)
+                                            .text_color(theme.colors.foreground)
+                                    })
                                     .window_control_area(WindowControlArea::Min)
                                     .child(Icon::new(IconName::Minus).with_size(px(13.0 * scale))),
                             )
@@ -530,7 +593,10 @@ impl ShellView {
                                     .items_center()
                                     .justify_center()
                                     .text_color(theme.colors.muted_foreground)
-                                    .hover(|s| s.bg(theme.colors.accent).text_color(theme.colors.foreground))
+                                    .hover(|s| {
+                                        s.bg(theme.colors.accent)
+                                            .text_color(theme.colors.foreground)
+                                    })
                                     .window_control_area(WindowControlArea::Max)
                                     .child(Icon::new(IconName::Square).with_size(px(11.0 * scale))),
                             )
@@ -543,7 +609,10 @@ impl ShellView {
                                     .items_center()
                                     .justify_center()
                                     .text_color(theme.colors.muted_foreground)
-                                    .hover(|s| s.bg(theme.colors.danger).text_color(theme.colors.danger_foreground))
+                                    .hover(|s| {
+                                        s.bg(theme.colors.danger)
+                                            .text_color(theme.colors.danger_foreground)
+                                    })
                                     .window_control_area(WindowControlArea::Close)
                                     .child(Icon::new(IconName::Close).with_size(px(13.0 * scale))),
                             ),
@@ -692,8 +761,6 @@ impl Render for ShellView {
             .when(palette_open, |this| {
                 this.child(render_command_palette(&self.state, &self.palette_input, cx))
             })
-            .when_some(self.add_game_view.clone(), |this, view| {
-                this.child(view)
-            })
+            .when_some(self.add_game_view.clone(), |this, view| this.child(view))
     }
 }

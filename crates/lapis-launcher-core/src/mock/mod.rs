@@ -15,7 +15,7 @@ use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard};
 
 use chrono::Utc;
-use lapis_domain::{overlay_settings, ProcessorSettings, ScriptHook, ScriptsSettings};
+use lapis_domain::{ProcessorSettings, ScriptHook, ScriptsSettings, overlay_settings};
 use lapis_engine::{
     BundledReport, EngineError, EngineEvent, GameEntity, Hook, LaunchRecovery, ScriptReport,
     StartupReport, StorageUsage, TransferRecovery,
@@ -26,12 +26,12 @@ use uuid::Uuid;
 use crate::discord::{DiscordProblem, DiscordStatus};
 use crate::events::EventHub;
 use crate::host_params::{
-    build_env, providers_from, validate_discord_app_id, OauthProviders, DISCORD_APP_ID_KEY, HOST_ID,
+    DISCORD_APP_ID_KEY, HOST_ID, OauthProviders, build_env, providers_from, validate_discord_app_id,
 };
-use crate::identity::{regenerated, validate, Identity};
+use crate::identity::{Identity, regenerated, validate};
 use crate::open_url::check_url;
 use crate::types::{EngineFeatures, EngineStatus};
-use crate::updates::{app_info, AppInfo, UpdateInfo};
+use crate::updates::{AppInfo, UpdateInfo, app_info};
 use state::MockState;
 
 /// In-memory stateful mock backend for testing, previews, and headless UI development.
@@ -49,12 +49,18 @@ impl Default for MockBackend {
 impl MockBackend {
     /// Creates a mock backend pre-populated with realistic library, sync, and extension fixtures.
     pub fn new() -> Self {
-        Self { state: Mutex::new(MockState::seeded()), events: EventHub::new() }
+        Self {
+            state: Mutex::new(MockState::seeded()),
+            events: EventHub::new(),
+        }
     }
 
     /// Creates an empty mock backend with default settings and identity.
     pub fn empty() -> Self {
-        Self { state: Mutex::new(MockState::empty()), events: EventHub::new() }
+        Self {
+            state: Mutex::new(MockState::empty()),
+            events: EventHub::new(),
+        }
     }
 
     pub(super) fn lock(&self) -> MutexGuard<'_, MockState> {
@@ -75,8 +81,12 @@ impl MockBackend {
 
     // ---- Lifecycle & Events ----
 
-    pub fn subscribe_events(&self) -> async_channel::Receiver<EngineEvent> { self.events.subscribe() }
-    pub async fn shutdown(&self) { self.events.publish(EngineEvent::ShutDown); }
+    pub fn subscribe_events(&self) -> async_channel::Receiver<EngineEvent> {
+        self.events.subscribe()
+    }
+    pub async fn shutdown(&self) {
+        self.events.publish(EngineEvent::ShutDown);
+    }
 
     pub async fn get_engine_status(&self) -> Result<EngineStatus, EngineError> {
         let s = self.lock();
@@ -95,9 +105,15 @@ impl MockBackend {
         })
     }
 
-    pub async fn engine_features(&self) -> EngineFeatures { EngineFeatures::default() }
-    pub fn data_dir(&self) -> Option<PathBuf> { Some(self.lock().data_dir.clone()) }
-    pub fn media_root(&self) -> Option<PathBuf> { Some(self.lock().media_root.clone()) }
+    pub async fn engine_features(&self) -> EngineFeatures {
+        EngineFeatures::default()
+    }
+    pub fn data_dir(&self) -> Option<PathBuf> {
+        Some(self.lock().data_dir.clone())
+    }
+    pub fn media_root(&self) -> Option<PathBuf> {
+        Some(self.lock().media_root.clone())
+    }
 
     // ---- Host Helpers, Identity, Discord, Host Settings, Storage & Updates ----
 
@@ -106,11 +122,19 @@ impl MockBackend {
         Ok(())
     }
 
-    pub async fn open_dir(&self, _path: PathBuf) -> Result<(), EngineError> { Ok(()) }
-    pub async fn oauth_providers(&self) -> OauthProviders { providers_from(build_env) }
-    pub async fn open_external_url(&self, url: String) -> Result<(), EngineError> { check_url(&url) }
+    pub async fn open_dir(&self, _path: PathBuf) -> Result<(), EngineError> {
+        Ok(())
+    }
+    pub async fn oauth_providers(&self) -> OauthProviders {
+        providers_from(build_env)
+    }
+    pub async fn open_external_url(&self, url: String) -> Result<(), EngineError> {
+        check_url(&url)
+    }
 
-    pub async fn get_identity(&self) -> Result<Identity, EngineError> { Ok(self.lock().identity.clone()) }
+    pub async fn get_identity(&self) -> Result<Identity, EngineError> {
+        Ok(self.lock().identity.clone())
+    }
 
     pub async fn set_identity(&self, identity: Identity) -> Result<Identity, EngineError> {
         let checked = validate(&identity)?;
@@ -132,7 +156,9 @@ impl MockBackend {
         let showing = s.games.iter().any(|g| g.state.is_running());
         let (discord, showing, problem, extension) = match ext {
             None => ("disconnected", false, None, "notInstalled"),
-            Some(e) if !e.enabled || e.problem.is_some() => ("disconnected", false, None, "notRunning"),
+            Some(e) if !e.enabled || e.problem.is_some() => {
+                ("disconnected", false, None, "notRunning")
+            }
             Some(_) => (
                 "connected",
                 showing,
@@ -162,16 +188,26 @@ impl MockBackend {
         Ok(self.lock().discord_app_id.clone())
     }
 
-    pub async fn set_discord_app_id(&self, app_id: Option<String>) -> Result<Option<String>, EngineError> {
+    pub async fn set_discord_app_id(
+        &self,
+        app_id: Option<String>,
+    ) -> Result<Option<String>, EngineError> {
         let validated = validate_discord_app_id(app_id.as_deref())?;
         let mut s = self.lock();
         s.discord_app_id = validated.clone();
         match &validated {
-            Some(id) => { s.host_settings.insert(DISCORD_APP_ID_KEY.to_owned(), Value::String(id.clone())); }
-            None => { s.host_settings.remove(DISCORD_APP_ID_KEY); }
+            Some(id) => {
+                s.host_settings
+                    .insert(DISCORD_APP_ID_KEY.to_owned(), Value::String(id.clone()));
+            }
+            None => {
+                s.host_settings.remove(DISCORD_APP_ID_KEY);
+            }
         }
         drop(s);
-        self.events.publish(EngineEvent::HostSettingsChanged { host: HOST_ID.to_owned() });
+        self.events.publish(EngineEvent::HostSettingsChanged {
+            host: HOST_ID.to_owned(),
+        });
         Ok(validated)
     }
 
@@ -179,29 +215,40 @@ impl MockBackend {
         Ok(self.lock().host_settings.clone())
     }
 
-    pub async fn set_host_settings(&self, changes: BTreeMap<String, Option<Value>>) -> Result<Map<String, Value>, EngineError> {
+    pub async fn set_host_settings(
+        &self,
+        changes: BTreeMap<String, Option<Value>>,
+    ) -> Result<Map<String, Value>, EngineError> {
         let mut s = self.lock();
         for (key, value) in changes {
             match value {
                 Some(v) => {
-                    if key == DISCORD_APP_ID_KEY { s.discord_app_id = v.as_str().map(str::to_owned); }
+                    if key == DISCORD_APP_ID_KEY {
+                        s.discord_app_id = v.as_str().map(str::to_owned);
+                    }
                     s.host_settings.insert(key, v);
                 }
                 None => {
-                    if key == DISCORD_APP_ID_KEY { s.discord_app_id = None; }
+                    if key == DISCORD_APP_ID_KEY {
+                        s.discord_app_id = None;
+                    }
                     s.host_settings.remove(&key);
                 }
             }
         }
         let result = s.host_settings.clone();
         drop(s);
-        self.events.publish(EngineEvent::HostSettingsChanged { host: HOST_ID.to_owned() });
+        self.events.publish(EngineEvent::HostSettingsChanged {
+            host: HOST_ID.to_owned(),
+        });
         Ok(result)
     }
 
     pub async fn storage_usage(&self, refresh: bool) -> Result<StorageUsage, EngineError> {
         let mut s = self.lock();
-        if refresh { s.storage_usage.measured_at = Utc::now(); }
+        if refresh {
+            s.storage_usage.measured_at = Utc::now();
+        }
         Ok(s.storage_usage)
     }
 
@@ -212,7 +259,8 @@ impl MockBackend {
         s.storage_usage.categories.media.items = 0;
         let usage = s.storage_usage;
         drop(s);
-        self.events.publish(EngineEvent::StorageUsageChanged { usage });
+        self.events
+            .publish(EngineEvent::StorageUsageChanged { usage });
         Ok(freed)
     }
 
@@ -222,7 +270,8 @@ impl MockBackend {
         s.storage_usage.categories.snapshots.bytes -= freed;
         let usage = s.storage_usage;
         drop(s);
-        self.events.publish(EngineEvent::StorageUsageChanged { usage });
+        self.events
+            .publish(EngineEvent::StorageUsageChanged { usage });
         Ok(freed)
     }
 
@@ -237,17 +286,48 @@ impl MockBackend {
         Ok(count)
     }
 
-    pub async fn app_info(&self) -> Result<AppInfo, EngineError> { Ok(app_info()) }
-    pub async fn check_update(&self) -> Result<Option<UpdateInfo>, EngineError> { Ok(None) }
+    pub async fn app_info(&self) -> Result<AppInfo, EngineError> {
+        Ok(app_info())
+    }
+    pub async fn check_update(&self) -> Result<Option<UpdateInfo>, EngineError> {
+        Ok(None)
+    }
 
-    pub async fn scripts_settings(&self) -> Result<ScriptsSettings, EngineError> { Ok(self.lock().scripts_settings.clone()) }
-    pub async fn set_scripts_settings(&self, settings: ScriptsSettings) -> Result<(), EngineError> { self.lock().scripts_settings = settings; Ok(()) }
-    pub async fn processor_settings(&self) -> Result<ProcessorSettings, EngineError> { Ok(self.lock().processor_settings.clone()) }
-    pub async fn set_processor_settings(&self, settings: ProcessorSettings) -> Result<(), EngineError> { self.lock().processor_settings = settings; Ok(()) }
+    pub async fn scripts_settings(&self) -> Result<ScriptsSettings, EngineError> {
+        Ok(self.lock().scripts_settings.clone())
+    }
+    pub async fn set_scripts_settings(&self, settings: ScriptsSettings) -> Result<(), EngineError> {
+        self.lock().scripts_settings = settings;
+        Ok(())
+    }
+    pub async fn processor_settings(&self) -> Result<ProcessorSettings, EngineError> {
+        Ok(self.lock().processor_settings.clone())
+    }
+    pub async fn set_processor_settings(
+        &self,
+        settings: ProcessorSettings,
+    ) -> Result<(), EngineError> {
+        self.lock().processor_settings = settings;
+        Ok(())
+    }
 
-    pub async fn test_script(&self, game_id: Option<Uuid>, hook: Hook, _script: ScriptHook) -> Result<ScriptReport, EngineError> {
-        if let Some(id) = game_id { let _ = self.lock().game(id)?; }
-        Ok(ScriptReport { hook, exit_code: Some(0), timed_out: false, duration_ms: 12, stdout_tail: "mock script ok\n".into(), stderr_tail: String::new() })
+    pub async fn test_script(
+        &self,
+        game_id: Option<Uuid>,
+        hook: Hook,
+        _script: ScriptHook,
+    ) -> Result<ScriptReport, EngineError> {
+        if let Some(id) = game_id {
+            let _ = self.lock().game(id)?;
+        }
+        Ok(ScriptReport {
+            hook,
+            exit_code: Some(0),
+            timed_out: false,
+            duration_ms: 12,
+            stdout_tail: "mock script ok\n".into(),
+            stderr_tail: String::new(),
+        })
     }
 
     pub async fn recalculate_install_size(&self, game_id: Uuid) -> Result<u64, EngineError> {
@@ -259,26 +339,56 @@ impl MockBackend {
         Ok(false)
     }
 
-    pub async fn game_extension_settings(&self, game_id: Uuid, extension_id: String) -> Result<Map<String, Value>, EngineError> {
+    pub async fn game_extension_settings(
+        &self,
+        game_id: Uuid,
+        extension_id: String,
+    ) -> Result<Map<String, Value>, EngineError> {
         let s = self.lock();
         let _ = s.game(game_id)?;
-        Ok(s.game_ext_settings.get(&(game_id, extension_id)).cloned().unwrap_or_default())
+        Ok(s.game_ext_settings
+            .get(&(game_id, extension_id))
+            .cloned()
+            .unwrap_or_default())
     }
 
-    pub async fn set_game_extension_settings(&self, game_id: Uuid, extension_id: String, values: Map<String, Value>) -> Result<Map<String, Value>, EngineError> {
+    pub async fn set_game_extension_settings(
+        &self,
+        game_id: Uuid,
+        extension_id: String,
+        values: Map<String, Value>,
+    ) -> Result<Map<String, Value>, EngineError> {
         let mut s = self.lock();
         let _ = s.game(game_id)?;
-        s.game_ext_settings.insert((game_id, extension_id.clone()), values.clone());
+        s.game_ext_settings
+            .insert((game_id, extension_id.clone()), values.clone());
         drop(s);
-        self.events.publish(EngineEvent::GameExtensionSettingsChanged { game_id, extension_id });
+        self.events
+            .publish(EngineEvent::GameExtensionSettingsChanged {
+                game_id,
+                extension_id,
+            });
         Ok(values)
     }
 
-    pub async fn effective_game_extension_settings(&self, game_id: Uuid, extension_id: String) -> Result<Map<String, Value>, EngineError> {
+    pub async fn effective_game_extension_settings(
+        &self,
+        game_id: Uuid,
+        extension_id: String,
+    ) -> Result<Map<String, Value>, EngineError> {
         let s = self.lock();
         let _ = s.game(game_id)?;
-        let base = s.ext_configs.get(&extension_id).and_then(|c| c.dto.value.as_object()).cloned().unwrap_or_default();
-        let over = s.game_ext_settings.get(&(game_id, extension_id)).cloned().unwrap_or_default();
+        let base = s
+            .ext_configs
+            .get(&extension_id)
+            .and_then(|c| c.dto.value.as_object())
+            .cloned()
+            .unwrap_or_default();
+        let over = s
+            .game_ext_settings
+            .get(&(game_id, extension_id))
+            .cloned()
+            .unwrap_or_default();
         Ok(overlay_settings(base, &over))
     }
 }

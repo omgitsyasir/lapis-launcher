@@ -61,14 +61,12 @@ fn default_bundled_dir_checks_exe_resources_exe_dir_and_debug_workspace() {
     });
     assert_eq!(picked_res, Some(exe_res_ext));
 
-    let picked_exe = pick_default_bundled_dir(Some(exe), Some(ws), true, |p| {
-        p == exe_ext || p == ws_ext
-    });
+    let picked_exe =
+        pick_default_bundled_dir(Some(exe), Some(ws), true, |p| p == exe_ext || p == ws_ext);
     assert_eq!(picked_exe, Some(exe_ext));
 
-    let picked_ws = pick_default_bundled_dir(Some(exe), Some(ws), true, |p| {
-        p == ws_ext || p == tauri_ext
-    });
+    let picked_ws =
+        pick_default_bundled_dir(Some(exe), Some(ws), true, |p| p == ws_ext || p == tauri_ext);
     assert_eq!(picked_ws, Some(ws_ext.clone()));
 
     let picked_tauri = pick_default_bundled_dir(Some(exe), Some(ws), true, |p| p == tauri_ext);

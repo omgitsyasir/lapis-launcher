@@ -10,11 +10,7 @@ use gpui_kit::component::{
 use super::LibraryView;
 use crate::widgets::LapisIcon;
 
-pub fn render_error_state(
-    message: String,
-    theme: &Theme,
-    cx: &mut Context<LibraryView>,
-) -> Div {
+pub fn render_error_state(message: String, theme: &Theme, cx: &mut Context<LibraryView>) -> Div {
     div()
         .w_full()
         .py(px(64.0))

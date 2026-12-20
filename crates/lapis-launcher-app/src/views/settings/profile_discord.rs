@@ -109,8 +109,15 @@ pub(super) fn render_steam_profile(view: &SettingsView, cx: &mut Context<Setting
                 ),
         );
 
-    div().flex().flex_col().gap(px(18.0))
-        .child(section_header("Steam & Profile", "Configure your offline emulator persona, Steam64 ID, and in-game language.", &theme))
+    div()
+        .flex()
+        .flex_col()
+        .gap(px(18.0))
+        .child(section_header(
+            "Steam & Profile",
+            "Configure your offline emulator persona, Steam64 ID, and in-game language.",
+            &theme,
+        ))
         .child(form_card)
 }
 
@@ -139,7 +146,10 @@ pub(super) fn render_discord(view: &SettingsView, cx: &mut Context<SettingsView>
         None => ("Presence unknown", theme.colors.muted_foreground),
     };
     let app_id_ok = status.as_ref().is_some_and(|d| d.application_id_configured);
-    let problem_msg = status.as_ref().and_then(|d| d.problem.as_ref()).map(|p| format!("{}: {}", p.code, p.message));
+    let problem_msg = status
+        .as_ref()
+        .and_then(|d| d.problem.as_ref())
+        .map(|p| format!("{}: {}", p.code, p.message));
 
     let status_card = settings_card(&theme)
         .child(
@@ -192,17 +202,39 @@ pub(super) fn render_discord(view: &SettingsView, cx: &mut Context<SettingsView>
 }
 
 fn field_label(text: &str, theme: &Theme) -> Div {
-    div().text_xs().font_medium().text_color(theme.colors.muted_foreground).child(text.to_string())
+    div()
+        .text_xs()
+        .font_medium()
+        .text_color(theme.colors.muted_foreground)
+        .child(text.to_string())
 }
 
 impl SettingsView {
     fn save_identity(&mut self, cx: &mut Context<Self>) {
         let account_name = self.account_name_input.read(cx).value().to_string();
         let steam_id64 = self.steam_id_input.read(cx).value().to_string();
-        let language = self.lang_select.read(cx).selected_value().cloned()
-            .or_else(|| self.state.read(cx).identity.as_ref().map(|i| i.language.clone()))
+        let language = self
+            .lang_select
+            .read(cx)
+            .selected_value()
+            .cloned()
+            .or_else(|| {
+                self.state
+                    .read(cx)
+                    .identity
+                    .as_ref()
+                    .map(|i| i.language.clone())
+            })
             .unwrap_or_else(|| "english".to_string());
-        self.run_identity_op(IdentityOp::Save(Identity { account_name, steam_id64, language, generated: false }), cx);
+        self.run_identity_op(
+            IdentityOp::Save(Identity {
+                account_name,
+                steam_id64,
+                language,
+                generated: false,
+            }),
+            cx,
+        );
     }
 
     fn run_identity_op(&mut self, op: IdentityOp, cx: &mut Context<Self>) {
@@ -212,51 +244,100 @@ impl SettingsView {
         };
         self.busy_identity = true;
         cx.notify();
-        let (backend, state, weak) = (self.state.read(cx).backend.clone(), self.state.clone(), cx.entity().downgrade());
-        spawn_with_result(cx, async move {
-            match op {
-                IdentityOp::Save(id) => backend.set_identity(id).await,
-                IdentityOp::Regenerate => backend.regenerate_steam_id().await,
-            }
-        }, move |res, cx| {
-            let _ = weak.update(cx, |this, cx| { this.busy_identity = false; cx.notify(); });
-            match res {
-                Ok(saved) => {
-                    state.update(cx, |s, cx| { s.identity = Some(saved); s.push_toast(ok_msg, ToastTone::Success, cx); cx.notify(); });
-                    let _ = weak.update(cx, |this, cx| { this.pending_sync_identity = true; cx.notify(); });
+        let (backend, state, weak) = (
+            self.state.read(cx).backend.clone(),
+            self.state.clone(),
+            cx.entity().downgrade(),
+        );
+        spawn_with_result(
+            cx,
+            async move {
+                match op {
+                    IdentityOp::Save(id) => backend.set_identity(id).await,
+                    IdentityOp::Regenerate => backend.regenerate_steam_id().await,
                 }
-                Err(err) => state.update(cx, |s, cx| s.push_toast(err.message, ToastTone::Error, cx)),
-            }
-        });
+            },
+            move |res, cx| {
+                let _ = weak.update(cx, |this, cx| {
+                    this.busy_identity = false;
+                    cx.notify();
+                });
+                match res {
+                    Ok(saved) => {
+                        state.update(cx, |s, cx| {
+                            s.identity = Some(saved);
+                            s.push_toast(ok_msg, ToastTone::Success, cx);
+                            cx.notify();
+                        });
+                        let _ = weak.update(cx, |this, cx| {
+                            this.pending_sync_identity = true;
+                            cx.notify();
+                        });
+                    }
+                    Err(err) => {
+                        state.update(cx, |s, cx| s.push_toast(err.message, ToastTone::Error, cx))
+                    }
+                }
+            },
+        );
     }
 
     fn save_discord_app_id(&mut self, cx: &mut Context<Self>) {
-        let raw = self.discord_app_id_input.read(cx).value().trim().to_string();
+        let raw = self
+            .discord_app_id_input
+            .read(cx)
+            .value()
+            .trim()
+            .to_string();
         self.apply_discord_app_id((!raw.is_empty()).then_some(raw), cx);
     }
 
     fn apply_discord_app_id(&mut self, val: Option<String>, cx: &mut Context<Self>) {
         self.busy_discord = true;
         cx.notify();
-        let (backend, state, weak) = (self.state.read(cx).backend.clone(), self.state.clone(), cx.entity().downgrade());
-        spawn_with_result(cx, async move {
-            let saved = backend.set_discord_app_id(val).await?;
-            let status = backend.discord_status().await.ok();
-            Ok::<(Option<String>, Option<DiscordStatus>), lapis_engine::EngineError>((saved, status))
-        }, move |res, cx| {
-            let _ = weak.update(cx, |this, cx| { this.busy_discord = false; cx.notify(); });
-            match res {
-                Ok((saved, status)) => {
-                    let msg = if saved.is_some() { "Discord Application ID saved" } else { "Discord Application ID cleared" };
-                    let _ = weak.update(cx, |this, cx| { this.pending_sync_discord = Some(saved); cx.notify(); });
-                    state.update(cx, |s, cx| {
-                        if let Some(st) = status { s.discord_status = Some(st); }
-                        s.push_toast(msg, ToastTone::Success, cx);
-                        cx.notify();
-                    });
+        let (backend, state, weak) = (
+            self.state.read(cx).backend.clone(),
+            self.state.clone(),
+            cx.entity().downgrade(),
+        );
+        spawn_with_result(
+            cx,
+            async move {
+                let saved = backend.set_discord_app_id(val).await?;
+                let status = backend.discord_status().await.ok();
+                Ok::<(Option<String>, Option<DiscordStatus>), lapis_engine::EngineError>((
+                    saved, status,
+                ))
+            },
+            move |res, cx| {
+                let _ = weak.update(cx, |this, cx| {
+                    this.busy_discord = false;
+                    cx.notify();
+                });
+                match res {
+                    Ok((saved, status)) => {
+                        let msg = if saved.is_some() {
+                            "Discord Application ID saved"
+                        } else {
+                            "Discord Application ID cleared"
+                        };
+                        let _ = weak.update(cx, |this, cx| {
+                            this.pending_sync_discord = Some(saved);
+                            cx.notify();
+                        });
+                        state.update(cx, |s, cx| {
+                            if let Some(st) = status {
+                                s.discord_status = Some(st);
+                            }
+                            s.push_toast(msg, ToastTone::Success, cx);
+                            cx.notify();
+                        });
+                    }
+                    Err(err) => {
+                        state.update(cx, |s, cx| s.push_toast(err.message, ToastTone::Error, cx))
+                    }
                 }
-                Err(err) => state.update(cx, |s, cx| s.push_toast(err.message, ToastTone::Error, cx)),
-            }
-        });
+            },
+        );
     }
 }

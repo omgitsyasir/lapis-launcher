@@ -95,10 +95,8 @@ fn default_app_data_dir_resolves_for_current_os() {
             ("HOME", "/home/test"),
         ]));
         assert_eq!(xdg.ok(), Some(PathBuf::from("/xdg").join(APP_IDENTIFIER)));
-        let home = default_app_data_dir_from(env_map(&[
-            ("XDG_DATA_HOME", ""),
-            ("HOME", "/home/test"),
-        ]));
+        let home =
+            default_app_data_dir_from(env_map(&[("XDG_DATA_HOME", ""), ("HOME", "/home/test")]));
         assert_eq!(
             home.ok(),
             Some(

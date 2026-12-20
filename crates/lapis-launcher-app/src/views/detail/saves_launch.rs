@@ -31,35 +31,88 @@ pub fn render_saves_launch(
     let now = Utc::now();
 
     let history_card = detail_card(card_bg, border)
-        .child(div().flex().flex_wrap().items_center().justify_between().gap(px(10.0))
-                .child(div().flex().items_center().gap(px(8.0))
-                        .child(Icon::new(LapisIcon::MemoryCard).with_size(px(16.0)).text_color(primary))
-                        .child(div().text_base().text_color(fg).child("Cloud Saves & Snapshots")))
-                .child(div().flex().flex_wrap().items_center().gap(px(8.0))
-                        .child(Button::new("sl-snapshot-btn").primary().small()
+        .child(
+            div()
+                .flex()
+                .flex_wrap()
+                .items_center()
+                .justify_between()
+                .gap(px(10.0))
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(8.0))
+                        .child(
+                            Icon::new(LapisIcon::MemoryCard)
+                                .with_size(px(16.0))
+                                .text_color(primary),
+                        )
+                        .child(
+                            div()
+                                .text_base()
+                                .text_color(fg)
+                                .child("Cloud Saves & Snapshots"),
+                        ),
+                )
+                .child(
+                    div()
+                        .flex()
+                        .flex_wrap()
+                        .items_center()
+                        .gap(px(8.0))
+                        .child(
+                            Button::new("sl-snapshot-btn")
+                                .primary()
+                                .small()
                                 .icon(Icon::new(LapisIcon::CloudSave).with_size(px(13.0)))
                                 .label("Take snapshot")
-                                .on_click(cx.listener(|this, _, _, cx| this.take_snapshot(cx))))
-                        .child(Button::new("sl-media-dir-btn").outline().small()
+                                .on_click(cx.listener(|this, _, _, cx| this.take_snapshot(cx))),
+                        )
+                        .child(
+                            Button::new("sl-media-dir-btn")
+                                .outline()
+                                .small()
                                 .icon(lucide_icon("icons/folder-open.svg", 13.0).text_color(fg))
                                 .label("Media Folder")
-                                .on_click(cx.listener(|this, _, _, cx| this.open_media_folder(cx))))
-                        .child(Button::new("sl-emu-dir-btn").outline().small()
+                                .on_click(cx.listener(|this, _, _, cx| this.open_media_folder(cx))),
+                        )
+                        .child(
+                            Button::new("sl-emu-dir-btn")
+                                .outline()
+                                .small()
                                 .icon(lucide_icon("icons/folder-open.svg", 13.0).text_color(fg))
                                 .label("Emulator Save Dir")
-                                .on_click(cx.listener(|this, _, _, cx| this.open_emulator_save_dir(cx))))))
+                                .on_click(
+                                    cx.listener(|this, _, _, cx| this.open_emulator_save_dir(cx)),
+                                ),
+                        ),
+                ),
+        )
         .map(|p| {
             if view.save_history.is_empty() {
-                p.child(div().text_sm().text_color(muted).child("No local snapshots yet."))
+                p.child(
+                    div()
+                        .text_sm()
+                        .text_color(muted)
+                        .child("No local snapshots yet."),
+                )
             } else {
                 p.children(view.save_history.iter().enumerate().map(|(i, entry)| {
                     let save_id = entry.save_id.clone();
-                    let label = entry.label.clone().or_else(|| entry.reason.clone()).unwrap_or_else(|| entry.save_id.clone());
+                    let label = entry
+                        .label
+                        .clone()
+                        .or_else(|| entry.reason.clone())
+                        .unwrap_or_else(|| entry.save_id.clone());
                     let detail = format!(
                         "{} · {} · {}",
                         entry.provider,
                         format_relative(entry.saved_at, now),
-                        entry.size_bytes.map(format_bytes).unwrap_or_else(|| "—".to_string())
+                        entry
+                            .size_bytes
+                            .map(format_bytes)
+                            .unwrap_or_else(|| "—".to_string())
                     );
                     div()
                         .flex()
@@ -80,8 +133,12 @@ pub fn render_saves_launch(
                                         .flex()
                                         .items_center()
                                         .gap(px(8.0))
-                                        .child(div().text_sm().text_color(fg).truncate().child(label))
-                                        .when(entry.conflict, |r| r.child(status_pill("Conflict", warning))),
+                                        .child(
+                                            div().text_sm().text_color(fg).truncate().child(label),
+                                        )
+                                        .when(entry.conflict, |r| {
+                                            r.child(status_pill("Conflict", warning))
+                                        }),
                                 )
                                 .child(div().text_xs().text_color(muted).child(detail)),
                         )
@@ -91,7 +148,9 @@ pub fn render_saves_launch(
                                 .small()
                                 .icon(lucide_icon("icons/rotate-ccw.svg", 12.0).text_color(fg))
                                 .label("Restore")
-                                .on_click(cx.listener(move |this, _, _, cx| this.restore_save(save_id.clone(), cx))),
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    this.restore_save(save_id.clone(), cx)
+                                })),
                         )
                 }))
             }
@@ -103,18 +162,42 @@ pub fn render_saves_launch(
                 .flex()
                 .items_center()
                 .gap(px(8.0))
-                .child(Icon::new(LapisIcon::ServerNode).with_size(px(15.0)).text_color(primary))
-                .child(div().text_base().text_color(fg).child("Cross-device Save Nodes")),
+                .child(
+                    Icon::new(LapisIcon::ServerNode)
+                        .with_size(px(15.0))
+                        .text_color(primary),
+                )
+                .child(
+                    div()
+                        .text_base()
+                        .text_color(fg)
+                        .child("Cross-device Save Nodes"),
+                ),
         )
         .map(|p| {
             if view.save_nodes.is_empty() {
-                p.child(div().text_sm().text_color(muted).child("No synced save nodes reported."))
+                p.child(
+                    div()
+                        .text_sm()
+                        .text_color(muted)
+                        .child("No synced save nodes reported."),
+                )
             } else {
                 p.children(view.save_nodes.iter().enumerate().map(|(i, node)| {
                     let save_id = node.save_id.clone();
-                    let device = node.device_name.clone().unwrap_or_else(|| node.device_id.clone());
-                    let title = node.label.clone().unwrap_or_else(|| format!("Node · {device}"));
-                    let sub = format!("{device} · {} · {}", format_relative(node.saved_at, now), format_bytes(node.size_bytes));
+                    let device = node
+                        .device_name
+                        .clone()
+                        .unwrap_or_else(|| node.device_id.clone());
+                    let title = node
+                        .label
+                        .clone()
+                        .unwrap_or_else(|| format!("Node · {device}"));
+                    let sub = format!(
+                        "{device} · {} · {}",
+                        format_relative(node.saved_at, now),
+                        format_bytes(node.size_bytes)
+                    );
                     div()
                         .flex()
                         .items_center()
@@ -134,9 +217,15 @@ pub fn render_saves_launch(
                                         .flex()
                                         .items_center()
                                         .gap(px(8.0))
-                                        .child(div().text_sm().text_color(fg).truncate().child(title))
-                                        .when(node.is_head, |r| r.child(status_pill("Head", success)))
-                                        .when(node.conflict, |r| r.child(status_pill("Conflict", warning))),
+                                        .child(
+                                            div().text_sm().text_color(fg).truncate().child(title),
+                                        )
+                                        .when(node.is_head, |r| {
+                                            r.child(status_pill("Head", success))
+                                        })
+                                        .when(node.conflict, |r| {
+                                            r.child(status_pill("Conflict", warning))
+                                        }),
                                 )
                                 .child(div().text_xs().text_color(muted).child(sub)),
                         )
@@ -146,9 +235,14 @@ pub fn render_saves_launch(
                             Button::new(("sl-download-node", i))
                                 .primary()
                                 .small()
-                                .icon(lucide_icon("icons/download.svg", 12.0).text_color(theme.colors.primary_foreground))
+                                .icon(
+                                    lucide_icon("icons/download.svg", 12.0)
+                                        .text_color(theme.colors.primary_foreground),
+                                )
                                 .label("Download")
-                                .on_click(cx.listener(move |this, _, _, cx| this.fetch_save_node(save_id.clone(), cx)))
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    this.fetch_save_node(save_id.clone(), cx)
+                                }))
                                 .into_any_element()
                         })
                 }))
@@ -159,7 +253,12 @@ pub fn render_saves_launch(
         .child(div().text_base().text_color(fg).child("Save Path Rules"))
         .map(|p| {
             if game.save_paths.is_empty() {
-                p.child(div().text_sm().text_color(muted).child("No custom save path rules configured."))
+                p.child(
+                    div()
+                        .text_sm()
+                        .text_color(muted)
+                        .child("No custom save path rules configured."),
+                )
             } else {
                 p.children(game.save_paths.iter().map(|rule| {
                     div()
@@ -169,7 +268,11 @@ pub fn render_saves_launch(
                         .gap(px(12.0))
                         .py(px(5.0))
                         .child(div().text_xs().text_color(fg).child(rule.path.clone()))
-                        .child(div().text_xs().text_color(muted).child(if rule.recursive { "Recursive" } else { "Top level" }))
+                        .child(div().text_xs().text_color(muted).child(if rule.recursive {
+                            "Recursive"
+                        } else {
+                            "Top level"
+                        }))
                 }))
             }
         });
@@ -180,15 +283,28 @@ pub fn render_saves_launch(
                 .flex()
                 .items_center()
                 .gap(px(8.0))
-                .child(Icon::new(LapisIcon::Gamepad).with_size(px(15.0)).text_color(primary))
+                .child(
+                    Icon::new(LapisIcon::Gamepad)
+                        .with_size(px(15.0))
+                        .text_color(primary),
+                )
                 .child(div().text_base().text_color(fg).child("Launch Actions")),
         )
         .map(|p| {
             if game.actions.is_empty() {
-                p.child(div().text_sm().text_color(muted).child("No launch actions configured yet."))
+                p.child(
+                    div()
+                        .text_sm()
+                        .text_color(muted)
+                        .child("No launch actions configured yet."),
+                )
             } else {
                 p.children(game.actions.iter().enumerate().map(|(i, action)| {
-                    let id = if action.id.is_empty() { action.name.clone() } else { action.id.clone() };
+                    let id = if action.id.is_empty() {
+                        action.name.clone()
+                    } else {
+                        action.id.clone()
+                    };
                     div()
                         .flex()
                         .items_center()
@@ -208,10 +324,23 @@ pub fn render_saves_launch(
                                         .flex()
                                         .items_center()
                                         .gap(px(8.0))
-                                        .child(div().text_sm().text_color(fg).child(action.name.clone()))
-                                        .when(action.is_primary, |r| r.child(status_pill("Primary", primary))),
+                                        .child(
+                                            div()
+                                                .text_sm()
+                                                .text_color(fg)
+                                                .child(action.name.clone()),
+                                        )
+                                        .when(action.is_primary, |r| {
+                                            r.child(status_pill("Primary", primary))
+                                        }),
                                 )
-                                .child(div().text_xs().text_color(muted).truncate().child(action.executable.clone())),
+                                .child(
+                                    div()
+                                        .text_xs()
+                                        .text_color(muted)
+                                        .truncate()
+                                        .child(action.executable.clone()),
+                                ),
                         )
                         .child(
                             Button::new(("sl-play-action", i))
@@ -219,7 +348,9 @@ pub fn render_saves_launch(
                                 .small()
                                 .icon(lucide_icon("icons/play.svg", 12.0).text_color(fg))
                                 .label("Play")
-                                .on_click(cx.listener(move |this, _, _, cx| this.launch_with_action(Some(id.clone()), cx))),
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    this.launch_with_action(Some(id.clone()), cx)
+                                })),
                         )
                 }))
             }
@@ -236,7 +367,11 @@ pub fn render_saves_launch(
                         .flex()
                         .items_center()
                         .gap(px(8.0))
-                        .child(Icon::new(LapisIcon::EmulatorShield).with_size(px(16.0)).text_color(primary))
+                        .child(
+                            Icon::new(LapisIcon::EmulatorShield)
+                                .with_size(px(16.0))
+                                .text_color(primary),
+                        )
                         .child(div().text_base().text_color(fg).child("Steam Emulator")),
                 )
                 .child(
@@ -250,18 +385,28 @@ pub fn render_saves_launch(
                                     .outline()
                                     .small()
                                     .label("Bind Emulator")
-                                    .on_click(cx.listener(|this, _, window, cx| this.open_emu_dialog(window, cx))),
+                                    .on_click(cx.listener(|this, _, window, cx| {
+                                        this.open_emu_dialog(window, cx)
+                                    })),
                             )
                         })
-                        .when(view.emulator_status.as_ref().and_then(|e| e.binding.as_ref()).is_some(), |r| {
-                            r.child(
-                                Button::new("sl-clear-emu")
-                                    .danger()
-                                    .small()
-                                    .label("Clear Binding")
-                                    .on_click(cx.listener(|this, _, _, cx| this.clear_emulator(cx))),
-                            )
-                        }),
+                        .when(
+                            view.emulator_status
+                                .as_ref()
+                                .and_then(|e| e.binding.as_ref())
+                                .is_some(),
+                            |r| {
+                                r.child(
+                                    Button::new("sl-clear-emu")
+                                        .danger()
+                                        .small()
+                                        .label("Clear Binding")
+                                        .on_click(
+                                            cx.listener(|this, _, _, cx| this.clear_emulator(cx)),
+                                        ),
+                                )
+                            },
+                        ),
                 ),
         )
         .map(|p| match view.emulator_status.as_ref() {
@@ -272,12 +417,30 @@ pub fn render_saves_launch(
                         binding.extension_id,
                         binding.app_id.as_deref().unwrap_or("—")
                     )))
-                    .children(binding.notes.iter().map(|n| div().text_xs().text_color(muted).child(n.clone()))),
-                None => p.child(div().text_sm().text_color(muted).child(
-                    status.scan_error.as_ref().map(|e| e.message.clone()).unwrap_or_else(|| "No emulator binding active for this title.".to_string()),
-                )),
+                    .children(
+                        binding
+                            .notes
+                            .iter()
+                            .map(|n| div().text_xs().text_color(muted).child(n.clone())),
+                    ),
+                None => p.child(
+                    div().text_sm().text_color(muted).child(
+                        status
+                            .scan_error
+                            .as_ref()
+                            .map(|e| e.message.clone())
+                            .unwrap_or_else(|| {
+                                "No emulator binding active for this title.".to_string()
+                            }),
+                    ),
+                ),
             },
-            None => p.child(div().text_sm().text_color(muted).child("Loading emulator status…")),
+            None => p.child(
+                div()
+                    .text_sm()
+                    .text_color(muted)
+                    .child("Loading emulator status…"),
+            ),
         });
 
     div()

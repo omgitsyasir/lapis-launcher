@@ -15,7 +15,7 @@ use uuid::Uuid;
 use super::LiveBackend;
 use crate::artwork_paths::absolutize;
 use crate::library_edit;
-use crate::uninstall_options::{to_options, UninstallChoice};
+use crate::uninstall_options::{UninstallChoice, to_options};
 
 impl LiveBackend {
     pub async fn suggest_save_paths(&self, game_id: Uuid) -> Result<SaveSuggestions, EngineError> {
@@ -49,7 +49,10 @@ impl LiveBackend {
         game_id: Uuid,
         rules: Vec<AchievementSource>,
     ) -> Result<GameEntity, EngineError> {
-        let game = self.engine()?.set_achievement_sources(game_id, rules).await?;
+        let game = self
+            .engine()?
+            .set_achievement_sources(game_id, rules)
+            .await?;
         Ok(self.shown(game))
     }
 
@@ -131,7 +134,9 @@ impl LiveBackend {
         game_id: Uuid,
         choice: UninstallChoice,
     ) -> Result<UninstallPlan, EngineError> {
-        self.engine()?.uninstall_plan(game_id, to_options(&choice)).await
+        self.engine()?
+            .uninstall_plan(game_id, to_options(&choice))
+            .await
     }
 
     pub async fn uninstall_game(
@@ -139,7 +144,9 @@ impl LiveBackend {
         game_id: Uuid,
         choice: UninstallChoice,
     ) -> Result<UninstallReport, EngineError> {
-        self.engine()?.uninstall_game(game_id, to_options(&choice)).await
+        self.engine()?
+            .uninstall_game(game_id, to_options(&choice))
+            .await
     }
 
     pub async fn set_dlc_active(
@@ -148,7 +155,10 @@ impl LiveBackend {
         dlc_id: String,
         active: Option<bool>,
     ) -> Result<GameEntity, EngineError> {
-        let game = self.engine()?.set_dlc_active(game_id, &dlc_id, active).await?;
+        let game = self
+            .engine()?
+            .set_dlc_active(game_id, &dlc_id, active)
+            .await?;
         Ok(self.shown(game))
     }
 
@@ -157,7 +167,10 @@ impl LiveBackend {
         game_id: Uuid,
         version: Option<InstalledVersionInput>,
     ) -> Result<GameEntity, EngineError> {
-        let game = self.engine()?.set_installed_version(game_id, version).await?;
+        let game = self
+            .engine()?
+            .set_installed_version(game_id, version)
+            .await?;
         Ok(self.shown(game))
     }
 
@@ -170,7 +183,9 @@ impl LiveBackend {
         game_id: Uuid,
         reason: String,
     ) -> Result<PreUpdateSnapshot, EngineError> {
-        self.engine()?.snapshot_before_update(game_id, &reason).await
+        self.engine()?
+            .snapshot_before_update(game_id, &reason)
+            .await
     }
 
     pub async fn set_game_scripts(
@@ -204,7 +219,11 @@ impl LiveBackend {
         &self,
         game_id: Uuid,
     ) -> Result<Option<ProcessorStatus>, EngineError> {
-        Ok(self.engine()?.game(game_id).await?.map(|game| game.processor.status))
+        Ok(self
+            .engine()?
+            .game(game_id)
+            .await?
+            .map(|game| game.processor.status))
     }
 
     pub async fn test_script(
@@ -229,7 +248,9 @@ impl LiveBackend {
         game_id: Uuid,
         extension_id: String,
     ) -> Result<Map<String, Value>, EngineError> {
-        self.engine()?.game_extension_settings(game_id, &extension_id).await
+        self.engine()?
+            .game_extension_settings(game_id, &extension_id)
+            .await
     }
 
     pub async fn set_game_extension_settings(

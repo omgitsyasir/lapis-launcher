@@ -18,10 +18,7 @@ use crate::theme::LapisThemePreset;
 use crate::widgets::{LapisIcon, format_bytes, format_playtime, format_relative, status_pill};
 
 /// Renders the active route's temporary Phase 2 view displaying real backend counts.
-pub fn render_route(
-    state_entity: &Entity<LauncherState>,
-    cx: &mut gpui::App,
-) -> gpui::AnyElement {
+pub fn render_route(state_entity: &Entity<LauncherState>, cx: &mut gpui::App) -> gpui::AnyElement {
     let theme = cx.theme().clone();
     let state = state_entity.read(cx);
     let content = match state.route {
@@ -63,7 +60,11 @@ fn render_library(
                 )
         })
         .collect();
-    let heading = if installed_only { "Installed Games" } else { "Game Library" };
+    let heading = if installed_only {
+        "Installed Games"
+    } else {
+        "Game Library"
+    };
 
     let mut header = div()
         .flex()
@@ -96,18 +97,14 @@ fn render_library(
     }
 
     if games.is_empty() {
-        return gpui::IntoElement::into_any_element(
-            div()
-                .flex()
-                .flex_col()
-                .child(header)
-                .child(empty_card(
-                    LapisIcon::Cartridge,
-                    "No games here yet",
-                    "Use Discover or connect a remote server in Settings to populate your library.",
-                    theme,
-                )),
-        );
+        return gpui::IntoElement::into_any_element(div().flex().flex_col().child(header).child(
+            empty_card(
+                LapisIcon::Cartridge,
+                "No games here yet",
+                "Use Discover or connect a remote server in Settings to populate your library.",
+                theme,
+            ),
+        ));
     }
 
     let mut grid = div().flex().flex_wrap().gap(px(16.0));
@@ -130,7 +127,10 @@ fn render_library(
 
         grid = grid.child(
             div()
-                .id(("game-card", game_id.as_u64_pair().0 ^ game_id.as_u64_pair().1.rotate_left(17)))
+                .id((
+                    "game-card",
+                    game_id.as_u64_pair().0 ^ game_id.as_u64_pair().1.rotate_left(17),
+                ))
                 .w(px(236.0))
                 .p(px(16.0))
                 .rounded(px(10.0))
@@ -147,7 +147,11 @@ fn render_library(
                         .flex()
                         .items_center()
                         .justify_between()
-                        .child(Icon::new(LapisIcon::Gamepad).with_size(px(20.0)).text_color(theme.colors.primary))
+                        .child(
+                            Icon::new(LapisIcon::Gamepad)
+                                .with_size(px(20.0))
+                                .text_color(theme.colors.primary),
+                        )
                         .child(status_pill(label, color)),
                 )
                 .child(
@@ -250,7 +254,10 @@ fn render_game_detail(
                     .text_sm()
                     .text_color(theme.colors.muted_foreground)
                     .child(format!("State: {:?}", game.state))
-                    .child(format!("Playtime: {}", format_playtime(game.playtime.total_seconds())))
+                    .child(format!(
+                        "Playtime: {}",
+                        format_playtime(game.playtime.total_seconds())
+                    ))
                     .child(format!(
                         "Install size: {}",
                         game.install_size_bytes
@@ -294,7 +301,11 @@ fn render_saves(
             .flex_col()
             .gap(px(16.0))
             .child(page_title(
-                format!("Cloud Saves ({} snapshots, {} conflicts)", state.saves.len(), state.conflicts.len()),
+                format!(
+                    "Cloud Saves ({} snapshots, {} conflicts)",
+                    state.saves.len(),
+                    state.conflicts.len()
+                ),
                 theme,
             ))
             .child(rows),
@@ -315,7 +326,10 @@ fn render_stats(
             .child(empty_card(
                 LapisIcon::Leaderboard,
                 format!("{} total playtime", format_playtime(total_secs)),
-                format!("Tracked across {} titles. Rich charts arrive in Phase 4.", state.games.len()),
+                format!(
+                    "Tracked across {} titles. Rich charts arrive in Phase 4.",
+                    state.games.len()
+                ),
                 theme,
             )),
     )
@@ -339,7 +353,10 @@ fn render_extensions(
             .child(empty_card(
                 LapisIcon::ModChip,
                 "Extension ecosystem connected",
-                format!("{} remote(s) configured. Full management UI arrives in Phase 4.", state.remotes.len()),
+                format!(
+                    "{} remote(s) configured. Full management UI arrives in Phase 4.",
+                    state.remotes.len()
+                ),
                 theme,
             )),
     )
@@ -421,7 +438,11 @@ fn empty_card(
         .flex()
         .flex_col()
         .gap(px(8.0))
-        .child(Icon::new(icon).with_size(px(24.0)).text_color(theme.colors.primary))
+        .child(
+            Icon::new(icon)
+                .with_size(px(24.0))
+                .text_color(theme.colors.primary),
+        )
         .child(
             div()
                 .text_base()

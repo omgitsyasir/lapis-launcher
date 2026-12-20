@@ -6,8 +6,8 @@ use lapis_engine::{EngineError, LapisEngine, OverlayBinding};
 use uuid::Uuid;
 
 use crate::emulator_binding::{
-    app_id_from_canonical, candidate, is_emulator, known_game, merge, not_usable,
-    overview_and_registry, package_too_old, same, targets_of, valid_app_id, EmulatorCandidate,
+    EmulatorCandidate, app_id_from_canonical, candidate, is_emulator, known_game, merge,
+    not_usable, overview_and_registry, package_too_old, same, targets_of, valid_app_id,
 };
 use crate::emulator_targets::{probe_libraries, target_dirs};
 use crate::error::engine_error;
@@ -67,7 +67,7 @@ pub fn refresh_step(
                 RelinkDecision::Keep => None,
                 RelinkDecision::Relink(to) => Some(to),
                 RelinkDecision::Conflict(existing) => {
-                    return RefreshStep::Conflict { existing, files }
+                    return RefreshStep::Conflict { existing, files };
                 }
             }
         }

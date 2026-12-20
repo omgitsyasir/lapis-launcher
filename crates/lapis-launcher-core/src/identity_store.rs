@@ -19,7 +19,7 @@ use serde::Deserialize;
 
 use crate::error::engine_error;
 use crate::identity::{
-    fresh, from_store_identity, to_store_identity, validate, Identity, DEFAULT_LANGUAGE,
+    DEFAULT_LANGUAGE, Identity, fresh, from_store_identity, to_store_identity, validate,
 };
 use crate::steam_language::{from_bcp47, is_steam_language, to_bcp47};
 
@@ -43,7 +43,10 @@ fn prefs_file(data_dir: &Path) -> PathBuf {
 }
 
 fn io(error_: std::io::Error) -> EngineError {
-    engine_error("identity.unreadable", format!("The identity files: {error_}"))
+    engine_error(
+        "identity.unreadable",
+        format!("The identity files: {error_}"),
+    )
 }
 
 /// Sets `host.language` from a Steam name, unless the engine already has one.
@@ -145,9 +148,8 @@ pub async fn save(
     _data_dir: &Path,
     identity: &Identity,
 ) -> Result<(), EngineError> {
-    let tag = to_bcp47(&identity.language).ok_or_else(|| {
-        engine_error("identity.invalid", "That language is not one Steam knows.")
-    })?;
+    let tag = to_bcp47(&identity.language)
+        .ok_or_else(|| engine_error("identity.invalid", "That language is not one Steam knows."))?;
     engine
         .set_store_identity(to_store_identity(identity))
         .await?;

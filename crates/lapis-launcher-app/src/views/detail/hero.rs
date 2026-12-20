@@ -40,22 +40,36 @@ pub fn render_hero(
         .artwork
         .first(ArtworkKind::Hero)
         .and_then(|a| local_path_if_exists(a.local_path.as_deref()))
-        .or_else(|| view.details.as_ref().and_then(|d| local_path_if_exists(d.art.hero.as_deref())));
+        .or_else(|| {
+            view.details
+                .as_ref()
+                .and_then(|d| local_path_if_exists(d.art.hero.as_deref()))
+        });
     let cover_path = game
         .artwork
         .first(ArtworkKind::Poster)
         .and_then(|a| local_path_if_exists(a.local_path.as_deref()))
-        .or_else(|| view.details.as_ref().and_then(|d| local_path_if_exists(d.art.cover.as_deref())));
+        .or_else(|| {
+            view.details
+                .as_ref()
+                .and_then(|d| local_path_if_exists(d.art.cover.as_deref()))
+        });
 
     let devs = if !game.metadata.developers.is_empty() {
         game.metadata.developers.join(", ")
     } else {
-        view.details.as_ref().map(|d| d.developers.join(", ")).unwrap_or_default()
+        view.details
+            .as_ref()
+            .map(|d| d.developers.join(", "))
+            .unwrap_or_default()
     };
     let pubs = if !game.metadata.publishers.is_empty() {
         game.metadata.publishers.join(", ")
     } else {
-        view.details.as_ref().map(|d| d.publishers.join(", ")).unwrap_or_default()
+        view.details
+            .as_ref()
+            .map(|d| d.publishers.join(", "))
+            .unwrap_or_default()
     };
     let subtitle = match (devs.is_empty(), pubs.is_empty()) {
         (false, false) if devs != pubs => format!("{devs} · {pubs}"),
@@ -69,7 +83,10 @@ pub fn render_hero(
     let primary_btn: gpui::AnyElement = if is_running {
         Button::new("hero-stop-btn")
             .danger()
-            .icon(lucide_icon("icons/square.svg", 14.0 * scale).text_color(theme.colors.danger_foreground))
+            .icon(
+                lucide_icon("icons/square.svg", 14.0 * scale)
+                    .text_color(theme.colors.danger_foreground),
+            )
             .label("Stop")
             .on_click(cx.listener(|this, _, _, cx| this.stop_game(cx)))
             .into_any_element()
@@ -106,7 +123,11 @@ pub fn render_hero(
             .cursor_pointer()
             .hover(|s| s.opacity(0.90))
             .on_click(cx.listener(|this, _, _, cx| this.launch_with_action(None, cx)))
-            .child(Icon::new(LapisIcon::DownloadBolt).with_size(px(14.0 * scale)).text_color(gpui::rgb(0x050811)))
+            .child(
+                Icon::new(LapisIcon::DownloadBolt)
+                    .with_size(px(14.0 * scale))
+                    .text_color(gpui::rgb(0x050811)),
+            )
             .child("Install / Launch")
             .into_any_element()
     };
@@ -146,11 +167,22 @@ pub fn render_hero(
         _ => status_pill(SharedString::from("Not installed"), muted),
     };
 
-    let has_emu = view.emulator_status.as_ref().and_then(|e| e.binding.as_ref()).is_some();
+    let has_emu = view
+        .emulator_status
+        .as_ref()
+        .and_then(|e| e.binding.as_ref())
+        .is_some();
     let play_privately = view.play_privately;
     let total_play = format_playtime(game.playtime.total_seconds());
-    let last_played = game.playtime.last_played().map(|ts| format_relative(ts, now)).unwrap_or_else(|| "Never".to_string());
-    let disk_text = game.install_size_bytes.map(format_bytes).unwrap_or_else(|| "—".to_string());
+    let last_played = game
+        .playtime
+        .last_played()
+        .map(|ts| format_relative(ts, now))
+        .unwrap_or_else(|| "Never".to_string());
+    let disk_text = game
+        .install_size_bytes
+        .map(format_bytes)
+        .unwrap_or_else(|| "—".to_string());
     let state_back = view.state.clone();
 
     div()
@@ -167,8 +199,18 @@ pub fn render_hero(
             linear_color_stop(bg, 0.78),
         ))
         .when_some(hero_path, |this, path| {
-            this.child(img(path).absolute().inset_0().size_full().object_fit(ObjectFit::Cover))
-                .child(div().absolute().inset_0().bg(linear_gradient(180.0, linear_color_stop(bg.opacity(0.28), 0.0), linear_color_stop(bg.opacity(0.96), 1.0))))
+            this.child(
+                img(path)
+                    .absolute()
+                    .inset_0()
+                    .size_full()
+                    .object_fit(ObjectFit::Cover),
+            )
+            .child(div().absolute().inset_0().bg(linear_gradient(
+                180.0,
+                linear_color_stop(bg.opacity(0.28), 0.0),
+                linear_color_stop(bg.opacity(0.96), 1.0),
+            )))
         })
         .child(
             div()
@@ -192,7 +234,9 @@ pub fn render_hero(
                                 .small()
                                 .icon(lucide_icon("icons/arrow-left.svg", 14.0).text_color(fg))
                                 .label("Library")
-                                .on_click(move |_, _, cx| state_back.update(cx, |s, cx| s.navigate(Route::Library, cx))),
+                                .on_click(move |_, _, cx| {
+                                    state_back.update(cx, |s, cx| s.navigate(Route::Library, cx))
+                                }),
                         )
                         .child(
                             div()
@@ -204,23 +248,32 @@ pub fn render_hero(
                                         .ghost()
                                         .small()
                                         .label("Edit")
-                                        .on_click(cx.listener(|this, _, window, cx| this.open_edit_dialog(window, cx))),
+                                        .on_click(cx.listener(|this, _, window, cx| {
+                                            this.open_edit_dialog(window, cx)
+                                        })),
                                 )
                                 .child(
                                     Button::new("hero-uninstall-btn")
                                         .ghost()
                                         .small()
                                         .label("Uninstall")
-                                        .on_click(cx.listener(|this, _, window, cx| this.open_uninstall_dialog(window, cx))),
+                                        .on_click(cx.listener(|this, _, window, cx| {
+                                            this.open_uninstall_dialog(window, cx)
+                                        })),
                                 )
                                 .child(
                                     Button::new("hero-refresh-btn")
                                         .ghost()
                                         .small()
                                         .loading(view.loading)
-                                        .icon(lucide_icon("icons/refresh-cw.svg", 13.0).text_color(muted))
+                                        .icon(
+                                            lucide_icon("icons/refresh-cw.svg", 13.0)
+                                                .text_color(muted),
+                                        )
                                         .label("Refresh")
-                                        .on_click(cx.listener(|this, _, _, cx| this.refresh_metadata(cx))),
+                                        .on_click(
+                                            cx.listener(|this, _, _, cx| this.refresh_metadata(cx)),
+                                        ),
                                 ),
                         ),
                 )
@@ -244,7 +297,9 @@ pub fn render_hero(
                                 .items_center()
                                 .justify_center()
                                 .map(|cover| match cover_path {
-                                    Some(p) => cover.child(img(p).size_full().object_fit(ObjectFit::Cover)),
+                                    Some(p) => {
+                                        cover.child(img(p).size_full().object_fit(ObjectFit::Cover))
+                                    }
                                     None => cover
                                         .bg(linear_gradient(
                                             145.0,
@@ -252,7 +307,11 @@ pub fn render_hero(
                                             linear_color_stop(surface, 1.0),
                                         ))
                                         .border_color(game_accent.opacity(0.35))
-                                        .child(Icon::new(LapisIcon::Cartridge).with_size(px(40.0 * scale)).text_color(game_accent)),
+                                        .child(
+                                            Icon::new(LapisIcon::Cartridge)
+                                                .with_size(px(40.0 * scale))
+                                                .text_color(game_accent),
+                                        ),
                                 }),
                         )
                         .child(
@@ -262,7 +321,13 @@ pub fn render_hero(
                                 .gap(px(10.0))
                                 .min_w_0()
                                 .flex_1()
-                                .child(div().text_3xl().text_color(fg).truncate().child(game.title.clone()))
+                                .child(
+                                    div()
+                                        .text_3xl()
+                                        .text_color(fg)
+                                        .truncate()
+                                        .child(game.title.clone()),
+                                )
                                 .child(div().text_sm().text_color(muted).truncate().child(subtitle))
                                 .child(
                                     div()
@@ -276,8 +341,19 @@ pub fn render_hero(
                                                 Button::new("hero-private-toggle")
                                                     .ghost()
                                                     .small()
-                                                    .icon(lucide_icon("icons/eye-off.svg", 13.0).text_color(if play_privately { primary } else { muted }))
-                                                    .label(if play_privately { "Private: On" } else { "Play privately" })
+                                                    .icon(
+                                                        lucide_icon("icons/eye-off.svg", 13.0)
+                                                            .text_color(if play_privately {
+                                                                primary
+                                                            } else {
+                                                                muted
+                                                            }),
+                                                    )
+                                                    .label(if play_privately {
+                                                        "Private: On"
+                                                    } else {
+                                                        "Play privately"
+                                                    })
                                                     .on_click(cx.listener(|this, _, _, cx| {
                                                         this.play_privately = !this.play_privately;
                                                         cx.notify();
@@ -300,7 +376,11 @@ pub fn render_hero(
                                                     .bg(game_accent.opacity(0.14))
                                                     .text_xs()
                                                     .text_color(game_accent)
-                                                    .child(Icon::new(LapisIcon::EmulatorShield).with_size(px(13.0)).text_color(game_accent))
+                                                    .child(
+                                                        Icon::new(LapisIcon::EmulatorShield)
+                                                            .with_size(px(13.0))
+                                                            .text_color(game_accent),
+                                                    )
                                                     .child("Steam Emulator"),
                                             )
                                         }),

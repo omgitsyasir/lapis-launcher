@@ -5,8 +5,8 @@ use serde_json::json;
 use tokio::time::Instant;
 
 use super::{
-    decide_visible, is_pipe_metadata_detected, parse_status, status_from, unix_ipc_candidates,
-    VisibilityTracker, VISIBILITY_DEBOUNCE,
+    VISIBILITY_DEBOUNCE, VisibilityTracker, decide_visible, is_pipe_metadata_detected,
+    parse_status, status_from, unix_ipc_candidates,
 };
 
 fn failure(code: &'static str) -> EngineError {
@@ -44,7 +44,11 @@ fn unix_ipc_candidates_cover_native_flatpak_snap_and_vesktop() {
 
 #[test]
 fn connected_answer_and_problem_are_mapped_with_detection_and_config_flags() {
-    let connected = parse_status(&json!({"discord": "connected", "showing": true}), true, true);
+    let connected = parse_status(
+        &json!({"discord": "connected", "showing": true}),
+        true,
+        true,
+    );
     assert_eq!(connected.discord, "connected");
     assert!(connected.showing);
     assert_eq!(connected.extension, "running");
@@ -83,7 +87,13 @@ fn missing_or_stopped_extension_becomes_a_status_state() {
         missing.as_ref().map(|s| s.extension.as_str()).ok(),
         Some("notInstalled")
     );
-    assert_eq!(missing.as_ref().map(|s| (s.detected, s.application_id_configured)).ok(), Some((true, true)));
+    assert_eq!(
+        missing
+            .as_ref()
+            .map(|s| (s.detected, s.application_id_configured))
+            .ok(),
+        Some((true, true))
+    );
 
     for code in [
         "extension.disabled",
@@ -127,10 +137,7 @@ fn visibility_tracker_debounces_and_ignores_flicker() {
         tracker.observe(false, start + VISIBILITY_DEBOUNCE * 4),
         None
     );
-    assert_eq!(
-        tracker.observe(true, start + VISIBILITY_DEBOUNCE * 4),
-        None
-    );
+    assert_eq!(tracker.observe(true, start + VISIBILITY_DEBOUNCE * 4), None);
     assert_eq!(
         tracker.observe(true, start + VISIBILITY_DEBOUNCE * 5),
         Some(true)

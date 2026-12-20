@@ -14,7 +14,9 @@ fn root() -> PathBuf {
 }
 
 fn under_root(relative: &str) -> Option<String> {
-    let full = relative.split('/').fold(root(), |path, part| path.join(part));
+    let full = relative
+        .split('/')
+        .fold(root(), |path, part| path.join(part));
     Some(full.to_string_lossy().into_owned())
 }
 
@@ -78,10 +80,22 @@ fn game() -> GameEntity {
         level: CompatibilityLevel::Verified,
     }];
     game.metadata.ratings = vec![
-        Rating { source: "steam".into(), score: Some(9), percent: Some(98), ..Default::default() },
-        Rating { source: "metacritic".into(), score: Some(95), ..Default::default() },
+        Rating {
+            source: "steam".into(),
+            score: Some(9),
+            percent: Some(98),
+            ..Default::default()
+        },
+        Rating {
+            source: "metacritic".into(),
+            score: Some(95),
+            ..Default::default()
+        },
     ];
-    game.version = Some(GameVersion { build_id: Some("12345".into()), ..Default::default() });
+    game.version = Some(GameVersion {
+        build_id: Some("12345".into()),
+        ..Default::default()
+    });
     game.dlc = vec![
         DlcEntry {
             canonical_id: Some(CanonicalId::steam(323_180)),
@@ -90,11 +104,21 @@ fn game() -> GameEntity {
             header: Some(image(ArtworkKind::Header, "g/dlc/a.png")),
             ..Default::default()
         },
-        DlcEntry { name: "Local pack".into(), description: Some("Extra".into()), ..Default::default() },
+        DlcEntry {
+            name: "Local pack".into(),
+            description: Some("Extra".into()),
+            ..Default::default()
+        },
     ];
     game.actions = vec![
-        LaunchAction { arguments: vec!["-windowed".into(), "-novid".into()], ..LaunchAction::primary("Play", "portal2.exe") },
-        LaunchAction { requires_dlc: Some(CanonicalId::steam(323_180)), ..LaunchAction::primary("Bonus", "bonus.exe") },
+        LaunchAction {
+            arguments: vec!["-windowed".into(), "-novid".into()],
+            ..LaunchAction::primary("Play", "portal2.exe")
+        },
+        LaunchAction {
+            requires_dlc: Some(CanonicalId::steam(323_180)),
+            ..LaunchAction::primary("Bonus", "bonus.exe")
+        },
     ];
     game.save_paths = vec![
         SavePathRule {
@@ -157,20 +181,30 @@ fn metadata_ratings_and_version_are_mapped() {
     assert_eq!(details.deck.as_deref(), Some("verified"));
     assert_eq!(details.build_id.as_deref(), Some("12345"));
     let review = details.review.as_ref();
-    assert_eq!(review.map(|r| (r.score, r.percent)), Some((9.0, Some(98.0))));
+    assert_eq!(
+        review.map(|r| (r.score, r.percent)),
+        Some((9.0, Some(98.0)))
+    );
     assert_eq!(details.metacritic, Some(95.0));
 }
 
 #[test]
 fn screenshots_and_trailers_keep_only_usable_entries() {
     let details = to_details(&game(), &[], &root());
-    let shots: Vec<_> = details.screenshots.iter().map(|s| (Some(s.thumb.clone()), Some(s.full.clone()))).collect();
+    let shots: Vec<_> = details
+        .screenshots
+        .iter()
+        .map(|s| (Some(s.thumb.clone()), Some(s.full.clone())))
+        .collect();
     assert_eq!(
         shots,
         [
             (under_root("g/s1t.png"), under_root("g/s1.png")),
             (under_root("g/s2.png"), under_root("g/s2.png")),
-            (Some("https://example.invalid/s3.png".to_owned()), Some("https://example.invalid/s3.png".to_owned())),
+            (
+                Some("https://example.invalid/s3.png".to_owned()),
+                Some("https://example.invalid/s3.png".to_owned())
+            ),
         ]
     );
     assert_eq!(details.trailers.len(), 2);
@@ -179,7 +213,10 @@ fn screenshots_and_trailers_keep_only_usable_entries() {
     assert_eq!(first.poster, under_root("g/v.png"));
     assert_eq!(first.mp4, under_root("g/v.mp4"));
     assert_eq!(first.hls.as_deref(), Some("https://example.invalid/v.m3u8"));
-    assert_eq!(details.trailers[1].hls.as_deref(), Some("http://example.invalid/v.m3u8"));
+    assert_eq!(
+        details.trailers[1].hls.as_deref(),
+        Some("http://example.invalid/v.m3u8")
+    );
 }
 
 #[test]
@@ -190,7 +227,10 @@ fn dlc_comes_from_the_game() {
     assert_eq!((first.app_id, first.name.as_str()), (323_180, "Soundtrack"));
     assert_eq!(first.release_date.as_deref(), Some("2012-01-02"));
     assert_eq!(first.header, under_root("g/dlc/a.png"));
-    assert_eq!((second.app_id, second.description.as_deref()), (0, Some("Extra")));
+    assert_eq!(
+        (second.app_id, second.description.as_deref()),
+        (0, Some("Extra"))
+    );
     assert_eq!((&second.release_date, &second.header), (&None, &None));
 }
 
@@ -201,7 +241,10 @@ fn achievements_carry_tier_unlock_and_hidden() {
     let [one, two, three] = &details.achievements[..] else {
         panic!("expected three achievements");
     };
-    assert_eq!((one.id.as_str(), one.tier.as_deref(), one.unlocked), ("ACH_ONE", Some("rare"), true));
+    assert_eq!(
+        (one.id.as_str(), one.tier.as_deref(), one.unlocked),
+        ("ACH_ONE", Some("rare"), true)
+    );
     assert_eq!(one.percent, Some(14.8));
     assert_eq!(one.icon, under_root("g/achievements/a.png"));
     assert_eq!(one.icon_gray, under_root("g/achievements/b.png"));
@@ -224,7 +267,10 @@ fn launch_profiles_and_save_rules_are_mapped() {
     };
     assert_eq!(play.arguments, ["-windowed", "-novid"]);
     assert!(!play.requires_dlc && bonus.requires_dlc);
-    assert_eq!((bonus.name.as_str(), bonus.arguments.is_empty()), ("Bonus", true));
+    assert_eq!(
+        (bonus.name.as_str(), bonus.arguments.is_empty()),
+        ("Bonus", true)
+    );
     let [rule, plain] = &details.save_rules[..] else {
         panic!("expected two rules");
     };
@@ -233,5 +279,8 @@ fn launch_profiles_and_save_rules_are_mapped() {
     assert!(rule.recursive);
     assert_eq!(rule.platforms.as_deref(), Some("windows, linux"));
     assert!(rule.overrides.is_empty());
-    assert_eq!((plain.pattern.as_str(), plain.platforms.as_deref()), ("*", None));
+    assert_eq!(
+        (plain.pattern.as_str(), plain.platforms.as_deref()),
+        ("*", None)
+    );
 }

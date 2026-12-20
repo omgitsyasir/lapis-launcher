@@ -6,7 +6,7 @@ use lapis_engine::{
 };
 use serde_json::json;
 use tokio::sync::{broadcast, mpsc};
-use tokio::time::{timeout, Instant};
+use tokio::time::{Instant, timeout};
 
 use super::*;
 

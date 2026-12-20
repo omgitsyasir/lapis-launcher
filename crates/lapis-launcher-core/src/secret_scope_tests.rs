@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use lapis_engine::{MemorySecretStore, SecretStore};
 
-use super::{fnv1a, scope_of, ScopedSecretStore};
+use super::{ScopedSecretStore, fnv1a, scope_of};
 
 type Test = Result<(), Box<dyn Error>>;
 

@@ -198,7 +198,8 @@ fn render_candidate_card(
                         .with_size(Size::XSmall)
                         .label("Open")
                         .on_click(move |_, _, cx| {
-                            nav_state.update(cx, |s, cx| s.navigate(Route::GameDetail(game_id), cx));
+                            nav_state
+                                .update(cx, |s, cx| s.navigate(Route::GameDetail(game_id), cx));
                         }),
                 )
                 .into_any_element()
@@ -217,7 +218,11 @@ fn render_candidate_card(
                         .primary()
                         .with_size(Size::Small)
                         .icon(Icon::new(LapisIcon::Cartridge))
-                        .label(if is_adding { "Adding…" } else { "Add to library" })
+                        .label(if is_adding {
+                            "Adding…"
+                        } else {
+                            "Add to library"
+                        })
                         .loading(is_adding)
                         .disabled(any_adding)
                         .on_click(move |_, _, cx| {

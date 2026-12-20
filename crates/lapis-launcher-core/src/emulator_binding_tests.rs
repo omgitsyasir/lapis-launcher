@@ -170,8 +170,8 @@ fn merging_replaces_emulators_and_keeps_the_rest_in_order() {
 }
 
 #[test]
-fn a_candidate_takes_prepare_from_the_registry_and_the_manifest_only_without_an_entry(
-) -> Result<(), Box<dyn Error>> {
+fn a_candidate_takes_prepare_from_the_registry_and_the_manifest_only_without_an_entry()
+-> Result<(), Box<dyn Error>> {
     let silent = Pack::new(r#"{"role":"emulator","emulates":"steam"}"#)?;
     let declared = Pack::new(r#"{"role":"emulator","emulates":"steam","prepare":true}"#)?;
     let yes = extension("yes", ExtensionKind::Overlay, &silent.folder(), true);

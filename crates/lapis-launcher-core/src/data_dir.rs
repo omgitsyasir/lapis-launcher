@@ -51,7 +51,9 @@ pub fn default_app_data_dir_from(
     if cfg!(target_os = "windows") {
         let base = non_empty(&lookup, "LOCALAPPDATA")
             .or_else(|| non_empty(&lookup, "APPDATA"))
-            .ok_or_else(|| engine_error("internal", "no app data folder: LOCALAPPDATA is not set"))?;
+            .ok_or_else(|| {
+                engine_error("internal", "no app data folder: LOCALAPPDATA is not set")
+            })?;
         Ok(base.join(APP_IDENTIFIER))
     } else if cfg!(target_os = "macos") {
         let home = non_empty(&lookup, "HOME")
@@ -64,7 +66,10 @@ pub fn default_app_data_dir_from(
         Ok(xdg.join(APP_IDENTIFIER))
     } else {
         let home = non_empty(&lookup, "HOME").ok_or_else(|| {
-            engine_error("internal", "no app data folder: XDG_DATA_HOME and HOME are not set")
+            engine_error(
+                "internal",
+                "no app data folder: XDG_DATA_HOME and HOME are not set",
+            )
         })?;
         Ok(home.join(".local").join("share").join(APP_IDENTIFIER))
     }

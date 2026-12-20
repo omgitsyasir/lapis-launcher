@@ -137,7 +137,10 @@ fn stable_build_ignores_prereleases_unless_opted_in() {
     let opted_in = parse_releases_with_channel(&body, "0.5.0", true)
         .ok()
         .flatten();
-    assert_eq!(opted_in.as_ref().map(|u| u.version.as_str()), Some("0.6.0-beta.1"));
+    assert_eq!(
+        opted_in.as_ref().map(|u| u.version.as_str()),
+        Some("0.6.0-beta.1")
+    );
     assert_eq!(opted_in.map(|u| u.prerelease), Some(true));
 }
 

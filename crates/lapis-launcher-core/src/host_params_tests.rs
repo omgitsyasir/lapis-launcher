@@ -1,11 +1,11 @@
 use std::collections::HashMap;
 
-use serde_json::{json, Map, Value};
+use serde_json::{Map, Value, json};
 
 use super::{
-    build, build_discord, build_discord_with_override, build_with_discord_override,
-    env_or_build_with, extract_discord_override, providers_from, resolve_discord_app_id,
-    validate_discord_app_id, DISCORD_APP_ID_KEY, DISCORD_ID, REMOTE_STORE_ID,
+    DISCORD_APP_ID_KEY, DISCORD_ID, REMOTE_STORE_ID, build, build_discord,
+    build_discord_with_override, build_with_discord_override, env_or_build_with,
+    extract_discord_override, providers_from, resolve_discord_app_id, validate_discord_app_id,
 };
 
 fn lookup(pairs: &[(&str, &str)]) -> impl Fn(&str) -> Option<String> {
@@ -148,13 +148,24 @@ fn validate_and_extract_discord_app_id() {
         validate_discord_app_id(Some("123456789012345678901234")).ok(),
         Some(Some("123456789012345678901234".to_owned()))
     );
-    for invalid in ["12345678901234", "1234567890123456789012345", "12345abcde12345"] {
+    for invalid in [
+        "12345678901234",
+        "1234567890123456789012345",
+        "12345abcde12345",
+    ] {
         let err = validate_discord_app_id(Some(invalid)).err();
-        assert_eq!(err.map(|e| e.code), Some("discord.invalidAppId"), "{invalid}");
+        assert_eq!(
+            err.map(|e| e.code),
+            Some("discord.invalidAppId"),
+            "{invalid}"
+        );
     }
 
     let mut settings = Map::new();
-    settings.insert(DISCORD_APP_ID_KEY.to_owned(), json!("  123456789012345678 "));
+    settings.insert(
+        DISCORD_APP_ID_KEY.to_owned(),
+        json!("  123456789012345678 "),
+    );
     assert_eq!(
         extract_discord_override(&settings).as_deref(),
         Some("123456789012345678")

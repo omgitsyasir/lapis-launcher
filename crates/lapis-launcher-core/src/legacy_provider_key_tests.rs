@@ -2,7 +2,7 @@ use std::error::Error;
 use std::sync::Arc;
 
 use lapis_engine::{EngineConfig, LapisEngine, MemorySecretStore, SecretStore};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use uuid::Uuid;
 
 use super::*;

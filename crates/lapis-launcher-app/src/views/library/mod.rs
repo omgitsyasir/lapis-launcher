@@ -22,11 +22,11 @@ use gpui_kit::component::{
 use lapis_engine::LaunchRequestDto;
 use uuid::Uuid;
 
-pub use filter::{LibraryFilter, LibrarySort, LibraryViewMode, filter_and_sort_games};
 use crate::routes::ToastTone;
 use crate::runtime::{BackendGlobal, spawn_with_result};
 use crate::state::LauncherState;
 use crate::widgets::count_pill;
+pub use filter::{LibraryFilter, LibrarySort, LibraryViewMode, filter_and_sort_games};
 
 /// Main game library view supporting both all-games and installed-only routes.
 pub struct LibraryView {
@@ -347,12 +347,18 @@ impl LibraryView {
             .gap(px(12.0))
             .child(chips)
             .child(
-                div()
-                    .w(px(280.0))
-                    .flex_shrink_0()
-                    .child(Input::new(&self.search_input).prefix(IconName::Search).cleanable(true)),
+                div().w(px(280.0)).flex_shrink_0().child(
+                    Input::new(&self.search_input)
+                        .prefix(IconName::Search)
+                        .cleanable(true),
+                ),
             );
 
-        div().flex().flex_col().gap(px(12.0)).child(top_row).child(filter_row)
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(12.0))
+            .child(top_row)
+            .child(filter_row)
     }
 }

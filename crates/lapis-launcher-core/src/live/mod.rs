@@ -14,28 +14,28 @@ use lapis_engine::{
     EngineConfig, EngineError, EngineEvent, KeyringSecretStore, LapisEngine, SecretStore,
     StartupReport, StorageUsage,
 };
-use serde_json::{json, Map, Value};
+use serde_json::{Map, Value, json};
 use std::collections::BTreeMap;
 
 use crate::artwork_paths::absolutize;
 use crate::bundled_dir::default_bundled_dir;
-use crate::data_dir::{default_app_data_dir, pick_data_dir, OVERRIDE_VAR};
-use crate::discord::{detect_local_discord, status_from, DiscordStatus};
+use crate::data_dir::{OVERRIDE_VAR, default_app_data_dir, pick_data_dir};
+use crate::discord::{DiscordStatus, detect_local_discord, status_from};
 use crate::error::engine_error;
-use crate::events::{forward, EventHub};
+use crate::events::{EventHub, forward};
 use crate::host_params::{
-    build_discord_with_override, env_or_build, extract_discord_override, providers_from,
-    resolve_discord_app_id, send, validate_discord_app_id, OauthProviders, DISCORD_APP_ID_KEY,
-    DISCORD_ID, HOST_ID,
+    DISCORD_APP_ID_KEY, DISCORD_ID, HOST_ID, OauthProviders, build_discord_with_override,
+    env_or_build, extract_discord_override, providers_from, resolve_discord_app_id, send,
+    validate_discord_app_id,
 };
-use crate::identity::{regenerated, validate, Identity};
+use crate::identity::{Identity, regenerated, validate};
 use crate::identity_store::{load_or_create, save};
 use crate::legacy_provider_key::{migrate, read_legacy};
 use crate::open_path;
 use crate::open_url;
-use crate::secret_scope::{same_folder, ScopedSecretStore};
+use crate::secret_scope::{ScopedSecretStore, same_folder};
 use crate::types::{EngineFeatures, EngineStatus, LiveBackendOptions};
-use crate::updates::{app_info, check_update, AppInfo, UpdateInfo};
+use crate::updates::{AppInfo, UpdateInfo, app_info, check_update};
 
 /// What the operations work on. A failed open is kept so the UI can show it.
 pub struct LiveBackend {
@@ -109,7 +109,10 @@ impl LiveBackend {
             .secret_store
             .clone()
             .unwrap_or_else(|| Arc::new(KeyringSecretStore));
-        let bundled = options.bundled_extensions_dir.clone().or_else(default_bundled_dir);
+        let bundled = options
+            .bundled_extensions_dir
+            .clone()
+            .or_else(default_bundled_dir);
         let config = engine_config(dir.clone(), bundled, keychain, scoped);
         let (engine, report) = match LapisEngine::open(config).await {
             Ok(opened) => opened,
@@ -124,7 +127,9 @@ impl LiveBackend {
             notices.extend(migrate(&engine, &dir, key).await);
         }
         let hub = Arc::clone(&events);
-        tokio::spawn(forward(engine.subscribe(), move |event| hub.publish(event.clone())));
+        tokio::spawn(forward(engine.subscribe(), move |event| {
+            hub.publish(event.clone())
+        }));
         let backend = Self {
             engine: Ok(engine),
             report: Some(report),
@@ -143,7 +148,9 @@ impl LiveBackend {
     }
 
     fn visible(&self) -> MutexGuard<'_, bool> {
-        self.launcher_visible.lock().unwrap_or_else(|e| e.into_inner())
+        self.launcher_visible
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
     }
 
     /// A game with its artwork paths made absolute under the media folder.
@@ -250,11 +257,9 @@ impl LiveBackend {
 
     pub async fn discord_status(&self) -> Result<DiscordStatus, EngineError> {
         let engine = self.engine()?;
-        let configured = resolve_discord_app_id(
-            self.discord_override().await.as_deref(),
-            env_or_build,
-        )
-        .is_some();
+        let configured =
+            resolve_discord_app_id(self.discord_override().await.as_deref(), env_or_build)
+                .is_some();
         let answer = engine.extension_call(DISCORD_ID, "status", json!({})).await;
         status_from(answer, detect_local_discord(), configured)
     }

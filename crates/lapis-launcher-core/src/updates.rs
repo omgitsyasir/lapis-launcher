@@ -100,9 +100,7 @@ pub fn parse_releases_with_channel(
         if ver <= current {
             continue;
         }
-        let replaces = best
-            .as_ref()
-            .is_none_or(|(best_ver, _, _)| ver > *best_ver);
+        let replaces = best.as_ref().is_none_or(|(best_ver, _, _)| ver > *best_ver);
         if replaces {
             best = Some((ver, release, is_pre));
         }

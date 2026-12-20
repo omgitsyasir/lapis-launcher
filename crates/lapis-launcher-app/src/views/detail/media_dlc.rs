@@ -51,7 +51,12 @@ pub fn render_media_dlc(
                 )
                 .child(status_pill(format!("Branch: {branch_text}"), primary)),
         )
-        .child(div().text_sm().text_color(muted).child(format!("Build / Version: {version_text}")));
+        .child(
+            div()
+                .text_sm()
+                .text_color(muted)
+                .child(format!("Build / Version: {version_text}")),
+        );
 
     let trailers = view
         .details
@@ -69,68 +74,81 @@ pub fn render_media_dlc(
         )
         .map(|p| {
             if trailers.is_empty() {
-                p.child(div().text_sm().text_color(muted).child("No trailers available."))
-            } else {
                 p.child(
                     div()
-                        .flex()
-                        .flex_wrap()
-                        .gap(px(14.0))
-                        .children(trailers.iter().enumerate().map(|(i, tr)| {
-                            let url = tr
-                                .mp4
-                                .clone()
-                                .or_else(|| tr.webm.clone())
-                                .or_else(|| tr.hls.clone());
-                            let poster = local_path_if_exists(tr.poster.as_deref());
-                            div()
-                                .w(px(260.0))
-                                .rounded(px(8.0))
-                                .overflow_hidden()
-                                .border_1()
-                                .border_color(border)
-                                .bg(theme.colors.background)
-                                .flex()
-                                .flex_col()
-                                .child(
-                                    div()
-                                        .w_full()
-                                        .h(px(142.0))
-                                        .bg(card_bg)
-                                        .flex()
-                                        .items_center()
-                                        .justify_center()
-                                        .map(|box_el| match poster {
-                                            Some(path) => {
-                                                box_el.child(img(path).size_full().object_fit(ObjectFit::Cover))
-                                            }
-                                            None => box_el.child(
-                                                lucide_icon("icons/video.svg", 24.0).text_color(muted),
-                                            ),
-                                        }),
-                                )
-                                .child(
-                                    div()
-                                        .flex()
-                                        .flex_col()
-                                        .gap(px(8.0))
-                                        .p(px(12.0))
-                                        .child(div().text_sm().text_color(fg).truncate().child(tr.name.clone()))
-                                        .when_some(url, |c, external_url| {
-                                            c.child(
-                                                Button::new(("media-trailer-btn", i))
-                                                    .outline()
-                                                    .small()
-                                                    .icon(lucide_icon("icons/external-link.svg", 12.0).text_color(fg))
-                                                    .label("Watch externally")
-                                                    .on_click(cx.listener(move |this, _, _, cx| {
-                                                        this.open_external_url(external_url.clone(), cx);
-                                                    })),
-                                            )
-                                        }),
-                                )
-                        })),
+                        .text_sm()
+                        .text_color(muted)
+                        .child("No trailers available."),
                 )
+            } else {
+                p.child(div().flex().flex_wrap().gap(px(14.0)).children(
+                    trailers.iter().enumerate().map(|(i, tr)| {
+                        let url = tr
+                            .mp4
+                            .clone()
+                            .or_else(|| tr.webm.clone())
+                            .or_else(|| tr.hls.clone());
+                        let poster = local_path_if_exists(tr.poster.as_deref());
+                        div()
+                            .w(px(260.0))
+                            .rounded(px(8.0))
+                            .overflow_hidden()
+                            .border_1()
+                            .border_color(border)
+                            .bg(theme.colors.background)
+                            .flex()
+                            .flex_col()
+                            .child(
+                                div()
+                                    .w_full()
+                                    .h(px(142.0))
+                                    .bg(card_bg)
+                                    .flex()
+                                    .items_center()
+                                    .justify_center()
+                                    .map(|box_el| match poster {
+                                        Some(path) => box_el.child(
+                                            img(path).size_full().object_fit(ObjectFit::Cover),
+                                        ),
+                                        None => box_el.child(
+                                            lucide_icon("icons/video.svg", 24.0).text_color(muted),
+                                        ),
+                                    }),
+                            )
+                            .child(
+                                div()
+                                    .flex()
+                                    .flex_col()
+                                    .gap(px(8.0))
+                                    .p(px(12.0))
+                                    .child(
+                                        div()
+                                            .text_sm()
+                                            .text_color(fg)
+                                            .truncate()
+                                            .child(tr.name.clone()),
+                                    )
+                                    .when_some(url, |c, external_url| {
+                                        c.child(
+                                            Button::new(("media-trailer-btn", i))
+                                                .outline()
+                                                .small()
+                                                .icon(
+                                                    lucide_icon("icons/external-link.svg", 12.0)
+                                                        .text_color(fg),
+                                                )
+                                                .label("Watch externally")
+                                                .on_click(cx.listener(move |this, _, _, cx| {
+                                                    this.open_external_url(
+                                                        external_url.clone(),
+                                                        cx,
+                                                    );
+                                                })),
+                                        )
+                                    }),
+                            )
+                    }),
+                ))
             }
         });
 
@@ -150,33 +168,37 @@ pub fn render_media_dlc(
         )
         .map(|p| {
             if screenshots.is_empty() {
-                p.child(div().text_sm().text_color(muted).child("No screenshots cached."))
-            } else {
                 p.child(
                     div()
-                        .flex()
-                        .flex_wrap()
-                        .gap(px(12.0))
-                        .children(screenshots.iter().enumerate().map(|(i, shot)| {
-                            let local = local_path_if_exists(Some(shot.thumb.as_str()));
-                            div()
-                                .id(("media-shot", i))
-                                .w(px(220.0))
-                                .h(px(126.0))
-                                .rounded(px(8.0))
-                                .overflow_hidden()
-                                .border_1()
-                                .border_color(border)
-                                .bg(theme.colors.background)
-                                .flex()
-                                .items_center()
-                                .justify_center()
-                                .map(|tile| match local {
-                                    Some(path) => tile.child(img(path).size_full().object_fit(ObjectFit::Cover)),
-                                    None => tile.child(lucide_icon("icons/image.svg", 22.0).text_color(muted)),
-                                })
-                        })),
+                        .text_sm()
+                        .text_color(muted)
+                        .child("No screenshots cached."),
                 )
+            } else {
+                p.child(div().flex().flex_wrap().gap(px(12.0)).children(
+                    screenshots.iter().enumerate().map(|(i, shot)| {
+                        let local = local_path_if_exists(Some(shot.thumb.as_str()));
+                        div()
+                            .id(("media-shot", i))
+                            .w(px(220.0))
+                            .h(px(126.0))
+                            .rounded(px(8.0))
+                            .overflow_hidden()
+                            .border_1()
+                            .border_color(border)
+                            .bg(theme.colors.background)
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .map(|tile| match local {
+                                Some(path) => {
+                                    tile.child(img(path).size_full().object_fit(ObjectFit::Cover))
+                                }
+                                None => tile
+                                    .child(lucide_icon("icons/image.svg", 22.0).text_color(muted)),
+                            })
+                    }),
+                ))
             }
         });
 
@@ -186,12 +208,26 @@ pub fn render_media_dlc(
                 .flex()
                 .items_center()
                 .gap(px(8.0))
-                .child(Icon::new(LapisIcon::ModChip).with_size(px(15.0)).text_color(primary))
-                .child(div().text_base().text_color(fg).child(format!("DLC ({})", game.dlc.len()))),
+                .child(
+                    Icon::new(LapisIcon::ModChip)
+                        .with_size(px(15.0))
+                        .text_color(primary),
+                )
+                .child(
+                    div()
+                        .text_base()
+                        .text_color(fg)
+                        .child(format!("DLC ({})", game.dlc.len())),
+                ),
         )
         .map(|p| {
             if game.dlc.is_empty() {
-                p.child(div().text_sm().text_color(muted).child("No DLC entries for this title."))
+                p.child(
+                    div()
+                        .text_sm()
+                        .text_color(muted)
+                        .child("No DLC entries for this title."),
+                )
             } else {
                 p.children(game.dlc.iter().enumerate().map(|(i, dlc)| {
                     let active = dlc.effective_active();
@@ -202,8 +238,14 @@ pub fn render_media_dlc(
                         .unwrap_or_else(|| dlc.name.clone());
                     let meta = format!(
                         "{} · {}",
-                        if dlc.installed { "Installed" } else { "Not installed" },
-                        dlc.size_bytes.map(format_bytes).unwrap_or_else(|| "—".to_string())
+                        if dlc.installed {
+                            "Installed"
+                        } else {
+                            "Not installed"
+                        },
+                        dlc.size_bytes
+                            .map(format_bytes)
+                            .unwrap_or_else(|| "—".to_string())
                     );
                     div()
                         .flex()
@@ -219,7 +261,13 @@ pub fn render_media_dlc(
                                 .flex_col()
                                 .gap(px(2.0))
                                 .min_w_0()
-                                .child(div().text_sm().text_color(fg).truncate().child(dlc.name.clone()))
+                                .child(
+                                    div()
+                                        .text_sm()
+                                        .text_color(fg)
+                                        .truncate()
+                                        .child(dlc.name.clone()),
+                                )
                                 .child(div().text_xs().text_color(muted).child(meta)),
                         )
                         .child(

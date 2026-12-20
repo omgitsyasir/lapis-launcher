@@ -10,7 +10,7 @@ use std::collections::BTreeMap;
 
 use lapis_engine::{EngineError, LapisEngine};
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Map, Value};
+use serde_json::{Map, Value, json};
 
 use crate::error::engine_error;
 
@@ -72,9 +72,7 @@ pub fn build_env(name: &str) -> Option<String> {
 }
 
 fn trimmed_non_empty(value: Option<String>) -> Option<String> {
-    value
-        .map(|s| s.trim().to_owned())
-        .filter(|s| !s.is_empty())
+    value.map(|s| s.trim().to_owned()).filter(|s| !s.is_empty())
 }
 
 fn env_or_build_with(

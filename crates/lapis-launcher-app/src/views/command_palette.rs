@@ -30,7 +30,11 @@ pub fn render_command_palette(
         (Route::Installed, "Go to Installed", LapisIcon::Gamepad),
         (Route::Search, "Go to Discover", LapisIcon::ArcadeCompass),
         (Route::Saves, "Go to Cloud Saves", LapisIcon::MemoryCard),
-        (Route::Stats, "Go to Stats & Playtime", LapisIcon::Leaderboard),
+        (
+            Route::Stats,
+            "Go to Stats & Playtime",
+            LapisIcon::Leaderboard,
+        ),
         (Route::Extensions, "Go to Extensions", LapisIcon::ModChip),
         (
             Route::Settings(SettingsSection::ServerSync),
@@ -65,7 +69,10 @@ pub fn render_command_palette(
         for (id, title) in matching_games {
             let entity = state_entity.clone();
             list = list.child(palette_row(
-                ("pal-game", id.as_u64_pair().0 ^ id.as_u64_pair().1.rotate_left(17)),
+                (
+                    "pal-game",
+                    id.as_u64_pair().0 ^ id.as_u64_pair().1.rotate_left(17),
+                ),
                 LapisIcon::Gamepad,
                 title,
                 "Open",
@@ -189,7 +196,12 @@ pub fn render_command_palette(
                                 .with_size(px(16.0))
                                 .text_color(theme.colors.primary),
                         )
-                        .child(div().flex_1().min_w_0().child(Input::new(input_state).appearance(false)))
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w_0()
+                                .child(Input::new(input_state).appearance(false)),
+                        )
                         .child(
                             Button::new("pal-close")
                                 .ghost()

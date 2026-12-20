@@ -62,7 +62,13 @@ pub(super) fn render_appearance(view: &SettingsView, cx: &mut Context<SettingsVi
                         .flex()
                         .items_center()
                         .justify_center()
-                        .child(div().w(px(8.0)).h(px(8.0)).rounded_full().bg(rgb(accent_hex))),
+                        .child(
+                            div()
+                                .w(px(8.0))
+                                .h(px(8.0))
+                                .rounded_full()
+                                .bg(rgb(accent_hex)),
+                        ),
                 )
                 .child(
                     div()
@@ -72,7 +78,11 @@ pub(super) fn render_appearance(view: &SettingsView, cx: &mut Context<SettingsVi
                         .child(p.label()),
                 )
                 .when(selected, |d| {
-                    d.child(Icon::new(IconName::Check).with_size(px(13.0)).text_color(theme.colors.primary))
+                    d.child(
+                        Icon::new(IconName::Check)
+                            .with_size(px(13.0))
+                            .text_color(theme.colors.primary),
+                    )
                 })
                 .on_click(move |_, _, cx| {
                     state_e.update(cx, |s, cx| s.apply_theme(p, cx));
@@ -102,9 +112,16 @@ pub(super) fn render_appearance(view: &SettingsView, cx: &mut Context<SettingsVi
                         s.apply_accent(Some(hex), cx);
                     });
                 })
-                .child(div().id(("swatch-tip", idx)).w_full().h_full().rounded_full().tooltip(move |window, cx| {
-                    gpui_kit::component::tooltip::Tooltip::new(name).build(window, cx)
-                })),
+                .child(
+                    div()
+                        .id(("swatch-tip", idx))
+                        .w_full()
+                        .h_full()
+                        .rounded_full()
+                        .tooltip(move |window, cx| {
+                            gpui_kit::component::tooltip::Tooltip::new(name).build(window, cx)
+                        }),
+                ),
         );
     }
 
@@ -117,7 +134,9 @@ pub(super) fn render_appearance(view: &SettingsView, cx: &mut Context<SettingsVi
         .gap(px(16.0))
         .child(card_title(
             "Adapt Accent to Artwork",
-            Some("Subtly tint buttons and highlights using the selected game's dominant cover hue."),
+            Some(
+                "Subtly tint buttons and highlights using the selected game's dominant cover hue.",
+            ),
             &theme,
         ))
         .child(

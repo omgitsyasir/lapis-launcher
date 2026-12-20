@@ -116,10 +116,12 @@ mod tests {
         game.artwork.images.push(poster);
         absolutize(&mut game, Path::new("media"));
         let poster = &game.artwork.images[0];
-        assert!(poster
-            .local_path
-            .as_deref()
-            .is_some_and(|p| p.starts_with("media")));
+        assert!(
+            poster
+                .local_path
+                .as_deref()
+                .is_some_and(|p| p.starts_with("media"))
+        );
         assert_eq!(poster.thumb_path, None);
     }
 

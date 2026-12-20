@@ -17,7 +17,7 @@ use crate::emulator_build;
 use crate::error::engine_error;
 use crate::library_edit::{self, AddGameInput};
 use crate::metadata_provider::resolve;
-use crate::play_info::{play_info, PlayInfo};
+use crate::play_info::{PlayInfo, play_info};
 use crate::run_attributes::launch_attributes;
 
 impl LiveBackend {
@@ -162,6 +162,10 @@ impl LiveBackend {
     }
 
     pub async fn game_probe(&self, game_id: Uuid) -> Result<Option<GameProbe>, EngineError> {
-        Ok(self.engine()?.game(game_id).await?.and_then(|game| game.probe))
+        Ok(self
+            .engine()?
+            .game(game_id)
+            .await?
+            .and_then(|game| game.probe))
     }
 }

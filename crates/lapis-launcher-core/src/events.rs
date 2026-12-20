@@ -7,8 +7,8 @@ use std::time::Duration;
 
 use async_channel::{Receiver, Sender};
 use lapis_engine::{EngineEvent, TransferJob};
-use tokio::sync::broadcast::{error::RecvError, Receiver as BroadcastReceiver};
-use tokio::time::{timeout_at, Instant};
+use tokio::sync::broadcast::{Receiver as BroadcastReceiver, error::RecvError};
+use tokio::time::{Instant, timeout_at};
 use uuid::Uuid;
 
 /// The name the window listens on.

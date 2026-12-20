@@ -19,12 +19,8 @@ pub enum LibraryFilter {
 
 impl LibraryFilter {
     /// All filter chips in toolbar display order.
-    pub const ALL: &'static [LibraryFilter] = &[
-        Self::All,
-        Self::Installed,
-        Self::Running,
-        Self::Conflicts,
-    ];
+    pub const ALL: &'static [LibraryFilter] =
+        &[Self::All, Self::Installed, Self::Running, Self::Conflicts];
 
     /// Short display label for the chip.
     pub fn label(self) -> &'static str {
@@ -97,7 +93,10 @@ pub fn filter_and_sort_games<'a>(
             LibraryFilter::All => true,
             LibraryFilter::Installed => matches!(
                 g.state,
-                GameState::Installed | GameState::Running | GameState::Suspended | GameState::Staged
+                GameState::Installed
+                    | GameState::Running
+                    | GameState::Suspended
+                    | GameState::Staged
             ),
             LibraryFilter::Running => g.state.is_running(),
             LibraryFilter::Conflicts => game_has_conflict(g, conflict_game_ids),
@@ -208,8 +207,8 @@ mod tests {
         developer: &str,
     ) -> GameEntity {
         let slug = title.to_lowercase().replace(' ', "-");
-        let cid = CanonicalId::parse(&format!("test:{slug}"))
-            .unwrap_or_else(|_| CanonicalId::steam(0));
+        let cid =
+            CanonicalId::parse(&format!("test:{slug}")).unwrap_or_else(|_| CanonicalId::steam(0));
         let mut g = GameEntity::new(cid, title);
         g.state = state;
         g.install_size_bytes = size;
@@ -232,8 +231,14 @@ mod tests {
         let conflicts = HashSet::new();
 
         assert_eq!(
-            filter_and_sort_games(&games, &conflicts, LibraryFilter::All, LibrarySort::Title, "")
-                .len(),
+            filter_and_sort_games(
+                &games,
+                &conflicts,
+                LibraryFilter::All,
+                LibrarySort::Title,
+                ""
+            )
+            .len(),
             3
         );
         assert_eq!(
@@ -289,14 +294,21 @@ mod tests {
         let mut b = sample_game("Beta", GameState::Installed, 3600, Some(500), "");
         a.playtime.devices.clear();
         b.playtime.devices.clear();
-        a.playtime.record_session("d1", now - Duration::hours(1), 600);
-        b.playtime.record_session("d1", now - Duration::days(2), 3600);
+        a.playtime
+            .record_session("d1", now - Duration::hours(1), 600);
+        b.playtime
+            .record_session("d1", now - Duration::days(2), 3600);
         let games = vec![a, b];
         let conflicts = HashSet::new();
 
         assert_eq!(
-            filter_and_sort_games(&games, &conflicts, LibraryFilter::All, LibrarySort::Playtime, "")
-                [0]
+            filter_and_sort_games(
+                &games,
+                &conflicts,
+                LibraryFilter::All,
+                LibrarySort::Playtime,
+                ""
+            )[0]
             .title,
             "Beta"
         );
@@ -312,8 +324,13 @@ mod tests {
             "Alpha"
         );
         assert_eq!(
-            filter_and_sort_games(&games, &conflicts, LibraryFilter::All, LibrarySort::OnDisk, "")
-                [0]
+            filter_and_sort_games(
+                &games,
+                &conflicts,
+                LibraryFilter::All,
+                LibrarySort::OnDisk,
+                ""
+            )[0]
             .title,
             "Alpha"
         );

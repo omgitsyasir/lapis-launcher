@@ -1,6 +1,6 @@
 use serde_json::json;
 
-use super::{check_remote_method, check_remote_owner, with_remote_id, REMOTE_METHODS};
+use super::{REMOTE_METHODS, check_remote_method, check_remote_owner, with_remote_id};
 
 #[test]
 fn the_five_remote_methods_pass() {

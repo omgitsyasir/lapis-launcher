@@ -120,7 +120,11 @@ pub(super) fn render_tags(
                 .gap(px(8.0))
                 .text_xs()
                 .text_color(theme.colors.muted_foreground)
-                .child(Spinner::new().with_size(Size::Small).color(theme.colors.primary))
+                .child(
+                    Spinner::new()
+                        .with_size(Size::Small)
+                        .color(theme.colors.primary),
+                )
                 .child("Loading discovery tags…")
                 .into_any_element(),
         );

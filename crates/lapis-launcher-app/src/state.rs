@@ -243,7 +243,12 @@ impl LauncherState {
         cx.notify();
     }
 
-    pub fn push_toast(&mut self, message: impl Into<String>, tone: ToastTone, cx: &mut Context<Self>) {
+    pub fn push_toast(
+        &mut self,
+        message: impl Into<String>,
+        tone: ToastTone,
+        cx: &mut Context<Self>,
+    ) {
         let id = self.next_toast_id;
         self.next_toast_id += 1;
         let msg = message.into();
@@ -286,7 +291,12 @@ impl LauncherState {
     pub fn installed_game_count(&self) -> usize {
         self.games
             .iter()
-            .filter(|g| matches!(g.state, GameState::Installed | GameState::Running | GameState::Suspended))
+            .filter(|g| {
+                matches!(
+                    g.state,
+                    GameState::Installed | GameState::Running | GameState::Suspended
+                )
+            })
             .count()
     }
 
@@ -330,40 +340,52 @@ impl LauncherState {
     pub fn refresh_games(&mut self, cx: &mut Context<Self>) {
         let backend = self.backend.clone();
         let entity = cx.entity();
-        spawn_with_result(cx, async move { backend.list_games().await }, move |res, cx| {
-            if let Ok(games) = res {
-                entity.update(cx, |this, cx| {
-                    this.games = games;
-                    cx.notify();
-                });
-            }
-        });
+        spawn_with_result(
+            cx,
+            async move { backend.list_games().await },
+            move |res, cx| {
+                if let Ok(games) = res {
+                    entity.update(cx, |this, cx| {
+                        this.games = games;
+                        cx.notify();
+                    });
+                }
+            },
+        );
     }
 
     pub fn refresh_transfers(&mut self, cx: &mut Context<Self>) {
         let backend = self.backend.clone();
         let entity = cx.entity();
-        spawn_with_result(cx, async move { backend.list_transfers(60).await }, move |res, cx| {
-            if let Ok(transfers) = res {
-                entity.update(cx, |this, cx| {
-                    this.transfers = transfers;
-                    cx.notify();
-                });
-            }
-        });
+        spawn_with_result(
+            cx,
+            async move { backend.list_transfers(60).await },
+            move |res, cx| {
+                if let Ok(transfers) = res {
+                    entity.update(cx, |this, cx| {
+                        this.transfers = transfers;
+                        cx.notify();
+                    });
+                }
+            },
+        );
     }
 
     pub fn refresh_saves(&mut self, cx: &mut Context<Self>) {
         let backend = self.backend.clone();
         let entity = cx.entity();
-        spawn_with_result(cx, async move { backend.list_saves(5).await }, move |res, cx| {
-            if let Ok(saves) = res {
-                entity.update(cx, |this, cx| {
-                    this.saves = saves;
-                    cx.notify();
-                });
-            }
-        });
+        spawn_with_result(
+            cx,
+            async move { backend.list_saves(5).await },
+            move |res, cx| {
+                if let Ok(saves) = res {
+                    entity.update(cx, |this, cx| {
+                        this.saves = saves;
+                        cx.notify();
+                    });
+                }
+            },
+        );
     }
 
     pub fn refresh_sync(&mut self, cx: &mut Context<Self>) {
@@ -398,14 +420,18 @@ impl LauncherState {
     pub fn refresh_extensions(&mut self, cx: &mut Context<Self>) {
         let backend = self.backend.clone();
         let entity = cx.entity();
-        spawn_with_result(cx, async move { backend.list_extensions().await }, move |res, cx| {
-            if let Ok(ext) = res {
-                entity.update(cx, |this, cx| {
-                    this.extensions = Some(ext);
-                    cx.notify();
-                });
-            }
-        });
+        spawn_with_result(
+            cx,
+            async move { backend.list_extensions().await },
+            move |res, cx| {
+                if let Ok(ext) = res {
+                    entity.update(cx, |this, cx| {
+                        this.extensions = Some(ext);
+                        cx.notify();
+                    });
+                }
+            },
+        );
     }
 
     pub fn refresh_profile(&mut self, cx: &mut Context<Self>) {
@@ -447,24 +473,32 @@ impl LauncherState {
         cx.notify();
         let backend = self.backend.clone();
         let entity = cx.entity();
-        spawn_with_result(cx, async move { backend.sync_now(None).await }, move |res, cx| {
-            entity.update(cx, |this, cx| {
-                this.is_syncing = false;
-                match res {
-                    Ok(_) => {
-                        this.log_event("Sync pass completed");
-                        this.push_toast("Sync complete", ToastTone::Success, cx);
-                        this.refresh_sync(cx);
-                        this.refresh_saves(cx);
+        spawn_with_result(
+            cx,
+            async move { backend.sync_now(None).await },
+            move |res, cx| {
+                entity.update(cx, |this, cx| {
+                    this.is_syncing = false;
+                    match res {
+                        Ok(_) => {
+                            this.log_event("Sync pass completed");
+                            this.push_toast("Sync complete", ToastTone::Success, cx);
+                            this.refresh_sync(cx);
+                            this.refresh_saves(cx);
+                        }
+                        Err(err) => {
+                            this.log_event(format!("Sync failed: {}", err.message));
+                            this.push_toast(
+                                format!("Sync failed: {}", err.message),
+                                ToastTone::Error,
+                                cx,
+                            );
+                        }
                     }
-                    Err(err) => {
-                        this.log_event(format!("Sync failed: {}", err.message));
-                        this.push_toast(format!("Sync failed: {}", err.message), ToastTone::Error, cx);
-                    }
-                }
-                cx.notify();
-            });
-        });
+                    cx.notify();
+                });
+            },
+        );
     }
 
     fn start_event_listener(&self, cx: &mut Context<Self>) {
@@ -522,7 +556,9 @@ impl LauncherState {
         let weak = cx.entity().downgrade();
         cx.spawn(async move |_, cx| {
             loop {
-                cx.background_executor().timer(Duration::from_secs(30)).await;
+                cx.background_executor()
+                    .timer(Duration::from_secs(30))
+                    .await;
                 let alive = weak.update(cx, |this, cx| {
                     this.clock_tick = this.clock_tick.wrapping_add(1);
                     cx.notify();

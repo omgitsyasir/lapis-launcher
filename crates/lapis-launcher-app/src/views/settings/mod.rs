@@ -63,14 +63,24 @@ impl SettingsView {
     /// Creates the unified Settings Workspace and loads initial backend settings.
     pub fn new(state: Entity<LauncherState>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let initial_id = state.read(cx).identity.clone();
-        let initial_name = initial_id.as_ref().map(|i| i.account_name.as_str()).unwrap_or("");
-        let initial_sid = initial_id.as_ref().map(|i| i.steam_id64.as_str()).unwrap_or("");
-        let initial_lang = initial_id.as_ref().map(|i| i.language.as_str()).unwrap_or("english");
+        let initial_name = initial_id
+            .as_ref()
+            .map(|i| i.account_name.as_str())
+            .unwrap_or("");
+        let initial_sid = initial_id
+            .as_ref()
+            .map(|i| i.steam_id64.as_str())
+            .unwrap_or("");
+        let initial_lang = initial_id
+            .as_ref()
+            .map(|i| i.language.as_str())
+            .unwrap_or("english");
 
         let device_name_input = make_input("This device name…", "", window, cx);
         let account_name_input = make_input("Player", initial_name, window, cx);
         let steam_id_input = make_input("76561198000000000", initial_sid, window, cx);
-        let discord_app_id_input = make_input("15–24 digit Discord Application ID…", "", window, cx);
+        let discord_app_id_input =
+            make_input("15–24 digit Discord Application ID…", "", window, cx);
 
         let lang_items: Vec<SteamLanguageItem> = STEAM_LANGUAGES
             .iter()
@@ -79,9 +89,13 @@ impl SettingsView {
                 label: format!("{steam} ({bcp47})").into(),
             })
             .collect();
-        let selected_lang_ix = lang_items.iter().position(|i| i.value == initial_lang).map(IndexPath::new);
+        let selected_lang_ix = lang_items
+            .iter()
+            .position(|i| i.value == initial_lang)
+            .map(IndexPath::new);
         let lang_select = cx.new(|cx| {
-            SelectState::new(SearchableVec::new(lang_items), selected_lang_ix, window, cx).searchable(true)
+            SelectState::new(SearchableVec::new(lang_items), selected_lang_ix, window, cx)
+                .searchable(true)
         });
 
         let state_sub = cx.observe(&state, |_, _, cx| cx.notify());
@@ -139,20 +153,40 @@ impl SettingsView {
             },
             move |(devices, storage, emu, scripts, proc_cfg, app_info, id, app_id), cx| {
                 if let Some(identity) = id.clone() {
-                    state.update(cx, |s, cx| { s.identity = Some(identity); cx.notify(); });
+                    state.update(cx, |s, cx| {
+                        s.identity = Some(identity);
+                        cx.notify();
+                    });
                 }
                 let _ = weak.update(cx, |this, cx| {
                     if let Some(devs) = devices {
-                        this.pending_sync_device_name = devs.iter().find(|d| d.is_this_device).map(|d| d.name.clone());
+                        this.pending_sync_device_name = devs
+                            .iter()
+                            .find(|d| d.is_this_device)
+                            .map(|d| d.name.clone());
                         this.devices = devs;
                     }
-                    if storage.is_some() { this.storage = storage; }
-                    if let Some(mode) = emu { this.emulator_saves = mode; }
-                    if scripts.is_some() { this.scripts_settings = scripts; }
-                    if proc_cfg.is_some() { this.processor_settings = proc_cfg; }
-                    if app_info.is_some() { this.app_info = app_info; }
-                    if id.is_some() { this.pending_sync_identity = true; }
-                    if let Some(maybe_id) = app_id { this.pending_sync_discord = Some(maybe_id); }
+                    if storage.is_some() {
+                        this.storage = storage;
+                    }
+                    if let Some(mode) = emu {
+                        this.emulator_saves = mode;
+                    }
+                    if scripts.is_some() {
+                        this.scripts_settings = scripts;
+                    }
+                    if proc_cfg.is_some() {
+                        this.processor_settings = proc_cfg;
+                    }
+                    if app_info.is_some() {
+                        this.app_info = app_info;
+                    }
+                    if id.is_some() {
+                        this.pending_sync_identity = true;
+                    }
+                    if let Some(maybe_id) = app_id {
+                        this.pending_sync_discord = Some(maybe_id);
+                    }
                     cx.notify();
                 });
             },
@@ -167,7 +201,11 @@ impl SettingsView {
             return;
         }
         self.pending_sync_identity = false;
-        let identity = if sync_id { self.state.read(cx).identity.clone() } else { None };
+        let identity = if sync_id {
+            self.state.read(cx).identity.clone()
+        } else {
+            None
+        };
         let (acc_in, sid_in, lang_sel, disc_in, dev_in) = (
             self.account_name_input.clone(),
             self.steam_id_input.clone(),
@@ -182,7 +220,9 @@ impl SettingsView {
                 lang_sel.update(cx, |s, cx| s.set_selected_value(&id.language, window, cx));
             }
             if let Some(maybe_app_id) = sync_discord {
-                disc_in.update(cx, |i, cx| i.set_value(maybe_app_id.unwrap_or_default(), window, cx));
+                disc_in.update(cx, |i, cx| {
+                    i.set_value(maybe_app_id.unwrap_or_default(), window, cx)
+                });
             }
             if let Some(dev_name) = sync_device {
                 dev_in.update(cx, |i, cx| i.set_value(dev_name, window, cx));
@@ -224,30 +264,67 @@ impl Render for SettingsView {
         let theme = cx.theme().clone();
         let active = self.active_section(cx);
         let conflicts = self.state.read(cx).conflict_count();
-        let discord_detected = self.state.read(cx).discord_status.as_ref().is_some_and(|d| d.detected);
+        let discord_detected = self
+            .state
+            .read(cx)
+            .discord_status
+            .as_ref()
+            .is_some_and(|d| d.detected);
 
         let mut nav_list = div().flex().flex_col().gap(px(4.0));
         for section in SettingsSection::ALL {
             let s = *section;
             let selected = active == s;
             let state_e = self.state.clone();
-            let fg = if selected { theme.colors.foreground } else { theme.colors.muted_foreground };
-            let icon_col = if selected { theme.colors.primary } else { theme.colors.muted_foreground };
+            let fg = if selected {
+                theme.colors.foreground
+            } else {
+                theme.colors.muted_foreground
+            };
+            let icon_col = if selected {
+                theme.colors.primary
+            } else {
+                theme.colors.muted_foreground
+            };
             let (label, icon) = section_meta(s, icon_col);
             let mut row = div()
                 .id(("settings-cat", s as usize))
-                .flex().items_center().gap(px(10.0)).px(px(10.0)).py(px(8.0)).rounded(px(8.0)).cursor_pointer()
-                .bg(if selected { theme.colors.sidebar_accent } else { gpui::transparent_black() })
+                .flex()
+                .items_center()
+                .gap(px(10.0))
+                .px(px(10.0))
+                .py(px(8.0))
+                .rounded(px(8.0))
+                .cursor_pointer()
+                .bg(if selected {
+                    theme.colors.sidebar_accent
+                } else {
+                    gpui::transparent_black()
+                })
                 .hover(|st| st.bg(theme.colors.sidebar_accent.opacity(0.7)))
                 .child(icon)
-                .child(div().flex_1().min_w_0().text_sm().font_weight(gpui::FontWeight::NORMAL).text_color(fg).child(label));
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .text_sm()
+                        .font_weight(gpui::FontWeight::NORMAL)
+                        .text_color(fg)
+                        .child(label),
+                );
             if s == SettingsSection::ServerSync && conflicts > 0 {
                 row = row.child(count_pill(conflicts, theme.colors.warning, selected));
             } else if s == SettingsSection::Discord {
-                let dot = if discord_detected { theme.colors.success } else { theme.colors.muted_foreground.opacity(0.45) };
+                let dot = if discord_detected {
+                    theme.colors.success
+                } else {
+                    theme.colors.muted_foreground.opacity(0.45)
+                };
                 row = row.child(div().w(px(7.0)).h(px(7.0)).rounded_full().bg(dot));
             }
-            nav_list = nav_list.child(row.on_click(move |_, _, cx| state_e.update(cx, |st, cx| st.navigate(Route::Settings(s), cx))));
+            nav_list = nav_list.child(row.on_click(move |_, _, cx| {
+                state_e.update(cx, |st, cx| st.navigate(Route::Settings(s), cx))
+            }));
         }
 
         let body = match active {
@@ -262,18 +339,63 @@ impl Render for SettingsView {
         };
 
         let scale = self.state.read(cx).ui_scale;
-        let mut root = div().relative().w_full().h_full().flex().overflow_hidden()
+        let mut root = div()
+            .relative()
+            .w_full()
+            .h_full()
+            .flex()
+            .overflow_hidden()
             .child(
-                div().w(px(220.0 * scale)).h_full().flex_shrink_0().border_r_1().border_color(theme.colors.border)
-                    .bg(theme.colors.sidebar.opacity(0.7)).p(px(16.0)).flex().flex_col().gap(px(14.0))
-                    .child(div().px(px(6.0)).flex().flex_col().gap(px(2.0))
-                        .child(div().text_base().font_bold().text_color(theme.colors.foreground).child("Settings"))
-                        .child(div().text_xs().text_color(theme.colors.muted_foreground).child("Preferences, sync & profile")))
+                div()
+                    .w(px(220.0 * scale))
+                    .h_full()
+                    .flex_shrink_0()
+                    .border_r_1()
+                    .border_color(theme.colors.border)
+                    .bg(theme.colors.sidebar.opacity(0.7))
+                    .p(px(16.0))
+                    .flex()
+                    .flex_col()
+                    .gap(px(14.0))
+                    .child(
+                        div()
+                            .px(px(6.0))
+                            .flex()
+                            .flex_col()
+                            .gap(px(2.0))
+                            .child(
+                                div()
+                                    .text_base()
+                                    .font_bold()
+                                    .text_color(theme.colors.foreground)
+                                    .child("Settings"),
+                            )
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(theme.colors.muted_foreground)
+                                    .child("Preferences, sync & profile"),
+                            ),
+                    )
                     .child(nav_list),
             )
             .child(
-                div().id("settings-body-scroll").flex_1().min_w_0().h_full().overflow_y_scrollbar().p(px(28.0))
-                    .child(div().w_full().max_w(px(860.0)).flex().flex_col().gap(px(18.0)).child(body)),
+                div()
+                    .id("settings-body-scroll")
+                    .flex_1()
+                    .min_w_0()
+                    .h_full()
+                    .overflow_y_scrollbar()
+                    .p(px(28.0))
+                    .child(
+                        div()
+                            .w_full()
+                            .max_w(px(860.0))
+                            .flex()
+                            .flex_col()
+                            .gap(px(18.0))
+                            .child(body),
+                    ),
             );
         if let Some(dlg) = self.add_remote_dialog.clone() {
             root = root.child(dlg);
@@ -282,12 +404,19 @@ impl Render for SettingsView {
     }
 }
 
-fn make_input(placeholder: &str, value: &str, window: &mut Window, cx: &mut Context<SettingsView>) -> Entity<InputState> {
+fn make_input(
+    placeholder: &str,
+    value: &str,
+    window: &mut Window,
+    cx: &mut Context<SettingsView>,
+) -> Entity<InputState> {
     let (ph, val) = (placeholder.to_string(), value.to_string());
     cx.new(|cx| {
         let mut input = InputState::new(window, cx);
         input.set_placeholder(ph, window, cx);
-        if !val.is_empty() { input.set_value(val, window, cx); }
+        if !val.is_empty() {
+            input.set_value(val, window, cx);
+        }
         input
     })
 }
@@ -297,8 +426,13 @@ fn section_meta(section: SettingsSection, color: gpui::Hsla) -> (&'static str, g
     match section {
         SettingsSection::Appearance => ("Appearance", icon(Icon::new(IconName::Palette))),
         SettingsSection::General => ("General & Play", icon(Icon::new(IconName::Settings2))),
-        SettingsSection::LibrarySaves => ("Library & Saves", icon(Icon::new(LapisIcon::MemoryCard))),
-        SettingsSection::ServerSync => ("Server & Cloud Sync", icon(Icon::new(LapisIcon::ServerNode))),
+        SettingsSection::LibrarySaves => {
+            ("Library & Saves", icon(Icon::new(LapisIcon::MemoryCard)))
+        }
+        SettingsSection::ServerSync => (
+            "Server & Cloud Sync",
+            icon(Icon::new(LapisIcon::ServerNode)),
+        ),
         SettingsSection::SteamProfile => ("Steam & Profile", icon(Icon::new(IconName::User))),
         SettingsSection::Discord => ("Discord", icon(Icon::new(LapisIcon::Discord))),
         SettingsSection::Storage => ("Storage", icon(Icon::new(IconName::HardDrive))),
@@ -307,21 +441,53 @@ fn section_meta(section: SettingsSection, color: gpui::Hsla) -> (&'static str, g
 }
 
 pub(super) fn section_header(title: &str, subtitle: &str, theme: &Theme) -> Div {
-    div().flex().flex_col().gap(px(4.0)).pb(px(4.0))
-        .child(div().text_xl().font_bold().text_color(theme.colors.foreground).child(title.to_string()))
-        .child(div().text_sm().text_color(theme.colors.muted_foreground).child(subtitle.to_string()))
+    div()
+        .flex()
+        .flex_col()
+        .gap(px(4.0))
+        .pb(px(4.0))
+        .child(
+            div()
+                .text_xl()
+                .font_bold()
+                .text_color(theme.colors.foreground)
+                .child(title.to_string()),
+        )
+        .child(
+            div()
+                .text_sm()
+                .text_color(theme.colors.muted_foreground)
+                .child(subtitle.to_string()),
+        )
 }
 
 pub(super) fn settings_card(theme: &Theme) -> Div {
-    div().p(px(18.0)).rounded(px(12.0)).border_1().border_color(theme.colors.border)
-        .bg(theme.colors.secondary).flex().flex_col().gap(px(14.0))
+    div()
+        .p(px(18.0))
+        .rounded(px(12.0))
+        .border_1()
+        .border_color(theme.colors.border)
+        .bg(theme.colors.secondary)
+        .flex()
+        .flex_col()
+        .gap(px(14.0))
 }
 
 pub(super) fn card_title(title: &str, desc: Option<&str>, theme: &Theme) -> Div {
-    let mut box_div = div().flex().flex_col().gap(px(3.0))
-        .child(div().text_sm().font_semibold().text_color(theme.colors.foreground).child(title.to_string()));
+    let mut box_div = div().flex().flex_col().gap(px(3.0)).child(
+        div()
+            .text_sm()
+            .font_semibold()
+            .text_color(theme.colors.foreground)
+            .child(title.to_string()),
+    );
     if let Some(d) = desc {
-        box_div = box_div.child(div().text_xs().text_color(theme.colors.muted_foreground).child(d.to_string()));
+        box_div = box_div.child(
+            div()
+                .text_xs()
+                .text_color(theme.colors.muted_foreground)
+                .child(d.to_string()),
+        );
     }
     box_div
 }

@@ -231,7 +231,11 @@ impl GameDetailView {
             .flex_shrink_0()
             .children(DetailTab::ALL.iter().copied().map(|tab| {
                 let is_active = tab == active;
-                let indicator = if is_active { game_accent } else { gpui::transparent_black() };
+                let indicator = if is_active {
+                    game_accent
+                } else {
+                    gpui::transparent_black()
+                };
                 div()
                     .id(("detail-tab", tab as usize))
                     .cursor_pointer()
@@ -265,9 +269,23 @@ impl Render for GameDetailView {
                 .gap(px(14.0))
                 .p(px(32.0))
                 .bg(theme.colors.background)
-                .child(Icon::new(LapisIcon::Cartridge).with_size(px(40.0)).text_color(theme.colors.muted_foreground))
-                .child(div().text_xl().text_color(theme.colors.foreground).child("Game not found"))
-                .child(div().text_sm().text_color(theme.colors.muted_foreground).child("This title may have been removed from your library."))
+                .child(
+                    Icon::new(LapisIcon::Cartridge)
+                        .with_size(px(40.0))
+                        .text_color(theme.colors.muted_foreground),
+                )
+                .child(
+                    div()
+                        .text_xl()
+                        .text_color(theme.colors.foreground)
+                        .child("Game not found"),
+                )
+                .child(
+                    div()
+                        .text_sm()
+                        .text_color(theme.colors.muted_foreground)
+                        .child("This title may have been removed from your library."),
+                )
                 .child(
                     Button::new("detail-back-empty")
                         .primary()
@@ -283,27 +301,26 @@ impl Render for GameDetailView {
         let bg = cx.theme().colors.background;
         let body = match self.active_tab {
             DetailTab::Overview => overview::render_overview(self, &game, cx).into_any_element(),
-            DetailTab::SavesLaunch => saves_launch::render_saves_launch(self, &game, cx).into_any_element(),
-            DetailTab::Achievements => achievements::render_achievements(self, cx).into_any_element(),
+            DetailTab::SavesLaunch => {
+                saves_launch::render_saves_launch(self, &game, cx).into_any_element()
+            }
+            DetailTab::Achievements => {
+                achievements::render_achievements(self, cx).into_any_element()
+            }
             DetailTab::MediaDlc => media_dlc::render_media_dlc(self, &game, cx).into_any_element(),
         };
 
-        let mut root = div()
-            .relative()
-            .size_full()
-            .overflow_hidden()
-            .bg(bg)
-            .child(
-                div()
-                    .id("game-detail-scroll")
-                    .flex()
-                    .flex_col()
-                    .size_full()
-                    .overflow_y_scroll()
-                    .child(hero::render_hero(self, &game, cx))
-                    .child(self.render_tabs(game_accent, cx))
-                    .child(div().w_full().p(px(28.0)).child(body)),
-            );
+        let mut root = div().relative().size_full().overflow_hidden().bg(bg).child(
+            div()
+                .id("game-detail-scroll")
+                .flex()
+                .flex_col()
+                .size_full()
+                .overflow_y_scroll()
+                .child(hero::render_hero(self, &game, cx))
+                .child(self.render_tabs(game_accent, cx))
+                .child(div().w_full().p(px(28.0)).child(body)),
+        );
         if let Some(dlg) = self.edit_dialog.clone() {
             root = root.child(dlg);
         }
@@ -320,7 +337,11 @@ impl Render for GameDetailView {
 /// Returns `Some(PathBuf)` only when `raw` points to an existing local file on disk.
 pub(super) fn local_path_if_exists(raw: Option<&str>) -> Option<PathBuf> {
     let p = PathBuf::from(raw?);
-    if p.is_absolute() && p.is_file() { Some(p) } else { None }
+    if p.is_absolute() && p.is_file() {
+        Some(p)
+    } else {
+        None
+    }
 }
 
 /// Helper for crisp bundled Lucide SVGs served through `gpui-kit::assets::Assets`.

@@ -99,7 +99,10 @@ mod tests {
     #[test]
     fn formats_relative_times() {
         let now = Utc::now();
-        assert_eq!(format_relative(now - Duration::seconds(10), now), "just now");
+        assert_eq!(
+            format_relative(now - Duration::seconds(10), now),
+            "just now"
+        );
         assert_eq!(format_relative(now - Duration::minutes(12), now), "12m ago");
         assert_eq!(format_relative(now - Duration::hours(3), now), "3h ago");
         assert_eq!(format_relative(now - Duration::days(2), now), "2d ago");

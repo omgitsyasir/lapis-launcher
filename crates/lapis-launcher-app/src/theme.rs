@@ -58,18 +58,54 @@ pub struct AccentSwatch {
 
 /// Twelve differentiating accent colors inspired by clean obsidian desktop palettes.
 pub const ACCENT_SWATCHES: &[AccentSwatch] = &[
-    AccentSwatch { name: "Lapis Blue", hex: 0x3b82f6 },
-    AccentSwatch { name: "Glacier Cyan", hex: 0x06b6d4 },
-    AccentSwatch { name: "Royal Violet", hex: 0x8b5cf6 },
-    AccentSwatch { name: "Orchid", hex: 0xc084fc },
-    AccentSwatch { name: "Neon Rose", hex: 0xec4899 },
-    AccentSwatch { name: "Crimson", hex: 0xef4444 },
-    AccentSwatch { name: "Coral", hex: 0xf97316 },
-    AccentSwatch { name: "Amber", hex: 0xf59e0b },
-    AccentSwatch { name: "Emerald", hex: 0x10b981 },
-    AccentSwatch { name: "Teal", hex: 0x14b8a6 },
-    AccentSwatch { name: "Slate", hex: 0x64748b },
-    AccentSwatch { name: "Graphite", hex: 0x9ca3af },
+    AccentSwatch {
+        name: "Lapis Blue",
+        hex: 0x3b82f6,
+    },
+    AccentSwatch {
+        name: "Glacier Cyan",
+        hex: 0x06b6d4,
+    },
+    AccentSwatch {
+        name: "Royal Violet",
+        hex: 0x8b5cf6,
+    },
+    AccentSwatch {
+        name: "Orchid",
+        hex: 0xc084fc,
+    },
+    AccentSwatch {
+        name: "Neon Rose",
+        hex: 0xec4899,
+    },
+    AccentSwatch {
+        name: "Crimson",
+        hex: 0xef4444,
+    },
+    AccentSwatch {
+        name: "Coral",
+        hex: 0xf97316,
+    },
+    AccentSwatch {
+        name: "Amber",
+        hex: 0xf59e0b,
+    },
+    AccentSwatch {
+        name: "Emerald",
+        hex: 0x10b981,
+    },
+    AccentSwatch {
+        name: "Teal",
+        hex: 0x14b8a6,
+    },
+    AccentSwatch {
+        name: "Slate",
+        hex: 0x64748b,
+    },
+    AccentSwatch {
+        name: "Graphite",
+        hex: 0x9ca3af,
+    },
 ];
 
 /// Converts an RGB hex swatch into an HSLA accent color.

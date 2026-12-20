@@ -129,7 +129,9 @@ fn render_row(
             GameSyncKind::Syncing => (LapisIcon::CloudSync, theme.colors.primary, "Syncing"),
             GameSyncKind::Pending => (LapisIcon::CloudSync, theme.colors.primary, "Pending"),
             GameSyncKind::Synced => (LapisIcon::CloudSave, theme.colors.success, "Synced"),
-            GameSyncKind::NotSynced => (LapisIcon::CloudSave, theme.colors.muted_foreground, "Local"),
+            GameSyncKind::NotSynced => {
+                (LapisIcon::CloudSave, theme.colors.muted_foreground, "Local")
+            }
         }
     };
 
@@ -197,7 +199,8 @@ fn render_row(
                             cx,
                         );
                     } else {
-                        action_entity.update(cx, |s, cx| s.navigate(Route::GameDetail(game_id), cx));
+                        action_entity
+                            .update(cx, |s, cx| s.navigate(Route::GameDetail(game_id), cx));
                     }
                 }),
         );
@@ -216,7 +219,9 @@ fn render_row(
         });
 
     if !is_last {
-        row = row.border_b_1().border_color(theme.colors.border.opacity(0.6));
+        row = row
+            .border_b_1()
+            .border_color(theme.colors.border.opacity(0.6));
     }
 
     row.child(
@@ -286,7 +291,11 @@ fn render_row(
             .gap(px(4.0))
             .text_xs()
             .text_color(cloud_color)
-            .child(Icon::new(cloud_icon).with_size(px(13.0)).text_color(cloud_color))
+            .child(
+                Icon::new(cloud_icon)
+                    .with_size(px(13.0))
+                    .text_color(cloud_color),
+            )
             .child(cloud_label),
     )
     .child(
@@ -297,7 +306,14 @@ fn render_row(
             .text_color(theme.colors.muted_foreground)
             .child(disk_size),
     )
-    .child(div().w(px(82.0)).flex_shrink_0().flex().justify_end().child(action_btn))
+    .child(
+        div()
+            .w(px(82.0))
+            .flex_shrink_0()
+            .flex()
+            .justify_end()
+            .child(action_btn),
+    )
 }
 
 fn state_badge(state: GameState, theme: &Theme) -> (&'static str, gpui::Hsla) {
