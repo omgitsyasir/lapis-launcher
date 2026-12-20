@@ -235,6 +235,12 @@ impl GameDetailView {
 
     pub fn refresh_metadata(&mut self, cx: &mut Context<Self>) {
         let backend = self.state.read(cx).backend.clone();
+        let data_dir = backend.data_dir();
+        let is_mock = backend.is_mock();
+        let steam_app_id = self
+            .game(cx)
+            .map(|g| g.canonical_id.to_string())
+            .and_then(|cid| cid.strip_prefix("steam:").map(str::to_owned));
         let state = self.state.clone();
         let entity = cx.entity();
         let game_id = self.game_id;
@@ -242,7 +248,20 @@ impl GameDetailView {
         cx.notify();
         spawn_with_result(
             cx,
-            async move { backend.refresh_metadata(game_id, false).await },
+            async move {
+                let res = backend.refresh_metadata(game_id, false).await;
+                if !is_mock && let Some(app_id) = steam_app_id {
+                    let _ = tokio::task::spawn_blocking(move || {
+                        lapis_launcher_core::steam_snapshot::load_or_fetch(
+                            data_dir.as_deref(),
+                            &app_id,
+                            true,
+                        )
+                    })
+                    .await;
+                }
+                res
+            },
             move |res, cx| {
                 state.update(cx, |s, cx| match &res {
                     Ok(_) => {

@@ -142,6 +142,7 @@ pub fn load_or_fetch(data_dir: Option<&Path>, app_id: &str, force: bool) -> Opti
     if !force
         && let Some(dir) = data_dir
         && let Some(cached) = read_cached(dir, app_id)
+        && cached.about_html.is_some()
         && now.saturating_sub(cached.fetched_at) < CACHE_TTL_SECS
     {
         return Some(cached);

@@ -502,11 +502,16 @@ pub(super) fn render_about(view: &SettingsView, cx: &mut Context<SettingsView>) 
                                     div()
                                         .text_xs()
                                         .text_color(theme.colors.muted_foreground)
-                                        .child(if is_beta {
-                                            "Beta release channel (prereleases enabled)"
-                                        } else {
-                                            "Stable release channel"
-                                        }),
+                                        .child(
+                                            match view.state.read(cx).update_channel {
+                                                lapis_launcher_core::updates::UpdateChannel::Beta => {
+                                                    "Beta channel (tested full releases)"
+                                                }
+                                                lapis_launcher_core::updates::UpdateChannel::PreRelease => {
+                                                    "Pre-release channel (cutting-edge builds)"
+                                                }
+                                            },
+                                        ),
                                 ),
                         ),
                 )
@@ -583,12 +588,16 @@ pub(super) fn render_about(view: &SettingsView, cx: &mut Context<SettingsView>) 
                                 )
                                 .label("Beta")
                                 .on_click(cx.listener(|this, _, _, cx| {
+                                    this.update_info = None;
+                                    this.update_checked = false;
+                                    this.update_error = None;
                                     this.state.update(cx, |s, cx| {
                                         s.set_update_channel(
                                             lapis_launcher_core::updates::UpdateChannel::Beta,
                                             cx,
                                         );
                                     });
+                                    cx.notify();
                                 })),
                         )
                         .child(
@@ -606,12 +615,16 @@ pub(super) fn render_about(view: &SettingsView, cx: &mut Context<SettingsView>) 
                                 )
                                 .label("Pre-release")
                                 .on_click(cx.listener(|this, _, _, cx| {
+                                    this.update_info = None;
+                                    this.update_checked = false;
+                                    this.update_error = None;
                                     this.state.update(cx, |s, cx| {
                                         s.set_update_channel(
                                             lapis_launcher_core::updates::UpdateChannel::PreRelease,
                                             cx,
                                         );
                                     });
+                                    cx.notify();
                                 })),
                         ),
                 )
