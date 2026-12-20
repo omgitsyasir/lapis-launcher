@@ -202,6 +202,29 @@ pub fn set_theme_full(
     });
 }
 
+/// Layers optional custom theme profile token colors over the active preset.
+pub fn set_custom_tokens(
+    cx: &mut App,
+    background_hex: Option<u32>,
+    surface_hex: Option<u32>,
+    foreground_hex: Option<u32>,
+) {
+    if background_hex.is_none() && surface_hex.is_none() && foreground_hex.is_none() {
+        return;
+    }
+    Theme::update(cx, |theme| {
+        if let Some(hex) = background_hex {
+            theme.colors.background = rgb(hex).into();
+        }
+        if let Some(hex) = surface_hex {
+            theme.colors.secondary = rgb(hex).into();
+        }
+        if let Some(hex) = foreground_hex {
+            theme.colors.foreground = rgb(hex).into();
+        }
+    });
+}
+
 /// Applies corner radius density tokens.
 pub fn apply_radius(theme: &mut Theme, radius: CornerRadiusPreset) {
     let (small, large) = radius.tokens();

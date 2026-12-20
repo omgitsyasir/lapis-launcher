@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 use crate::identity_profiles::IdentityProfile;
 use crate::processor_presets::ProcessorPreset;
 use crate::theme::{CornerRadiusPreset, LapisThemePreset};
+use crate::theme_profile::ThemeProfile;
 use crate::views::library::query::{LibraryQuery, SavedLibraryFilter};
 use crate::views::settings::discord_art::ExternalArt;
 use crate::views::settings::discord_profiles::PresenceProfile;
@@ -23,6 +24,16 @@ static PORTABLE_DIR: OnceLock<PathBuf> = OnceLock::new();
 /// Sets the portable data folder so prefs live beside the executable.
 pub fn set_portable_dir(dir: PathBuf) {
     let _ = PORTABLE_DIR.set(dir);
+}
+
+/// True when launched with `--portable`.
+pub fn is_portable() -> bool {
+    PORTABLE_DIR.get().is_some()
+}
+
+/// The portable data folder when `--portable` is active.
+pub fn portable_dir() -> Option<&'static Path> {
+    PORTABLE_DIR.get().map(PathBuf::as_path)
 }
 
 pub const UI_SCALE_MIN: f32 = 0.85;
@@ -100,7 +111,35 @@ pub struct UiPrefs {
     pub language: String,
     /// First-run onboarding completion flag.
     pub onboarding_complete: bool,
+    /// Opt-in localhost HTTP API (disabled by default).
+    pub api_enabled: bool,
+    pub api_port: u16,
+    /// Bearer token for the local API (never exported in profiles/backups).
+    pub api_token: Option<String>,
+    /// Periodic background update checks.
+    pub auto_check_updates: bool,
+    /// Disk cap for `<data_dir>/cache/images` in MiB (0 = uncapped).
+    pub image_cache_cap_mb: u64,
+    /// Retention window for app-managed log files in days.
+    pub log_retention_days: u32,
+    /// Steam Deck / kiosk presentation mode.
+    pub kiosk_mode: bool,
+    /// Saved custom theme profiles (community theme packs).
+    pub theme_profiles: Vec<ThemeProfile>,
+    /// Name of the active custom theme profile, when any.
+    pub active_theme_profile: Option<String>,
+    /// Custom token color overrides layered over the active preset.
+    pub custom_background_hex: Option<u32>,
+    pub custom_surface_hex: Option<u32>,
+    pub custom_foreground_hex: Option<u32>,
+    /// Update version the user chose to be reminded about later.
+    pub snoozed_update_version: Option<String>,
+    /// Last successful background update check (RFC 3339).
+    pub last_update_check: Option<String>,
 }
+
+/// Default local API port.
+pub const DEFAULT_API_PORT: u16 = 47123;
 
 impl Default for UiPrefs {
     fn default() -> Self {
@@ -150,6 +189,20 @@ impl Default for UiPrefs {
             high_contrast: false,
             language: "en".to_owned(),
             onboarding_complete: false,
+            api_enabled: false,
+            api_port: DEFAULT_API_PORT,
+            api_token: None,
+            auto_check_updates: true,
+            image_cache_cap_mb: 256,
+            log_retention_days: 14,
+            kiosk_mode: false,
+            theme_profiles: Vec::new(),
+            active_theme_profile: None,
+            custom_background_hex: None,
+            custom_surface_hex: None,
+            custom_foreground_hex: None,
+            snoozed_update_version: None,
+            last_update_check: None,
         }
     }
 }

@@ -5,6 +5,7 @@ use gpui::{Context, Div, Hsla, ParentElement, Styled, div, prelude::FluentBuilde
 use gpui_kit::component::{
     ActiveTheme, Disableable, Icon, IconName, Sizable, Size, StyledExt,
     button::{Button, ButtonVariants},
+    scroll::ScrollableElement,
     switch::Switch,
 };
 use lapis_domain::EmulatorSaves;
@@ -161,17 +162,90 @@ pub(super) fn render_general(view: &SettingsView, cx: &mut Context<SettingsView>
             ),
         ));
 
+    let close_to_tray = st.close_to_tray;
+    let kiosk = st.kiosk_mode;
+    let auto_check = st.auto_check_updates;
+    let startup_verified = st.startup_verified;
+    let (startup_label, startup_tone) =
+        crate::startup::startup_status_label(startup_verified, start_with_os);
+    let startup_color = match startup_tone {
+        "ok" => theme.colors.success,
+        "warn" => theme.colors.warning,
+        _ => theme.colors.muted_foreground,
+    };
+    let startup_card = settings_card(&theme)
+        .child(setting_row(
+            "Start with Windows",
+            Some("Registers the launcher in HKCU Run and verifies the write with a registry read-back. Linux: use XDG autostart with --kiosk."),
+            div()
+                .flex()
+                .items_center()
+                .gap(px(8.0))
+                .child(status_pill(startup_label, startup_color))
+                .child(
+                    Switch::new("gen-startup-switch")
+                        .checked(start_with_os)
+                        .on_change(cx.listener(|this, &next, _, cx| {
+                            this.state.update(cx, |s, cx| s.set_start_with_os(next, cx));
+                        })),
+                ),
+            &theme,
+        ))
+        .child(divided_row(
+            &theme,
+            setting_row(
+                "Close to Background",
+                Some("Intercepts the window close button and minimizes to the taskbar instead of quitting. No tray icon is available without unsafe Win32/native tray code; restore from the taskbar."),
+                Switch::new("gen-close-to-tray-switch")
+                    .checked(close_to_tray)
+                    .on_change(cx.listener(|this, &next, _, cx| {
+                        this.state.update(cx, |s, cx| s.set_close_to_tray(next, cx));
+                    })),
+                &theme,
+            ),
+        ))
+        .child(divided_row(
+            &theme,
+            setting_row(
+                "Kiosk / Steam Deck Mode",
+                Some("Hides the sidebar and top bar for a fullscreen-ish compact layout (also `--kiosk` or F11). Keyboard/gamepad nav: arrows, Enter, Space, Esc, Alt+1 Home, Alt+2 Library."),
+                Switch::new("gen-kiosk-switch")
+                    .checked(kiosk)
+                    .on_change(cx.listener(|this, &next, _, cx| {
+                        this.state.update(cx, |s, cx| s.set_kiosk_mode(next, cx));
+                    })),
+                &theme,
+            ),
+        ))
+        .child(divided_row(
+            &theme,
+            setting_row(
+                "Periodic Update Checks",
+                Some("Checks GitHub Releases every 6 hours in the background and shows a topbar badge / changelog modal when a newer build is available."),
+                Switch::new("gen-auto-update-switch")
+                    .checked(auto_check)
+                    .on_change(cx.listener(|this, &next, _, cx| {
+                        this.state.update(cx, |s, cx| s.set_auto_check_updates(next, cx));
+                    })),
+                &theme,
+            ),
+        ));
+
     div()
         .flex()
         .flex_col()
         .gap(px(18.0))
         .child(section_header(
             "General & Play",
-            "Manage engine connectivity, data folders, and launch hooks.",
+            "Manage engine connectivity, data folders, launch hooks, and background behavior.",
             &theme,
         ))
         .child(engine_card)
         .child(hooks_card)
+        .child(startup_card)
+        .child(super::power_cards::render_backup_card(view, cx))
+        .child(super::power_cards::render_api_card(view, cx))
+        .child(super::power_cards::render_diagnostics_card(view, cx))
         .child(super::scripts::render_global_scripts(view, cx))
 }
 
@@ -405,6 +479,7 @@ pub(super) fn render_storage(view: &SettingsView, cx: &mut Context<SettingsView>
             &theme,
         ))
         .child(usage_card)
+        .child(super::power_cards::render_app_storage_card(view, cx))
         .child(cleanup_card)
 }
 
@@ -502,6 +577,15 @@ pub(super) fn render_about(view: &SettingsView, cx: &mut Context<SettingsView>) 
                                         cx,
                                     )
                                 })),
+                        )
+                        .child(
+                            Button::new("about-export-diagnostics")
+                                .outline()
+                                .with_size(Size::Small)
+                                .label("Export diagnostics")
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    this.state.update(cx, |s, cx| s.export_diagnostics(cx));
+                                })),
                         ),
                 ),
         )
@@ -513,6 +597,40 @@ pub(super) fn render_about(view: &SettingsView, cx: &mut Context<SettingsView>) 
                     .child(note),
             )
         })
+        .child(
+            div()
+                .flex()
+                .flex_wrap()
+                .items_center()
+                .gap(px(8.0))
+                .child(status_pill(
+                    if view.state.read(cx).backend.is_mock() {
+                        "Mock backend"
+                    } else if crate::prefs::is_portable() {
+                        "Portable mode"
+                    } else {
+                        "Installed mode"
+                    },
+                    if crate::prefs::is_portable() {
+                        theme.colors.success
+                    } else {
+                        theme.colors.muted_foreground
+                    },
+                ))
+                .child(status_pill(
+                    format!("Last update check: {}", view.state.read(cx).last_update_check_label()),
+                    theme.colors.muted_foreground,
+                ))
+                .when_some(
+                    view.state.read(cx).snoozed_update_version.clone(),
+                    |row, version| {
+                        row.child(status_pill(
+                            format!("Update v{version} snoozed"),
+                            theme.colors.warning,
+                        ))
+                    },
+                ),
+        )
         .child({
             let channel = view.state.read(cx).update_channel;
             div()
@@ -600,6 +718,12 @@ pub(super) fn render_about(view: &SettingsView, cx: &mut Context<SettingsView>) 
                 let installing = view.state.read(cx).installing_update;
                 let has_installer = info.installer_url.is_some();
                 let notes = info.notes.clone();
+                let staged = view.state.read(cx).staged_update.clone();
+                let has_rollback = view.state.read(cx).has_rollback_installer();
+                let checksum = info.checksum.clone();
+                let checksum_source = info.checksum_source.clone();
+                let install_error = view.state.read(cx).update_install_error.clone();
+                let has_checksum = checksum.is_some();
                 c.child(
                     div()
                         .p(px(12.0))
@@ -638,8 +762,70 @@ pub(super) fn render_about(view: &SettingsView, cx: &mut Context<SettingsView>) 
                             d.child(
                                 div()
                                     .text_xs()
+                                    .max_h(px(160.0))
+                                    .overflow_y_scrollbar()
                                     .text_color(theme.colors.muted_foreground)
                                     .child(plain_notes(&notes)),
+                            )
+                        })
+                        .child(
+                            div()
+                                .p(px(8.0))
+                                .rounded(px(6.0))
+                                .border_1()
+                                .border_color(if has_checksum {
+                                    theme.colors.success.opacity(0.45)
+                                } else {
+                                    theme.colors.warning.opacity(0.45)
+                                })
+                                .text_xs()
+                                .text_color(if has_checksum {
+                                    theme.colors.success
+                                } else {
+                                    theme.colors.warning
+                                })
+                                .whitespace_normal()
+                                .child(match (&checksum, &checksum_source) {
+                                    (Some(hash), source) => format!(
+                                        "Checksum verification: SHA-256 {}{}",
+                                        short_hash(hash),
+                                        source
+                                            .as_ref()
+                                            .map(|s| format!(" · {}", s))
+                                            .unwrap_or_default()
+                                    ),
+                                    (None, _) => "Checksum verification unavailable: no published SHA-256 for this installer. Automatic download/install is disabled (fail-safe) — open the release page to download manually.".to_owned(),
+                                }),
+                        )
+                        .when_some(staged.clone(), |d, staged| {
+                            d.child(
+                                div()
+                                    .flex()
+                                    .flex_col()
+                                    .gap(px(2.0))
+                                    .text_xs()
+                                    .text_color(theme.colors.primary)
+                                    .child(format!(
+                                        "Verified installer staged: v{} · {} · SHA-256 {}{}",
+                                        staged.version,
+                                        format_bytes(staged.size_bytes),
+                                        short_hash(&staged.sha256),
+                                        if staged.path.is_file() { "" } else { " (file missing)" }
+                                    ))
+                                    .child(
+                                        div()
+                                            .text_color(theme.colors.muted_foreground)
+                                            .child(staged.path.display().to_string()),
+                                    ),
+                            )
+                        })
+                        .when_some(install_error, |d, err| {
+                            d.child(
+                                div()
+                                    .text_xs()
+                                    .text_color(theme.colors.danger)
+                                    .whitespace_normal()
+                                    .child(err),
                             )
                         })
                         .child(
@@ -654,12 +840,14 @@ pub(super) fn render_about(view: &SettingsView, cx: &mut Context<SettingsView>) 
                                             .primary()
                                             .with_size(Size::XSmall)
                                             .loading(installing)
-                                            .disabled(installing)
+                                            .disabled(installing || !has_checksum)
                                             .icon(Icon::new(LapisIcon::DownloadBolt))
                                             .label(if installing {
-                                                "Downloading…"
+                                                "Downloading & verifying…"
+                                            } else if staged.is_some() {
+                                                "Re-download & verify"
                                             } else {
-                                                "Update now"
+                                                "Download & verify"
                                             })
                                             .on_click(cx.listener(move |this, _, _, cx| {
                                                 let info = install_info.clone();
@@ -669,6 +857,43 @@ pub(super) fn render_about(view: &SettingsView, cx: &mut Context<SettingsView>) 
                                             })),
                                     )
                                 })
+                                .when(staged.is_some(), |r| {
+                                    r.child(
+                                        Button::new("about-install-staged")
+                                            .primary()
+                                            .with_size(Size::XSmall)
+                                            .disabled(installing)
+                                            .label("Install verified installer")
+                                            .on_click(cx.listener(|this, _, _, cx| {
+                                                this.state.update(cx, |s, cx| {
+                                                    s.install_staged_update(cx);
+                                                });
+                                            })),
+                                    )
+                                })
+                                .when(has_rollback, |r| {
+                                    r.child(
+                                        Button::new("about-rollback-update")
+                                            .outline()
+                                            .with_size(Size::XSmall)
+                                            .disabled(installing)
+                                            .label("Rollback previous installer")
+                                            .on_click(cx.listener(|this, _, _, cx| {
+                                                this.state.update(cx, |s, cx| {
+                                                    s.rollback_update(cx);
+                                                });
+                                            })),
+                                    )
+                                })
+                                .child(
+                                    Button::new("about-open-update-modal")
+                                        .outline()
+                                        .with_size(Size::XSmall)
+                                        .label("Changelog modal")
+                                        .on_click(cx.listener(|this, _, _, cx| {
+                                            this.state.update(cx, |s, cx| s.open_update_modal(cx));
+                                        })),
+                                )
                                 .child(
                                     Button::new("about-open-release")
                                         .outline()
@@ -913,6 +1138,15 @@ impl SettingsView {
                 }
             },
         );
+    }
+}
+
+/// Truncates a SHA-256 hash for compact display.
+fn short_hash(raw: &str) -> String {
+    if raw.len() > 16 {
+        format!("{}…{}", &raw[..8], &raw[raw.len() - 8..])
+    } else {
+        raw.to_owned()
     }
 }
 

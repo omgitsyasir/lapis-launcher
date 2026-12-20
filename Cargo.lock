@@ -4117,6 +4117,7 @@ dependencies = [
  "tokio",
  "ureq",
  "uuid",
+ "zip",
 ]
 
 [[package]]

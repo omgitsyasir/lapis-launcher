@@ -12,7 +12,10 @@ use gpui_kit::component::{
     theme::Theme,
 };
 use lapis_domain::{ExtensionKind, ExtensionLoadError, ExtensionSource, InstalledExtension};
-use lapis_engine::{EngineError, ExtensionUpdate};
+use lapis_engine::{EngineError, ExtensionConfigDto, ExtensionUpdate, RegistryDto};
+
+mod dev;
+mod registry;
 
 use crate::routes::ToastTone;
 use crate::runtime::spawn_with_result;
@@ -29,6 +32,17 @@ pub struct ExtensionsView {
     config_dialog: Option<Entity<super::ext_config::ExtensionConfigDialog>>,
     install_open: bool,
     install_path_input: Entity<InputState>,
+    registry: Option<RegistryDto>,
+    registry_loading: bool,
+    show_registry: bool,
+    registry_query_input: Entity<InputState>,
+    repo_input: Entity<InputState>,
+    repo_tag_input: Entity<InputState>,
+    dev_open: bool,
+    dev_ext_id: Option<String>,
+    dev_config: Option<ExtensionConfigDto>,
+    dev_loading: bool,
+    dev_watch: bool,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -39,6 +53,22 @@ impl ExtensionsView {
         let install_path_input = cx.new(|cx| {
             InputState::new(window, cx).placeholder("Path to an extension .zip file or folder...")
         });
+        let registry_query_input = cx.new(|cx| {
+            InputState::new(window, cx)
+                .placeholder("Search registry capabilities, keys, permissions…")
+        });
+        let repo_input =
+            cx.new(|cx| InputState::new(window, cx).placeholder("Install from GitHub: owner/repo"));
+        let repo_tag_input =
+            cx.new(|cx| InputState::new(window, cx).placeholder("Release tag (optional)"));
+        let query_sub = cx.subscribe(
+            &registry_query_input,
+            |_, _, event: &gpui_kit::component::input::InputEvent, cx| {
+                if matches!(event, gpui_kit::component::input::InputEvent::Change) {
+                    cx.notify();
+                }
+            },
+        );
         Self {
             state,
             busy_id: None,
@@ -48,7 +78,18 @@ impl ExtensionsView {
             config_dialog: None,
             install_open: false,
             install_path_input,
-            _subscriptions: vec![sub],
+            registry: None,
+            registry_loading: false,
+            show_registry: false,
+            registry_query_input,
+            repo_input,
+            repo_tag_input,
+            dev_open: false,
+            dev_ext_id: None,
+            dev_config: None,
+            dev_loading: false,
+            dev_watch: false,
+            _subscriptions: vec![sub, query_sub],
         }
     }
 
@@ -344,6 +385,34 @@ impl ExtensionsView {
                             })),
                     )
                     .child(
+                        Button::new("ext-registry-btn")
+                            .with_size(Size::Small)
+                            .when(self.show_registry, |b| b.primary())
+                            .when(!self.show_registry, |b| b.outline())
+                            .label("Registry")
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.show_registry = !this.show_registry;
+                                if this.show_registry && this.registry.is_none() {
+                                    this.load_registry(cx);
+                                }
+                                cx.notify();
+                            })),
+                    )
+                    .child(
+                        Button::new("ext-dev-btn")
+                            .with_size(Size::Small)
+                            .when(self.dev_open, |b| b.primary())
+                            .when(!self.dev_open, |b| b.outline())
+                            .label("Dev Tools")
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.dev_open = !this.dev_open;
+                                if !this.dev_open {
+                                    this.dev_watch = false;
+                                }
+                                cx.notify();
+                            })),
+                    )
+                    .child(
                         Button::new("ext-reload-btn")
                             .outline()
                             .with_size(Size::Small)
@@ -472,11 +541,24 @@ impl ExtensionsView {
             "ext-cfg-official"
         };
 
+        let inspect_ext_id = ext.id.clone();
         let mut actions = div()
             .flex()
             .items_center()
             .gap(px(8.0))
             .flex_shrink_0()
+            .child(
+                Button::new(("ext-inspect", idx))
+                    .ghost()
+                    .with_size(Size::Small)
+                    .icon(Icon::new(IconName::Search).with_size(px(13.0)))
+                    .label("Inspect")
+                    .on_click(
+                        cx.listener(move |this, _, _, cx| {
+                            this.open_dev(inspect_ext_id.clone(), cx)
+                        }),
+                    ),
+            )
             .child(
                 Button::new((cfg_prefix, idx))
                     .ghost()
@@ -632,6 +714,12 @@ impl Render for ExtensionsView {
                 .child(self.render_header(&subtitle, cx, &theme))
                 .when(self.install_open, |col| {
                     col.child(self.render_install_panel(&theme, cx))
+                })
+                .when(self.show_registry, |col| {
+                    col.child(self.render_registry_panel(&theme, cx))
+                })
+                .when(self.dev_open, |col| {
+                    col.child(self.render_dev_panel(&theme, cx))
                 })
                 .when(!load_errors.is_empty(), |col| {
                     col.child(render_load_errors(load_errors, &theme))

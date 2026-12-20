@@ -91,3 +91,21 @@ jobs:
         with:
           prerelease: ${{ startsWith(github.ref_name, 'gpui-v') || contains(github.ref_name, '-pre.') || contains(github.ref_name, '-rc.') }}
           files: lapis-launcher-*
+
+  checksums:
+    name: SHA256SUMS manifest
+    needs: build
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Generate and publish combined SHA256SUMS
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          tag="${GITHUB_REF_NAME}"
+          mkdir -p release-assets
+          cd release-assets
+          gh release download "$tag" --pattern 'lapis-launcher-*' --dir .
+          # Include every published installer/archive in one manifest matched by file name.
+          sha256sum lapis-launcher-* > SHA256SUMS
+          cat SHA256SUMS
+          gh release upload "$tag" SHA256SUMS --clobber

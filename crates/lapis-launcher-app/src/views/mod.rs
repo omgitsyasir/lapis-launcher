@@ -17,5 +17,6 @@ pub mod shell;
 pub mod toast_center;
 pub mod tools;
 pub mod transfers;
+pub mod update_modal;
 
 pub use shell::ShellView;

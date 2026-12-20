@@ -1,5 +1,6 @@
 //! Pure-Rust beta-aware GitHub Releases update check.
 
+use std::path::Path;
 use std::time::Duration;
 
 use lapis_engine::EngineError;
@@ -63,12 +64,29 @@ pub struct UpdateInfo {
     pub prerelease: bool,
     #[serde(default)]
     pub installer_url: Option<String>,
+    /// Release asset file name of the installer (used to match `SHA256SUMS`).
+    #[serde(default)]
+    pub asset_name: Option<String>,
+    /// Published SHA-256 hex digest for the installer asset, when available.
+    #[serde(default)]
+    pub checksum: Option<String>,
+    /// Where the checksum came from (`GitHub asset digest` or `SHA256SUMS asset`).
+    #[serde(default)]
+    pub checksum_source: Option<String>,
+    /// Release tag the update was found under.
+    #[serde(default)]
+    pub tag_name: Option<String>,
+    /// URL of a published `SHA256SUMS` asset in the release, when present.
+    #[serde(default)]
+    pub checksum_manifest_url: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
 struct GitHubAsset {
     name: String,
     browser_download_url: String,
+    #[serde(default)]
+    digest: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -164,33 +182,57 @@ pub fn parse_releases_with_channel(
         }
     }
 
-    Ok(best.map(|(ver, release, is_pre)| {
-        let notes = release
-            .body
-            .map(|b| b.trim().to_owned())
-            .filter(|b| !b.is_empty());
-        let installer_url = release
-            .assets
-            .iter()
-            .find(|a| {
-                let n = a.name.to_ascii_lowercase();
-                if cfg!(windows) {
-                    n.ends_with("windows-x64-setup.exe") || n.ends_with(".exe")
-                } else {
-                    n.ends_with("linux-x64.tar.gz")
-                }
-            })
-            .map(|a| a.browser_download_url.clone());
-        UpdateInfo {
-            version: ver.to_string(),
-            current_version: current.to_string(),
-            date: release.published_at,
-            notes,
-            html_url: release.html_url,
-            prerelease: is_pre,
-            installer_url,
+    Ok(best.map(|(ver, release, is_pre)| build_update_info(&current, ver, release, is_pre)))
+}
+
+fn build_update_info(
+    current: &Version,
+    ver: Version,
+    release: GitHubRelease,
+    is_pre: bool,
+) -> UpdateInfo {
+    let notes = release
+        .body
+        .map(|b| b.trim().to_owned())
+        .filter(|b| !b.is_empty());
+    let installer = release.assets.iter().find(|a| {
+        let n = a.name.to_ascii_lowercase();
+        if cfg!(windows) {
+            n.ends_with("windows-x64-setup.exe") || n.ends_with(".exe")
+        } else {
+            n.ends_with("linux-x64.tar.gz")
         }
-    }))
+    });
+    let installer_url = installer.map(|a| a.browser_download_url.clone());
+    let asset_name = installer.map(|a| a.name.clone());
+    let asset_digest = installer
+        .and_then(|a| a.digest.as_deref())
+        .and_then(crate::checksum::normalize_checksum);
+    let checksum_source = asset_digest
+        .as_ref()
+        .map(|_| "GitHub asset digest".to_owned());
+    let manifest_url = release
+        .assets
+        .iter()
+        .find(|a| {
+            let n = a.name.trim().to_ascii_lowercase();
+            n == "sha256sums" || n == "sha256sums.txt"
+        })
+        .map(|a| a.browser_download_url.clone());
+    UpdateInfo {
+        version: ver.to_string(),
+        current_version: current.to_string(),
+        date: release.published_at,
+        notes,
+        html_url: release.html_url,
+        prerelease: is_pre,
+        installer_url,
+        asset_name,
+        checksum: asset_digest,
+        checksum_source,
+        tag_name: Some(release.tag_name),
+        checksum_manifest_url: manifest_url,
+    }
 }
 
 /// Parses a GitHub Releases JSON array, enabling prereleases automatically when `current_version`
@@ -301,59 +343,71 @@ pub fn parse_releases_for_channel(
         }
     }
 
-    Ok(best.map(|(ver, release, is_pre)| {
-        let notes = release
-            .body
-            .map(|b| b.trim().to_owned())
-            .filter(|b| !b.is_empty());
-        let installer_url = release
-            .assets
-            .iter()
-            .find(|a| {
-                let n = a.name.to_ascii_lowercase();
-                if cfg!(windows) {
-                    n.ends_with("windows-x64-setup.exe") || n.ends_with(".exe")
-                } else {
-                    n.ends_with("linux-x64.tar.gz")
-                }
-            })
-            .map(|a| a.browser_download_url.clone());
-        UpdateInfo {
-            version: ver.to_string(),
-            current_version: current.to_string(),
-            date: release.published_at,
-            notes,
-            html_url: release.html_url,
-            prerelease: is_pre,
-            installer_url,
-        }
-    }))
+    Ok(best.map(|(ver, release, is_pre)| build_update_info(&current, ver, release, is_pre)))
+}
+
+fn make_agent(timeout_secs: u64) -> ureq::Agent {
+    #[allow(deprecated)]
+    let _ = rustls::crypto::ring::default_provider().install_default();
+    let config = ureq::Agent::config_builder()
+        .timeout_global(Some(Duration::from_secs(timeout_secs)))
+        .build();
+    ureq::Agent::new_with_config(config)
+}
+
+fn user_agent() -> String {
+    format!("lapis-launcher/{CURRENT_VERSION}")
+}
+
+fn fetch_text(agent: &ureq::Agent, url: &str, accept: &str) -> Result<String, String> {
+    let mut response = agent
+        .get(url)
+        .header("User-Agent", &user_agent())
+        .header("Accept", accept)
+        .call()
+        .map_err(|err| err.to_string())?;
+    response
+        .body_mut()
+        .read_to_string()
+        .map_err(|err| err.to_string())
+}
+
+fn resolve_manifest_checksum(agent: &ureq::Agent, info: &mut UpdateInfo) {
+    if info.checksum.is_some() {
+        return;
+    }
+    let (Some(manifest_url), Some(asset_name)) =
+        (info.checksum_manifest_url.clone(), info.asset_name.clone())
+    else {
+        return;
+    };
+    let Ok(text) = fetch_text(agent, &manifest_url, "text/plain") else {
+        return;
+    };
+    let sums = crate::checksum::parse_sha256sums(&text);
+    if let Some(digest) = crate::checksum::checksum_for_asset(&sums, &asset_name) {
+        info.checksum = Some(digest);
+        info.checksum_source = Some("SHA256SUMS asset".to_owned());
+    }
 }
 
 fn fetch_releases_for_channel_blocking(
     channel: UpdateChannel,
 ) -> Result<Option<UpdateInfo>, EngineError> {
-    #[allow(deprecated)]
-    let _ = rustls::crypto::ring::default_provider().install_default();
-    let config = ureq::Agent::config_builder()
-        .timeout_global(Some(Duration::from_secs(15)))
-        .build();
-    let agent = ureq::Agent::new_with_config(config);
-    let user_agent = format!("lapis-launcher/{CURRENT_VERSION}");
-    let mut response = agent
-        .get(RELEASES_API_URL)
-        .header("User-Agent", &user_agent)
-        .header("Accept", "application/vnd.github+json")
-        .call()
-        .map_err(|err| match err {
-            ureq::Error::StatusCode(404) => check_error("404 Not Found"),
-            other => check_error(&other.to_string()),
+    let agent = make_agent(15);
+    let body =
+        fetch_text(&agent, RELEASES_API_URL, "application/vnd.github+json").map_err(|err| {
+            if err.contains("404") {
+                check_error("404 Not Found")
+            } else {
+                check_error(&err)
+            }
         })?;
-    let body = response
-        .body_mut()
-        .read_to_string()
-        .map_err(|err| check_error(&err.to_string()))?;
-    parse_releases_for_channel(&body, CURRENT_VERSION, channel)
+    let mut update = parse_releases_for_channel(&body, CURRENT_VERSION, channel)?;
+    if let Some(info) = update.as_mut() {
+        resolve_manifest_checksum(&agent, info);
+    }
+    Ok(update)
 }
 
 /// Checks GitHub Releases for a newer version matching the selected [`UpdateChannel`].
@@ -372,50 +426,196 @@ pub async fn check_update() -> Result<Option<UpdateInfo>, EngineError> {
         .map_err(|err| check_error(&err.to_string()))?
 }
 
-fn download_and_launch_blocking(
-    url: String,
-    version: String,
-) -> Result<std::path::PathBuf, EngineError> {
-    #[allow(deprecated)]
-    let _ = rustls::crypto::ring::default_provider().install_default();
-    let config = ureq::Agent::config_builder()
-        .timeout_global(Some(Duration::from_secs(180)))
-        .build();
-    let agent = ureq::Agent::new_with_config(config);
-    let user_agent = format!("lapis-launcher/{CURRENT_VERSION}");
+/// True when `channel` accepts a release tag/prerelease combination.
+pub fn channel_accepts_tag(channel: UpdateChannel, tag: &str, prerelease: bool) -> bool {
+    let is_gpui_tag = tag.trim().starts_with("gpui-v");
+    let is_beta_tag = tag.trim().contains("-beta.");
+    match channel {
+        UpdateChannel::Beta => !prerelease && (!is_gpui_tag || is_beta_tag),
+        UpdateChannel::PreRelease => prerelease || is_gpui_tag,
+    }
+}
+
+/// Defense-in-depth guard run before staging/installing an update: blocks downgrades,
+/// retired legacy (Tauri) tags, and releases that do not match the selected channel.
+pub fn validate_update_candidate(
+    current_version: &str,
+    info: &UpdateInfo,
+    channel: UpdateChannel,
+) -> Result<(), EngineError> {
+    let current = parse_version(current_version).ok_or_else(|| {
+        engine_error(
+            "update.guard",
+            format!("Cannot verify update: invalid current version {current_version}"),
+        )
+    })?;
+    let candidate = parse_version(&info.version).ok_or_else(|| {
+        engine_error(
+            "update.guard",
+            format!(
+                "Cannot verify update: invalid target version {}",
+                info.version
+            ),
+        )
+    })?;
+    if let Some(tag) = info.tag_name.as_deref().filter(|t| !t.trim().is_empty()) {
+        if is_retired_tauri_release(&current, tag, &candidate) {
+            return Err(engine_error(
+                "update.legacyBlocked",
+                "Blocked: this is a retired legacy release tag and cannot be installed by Lapis Launcher.",
+            ));
+        }
+        if !channel_accepts_tag(channel, tag, info.prerelease) {
+            return Err(engine_error(
+                "update.channelBlocked",
+                format!(
+                    "Blocked: release {tag} is not offered on the {} channel. Switch channel in Settings → About first.",
+                    channel.as_str()
+                ),
+            ));
+        }
+    }
+    if candidate <= current {
+        return Err(engine_error(
+            "update.downgradeBlocked",
+            format!(
+                "Blocked: v{} is not newer than the installed v{}. Automatic downgrades are disabled.",
+                info.version, current_version
+            ),
+        ));
+    }
+    Ok(())
+}
+
+/// A verified installer downloaded into the updates staging folder.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StagedInstaller {
+    pub version: String,
+    pub path: std::path::PathBuf,
+    pub asset_name: Option<String>,
+    pub sha256: String,
+    pub size_bytes: u64,
+    pub verified: bool,
+    pub previous_path: Option<std::path::PathBuf>,
+    pub staged_at: String,
+}
+
+fn safe_stem(version: &str) -> String {
+    version
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || *c == '.' || *c == '-')
+        .collect()
+}
+
+fn installer_file_name(info: &UpdateInfo, asset_name: &str) -> String {
+    let base = asset_name.rsplit(['/', '\\']).next().unwrap_or(asset_name);
+    let safe: String = base
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_'))
+        .collect();
+    if safe.len() > 8 && safe.contains('.') {
+        safe
+    } else {
+        let ext = if cfg!(windows) { "exe" } else { "tar.gz" };
+        format!("lapis-launcher-update-{}.{ext}", safe_stem(&info.version))
+    }
+}
+
+fn download_bytes(agent: &ureq::Agent, url: &str) -> Result<Vec<u8>, EngineError> {
     let mut response = agent
-        .get(&url)
-        .header("User-Agent", &user_agent)
+        .get(url)
+        .header("User-Agent", &user_agent())
         .call()
         .map_err(|err| engine_error("update.downloadFailed", format!("Download failed: {err}")))?;
     let mut bytes = Vec::new();
     std::io::Read::read_to_end(&mut response.body_mut().as_reader(), &mut bytes)
         .map_err(|err| engine_error("update.downloadFailed", format!("Read failed: {err}")))?;
-    let safe_ver: String = version
-        .chars()
-        .filter(|c| c.is_ascii_alphanumeric() || *c == '.' || *c == '-')
-        .collect();
-    let ext = if cfg!(windows) { "exe" } else { "tar.gz" };
-    let dest = std::env::temp_dir().join(format!("lapis-launcher-update-{safe_ver}.{ext}"));
-    std::fs::write(&dest, &bytes)
-        .map_err(|err| engine_error("update.writeFailed", format!("Write failed: {err}")))?;
-    if cfg!(windows) {
-        std::process::Command::new(&dest).spawn().map_err(|err| {
-            engine_error(
-                "update.launchFailed",
-                format!("Installer launch failed: {err}"),
-            )
-        })?;
-    }
-    Ok(dest)
+    Ok(bytes)
 }
 
-/// Downloads the release installer to the temp directory and launches it.
-pub async fn download_and_launch_update(
-    url: String,
-    version: String,
-) -> Result<std::path::PathBuf, EngineError> {
-    tokio::task::spawn_blocking(move || download_and_launch_blocking(url, version))
+fn rotate_previous(updates_dir: &Path, keep_name: &str) -> Option<std::path::PathBuf> {
+    let entries = std::fs::read_dir(updates_dir).ok()?;
+    let previous_dir = updates_dir.join("previous");
+    let mut kept: Option<std::path::PathBuf> = None;
+    for entry in entries.flatten() {
+        let path = entry.path();
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if !path.is_file() || name == keep_name || name.ends_with(".json") {
+            continue;
+        }
+        let _ = std::fs::create_dir_all(&previous_dir);
+        let dest = previous_dir.join(&name);
+        let _ = std::fs::remove_file(&dest);
+        if std::fs::copy(&path, &dest).is_ok() {
+            kept = Some(dest);
+        }
+    }
+    kept
+}
+
+fn stage_update_blocking(
+    info: UpdateInfo,
+    updates_dir: std::path::PathBuf,
+) -> Result<StagedInstaller, EngineError> {
+    let Some(url) = info.installer_url.clone() else {
+        return Err(engine_error(
+            "update.noInstaller",
+            "This release has no installer asset for this platform.",
+        ));
+    };
+    let Some(expected) = info
+        .checksum
+        .as_deref()
+        .and_then(crate::checksum::normalize_checksum)
+    else {
+        return Err(engine_error(
+            "update.checksumUnavailable",
+            "Verification unavailable: this release publishes no SHA-256 checksum for its installer. Refusing to install automatically — open the release page to download manually.",
+        ));
+    };
+    let agent = make_agent(180);
+    let bytes = download_bytes(&agent, &url)?;
+    let actual = crate::checksum::sha256_hex(&bytes);
+    if actual != expected {
+        return Err(engine_error(
+            "update.checksumMismatch",
+            format!(
+                "Checksum mismatch: the downloaded installer hashed to {actual}, but the release published {expected}. The download was discarded."
+            ),
+        ));
+    }
+    std::fs::create_dir_all(&updates_dir)
+        .map_err(|err| engine_error("update.writeFailed", format!("Write failed: {err}")))?;
+    let file_name = installer_file_name(&info, info.asset_name.as_deref().unwrap_or(""));
+    let previous = rotate_previous(&updates_dir, &file_name);
+    let dest = updates_dir.join(&file_name);
+    std::fs::write(&dest, &bytes)
+        .map_err(|err| engine_error("update.writeFailed", format!("Write failed: {err}")))?;
+    let staged = StagedInstaller {
+        version: info.version.clone(),
+        path: dest,
+        asset_name: info.asset_name.clone(),
+        sha256: actual,
+        size_bytes: bytes.len() as u64,
+        verified: true,
+        previous_path: previous,
+        staged_at: chrono::Utc::now().to_rfc3339(),
+    };
+    if let Ok(json) = serde_json::to_string_pretty(&staged) {
+        let _ = std::fs::write(updates_dir.join("last-update.json"), json);
+    }
+    Ok(staged)
+}
+
+/// Downloads the installer for `info`, verifies its SHA-256 against the published checksum,
+/// and stages it under `updates_dir` without launching it. Previous installers are kept in
+/// `<updates_dir>/previous/` for rollback.
+pub async fn stage_update_installer(
+    info: UpdateInfo,
+    updates_dir: std::path::PathBuf,
+) -> Result<StagedInstaller, EngineError> {
+    tokio::task::spawn_blocking(move || stage_update_blocking(info, updates_dir))
         .await
         .map_err(|err| {
             engine_error(
@@ -423,6 +623,77 @@ pub async fn download_and_launch_update(
                 format!("Download task failed: {err}"),
             )
         })?
+}
+
+/// Launches an already staged installer on Windows; on other platforms the file is kept for
+/// manual installation (returns `Ok(false)`).
+pub async fn launch_staged_installer(path: std::path::PathBuf) -> Result<bool, EngineError> {
+    tokio::task::spawn_blocking(move || launch_installer_blocking(&path))
+        .await
+        .map_err(|err| {
+            engine_error(
+                "update.launchFailed",
+                format!("Installer launch task failed: {err}"),
+            )
+        })?
+}
+
+fn launch_installer_blocking(path: &std::path::Path) -> Result<bool, EngineError> {
+    if !path.is_file() {
+        return Err(engine_error(
+            "update.launchFailed",
+            "The staged installer file is missing. Download the update again.",
+        ));
+    }
+    if cfg!(windows) {
+        std::process::Command::new(path).spawn().map_err(|err| {
+            engine_error(
+                "update.launchFailed",
+                format!("Installer launch failed: {err}"),
+            )
+        })?;
+        Ok(true)
+    } else {
+        Ok(false)
+    }
+}
+
+/// Reads the last staged update record from `<updates_dir>/last-update.json`.
+pub fn read_last_update_record(updates_dir: &Path) -> Option<StagedInstaller> {
+    let bytes = std::fs::read(updates_dir.join("last-update.json")).ok()?;
+    serde_json::from_slice(&bytes).ok()
+}
+
+/// Newest installer retained in `<updates_dir>/previous/` for rollback, if any.
+pub fn previous_installer(updates_dir: &Path) -> Option<std::path::PathBuf> {
+    let dir = updates_dir.join("previous");
+    let mut files: Vec<(std::time::SystemTime, std::path::PathBuf)> = std::fs::read_dir(&dir)
+        .ok()?
+        .flatten()
+        .filter_map(|entry| {
+            let path = entry.path();
+            if !path.is_file() {
+                return None;
+            }
+            let modified = entry.metadata().ok()?.modified().ok()?;
+            Some((modified, path))
+        })
+        .collect();
+    files.sort_by(|a, b| b.0.cmp(&a.0));
+    files.into_iter().next().map(|(_, path)| path)
+}
+
+/// Launches the retained previous installer (rollback after a bad update).
+pub async fn launch_previous_installer(
+    updates_dir: std::path::PathBuf,
+) -> Result<bool, EngineError> {
+    let Some(path) = previous_installer(&updates_dir) else {
+        return Err(engine_error(
+            "update.noRollback",
+            "No previous installer is kept yet. A previous installer is saved automatically the next time an update is staged.",
+        ));
+    };
+    launch_staged_installer(path).await
 }
 
 #[cfg(test)]

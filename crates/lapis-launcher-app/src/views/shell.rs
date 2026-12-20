@@ -1,13 +1,13 @@
 //! Main 3-zone Lapis Launcher shell: collapsible left rail, top bar, viewport, drawer, toasts.
 
 use gpui::{
-    AppContext, Context, ElementId, Entity, FocusHandle, InteractiveElement, IntoElement,
+    AppContext, Context, Div, ElementId, Entity, FocusHandle, InteractiveElement, IntoElement,
     ParentElement, Render, StatefulInteractiveElement, Styled, Subscription, Window,
     WindowControlArea, WindowVisibility, div, linear_color_stop, linear_gradient,
     prelude::FluentBuilder, px,
 };
 use gpui_kit::component::{
-    ActiveTheme, Disableable, Icon, IconName, Sizable, Size,
+    ActiveTheme, Disableable, Icon, IconName, Sizable, Size, StyledExt,
     button::{Button, ButtonVariants},
     input::{InputEvent, InputState},
 };
@@ -17,7 +17,7 @@ use uuid::Uuid;
 use crate::anim;
 use crate::i18n;
 use crate::sidebar::SidebarKey;
-use crate::state::{DrawerTab, LauncherState, Route, SettingsSection};
+use crate::state::{DrawerTab, LauncherState, Route, SettingsSection, ToastTone};
 use crate::views::add_game::AddGameView;
 use crate::views::command_palette::render_command_palette;
 use crate::views::detail::GameDetailView;
@@ -31,7 +31,10 @@ use crate::views::search::SearchView;
 use crate::views::settings::SettingsView;
 use crate::views::toast_center::{render_toast_center, render_toasts};
 use crate::views::tools::{ExtensionsView, SavesView, StatsView};
-use crate::widgets::{LapisIcon, SyncBadgeTone, brand_gem, count_pill, sync_indicator};
+use crate::views::update_modal::render_update_modal;
+use crate::widgets::{
+    LapisIcon, SyncBadgeTone, brand_gem, count_pill, format_relative, sync_indicator,
+};
 
 gpui_kit::actions!(
     lapis,
@@ -48,7 +51,11 @@ gpui_kit::actions!(
         NavRight,
         OpenSelected,
         TogglePlaySelected,
-        ToggleFavoriteSelected
+        ToggleFavoriteSelected,
+        ToggleKiosk,
+        GoHome,
+        GoLibrary,
+        OpenSettings
     ]
 );
 
@@ -56,14 +63,15 @@ gpui_kit::actions!(
 pub struct ShellView {
     pub state: Entity<LauncherState>,
     palette_input: Entity<InputState>,
-    home_view: Entity<HomeView>,
-    library_view: Entity<LibraryView>,
-    installed_view: Entity<LibraryView>,
-    search_view: Entity<SearchView>,
-    saves_view: Entity<SavesView>,
-    stats_view: Entity<StatsView>,
-    extensions_view: Entity<ExtensionsView>,
-    settings_view: Entity<SettingsView>,
+    // Views are created lazily on first visit to keep startup light (#61).
+    home_view: Option<Entity<HomeView>>,
+    library_view: Option<Entity<LibraryView>>,
+    installed_view: Option<Entity<LibraryView>>,
+    search_view: Option<Entity<SearchView>>,
+    saves_view: Option<Entity<SavesView>>,
+    stats_view: Option<Entity<StatsView>>,
+    extensions_view: Option<Entity<ExtensionsView>>,
+    settings_view: Option<Entity<SettingsView>>,
     detail_view: Option<(Uuid, Entity<GameDetailView>)>,
     add_game_view: Option<Entity<AddGameView>>,
     install_wizard_view: Option<(InstallWizardRequest, Entity<InstallWizardView>)>,
@@ -81,22 +89,7 @@ impl ShellView {
             input
         });
 
-        let state_home = state.clone();
-        let home_view = cx.new(|cx| HomeView::new(state_home, cx));
-        let state_lib = state.clone();
-        let library_view = cx.new(|cx| LibraryView::new(state_lib, false, window, cx));
-        let state_inst = state.clone();
-        let installed_view = cx.new(|cx| LibraryView::new(state_inst, true, window, cx));
-        let state_search = state.clone();
-        let search_view = cx.new(|cx| SearchView::new(state_search, window, cx));
-        let state_saves = state.clone();
-        let saves_view = cx.new(|cx| SavesView::new(state_saves, window, cx));
-        let state_stats = state.clone();
-        let stats_view = cx.new(|cx| StatsView::new(state_stats, window, cx));
-        let state_ext = state.clone();
-        let extensions_view = cx.new(|cx| ExtensionsView::new(state_ext, window, cx));
-        let state_settings = state.clone();
-        let settings_view = cx.new(|cx| SettingsView::new(state_settings, window, cx));
+        let _ = window;
 
         let state_for_input = state.clone();
         let input_sub = cx.subscribe(&palette_input, move |_, input, event: &InputEvent, cx| {
@@ -109,22 +102,39 @@ impl ShellView {
         let visibility_sub =
             cx.observe_window_visibility(window, |this, visibility, _window, cx| {
                 let visible = visibility == WindowVisibility::Visible;
-                this.state
-                    .update(cx, |s, cx| s.set_launcher_visible(visible, cx));
+                this.state.update(cx, |s, cx| {
+                    if visible {
+                        s.leave_background(cx);
+                    }
+                    s.set_launcher_visible(visible, cx);
+                });
             });
         state.update(cx, |s, cx| s.set_launcher_visible(true, cx));
+        // Close-to-background: intercept the close request while enabled and minimize instead.
+        // (There is no tray icon without unsafe Win32/native dependencies; restore from taskbar.)
+        let close_state = state.clone();
+        window.on_window_should_close(cx, move |window, cx| {
+            let intercept = close_state.read(cx).close_to_tray;
+            if intercept {
+                close_state.update(cx, |s, cx| s.enter_background(cx));
+                window.minimize_window();
+                false
+            } else {
+                true
+            }
+        });
 
         Self {
             state,
             palette_input,
-            home_view,
-            library_view,
-            installed_view,
-            search_view,
-            saves_view,
-            stats_view,
-            extensions_view,
-            settings_view,
+            home_view: None,
+            library_view: None,
+            installed_view: None,
+            search_view: None,
+            saves_view: None,
+            stats_view: None,
+            extensions_view: None,
+            settings_view: None,
             detail_view: None,
             add_game_view: None,
             install_wizard_view: None,
@@ -132,6 +142,122 @@ impl ShellView {
             last_focused_route: None,
             _subscriptions: vec![input_sub, state_sub, visibility_sub],
         }
+    }
+
+    fn ensure_home(&mut self, cx: &mut Context<Self>) -> Entity<HomeView> {
+        if let Some(view) = self.home_view.clone() {
+            return view;
+        }
+        let state = self.state.clone();
+        let view = cx.new(|cx| HomeView::new(state, cx));
+        self.home_view = Some(view.clone());
+        view
+    }
+
+    fn ensure_library(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Entity<LibraryView> {
+        if let Some(view) = self.library_view.clone() {
+            return view;
+        }
+        let state = self.state.clone();
+        let view = cx.new(|cx| LibraryView::new(state, false, window, cx));
+        self.library_view = Some(view.clone());
+        view
+    }
+
+    fn ensure_installed(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Entity<LibraryView> {
+        if let Some(view) = self.installed_view.clone() {
+            return view;
+        }
+        let state = self.state.clone();
+        let view = cx.new(|cx| LibraryView::new(state, true, window, cx));
+        self.installed_view = Some(view.clone());
+        view
+    }
+
+    fn ensure_search(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Entity<SearchView> {
+        if let Some(view) = self.search_view.clone() {
+            return view;
+        }
+        let state = self.state.clone();
+        let view = cx.new(|cx| SearchView::new(state, window, cx));
+        self.search_view = Some(view.clone());
+        view
+    }
+
+    fn ensure_saves(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Entity<SavesView> {
+        if let Some(view) = self.saves_view.clone() {
+            return view;
+        }
+        let state = self.state.clone();
+        let view = cx.new(|cx| SavesView::new(state, window, cx));
+        self.saves_view = Some(view.clone());
+        view
+    }
+
+    fn ensure_stats(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Entity<StatsView> {
+        if let Some(view) = self.stats_view.clone() {
+            return view;
+        }
+        let state = self.state.clone();
+        let view = cx.new(|cx| StatsView::new(state, window, cx));
+        self.stats_view = Some(view.clone());
+        view
+    }
+
+    fn ensure_extensions(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Entity<ExtensionsView> {
+        if let Some(view) = self.extensions_view.clone() {
+            return view;
+        }
+        let state = self.state.clone();
+        let view = cx.new(|cx| ExtensionsView::new(state, window, cx));
+        self.extensions_view = Some(view.clone());
+        view
+    }
+
+    fn ensure_settings(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Entity<SettingsView> {
+        if let Some(view) = self.settings_view.clone() {
+            return view;
+        }
+        let state = self.state.clone();
+        let view = cx.new(|cx| SettingsView::new(state, window, cx));
+        self.settings_view = Some(view.clone());
+        view
+    }
+
+    fn on_toggle_kiosk(&mut self, _: &ToggleKiosk, _window: &mut Window, cx: &mut Context<Self>) {
+        let next = !self.state.read(cx).kiosk_mode;
+        self.state.update(cx, |s, cx| s.set_kiosk_mode(next, cx));
+    }
+
+    fn on_go_home(&mut self, _: &GoHome, _: &mut Window, cx: &mut Context<Self>) {
+        self.state.update(cx, |s, cx| s.navigate(Route::Home, cx));
+    }
+
+    fn on_go_library(&mut self, _: &GoLibrary, _: &mut Window, cx: &mut Context<Self>) {
+        self.state
+            .update(cx, |s, cx| s.navigate(Route::Library, cx));
+    }
+
+    fn on_open_settings(&mut self, _: &OpenSettings, _: &mut Window, cx: &mut Context<Self>) {
+        self.state.update(cx, |s, cx| {
+            s.navigate(Route::Settings(SettingsSection::General), cx)
+        });
     }
 
     fn on_open_palette(
@@ -158,17 +284,19 @@ impl ShellView {
     ) {
         let route = self.state.read(cx).route;
         match route {
-            Route::Installed => self
-                .installed_view
-                .update(cx, |view, cx| view.focus_search(window, cx)),
-            Route::Library => self
-                .library_view
-                .update(cx, |view, cx| view.focus_search(window, cx)),
+            Route::Installed => {
+                let view = self.ensure_installed(window, cx);
+                view.update(cx, |view, cx| view.focus_search(window, cx));
+            }
+            Route::Library => {
+                let view = self.ensure_library(window, cx);
+                view.update(cx, |view, cx| view.focus_search(window, cx));
+            }
             _ => {
                 self.state
                     .update(cx, |s, cx| s.navigate(Route::Library, cx));
-                self.library_view
-                    .update(cx, |view, cx| view.focus_search(window, cx));
+                let view = self.ensure_library(window, cx);
+                view.update(cx, |view, cx| view.focus_search(window, cx));
             }
         }
     }
@@ -185,6 +313,7 @@ impl ShellView {
             s.close_add_game(cx);
             s.close_install_wizard(cx);
             s.close_toast_center(cx);
+            s.close_update_modal(cx);
             if s.onboarding_open || !s.onboarding_complete {
                 s.close_onboarding_overlay(cx);
             }
@@ -211,6 +340,73 @@ impl ShellView {
         self.state.update(cx, |s, cx| s.set_ui_scale(1.0, cx));
         let rem = self.state.read(cx).rem_size();
         window.set_rem_size(px(rem));
+    }
+
+    fn render_offline_banner(&self, cx: &mut Context<Self>) -> Option<Div> {
+        let theme = cx.theme().clone();
+        let st = self.state.read(cx);
+        let disconnected = st
+            .engine_status
+            .as_ref()
+            .is_some_and(|status| !status.connected);
+        let message = st.network_error.clone().or_else(|| {
+            disconnected.then(|| {
+                "Engine disconnected — showing cached metadata where available.".to_owned()
+            })
+        })?;
+        let freshness = st.games_loaded_at.map(|at| {
+            format!(
+                "Cached library from {}",
+                format_relative(at, chrono::Utc::now())
+            )
+        });
+        let retry = self.state.clone();
+        let banner = div()
+            .w_full()
+            .flex()
+            .items_center()
+            .justify_between()
+            .gap(px(10.0))
+            .px(px(14.0))
+            .py(px(6.0))
+            .bg(theme.colors.warning.opacity(0.12))
+            .border_b_1()
+            .border_color(theme.colors.warning.opacity(0.4))
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(1.0))
+                    .child(
+                        div()
+                            .text_xs()
+                            .font_medium()
+                            .text_color(theme.colors.foreground)
+                            .child(message),
+                    )
+                    .when_some(freshness, |col, text| {
+                        col.child(
+                            div()
+                                .text_xs()
+                                .text_color(theme.colors.muted_foreground)
+                                .child(text),
+                        )
+                    }),
+            )
+            .child(
+                Button::new("offline-retry")
+                    .outline()
+                    .with_size(Size::XSmall)
+                    .label("Retry")
+                    .on_click(move |_, _, cx| {
+                        retry.update(cx, |s, cx| {
+                            s.network_error = None;
+                            s.refresh_all(cx);
+                            s.push_toast("Retrying refresh…", ToastTone::Info, cx);
+                        });
+                    }),
+            );
+        Some(banner)
     }
 
     fn render_sidebar(&self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -684,7 +880,11 @@ impl ShellView {
                                 .hover(|s| s.bg(theme.colors.primary.opacity(0.24)))
                                 .on_click(move |_, _, cx| {
                                     update_e.update(cx, |s, cx| {
-                                        s.navigate(Route::Settings(SettingsSection::About), cx);
+                                        if s.available_update.is_some() {
+                                            s.open_update_modal(cx);
+                                        } else {
+                                            s.navigate(Route::Settings(SettingsSection::About), cx);
+                                        }
                                     });
                                 })
                                 .child(
@@ -842,8 +1042,14 @@ impl Render for ShellView {
         if self.last_focused_route != Some(route) {
             self.last_focused_route = Some(route);
             let focus_target = match route {
-                Route::Library => Some(self.library_view.read(cx).library_focus_handle()),
-                Route::Installed => Some(self.installed_view.read(cx).library_focus_handle()),
+                Route::Library => {
+                    let view = self.ensure_library(window, cx);
+                    Some(view.read(cx).library_focus_handle())
+                }
+                Route::Installed => {
+                    let view = self.ensure_installed(window, cx);
+                    Some(view.read(cx).library_focus_handle())
+                }
                 _ => None,
             };
             if let Some(handle) = focus_target {
@@ -900,22 +1106,62 @@ impl Render for ShellView {
             }
         }
 
-        let viewport = match route {
-            Route::Home => self.home_view.clone().into_any_element(),
-            Route::Library => self.library_view.clone().into_any_element(),
-            Route::Installed => self.installed_view.clone().into_any_element(),
-            Route::Search => self.search_view.clone().into_any_element(),
-            Route::Saves => self.saves_view.clone().into_any_element(),
-            Route::Stats => self.stats_view.clone().into_any_element(),
-            Route::Extensions => self.extensions_view.clone().into_any_element(),
-            Route::Settings(_) => self.settings_view.clone().into_any_element(),
-            Route::GameDetail(_) => self
-                .detail_view
-                .as_ref()
-                .map(|(_, view)| view.clone().into_any_element())
-                .unwrap_or_else(|| render_route(&self.state, cx).into_any_element()),
+        let (kiosk, games_loaded, update_modal_open, offline_banner) = {
+            let s = self.state.read(cx);
+            (
+                s.kiosk_mode,
+                s.games_loaded,
+                s.update_modal_open && s.available_update.is_some(),
+                self.render_offline_banner(cx),
+            )
+        };
+        let waiting_for_library =
+            !games_loaded && matches!(route, Route::Home | Route::Library | Route::Installed);
+        let viewport = if waiting_for_library {
+            render_loading_skeleton(&theme).into_any_element()
+        } else {
+            match route {
+                Route::Home => {
+                    let view = self.ensure_home(cx);
+                    view.into_any_element()
+                }
+                Route::Library => {
+                    let view = self.ensure_library(window, cx);
+                    view.into_any_element()
+                }
+                Route::Installed => {
+                    let view = self.ensure_installed(window, cx);
+                    view.into_any_element()
+                }
+                Route::Search => {
+                    let view = self.ensure_search(window, cx);
+                    view.into_any_element()
+                }
+                Route::Saves => {
+                    let view = self.ensure_saves(window, cx);
+                    view.into_any_element()
+                }
+                Route::Stats => {
+                    let view = self.ensure_stats(window, cx);
+                    view.into_any_element()
+                }
+                Route::Extensions => {
+                    let view = self.ensure_extensions(window, cx);
+                    view.into_any_element()
+                }
+                Route::Settings(_) => {
+                    let view = self.ensure_settings(window, cx);
+                    view.into_any_element()
+                }
+                Route::GameDetail(_) => self
+                    .detail_view
+                    .as_ref()
+                    .map(|(_, view)| view.clone().into_any_element())
+                    .unwrap_or_else(|| render_route(&self.state, cx).into_any_element()),
+            }
         };
 
+        let kiosk_exit = self.state.clone();
         let rem = self.state.read(cx).rem_size();
         window.set_rem_size(px(rem));
         div()
@@ -927,6 +1173,10 @@ impl Render for ShellView {
             .on_action(cx.listener(Self::on_zoom_out))
             .on_action(cx.listener(Self::on_zoom_reset))
             .on_action(cx.listener(Self::on_focus_library_search))
+            .on_action(cx.listener(Self::on_toggle_kiosk))
+            .on_action(cx.listener(Self::on_go_home))
+            .on_action(cx.listener(Self::on_go_library))
+            .on_action(cx.listener(Self::on_open_settings))
             .relative()
             .w_full()
             .h_full()
@@ -942,7 +1192,8 @@ impl Render for ShellView {
                     linear_color_stop(theme.colors.background.opacity(0.0), 1.0),
                 )))
             })
-            .child(self.render_topbar(cx))
+            .when(!kiosk, |root| root.child(self.render_topbar(cx)))
+            .when_some(offline_banner, |root, banner| root.child(banner))
             .child(
                 div()
                     .flex_1()
@@ -950,7 +1201,7 @@ impl Render for ShellView {
                     .w_full()
                     .flex()
                     .overflow_hidden()
-                    .child(self.render_sidebar(window, cx))
+                    .when(!kiosk, |body| body.child(self.render_sidebar(window, cx)))
                     .child(
                         div()
                             .flex_1()
@@ -967,6 +1218,26 @@ impl Render for ShellView {
                             }),
                     ),
             )
+            .when(kiosk, |root| {
+                root.child(
+                    div()
+                        .absolute()
+                        .bottom(px(12.0))
+                        .right(px(12.0))
+                        .flex()
+                        .items_center()
+                        .gap(px(8.0))
+                        .child(
+                            Button::new("kiosk-exit")
+                                .outline()
+                                .with_size(Size::XSmall)
+                                .label("Exit kiosk (F11)")
+                                .on_click(move |_, _, cx| {
+                                    kiosk_exit.update(cx, |s, cx| s.set_kiosk_mode(false, cx));
+                                }),
+                        ),
+                )
+            })
             .child(render_toasts(&self.state, cx))
             .when(toast_center_open, |this| {
                 this.child(render_toast_center(&self.state, cx))
@@ -981,8 +1252,47 @@ impl Render for ShellView {
                     .map(|(_, view)| view.clone()),
                 |this, view| this.child(view),
             )
+            .when(update_modal_open, |this| {
+                this.child(render_update_modal(&self.state, cx))
+            })
             .when(onboarding_visible, |this| {
                 this.child(render_onboarding(&self.state, cx))
             })
     }
+}
+
+fn render_loading_skeleton(theme: &gpui_kit::component::theme::Theme) -> impl IntoElement {
+    let bar = |w: f32, h: f32| {
+        div()
+            .w(px(w))
+            .h(px(h))
+            .rounded(px(8.0))
+            .bg(theme.colors.muted)
+    };
+    div()
+        .id("startup-skeleton")
+        .size_full()
+        .p(px(24.0))
+        .flex()
+        .flex_col()
+        .gap(px(14.0))
+        .child(
+            div()
+                .text_xs()
+                .text_color(theme.colors.muted_foreground)
+                .child("Loading library…"),
+        )
+        .child(bar(220.0, 16.0))
+        .child(
+            div()
+                .flex()
+                .flex_wrap()
+                .gap(px(12.0))
+                .child(bar(220.0, 120.0))
+                .child(bar(220.0, 120.0))
+                .child(bar(220.0, 120.0))
+                .child(bar(220.0, 120.0)),
+        )
+        .child(bar(520.0, 12.0))
+        .child(bar(380.0, 12.0))
 }

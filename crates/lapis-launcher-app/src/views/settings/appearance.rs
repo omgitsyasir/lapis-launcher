@@ -250,6 +250,7 @@ pub(super) fn render_appearance(view: &SettingsView, cx: &mut Context<SettingsVi
             ))
         })
         .child(render_visual_polish(view, cx))
+        .child(super::theme_editor::render_theme_editor(view, cx))
         .child(render_language_card(view, cx))
         .child(render_shortcuts_card(&theme))
         .child(render_preview_card(current_preset, &theme))

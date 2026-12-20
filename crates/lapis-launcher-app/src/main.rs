@@ -5,19 +5,27 @@
 extern crate gpui_kit as gpui;
 
 mod anim;
+mod api_host;
 mod assets;
+mod cli;
 mod diagnostics;
+mod diagnostics_export;
 mod discord_diag;
 mod i18n;
 mod identity_profiles;
 mod image_cache;
+mod maintenance;
 mod prefs;
 mod processor_presets;
+mod profile_transfer;
 mod routes;
 mod runtime;
 mod sidebar;
+mod startup;
 mod state;
+mod state_power;
 mod theme;
+mod theme_profile;
 mod user_details;
 mod views;
 mod widgets;
@@ -33,12 +41,34 @@ use crate::views::ShellView;
 use gpui_kit::component::TitleBar;
 
 use crate::views::shell::{
-    CloseOverlay, FocusLibrarySearch, NavDown, NavLeft, NavRight, NavUp, OpenCommandPalette,
-    OpenSelected, ToggleFavoriteSelected, TogglePlaySelected, ZoomIn, ZoomOut, ZoomReset,
+    CloseOverlay, FocusLibrarySearch, GoHome, GoLibrary, NavDown, NavLeft, NavRight, NavUp,
+    OpenCommandPalette, OpenSelected, OpenSettings, ToggleFavoriteSelected, ToggleKiosk,
+    TogglePlaySelected, ZoomIn, ZoomOut, ZoomReset,
 };
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
+    let cli_command = match cli::parse_command(&args) {
+        Ok(cmd) => cmd,
+        Err(err) => {
+            eprintln!("error: {err}");
+            std::process::exit(2);
+        }
+    };
+    if let Some(cmd) = &cli_command {
+        match cmd {
+            cli::CliCommand::Help => {
+                print!("{}", cli::USAGE);
+                return;
+            }
+            cli::CliCommand::Version => {
+                println!("lapis-launcher {}", env!("CARGO_PKG_VERSION"));
+                return;
+            }
+            _ => {}
+        }
+    }
+    let kiosk_flag = args.iter().any(|a| a == "--kiosk");
     let use_mock = args.iter().any(|a| a == "--mock");
     let use_mock_empty = args.iter().any(|a| a == "--mock-empty");
     let portable = args.iter().any(|a| a == "--portable") && !use_mock && !use_mock_empty;
@@ -75,6 +105,15 @@ fn main() {
         };
         rt.block_on(Backend::open_live(options))
     };
+    if let Some(cmd) = cli_command {
+        let code = rt.block_on(cli::run_command(cmd, backend));
+        std::process::exit(code);
+    }
+    let panic_log_dir = backend
+        .data_dir()
+        .map(|dir| maintenance::crash_logs_dir(&dir))
+        .or_else(|| Some(std::env::temp_dir().join("lapis-launcher-logs")));
+    diagnostics_export::install_panic_hook(panic_log_dir);
     let shutdown_backend = backend.clone();
     let rt_handle = rt.handle().clone();
 
@@ -90,6 +129,7 @@ fn main() {
     let initial_radius = initial_prefs.radius_preset();
     let initial_high_contrast = initial_prefs.high_contrast;
     let initial_language = i18n::Lang::from_pref(&initial_prefs.language);
+    let initial_kiosk = kiosk_flag || initial_prefs.kiosk_mode;
 
     gpui_kit::application()
         .with_assets(LapisAssets)
@@ -115,6 +155,12 @@ fn main() {
                 initial_radius,
                 cx,
             );
+            theme::set_custom_tokens(
+                cx,
+                initial_prefs.custom_background_hex,
+                initial_prefs.custom_surface_hex,
+                initial_prefs.custom_foreground_hex,
+            );
             i18n::set_language(initial_language);
 
             cx.bind_keys([
@@ -137,11 +183,21 @@ fn main() {
                 KeyBinding::new("enter", OpenSelected, Some("LapisLibrary")),
                 KeyBinding::new("space", TogglePlaySelected, Some("LapisLibrary")),
                 KeyBinding::new("f", ToggleFavoriteSelected, Some("LapisLibrary")),
+                KeyBinding::new("f11", ToggleKiosk, None),
+                KeyBinding::new("alt-1", GoHome, None),
+                KeyBinding::new("alt-2", GoLibrary, None),
+                KeyBinding::new("ctrl-comma", OpenSettings, None),
+                KeyBinding::new("cmd-comma", OpenSettings, None),
             ]);
 
             let bounds = Bounds::centered(None, size(px(1280.0), px(800.0)), cx);
+            let window_bounds = if initial_kiosk {
+                WindowBounds::Fullscreen(bounds)
+            } else {
+                WindowBounds::Windowed(bounds)
+            };
             let options = WindowOptions {
-                window_bounds: Some(WindowBounds::Windowed(bounds)),
+                window_bounds: Some(window_bounds),
                 window_min_size: Some(size(px(960.0), px(600.0))),
                 titlebar: Some(gpui::TitlebarOptions {
                     title: Some("Lapis Launcher".into()),
@@ -156,6 +212,9 @@ fn main() {
                 let state = cx.new(|cx| {
                     let mut s = LauncherState::new(state_backend, cx);
                     s.apply_loaded_prefs(&startup_prefs);
+                    if kiosk_flag {
+                        s.kiosk_mode = true;
+                    }
                     s
                 });
                 state.update(cx, |s, cx| s.start(cx));

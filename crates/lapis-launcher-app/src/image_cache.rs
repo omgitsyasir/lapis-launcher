@@ -5,10 +5,46 @@
 
 use std::path::Path;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 use gpui::RenderImage;
 use image::Frame;
+
+use crate::maintenance::evict_lru;
+
+/// Default disk-cache cap (256 MiB) applied after each new cached image write.
+pub const DEFAULT_IMAGE_CACHE_CAP_BYTES: u64 = 256 * 1024 * 1024;
+
+static CACHE_CAP_BYTES: AtomicU64 = AtomicU64::new(DEFAULT_IMAGE_CACHE_CAP_BYTES);
+
+/// Updates the active disk image cache cap (bytes; 0 = unlimited).
+pub fn set_image_cache_cap_bytes(cap_bytes: u64) {
+    CACHE_CAP_BYTES.store(cap_bytes, Ordering::Relaxed);
+}
+
+/// Current disk image cache cap in bytes (0 = unlimited).
+pub fn image_cache_cap_bytes() -> u64 {
+    CACHE_CAP_BYTES.load(Ordering::Relaxed)
+}
+
+/// Clears the app-managed image cache folder, returning bytes freed.
+pub fn clear_image_cache(cache_root: Option<&Path>) -> u64 {
+    match cache_root {
+        Some(dir) => {
+            crate::maintenance::clear_dir_files(&crate::maintenance::images_cache_dir(dir))
+        }
+        None => 0,
+    }
+}
+
+/// Evicts least-recently-used cached images down to `cap_bytes`.
+pub fn enforce_image_cache_cap(cache_root: Option<&Path>, cap_bytes: u64) -> u64 {
+    match cache_root {
+        Some(dir) => evict_lru(&crate::maintenance::images_cache_dir(dir), cap_bytes),
+        None => 0,
+    }
+}
 
 /// Cached state of an asynchronously decoded local or remote image.
 pub enum CachedImage {
@@ -70,7 +106,13 @@ pub fn load_render_image_cached(
             if let Some(parent) = path.parent() {
                 let _ = std::fs::create_dir_all(parent);
             }
-            let _ = std::fs::write(path, &bytes);
+            let _ = std::fs::write(&path, &bytes);
+            if let Some(images_dir) = path.parent() {
+                let cap = image_cache_cap_bytes();
+                if cap > 0 {
+                    let _ = evict_lru(images_dir, cap);
+                }
+            }
         }
         return decode_bytes(&bytes);
     }

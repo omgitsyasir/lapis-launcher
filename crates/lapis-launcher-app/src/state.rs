@@ -123,6 +123,32 @@ pub struct LauncherState {
     pub toasts: Vec<ToastItem>,
     pub logs: Vec<LogEntry>,
     next_toast_id: u64,
+    // Phase 11 reliability / power-user state.
+    pub close_to_tray: bool,
+    pub backgrounded: bool,
+    pub startup_verified: Option<bool>,
+    pub api_enabled: bool,
+    pub api_port: u16,
+    pub api_token: Option<String>,
+    pub api_server: Option<crate::api_host::ApiHost>,
+    pub auto_check_updates: bool,
+    pub image_cache_cap_mb: u64,
+    pub log_retention_days: u32,
+    pub kiosk_mode: bool,
+    pub theme_profiles: Vec<crate::theme_profile::ThemeProfile>,
+    pub active_theme_profile: Option<String>,
+    pub custom_background_hex: Option<u32>,
+    pub custom_surface_hex: Option<u32>,
+    pub custom_foreground_hex: Option<u32>,
+    pub snoozed_update_version: Option<String>,
+    pub last_update_check: Option<chrono::DateTime<Utc>>,
+    pub update_modal_open: bool,
+    pub staged_update: Option<lapis_launcher_core::updates::StagedInstaller>,
+    pub last_update_record: Option<lapis_launcher_core::updates::StagedInstaller>,
+    pub update_install_error: Option<String>,
+    pub network_error: Option<String>,
+    pub games_loaded: bool,
+    pub games_loaded_at: Option<chrono::DateTime<Utc>>,
 }
 
 impl LauncherState {
@@ -212,6 +238,31 @@ impl LauncherState {
             toasts: Vec::new(),
             logs: Vec::new(),
             next_toast_id: 1,
+            close_to_tray: false,
+            backgrounded: false,
+            startup_verified: None,
+            api_enabled: false,
+            api_port: crate::prefs::DEFAULT_API_PORT,
+            api_token: None,
+            api_server: None,
+            auto_check_updates: true,
+            image_cache_cap_mb: 256,
+            log_retention_days: 14,
+            kiosk_mode: false,
+            theme_profiles: Vec::new(),
+            active_theme_profile: None,
+            custom_background_hex: None,
+            custom_surface_hex: None,
+            custom_foreground_hex: None,
+            snoozed_update_version: None,
+            last_update_check: None,
+            update_modal_open: false,
+            staged_update: None,
+            last_update_record: None,
+            update_install_error: None,
+            network_error: None,
+            games_loaded: false,
+            games_loaded_at: None,
         }
     }
 
@@ -225,7 +276,12 @@ impl LauncherState {
         self.log_event(mode_label);
         self.refresh_all(cx);
         self.ensure_discord_browsing_default(cx);
-        self.check_updates_silently(cx);
+        self.refresh_update_record();
+        self.resume_api_if_enabled(cx);
+        self.verify_startup_state();
+        if self.auto_check_updates {
+            self.check_updates_silently(cx);
+        }
         self.start_event_listener(cx);
         self.start_clock_ticker(cx);
     }
@@ -364,26 +420,33 @@ impl LauncherState {
         self.language = Lang::from_pref(&prefs.language);
         crate::i18n::set_language(self.language);
         self.onboarding_complete = prefs.onboarding_complete;
+        self.close_to_tray = prefs.close_to_tray;
+        self.api_enabled = prefs.api_enabled;
+        self.api_port = prefs.api_port.clamp(1024, 65535);
+        self.api_token = prefs.api_token.clone();
+        self.auto_check_updates = prefs.auto_check_updates;
+        self.image_cache_cap_mb = prefs.image_cache_cap_mb;
+        crate::image_cache::set_image_cache_cap_bytes(
+            prefs.image_cache_cap_mb.saturating_mul(1024 * 1024),
+        );
+        self.log_retention_days = prefs.log_retention_days.clamp(1, 365);
+        self.kiosk_mode = prefs.kiosk_mode;
+        self.theme_profiles = prefs.theme_profiles.clone();
+        self.active_theme_profile = prefs.active_theme_profile.clone();
+        self.custom_background_hex = prefs.custom_background_hex;
+        self.custom_surface_hex = prefs.custom_surface_hex;
+        self.custom_foreground_hex = prefs.custom_foreground_hex;
+        self.snoozed_update_version = prefs.snoozed_update_version.clone();
+        self.last_update_check = prefs
+            .last_update_check
+            .as_deref()
+            .and_then(|raw| chrono::DateTime::parse_from_rfc3339(raw).ok())
+            .map(|dt| dt.with_timezone(&Utc));
+        crate::anim::set_reduce_motion(self.reduce_motion);
     }
 
-    /// Snapshot of the Steam banner customization preferences.
-    pub fn banner_config(&self) -> BannerConfig {
-        BannerConfig {
-            density: self.banner_density,
-            show_badges: self.banner_show_badges,
-            art: self.banner_art,
-            hover: self.banner_hover,
-        }
-    }
-
-    /// Saves current UI preferences to disk (no-op in mock mode).
-    pub fn persist_prefs(&self) {
-        if self.backend.is_mock() {
-            return;
-        }
-        let Some(path) = crate::prefs::prefs_path() else {
-            return;
-        };
+    /// Builds the persisted preferences snapshot from current state.
+    pub fn current_prefs(&self) -> crate::prefs::UiPrefs {
         let mut pinned: Vec<String> = self.pinned_games.iter().map(|id| id.to_string()).collect();
         pinned.sort();
         let mut prefs = crate::prefs::UiPrefs {
@@ -396,6 +459,7 @@ impl LauncherState {
             sidebar_collapsed: self.sidebar_collapsed,
             discord_browse_rpc: self.discord_browse_rpc,
             discord_browsing_defaulted: self.discord_browsing_defaulted,
+            close_to_tray: self.close_to_tray,
             start_with_os: self.start_with_os,
             verbose_logs: self.verbose_logs,
             update_channel: self.update_channel.as_str().to_owned(),
@@ -430,9 +494,45 @@ impl LauncherState {
             high_contrast: self.high_contrast,
             language: self.language.as_str().to_owned(),
             onboarding_complete: self.onboarding_complete,
+            api_enabled: self.api_enabled,
+            api_port: self.api_port,
+            api_token: self.api_token.clone(),
+            auto_check_updates: self.auto_check_updates,
+            image_cache_cap_mb: self.image_cache_cap_mb,
+            log_retention_days: self.log_retention_days,
+            kiosk_mode: self.kiosk_mode,
+            theme_profiles: self.theme_profiles.clone(),
+            active_theme_profile: self.active_theme_profile.clone(),
+            custom_background_hex: self.custom_background_hex,
+            custom_surface_hex: self.custom_surface_hex,
+            custom_foreground_hex: self.custom_foreground_hex,
+            snoozed_update_version: self.snoozed_update_version.clone(),
+            last_update_check: self.last_update_check.map(|dt| dt.to_rfc3339()),
             ..Default::default()
         };
         prefs.set_preset(self.theme_preset);
+        prefs
+    }
+
+    /// Snapshot of the Steam banner customization preferences.
+    pub fn banner_config(&self) -> BannerConfig {
+        BannerConfig {
+            density: self.banner_density,
+            show_badges: self.banner_show_badges,
+            art: self.banner_art,
+            hover: self.banner_hover,
+        }
+    }
+
+    /// Saves current UI preferences to disk (no-op in mock mode).
+    pub fn persist_prefs(&self) {
+        if self.backend.is_mock() {
+            return;
+        }
+        let Some(path) = crate::prefs::prefs_path() else {
+            return;
+        };
+        let prefs = self.current_prefs();
         let _ = crate::prefs::save_prefs(&path, &prefs);
     }
 
@@ -593,38 +693,43 @@ impl LauncherState {
         );
     }
 
-    /// Toggles launching Lapis Launcher automatically on Windows sign-in.
+    /// Toggles launching Lapis Launcher automatically on Windows sign-in and verifies the
+    /// registry write with a read-back query.
     pub fn set_start_with_os(&mut self, enabled: bool, cx: &mut Context<Self>) {
         self.start_with_os = enabled;
         self.persist_prefs();
-        #[cfg(target_os = "windows")]
-        if !self.backend.is_mock()
-            && let Ok(exe) = std::env::current_exe()
-        {
-            let exe_str = format!("\"{}\"", exe.display());
-            let mut cmd = std::process::Command::new("reg");
-            if enabled {
-                cmd.args([
-                    "add",
-                    r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run",
-                    "/v",
-                    "LapisLauncher",
-                    "/t",
-                    "REG_SZ",
-                    "/d",
-                    &exe_str,
-                    "/f",
-                ]);
-            } else {
-                cmd.args([
-                    "delete",
-                    r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run",
-                    "/v",
-                    "LapisLauncher",
-                    "/f",
-                ]);
+        if self.backend.is_mock() {
+            self.startup_verified = None;
+            cx.notify();
+            return;
+        }
+        let result = std::env::current_exe()
+            .map_err(|err| format!("Could not locate the launcher executable: {err}"))
+            .and_then(|exe| crate::startup::set_registered(enabled, &exe));
+        match result {
+            Ok(verified) => {
+                self.startup_verified = Some(verified);
+                if verified == enabled {
+                    self.log_event(if enabled {
+                        "Start with Windows registered and verified"
+                    } else {
+                        "Start with Windows removed"
+                    });
+                } else {
+                    self.log_event(
+                        "Start with Windows registry state did not match the requested change",
+                    );
+                }
             }
-            let _ = cmd.output();
+            Err(err) => {
+                self.startup_verified = Some(false);
+                self.log_event(format!("Start with Windows update failed: {err}"));
+                self.push_toast(
+                    format!("Startup setting failed: {err}"),
+                    ToastTone::Error,
+                    cx,
+                );
+            }
         }
         cx.notify();
     }
@@ -669,6 +774,90 @@ impl LauncherState {
             self.corner_radius,
             cx,
         );
+        crate::theme::set_custom_tokens(
+            cx,
+            self.custom_background_hex,
+            self.custom_surface_hex,
+            self.custom_foreground_hex,
+        );
+    }
+
+    /// Applies a theme profile: sets preset/accent/radius/tokens/flags, persists and notifies.
+    pub fn apply_theme_profile(
+        &mut self,
+        profile: crate::theme_profile::ThemeProfile,
+        cx: &mut Context<Self>,
+    ) {
+        let profile = profile.normalized();
+        self.theme_preset = profile.preset();
+        self.accent_hex = profile.accent_hex;
+        self.corner_radius = profile.radius_preset();
+        self.high_contrast = profile.high_contrast;
+        self.compact_mode = profile.compact_mode;
+        self.ambient_background = profile.ambient_background;
+        self.custom_background_hex = profile.background_hex;
+        self.custom_surface_hex = profile.surface_hex;
+        self.custom_foreground_hex = profile.foreground_hex;
+        self.active_theme_profile = Some(profile.name.clone());
+        self.reapply_theme(cx);
+        self.persist_prefs();
+        self.push_toast(
+            format!("Applied theme profile `{}`", profile.name),
+            ToastTone::Success,
+            cx,
+        );
+        cx.notify();
+    }
+
+    /// Saves the current appearance as a named theme profile without switching to it.
+    pub fn save_theme_profile(
+        &mut self,
+        name: &str,
+        cx: &mut Context<Self>,
+    ) -> crate::theme_profile::ThemeProfile {
+        let profile = crate::theme_profile::ThemeProfile {
+            name: name.to_owned(),
+            base_preset: crate::theme_profile::ThemeProfile::preset_id(self.theme_preset)
+                .to_owned(),
+            accent_hex: self.accent_hex,
+            background_hex: self.custom_background_hex,
+            surface_hex: self.custom_surface_hex,
+            foreground_hex: self.custom_foreground_hex,
+            radius: self.corner_radius.as_str().to_owned(),
+            high_contrast: self.high_contrast,
+            compact_mode: self.compact_mode,
+            ambient_background: self.ambient_background,
+        };
+        let stored = crate::theme_profile::upsert_profile(&mut self.theme_profiles, profile);
+        self.active_theme_profile = Some(stored.name.clone());
+        self.persist_prefs();
+        self.push_toast(
+            format!("Saved theme profile `{}`", stored.name),
+            ToastTone::Success,
+            cx,
+        );
+        cx.notify();
+        stored
+    }
+
+    /// Deletes a saved theme profile by name.
+    pub fn delete_theme_profile(&mut self, name: &str, cx: &mut Context<Self>) {
+        crate::theme_profile::remove_profile(&mut self.theme_profiles, name);
+        if self.active_theme_profile.as_deref() == Some(name) {
+            self.active_theme_profile = None;
+        }
+        self.persist_prefs();
+        cx.notify();
+    }
+
+    /// Resets custom token overrides to the base preset.
+    pub fn clear_custom_theme_tokens(&mut self, cx: &mut Context<Self>) {
+        self.custom_background_hex = None;
+        self.custom_surface_hex = None;
+        self.custom_foreground_hex = None;
+        self.reapply_theme(cx);
+        self.persist_prefs();
+        cx.notify();
     }
 
     /// Effective window rem size honoring UI scale and compact density.
@@ -1173,13 +1362,32 @@ impl LauncherState {
             cx,
             async move { backend.list_games().await },
             move |res, cx| {
-                if let Ok(games) = res {
-                    entity.update(cx, |this, cx| {
+                entity.update(cx, |this, cx| {
+                    match res {
+                    Ok(games) => {
                         this.games = games;
+                        this.games_loaded = true;
+                        this.games_loaded_at = Some(Utc::now());
+                        if this
+                            .network_error
+                            .as_deref()
+                            .is_some_and(|m| m.starts_with("Library refresh failed"))
+                        {
+                            this.network_error = None;
+                        }
                         this.refresh_playtime_days(cx);
-                        cx.notify();
-                    });
-                }
+                    }
+                    Err(err) => {
+                        this.games_loaded = true;
+                        this.network_error = Some(format!(
+                            "Library refresh failed: {}. Showing cached metadata when available.",
+                            err.message
+                        ));
+                        this.log_event(format!("Library refresh failed: {}", err.message));
+                    }
+                    }
+                    cx.notify();
+                });
             },
         );
     }
@@ -1746,64 +1954,33 @@ impl LauncherState {
             cx,
             async move { lapis_launcher_core::updates::check_update_for_channel(channel).await },
             move |res, cx| {
-                if let Ok(info) = res {
-                    let _ = weak.update(cx, |this, cx| {
+                let _ = weak.update(cx, |this, cx| match res {
+                    Ok(info) => {
+                        this.last_update_check = Some(Utc::now());
+                        if let Some(found) = info.as_ref() {
+                            this.log_event(format!("Update available: v{}", found.version));
+                            let snoozed = this.snoozed_update_version.as_deref()
+                                == Some(found.version.as_str());
+                            if !snoozed && !this.installing_update {
+                                this.update_modal_open = true;
+                            }
+                        }
                         this.available_update = info;
+                        this.persist_prefs();
                         cx.notify();
-                    });
-                }
+                    }
+                    Err(err) => {
+                        this.log_event(format!("Update check failed: {}", err.message));
+                    }
+                });
             },
         );
     }
 
-    /// Downloads and launches the installer for the available update directly.
+    /// Downloads and launches the installer for the available update directly (legacy path;
+    /// new installs route through the verified staging flow in [`state_power`]).
     pub fn install_update(&mut self, info: UpdateInfo, cx: &mut Context<Self>) {
-        if self.installing_update {
-            return;
-        }
-        let Some(url) = info.installer_url.clone() else {
-            let fallback = info.html_url.clone();
-            let backend = self.backend.clone();
-            spawn_with_result(
-                cx,
-                async move { backend.open_external_url(fallback).await },
-                move |_, _| {},
-            );
-            return;
-        };
-        self.installing_update = true;
-        self.push_toast(
-            format!("Downloading v{} installer…", info.version),
-            ToastTone::Info,
-            cx,
-        );
-        let (version, weak) = (info.version.clone(), cx.entity().downgrade());
-        spawn_with_result(
-            cx,
-            async move { lapis_launcher_core::updates::download_and_launch_update(url, version).await },
-            move |res, cx| {
-                let _ = weak.update(cx, |this, cx| {
-                    this.installing_update = false;
-                    match res {
-                        Ok(_) => {
-                            this.push_toast(
-                                "Installer launched — closing is recommended to finish updating.",
-                                ToastTone::Success,
-                                cx,
-                            );
-                        }
-                        Err(err) => {
-                            this.push_toast(
-                                format!("Update failed: {}", err.message),
-                                ToastTone::Error,
-                                cx,
-                            );
-                        }
-                    }
-                    cx.notify();
-                });
-            },
-        );
+        self.stage_update(info, cx);
     }
 
     fn start_clock_ticker(&self, cx: &mut Context<Self>) {
@@ -1815,8 +1992,8 @@ impl LauncherState {
                     .await;
                 let alive = weak.update(cx, |this, cx| {
                     this.clock_tick = this.clock_tick.wrapping_add(1);
-                    // 2880 * 30s = 24 hours
-                    if this.clock_tick.is_multiple_of(2880) {
+                    // 720 * 30s = 6 hours periodic background update check
+                    if this.clock_tick.is_multiple_of(720) && this.auto_check_updates {
                         this.check_updates_silently(cx);
                     }
                     cx.notify();

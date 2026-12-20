@@ -19,11 +19,14 @@ mod discord_template;
 mod discord_templates;
 mod discord_templates_ui;
 mod discord_ui;
+mod power_cards;
+mod power_ui;
 mod processors;
 mod profile_discord;
 mod scripts;
 mod sync;
 mod system;
+mod theme_editor;
 
 use std::collections::HashMap;
 
@@ -103,6 +106,7 @@ pub struct SettingsView {
     pub(super) pending_sync_discord_form: bool,
     pub(super) pending_sync_device_name: Option<String>,
     add_remote_dialog: Option<Entity<add_remote::AddRemoteDialog>>,
+    pub(super) power: power_ui::PowerUi,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -183,6 +187,7 @@ impl SettingsView {
         });
 
         let state_sub = cx.observe(&state, |_, _, cx| cx.notify());
+        let power = power_ui::PowerUi::new(&state, window, cx);
         let discord_ui = discord_ui::DiscordUi::new(window, cx);
         let mut subs = vec![state_sub];
         for input in [
@@ -247,6 +252,7 @@ impl SettingsView {
             pending_sync_discord_form: false,
             pending_sync_device_name: None,
             add_remote_dialog: None,
+            power,
             _subscriptions: subs,
         };
         view.reload_all(cx);
@@ -258,6 +264,9 @@ impl SettingsView {
         let backend = self.state.read(cx).backend.clone();
         let state = self.state.clone();
         let weak = cx.entity().downgrade();
+        let app_storage = backend
+            .data_dir()
+            .map(|dir| crate::maintenance::app_storage_stats(&dir));
         spawn_with_result(
             cx,
             async move {
@@ -285,6 +294,9 @@ impl SettingsView {
                     });
                 }
                 let _ = weak.update(cx, |this, cx| {
+                    if app_storage.is_some() {
+                        this.power.app_storage = app_storage;
+                    }
                     if let Some(devs) = devices {
                         this.pending_sync_device_name = devs
                             .iter()

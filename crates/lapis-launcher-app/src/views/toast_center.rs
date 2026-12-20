@@ -88,6 +88,7 @@ pub fn render_toast_center(
     let close_e = state_entity.clone();
     let clear_e = state_entity.clone();
     let backdrop_e = state_entity.clone();
+    let export_e = state_entity.clone();
 
     let mut list = div().flex().flex_col().gap(px(6.0));
     if history.is_empty() {
@@ -186,6 +187,15 @@ pub fn render_toast_center(
                                 .flex()
                                 .items_center()
                                 .gap(px(4.0))
+                                .child(
+                                    Button::new("toast-center-export")
+                                        .ghost()
+                                        .with_size(Size::XSmall)
+                                        .label("Export diagnostics")
+                                        .on_click(move |_, _, cx| {
+                                            export_e.update(cx, |s, cx| s.export_diagnostics(cx));
+                                        }),
+                                )
                                 .child(
                                     Button::new("toast-center-clear")
                                         .ghost()
