@@ -812,6 +812,9 @@ pub fn render_saves_launch(
         .gap(px(16.0))
         .w_full()
         .child(cloud_card)
+        .child(super::save_tester::render_save_tester(
+            view, game, accent, cx,
+        ))
         .child(launch_card)
         .child(emu_card);
 

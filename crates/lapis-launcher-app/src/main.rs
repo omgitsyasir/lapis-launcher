@@ -6,8 +6,10 @@ extern crate gpui_kit as gpui;
 
 mod anim;
 mod assets;
+mod identity_profiles;
 mod image_cache;
 mod prefs;
+mod processor_presets;
 mod routes;
 mod runtime;
 mod state;

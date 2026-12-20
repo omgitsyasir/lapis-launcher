@@ -3,6 +3,7 @@
 pub mod activity;
 pub mod banner;
 pub mod banner_bar;
+pub mod batch_patch;
 pub mod bulk_bar;
 pub mod card_parts;
 pub mod context_menu;
@@ -68,6 +69,7 @@ pub struct LibraryView {
     /// Hook flag toggled by `"Add game"` so the Add Game wizard can open directly.
     #[allow(dead_code)]
     pub open_add_game: bool,
+    pub(super) batch_patch_dialog: Option<Entity<batch_patch::BatchPatchDialog>>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -176,6 +178,7 @@ impl LibraryView {
             clear_tag_input: false,
             poster_slider,
             open_add_game: false,
+            batch_patch_dialog: None,
             _subscriptions: vec![input_sub, save_sub, tag_sub, state_sub, slider_sub],
         }
     }
@@ -270,6 +273,24 @@ impl LibraryView {
         });
         self.state.update(cx, |s, cx| s.clear_selection(cx));
         self.persist_view_prefs(cx);
+        cx.notify();
+    }
+
+    pub(super) fn open_batch_patch(&mut self, cx: &mut Context<Self>) {
+        let state = self.state.clone();
+        let weak = cx.entity().downgrade();
+        let dlg = cx.new(|_| {
+            batch_patch::BatchPatchDialog::new(
+                state,
+                std::rc::Rc::new(move |_, cx| {
+                    let _ = weak.update(cx, |this, cx| {
+                        this.batch_patch_dialog = None;
+                        cx.notify();
+                    });
+                }),
+            )
+        });
+        self.batch_patch_dialog = Some(dlg);
         cx.notify();
     }
 
@@ -465,6 +486,7 @@ impl Render for LibraryView {
         };
 
         div()
+            .relative()
             .size_full()
             .flex()
             .flex_col()
@@ -477,5 +499,6 @@ impl Render for LibraryView {
                 ("library-body", body_key),
                 div().w_full().child(body),
             ))
+            .when_some(self.batch_patch_dialog.clone(), |root, dlg| root.child(dlg))
     }
 }

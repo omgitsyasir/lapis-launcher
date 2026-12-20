@@ -212,6 +212,11 @@ pub(super) fn refresh_metadata_many(state: &Entity<LauncherState>, ids: Vec<Uuid
     );
 }
 
+/// Opens the Smart Install wizard for one game (from card actions / context menu).
+pub(super) fn open_install_wizard(state: &Entity<LauncherState>, id: Uuid, cx: &mut App) {
+    state.update(cx, |s, cx| s.open_install_wizard(id, false, cx));
+}
+
 /// Queues download transfers for every installable game in `ids`.
 pub(super) fn install_many(state: &Entity<LauncherState>, ids: Vec<Uuid>, cx: &mut App) {
     let state_read = state.read(cx);

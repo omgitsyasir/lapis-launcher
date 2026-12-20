@@ -3,8 +3,7 @@
 use std::collections::BTreeMap;
 
 use gpui::{Context, PathPromptOptions};
-use lapis_domain::{GameSourceKind, TransferKind};
-use lapis_engine::{LaunchRequestDto, TransferRequestDto};
+use lapis_engine::LaunchRequestDto;
 
 use crate::runtime::spawn_with_result;
 use crate::state::ToastTone;
@@ -33,6 +32,7 @@ impl GameDetailView {
             cx,
             async move {
                 let processor_settings = backend.processor_settings().await.ok();
+                let scripts_settings = backend.scripts_settings().await.ok();
                 let details = match canonical_id {
                     Some(cid) => backend.game_details(cid).await.ok().flatten(),
                     None => None,
@@ -77,6 +77,7 @@ impl GameDetailView {
                     emulator_status,
                     emulator_save_dir,
                     processor_settings,
+                    scripts_settings,
                 )
             },
             move |(
@@ -89,6 +90,7 @@ impl GameDetailView {
                 emulator_status,
                 emulator_save_dir,
                 processor_settings,
+                scripts_settings,
             ),
                   cx| {
                 entity.update(cx, |this, cx| {
@@ -109,6 +111,9 @@ impl GameDetailView {
                     this.emulator_save_dir = emulator_save_dir;
                     if processor_settings.is_some() {
                         this.processor_settings = processor_settings;
+                    }
+                    if scripts_settings.is_some() {
+                        this.scripts_settings = scripts_settings;
                     }
                     this.loading = false;
                     this.load_discord_settings(cx);
@@ -273,102 +278,6 @@ impl GameDetailView {
         );
     }
 
-    /// Starts a real acquisition/download for a game that is not installed yet.
-    /// Uses the first deliverable source (Depot tool, else Lapis server).
-    pub fn install_game(&mut self, cx: &mut Context<Self>) {
-        if self.action_busy {
-            return;
-        }
-        let Some(game) = self.game(cx) else {
-            return;
-        };
-        let backend = self.state.read(cx).backend.clone();
-        let Some(data_dir) = backend.data_dir() else {
-            self.state.update(cx, |s, cx| {
-                s.push_toast(
-                    "No data folder available to install into.",
-                    ToastTone::Error,
-                    cx,
-                )
-            });
-            return;
-        };
-        let Some(source) = game
-            .sources
-            .iter()
-            .find(|s| matches!(s.kind, GameSourceKind::Depot | GameSourceKind::Server))
-            .cloned()
-        else {
-            self.state.update(cx, |s, cx| {
-                s.push_toast(
-                    "No download source for this game yet. Add a Lapis server or a depot extension source first.",
-                    ToastTone::Warning,
-                    cx,
-                )
-            });
-            return;
-        };
-        let kind = match source.kind {
-            GameSourceKind::Depot => TransferKind::Depot,
-            _ => TransferKind::ServerDownload,
-        };
-        let driver_key = source.driver_key.clone();
-        let req = TransferRequestDto {
-            canonical_id: game.canonical_id.clone(),
-            title: game.title.clone(),
-            source,
-            driver_key,
-            kind,
-            destination: data_dir
-                .join("games")
-                .join(game.canonical_id.to_string().replace(':', "-")),
-            expected_tree_hash: None,
-            driver_state: None,
-            metadata: game.metadata.clone(),
-        };
-        self.action_busy = true;
-        cx.notify();
-        let state = self.state.clone();
-        let entity = cx.entity();
-        spawn_with_result(
-            cx,
-            async move { backend.enqueue_transfer(req).await },
-            move |res, cx| {
-                entity.update(cx, |this, cx| {
-                    this.action_busy = false;
-                    cx.notify();
-                });
-                state.update(cx, |s, cx| match res {
-                    Ok(enqueued) => {
-                        let title = enqueued.job.title.clone();
-                        let already = enqueued.already_active;
-                        s.apply_transfer_job(enqueued.job, cx);
-                        s.set_drawer_tab(crate::state::DrawerTab::Transfers, cx);
-                        s.refresh_games(cx);
-                        if already {
-                            s.push_toast(
-                                format!("{title} is already downloading"),
-                                ToastTone::Info,
-                                cx,
-                            );
-                        } else {
-                            s.push_toast(
-                                format!("Download queued: {title}"),
-                                ToastTone::Success,
-                                cx,
-                            );
-                        }
-                    }
-                    Err(err) => s.push_toast(
-                        format!("Install failed: {}", err.message),
-                        ToastTone::Error,
-                        cx,
-                    ),
-                });
-            },
-        );
-    }
-
     /// Enables a processor tool for this game (`None` turns it off). Uses the game's primary
     /// executable by default.
     pub fn set_game_processor(&mut self, tool_id: Option<String>, cx: &mut Context<Self>) {
@@ -395,6 +304,79 @@ impl GameDetailView {
                 Err(err) => state.update(cx, |s, cx| {
                     s.push_toast(
                         format!("Processor failed: {}", err.message),
+                        ToastTone::Error,
+                        cx,
+                    )
+                }),
+            },
+        );
+    }
+
+    /// Applies Steamless flags to this game by ensuring the matching derived processor tool
+    /// exists in global settings, then pointing the game's processor at it.
+    pub fn set_game_processor_flags(
+        &mut self,
+        flags: crate::processor_presets::SteamlessFlags,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(game) = self.game(cx) else {
+            return;
+        };
+        let Some(base) = self
+            .processor_settings
+            .as_ref()
+            .and_then(crate::processor_presets::base_steamless_tool)
+            .cloned()
+        else {
+            self.state.update(cx, |s, cx| {
+                s.push_toast(
+                    "Configure a Steamless tool in Settings → Executable Processors first.",
+                    ToastTone::Warning,
+                    cx,
+                )
+            });
+            return;
+        };
+        let backend = self.state.read(cx).backend.clone();
+        let state = self.state.clone();
+        let entity = cx.entity();
+        let game_id = self.game_id;
+        let exe = game.processor.exe.clone();
+        spawn_with_result(
+            cx,
+            async move {
+                let mut settings = backend.processor_settings().await?;
+                let base_tool = crate::processor_presets::base_steamless_tool(&settings)
+                    .cloned()
+                    .unwrap_or(base);
+                let tool_id =
+                    crate::processor_presets::ensure_flag_tool(&mut settings, &base_tool, flags)
+                        .map_err(|msg| {
+                            lapis_launcher_core::engine_error("processor.invalid", msg)
+                        })?;
+                backend.set_processor_settings(settings).await?;
+                let config = lapis_engine::GameProcessorConfig {
+                    enabled: true,
+                    tool_id: Some(tool_id),
+                    exe,
+                };
+                backend.set_game_processor(game_id, config).await
+            },
+            move |res, cx| match res {
+                Ok(_) => {
+                    state.update(cx, |s, cx| {
+                        s.push_toast(
+                            format!("Steamless flags set: {}", flags.label()),
+                            ToastTone::Success,
+                            cx,
+                        );
+                        s.refresh_games(cx);
+                    });
+                    entity.update(cx, |this, cx| this.reload_all(cx));
+                }
+                Err(err) => state.update(cx, |s, cx| {
+                    s.push_toast(
+                        format!("Processor flags failed: {}", err.message),
                         ToastTone::Error,
                         cx,
                     )

@@ -1,6 +1,8 @@
 //! Steam & Profile identity editor and Discord Rich Presence diagnostics & configuration.
 
-use gpui::{Context, Div, ParentElement, SharedString, Styled, div, px};
+use gpui::{
+    Context, Div, ParentElement, SharedString, Styled, Window, div, prelude::FluentBuilder, px,
+};
 use gpui_kit::component::{
     ActiveTheme, Disableable, Icon, IconName, Sizable, Size, StyledExt,
     button::{Button, ButtonVariants},
@@ -109,6 +111,138 @@ pub(super) fn render_steam_profile(view: &SettingsView, cx: &mut Context<Setting
                 ),
         );
 
+    let profiles = view.state.read(cx).identity_profiles.clone();
+    let active_name = view.state.read(cx).active_identity_profile.clone();
+    let mut profile_list = div().flex().flex_col().gap(px(6.0));
+    if profiles.is_empty() {
+        profile_list = profile_list.child(
+            div()
+                .text_xs()
+                .text_color(theme.colors.muted_foreground)
+                .child("No named profiles yet. Set Account Name / Steam64 ID / language above (or edit the saved values), then save them as a profile to quick-switch later."),
+        );
+    }
+    for (idx, profile) in profiles.iter().enumerate() {
+        let name = profile.name.clone();
+        let apply_name = profile.name.clone();
+        let delete_name = profile.name.clone();
+        let is_active = active_name
+            .as_deref()
+            .is_some_and(|active| active.eq_ignore_ascii_case(&profile.name))
+            || identity
+                .as_ref()
+                .is_some_and(|id| profile.matches_identity(id));
+        profile_list = profile_list.child(
+            div()
+                .flex()
+                .flex_wrap()
+                .items_center()
+                .justify_between()
+                .gap(px(10.0))
+                .p(px(10.0))
+                .rounded(px(8.0))
+                .border_1()
+                .border_color(if is_active {
+                    theme.colors.success.opacity(0.5)
+                } else {
+                    theme.colors.border
+                })
+                .bg(theme.colors.muted)
+                .child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap(px(2.0))
+                        .min_w_0()
+                        .flex_1()
+                        .child(
+                            div()
+                                .flex()
+                                .items_center()
+                                .gap(px(6.0))
+                                .child(
+                                    div()
+                                        .text_sm()
+                                        .font_semibold()
+                                        .text_color(theme.colors.foreground)
+                                        .child(name.clone()),
+                                )
+                                .when(is_active, |row| {
+                                    row.child(status_pill("Active", theme.colors.success))
+                                }),
+                        )
+                        .child(
+                            div()
+                                .text_xs()
+                                .text_color(theme.colors.muted_foreground)
+                                .child(format!(
+                                    "{} · {} · {}",
+                                    profile.account_name,
+                                    profile.short_steam_id(),
+                                    profile.language
+                                )),
+                        ),
+                )
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(6.0))
+                        .child(
+                            Button::new(("identity-profile-apply", idx))
+                                .when(!is_active, |b| b.primary())
+                                .when(is_active, |b| b.outline())
+                                .with_size(Size::XSmall)
+                                .disabled(busy)
+                                .label("Quick switch")
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    this.apply_identity_profile(apply_name.clone(), cx)
+                                })),
+                        )
+                        .child(
+                            Button::new(("identity-profile-delete", idx))
+                                .danger()
+                                .outline()
+                                .with_size(Size::XSmall)
+                                .disabled(busy)
+                                .label("Delete")
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    this.delete_identity_profile(delete_name.clone(), cx)
+                                })),
+                        ),
+                ),
+        );
+    }
+    let profiles_card = settings_card(&theme)
+        .child(card_title(
+            "Emulator Identity Profiles",
+            Some("Named account/Steam64/language profiles stored in preferences. Quick switch applies the profile to the backend Steam identity used by configs.user.ini and {StoreUserId} save paths; the emulator tab also exposes the same quick switch. Invalid IDs are refused by the backend."),
+            &theme,
+        ))
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .flex_wrap()
+                .gap(px(8.0))
+                .child(
+                    div()
+                        .w(px(240.0))
+                        .child(Input::new(&view.profile_name_input).cleanable(false)),
+                )
+                .child(
+                    Button::new("identity-profile-save")
+                        .outline()
+                        .with_size(Size::XSmall)
+                        .disabled(busy)
+                        .label("Save current form as profile")
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.save_profile_from_form(window, cx)
+                        })),
+                ),
+        )
+        .child(profile_list);
+
     div()
         .flex()
         .flex_col()
@@ -119,6 +253,7 @@ pub(super) fn render_steam_profile(view: &SettingsView, cx: &mut Context<Setting
             &theme,
         ))
         .child(form_card)
+        .child(profiles_card)
 }
 
 fn field_label(text: &str, theme: &Theme) -> Div {
@@ -200,6 +335,102 @@ impl SettingsView {
                 }
             },
         );
+    }
+
+    fn save_profile_from_form(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let name = self.profile_name_input.read(cx).value().trim().to_owned();
+        let account_name = self.account_name_input.read(cx).value().trim().to_owned();
+        let steam_id64 = self.steam_id_input.read(cx).value().trim().to_owned();
+        let language = self
+            .lang_select
+            .read(cx)
+            .selected_value()
+            .cloned()
+            .or_else(|| {
+                self.state
+                    .read(cx)
+                    .identity
+                    .as_ref()
+                    .map(|i| i.language.clone())
+            })
+            .unwrap_or_else(|| "english".to_string());
+        let draft = Identity {
+            account_name,
+            steam_id64,
+            language,
+            generated: false,
+        };
+        let profile = crate::identity_profiles::IdentityProfile::from_identity(name, &draft);
+        self.state
+            .update(cx, |s, cx| s.save_identity_profile(profile, cx));
+        self.profile_name_input
+            .update(cx, |input, cx| input.set_value("", window, cx));
+    }
+
+    fn apply_identity_profile(&mut self, name: String, cx: &mut Context<Self>) {
+        if self.busy_identity {
+            return;
+        }
+        let profile = {
+            let st = self.state.read(cx);
+            crate::identity_profiles::find_profile(&st.identity_profiles, &name).cloned()
+        };
+        let Some(profile) = profile else {
+            self.state.update(cx, |s, cx| {
+                s.push_toast(
+                    format!("Identity profile not found: {name}"),
+                    ToastTone::Warning,
+                    cx,
+                )
+            });
+            return;
+        };
+        self.busy_identity = true;
+        cx.notify();
+        let (backend, state, weak) = (
+            self.state.read(cx).backend.clone(),
+            self.state.clone(),
+            cx.entity().downgrade(),
+        );
+        let applied_name = profile.name.clone();
+        spawn_with_result(
+            cx,
+            async move { backend.set_identity(profile.to_identity()).await },
+            move |res, cx| {
+                let _ = weak.update(cx, |this, cx| {
+                    this.busy_identity = false;
+                    cx.notify();
+                });
+                match res {
+                    Ok(saved) => {
+                        state.update(cx, |s, cx| {
+                            s.identity = Some(saved);
+                            s.active_identity_profile = Some(applied_name.clone());
+                            s.persist_prefs();
+                            s.log_event(format!("Identity profile applied: {applied_name}"));
+                            s.push_toast(
+                                format!("Switched identity profile: {applied_name}"),
+                                ToastTone::Success,
+                                cx,
+                            );
+                            cx.notify();
+                        });
+                        let _ = weak.update(cx, |this, cx| {
+                            this.pending_sync_identity = true;
+                            cx.notify();
+                        });
+                    }
+                    Err(err) => {
+                        state.update(cx, |s, cx| s.push_toast(err.message, ToastTone::Error, cx))
+                    }
+                }
+            },
+        );
+    }
+
+    fn delete_identity_profile(&mut self, name: String, cx: &mut Context<Self>) {
+        self.state
+            .update(cx, |s, cx| s.delete_identity_profile(&name, cx));
     }
 
     pub(super) fn save_discord_app_id(&mut self, cx: &mut Context<Self>) {

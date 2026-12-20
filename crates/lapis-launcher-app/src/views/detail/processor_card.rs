@@ -191,6 +191,11 @@ pub fn render_processor_card(
     card = card.child(chips);
 
     if let Some(tool_id) = selected_id {
+        let steamless_flags = tools
+            .iter()
+            .find(|t| t.id == tool_id)
+            .filter(|t| crate::processor_presets::is_steamless_tool(t))
+            .map(crate::processor_presets::flags_of_tool);
         let exe = lapis_domain::default_processor_exe(game).unwrap_or_else(|| {
             "primary executable (set a launch action to choose another)".to_string()
         });
@@ -309,6 +314,50 @@ pub fn render_processor_card(
             }
         }
         card = card.child(diag);
+        if let Some(current) = steamless_flags {
+            let mut flag_row = div()
+                .flex()
+                .flex_col()
+                .gap(px(4.0))
+                .child(
+                    div()
+                        .text_xs()
+                        .text_color(muted)
+                        .child("Steamless flags for this game (selects or creates the matching preset tool and re-targets the game)"),
+                );
+            let mut flag_chips = div().flex().items_center().flex_wrap().gap(px(6.0));
+            for (flag_idx, flag) in crate::processor_presets::SteamlessFlag::ALL
+                .into_iter()
+                .enumerate()
+            {
+                let active = flag.is_set(&current);
+                let mut next = current;
+                flag.set(&mut next, !active);
+                flag_chips = flag_chips.child(
+                    div()
+                        .id(("ov-proc-flag", flag_idx))
+                        .px(px(9.0))
+                        .py(px(4.0))
+                        .rounded(px(7.0))
+                        .border_1()
+                        .border_color(if active { accent.opacity(0.7) } else { border })
+                        .bg(if active {
+                            accent.opacity(0.16)
+                        } else {
+                            theme.colors.muted
+                        })
+                        .text_xs()
+                        .text_color(if active { accent } else { muted })
+                        .cursor_pointer()
+                        .child(flag.label())
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.set_game_processor_flags(next, cx)
+                        })),
+                );
+            }
+            flag_row = flag_row.child(flag_chips);
+            card = card.child(flag_row);
+        }
         let open_cache: Option<AnyElement> = cache_path.map(|path| {
             Button::new("ov-proc-open-cache")
                 .outline()

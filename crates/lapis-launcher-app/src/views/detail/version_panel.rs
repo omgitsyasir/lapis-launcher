@@ -6,7 +6,7 @@ use gpui_kit::component::{
     ActiveTheme, Disableable, Sizable,
     button::{Button, ButtonVariants},
 };
-use lapis_domain::{GameEntity, VersionSource};
+use lapis_domain::{GameEntity, GameSourceKind, VersionSource};
 
 use super::{GameDetailView, detail_card, lucide_icon};
 use crate::widgets::{format_relative, status_pill};
@@ -111,6 +111,12 @@ pub fn render_version_panel(
         .or_else(|| game.metadata.store_url.clone())
         .or_else(|| game.metadata.website.clone());
     let has_snapshot = !view.save_history.is_empty();
+    let has_source = game
+        .sources
+        .iter()
+        .any(|s| matches!(s.kind, GameSourceKind::Depot | GameSourceKind::Server));
+    let has_files = game.state.has_files();
+    let update_running = view.update_flow.as_ref().is_some_and(|flow| flow.running);
 
     let mut card = detail_card(card_bg, border)
         .child(
@@ -217,6 +223,33 @@ pub fn render_version_panel(
                             this.snapshot_before_update(cx)
                         })),
                 )
+                .when(update_available && has_files && has_source, |row| {
+                    row.child(
+                        Button::new("ver-update-now")
+                            .primary()
+                            .small()
+                            .loading(update_running)
+                            .disabled(busy || update_running)
+                            .icon(super::lucide_icon("icons/download.svg", 12.0).text_color(theme.colors.primary_foreground))
+                            .label("Update now")
+                            .tooltip("Pins a preUpdate save snapshot, then queues the update into the install folder")
+                            .on_click(cx.listener(|this, _, _, cx| this.start_update_flow(cx))),
+                    )
+                    .child(
+                        Button::new("ver-update-options")
+                            .outline()
+                            .small()
+                            .disabled(busy || update_running)
+                            .label("Update options…")
+                            .tooltip("Open the Smart Install wizard in update mode to choose source, destination, build and scope")
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                let game_id = this.game_id;
+                                this.state.update(cx, |s, cx| {
+                                    s.open_install_wizard(game_id, true, cx)
+                                });
+                            })),
+                    )
+                })
                 .when_some(changelog_url, |row, url| {
                     row.child(
                         Button::new("ver-changelog")
@@ -230,6 +263,17 @@ pub fn render_version_panel(
                     )
                 }),
         );
+    if update_available && has_files && !has_source {
+        card = card.child(
+            div()
+                .text_xs()
+                .text_color(warning)
+                .child("An update is known, but this game has no deliverable Depot or Server source to download it from. Snapshot your saves separately, then restore/reinstall the build through your own source."),
+        );
+    }
+    if let Some(flow) = view.render_update_flow(&theme) {
+        card = card.child(flow);
+    }
     if has_snapshot {
         card = card.child(
             div()

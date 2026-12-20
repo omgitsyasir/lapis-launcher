@@ -238,7 +238,15 @@ pub(crate) fn game_flags(game: &GameEntity) -> (bool, bool) {
     (is_installed_state(game.state), game.state.is_running())
 }
 
-/// Renders a Play/Stop/Open button that launches installed games or opens details otherwise.
+/// Whether `game` has a deliverable Depot or Server source for installing.
+pub(crate) fn has_deliverable_source(game: &GameEntity) -> bool {
+    game.sources
+        .iter()
+        .any(|s| matches!(s.kind, GameSourceKind::Depot | GameSourceKind::Server))
+}
+
+/// Renders a Play/Stop/Install/Open button: launches installed games, opens the Smart Install
+/// wizard when a deliverable source exists, or opens details otherwise.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn action_button(
     tag: &'static str,
@@ -247,15 +255,24 @@ pub(crate) fn action_button(
     title: &str,
     is_installed: bool,
     is_running: bool,
+    has_source: bool,
     size: Size,
     state_entity: &Entity<LauncherState>,
 ) -> gpui::Stateful<Div> {
     let entity = state_entity.clone();
     let owned_title = title.to_string();
+    let can_install = !is_installed && !is_running && has_source;
     let tag_hash = tag.bytes().fold(0u64, |acc, b| {
         acc.wrapping_mul(31).wrapping_add(u64::from(b))
     });
     let wrap_key = key ^ tag_hash.rotate_left(23);
+    let icon: gpui_kit::component::Icon = if is_running {
+        IconName::Square.into()
+    } else if can_install {
+        lucide("icons/download.svg")
+    } else {
+        IconName::Play.into()
+    };
     div()
         .id(("lib-act", wrap_key))
         .flex_shrink_0()
@@ -266,21 +283,19 @@ pub(crate) fn action_button(
                 .map(|btn| {
                     if is_running {
                         btn.danger()
-                    } else if is_installed {
+                    } else if is_installed || can_install {
                         btn.primary()
                     } else {
                         btn.outline()
                     }
                 })
-                .icon(if is_running {
-                    IconName::Square
-                } else {
-                    IconName::Play
-                })
+                .icon(icon)
                 .label(if is_running {
                     "Stop"
                 } else if is_installed {
                     "Play"
+                } else if can_install {
+                    "Install"
                 } else {
                     "Open"
                 })
@@ -293,6 +308,8 @@ pub(crate) fn action_button(
                             is_running,
                             cx,
                         );
+                    } else if can_install {
+                        entity.update(cx, |s, cx| s.open_install_wizard(game_id, false, cx));
                     } else {
                         entity.update(cx, |s, cx| s.navigate(Route::GameDetail(game_id), cx));
                     }

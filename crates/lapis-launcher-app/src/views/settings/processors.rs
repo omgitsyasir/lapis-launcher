@@ -1,6 +1,6 @@
 //! Executable Processor tool management: add/remove command-line patchers such as Steamless.
 
-use gpui::{Context, Div, Entity, ParentElement, Styled, div, px};
+use gpui::{Context, Div, Entity, ParentElement, Styled, Window, div, px};
 use gpui_kit::component::{
     ActiveTheme, Disableable, Icon, IconName, Sizable, Size, StyledExt,
     button::{Button, ButtonVariants},
@@ -165,6 +165,208 @@ pub(super) fn render_processors(view: &SettingsView, cx: &mut Context<SettingsVi
                 ),
         );
 
+    let has_base_steamless = view
+        .processor_settings
+        .as_ref()
+        .and_then(crate::processor_presets::base_steamless_tool)
+        .is_some();
+    let flag_presets_card = settings_card(&theme)
+        .child(card_title(
+            "Steamless Flag Presets",
+            Some("Adds or updates ready-made Steamless tools with CLI flags (--keepbind, --realign, --recalcchecksum, --keepstub). Per-game flags in Game Detail → Overview use the same derived tools."),
+            &theme,
+        ))
+        .child(
+            div()
+                .text_xs()
+                .text_color(if has_base_steamless {
+                    theme.colors.success
+                } else {
+                    theme.colors.warning
+                })
+                .child(if has_base_steamless {
+                    "Steamless base tool found — pick a flag preset to add its derived tool."
+                } else {
+                    "No Steamless tool configured yet. Use “Download Steamless CLI” above first."
+                }),
+        )
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .flex_wrap()
+                .gap(px(6.0))
+                .child({
+                    let flags = crate::processor_presets::SteamlessFlags::default();
+                    Button::new("processor-preset-standard")
+                        .outline()
+                        .with_size(Size::XSmall)
+                        .disabled(view.busy_processor)
+                        .label("Standard (--quiet)")
+                        .on_click(cx.listener(move |this, _, _, cx| this.apply_flag_preset(flags, cx)))
+                })
+                .children(
+                    crate::processor_presets::SteamlessFlag::ALL
+                        .into_iter()
+                        .map(|flag| {
+                            let mut flags = crate::processor_presets::SteamlessFlags::default();
+                            flag.set(&mut flags, true);
+                            let label = format!("{} ({})", flag.label(), flag.cli());
+                            Button::new(("processor-preset-flag", flag as usize))
+                                .outline()
+                                .with_size(Size::XSmall)
+                                .disabled(view.busy_processor)
+                                .label(label)
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    this.apply_flag_preset(flags, cx)
+                                }))
+                        }),
+                )
+                .child({
+                    let flags = crate::processor_presets::SteamlessFlags {
+                        keep_bind: true,
+                        realign: true,
+                        recalc_checksum: true,
+                        keep_stub: true,
+                    };
+                    Button::new("processor-preset-all-flags")
+                        .outline()
+                        .with_size(Size::XSmall)
+                        .disabled(view.busy_processor)
+                        .label("All four flags")
+                        .on_click(cx.listener(move |this, _, _, cx| this.apply_flag_preset(flags, cx)))
+                }),
+        );
+
+    let custom_presets = view.state.read(cx).processor_presets.clone();
+    let mut templates_row = div().flex().items_center().flex_wrap().gap(px(6.0));
+    for (idx, template) in crate::processor_presets::BUILTIN_TEMPLATES
+        .iter()
+        .enumerate()
+    {
+        let name = template.name;
+        let args = template.args.to_owned();
+        let output = template.output_pattern.to_owned();
+        templates_row = templates_row.child(
+            Button::new(("processor-template", idx))
+                .outline()
+                .with_size(Size::XSmall)
+                .disabled(view.busy_processor)
+                .label(format!("Load template: {name}"))
+                .tooltip(template.description)
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    this.load_preset_into_form(args.clone(), output.clone(), 120, window, cx)
+                })),
+        );
+    }
+    let mut preset_list = div().flex().flex_col().gap(px(6.0));
+    if custom_presets.is_empty() {
+        preset_list = preset_list.child(
+            div()
+                .text_xs()
+                .text_color(theme.colors.muted_foreground)
+                .child("No custom presets saved yet. Fill the Add Processor Tool form and save it as a preset (stored in preferences; no downloads)."),
+        );
+    }
+    for (idx, preset) in custom_presets.iter().enumerate() {
+        let name = preset.name.clone();
+        let args = preset.args.clone();
+        let output = preset.output_pattern.clone();
+        let timeout = preset.timeout_sec;
+        let remove_name = preset.name.clone();
+        preset_list = preset_list.child(
+            div()
+                .flex()
+                .flex_wrap()
+                .items_center()
+                .justify_between()
+                .gap(px(8.0))
+                .p(px(8.0))
+                .rounded(px(8.0))
+                .border_1()
+                .border_color(theme.colors.border)
+                .bg(theme.colors.muted)
+                .child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap(px(2.0))
+                        .min_w_0()
+                        .flex_1()
+                        .child(
+                            div()
+                                .text_sm()
+                                .text_color(theme.colors.foreground)
+                                .child(name),
+                        )
+                        .child(
+                            div()
+                                .text_xs()
+                                .text_color(theme.colors.muted_foreground)
+                                .child(format!(
+                                    "args: {} · output: {} · timeout: {}s",
+                                    preset.args, preset.output_pattern, preset.timeout_sec
+                                )),
+                        ),
+                )
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(4.0))
+                        .child(
+                            Button::new(("processor-preset-load", idx))
+                                .outline()
+                                .with_size(Size::XSmall)
+                                .label("Load into form")
+                                .on_click(cx.listener(move |this, _, window, cx| {
+                                    this.load_preset_into_form(
+                                        args.clone(),
+                                        output.clone(),
+                                        timeout,
+                                        window,
+                                        cx,
+                                    )
+                                })),
+                        )
+                        .child(
+                            Button::new(("processor-preset-remove", idx))
+                                .danger()
+                                .outline()
+                                .with_size(Size::XSmall)
+                                .label("Remove")
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    this.remove_custom_preset(remove_name.clone(), cx)
+                                })),
+                        ),
+                ),
+        );
+    }
+    let presets_card = settings_card(&theme)
+        .child(card_title(
+            "Custom Tool Presets",
+            Some("Save argument/output templates for your own patchers, or load a built-in template into the Add Processor Tool form. Presets never download files; you supply the program path. Goldberg/emulator overlays are managed in the Emulator tab, not here."),
+            &theme,
+        ))
+        .child(templates_row)
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .flex_wrap()
+                .gap(px(8.0))
+                .child(div().w(px(210.0)).child(Input::new(&view.preset_name_input).cleanable(false)))
+                .child(
+                    Button::new("processor-preset-save-form")
+                        .outline()
+                        .with_size(Size::XSmall)
+                        .disabled(view.busy_processor)
+                        .label("Save current form as preset")
+                        .on_click(cx.listener(|this, _, _, cx| this.save_form_preset(cx))),
+                ),
+        )
+        .child(preset_list);
+
     div()
         .flex()
         .flex_col()
@@ -200,6 +402,8 @@ pub(super) fn render_processors(view: &SettingsView, cx: &mut Context<SettingsVi
                 ),
         )
         .child(list_card)
+        .child(flag_presets_card)
+        .child(presets_card)
         .child(add_card)
 }
 
@@ -355,5 +559,127 @@ impl SettingsView {
                 });
             },
         );
+    }
+
+    fn apply_flag_preset(
+        &mut self,
+        flags: crate::processor_presets::SteamlessFlags,
+        cx: &mut Context<Self>,
+    ) {
+        if self.busy_processor {
+            return;
+        }
+        let mut next = self.processor_settings.clone().unwrap_or_default();
+        match crate::processor_presets::apply_flag_preset(&mut next, flags) {
+            crate::processor_presets::FlagPresetResult::ToolId(id) => {
+                self.state.update(cx, |s, cx| {
+                    s.push_toast(
+                        format!("Steamless preset tool ready: {id}"),
+                        ToastTone::Info,
+                        cx,
+                    )
+                });
+                self.save_processor_settings(next, cx);
+            }
+            crate::processor_presets::FlagPresetResult::NoBaseTool => {
+                self.state.update(cx, |s, cx| {
+                    s.push_toast(
+                        "Configure or download a Steamless tool before adding flag presets.",
+                        ToastTone::Warning,
+                        cx,
+                    )
+                });
+            }
+            crate::processor_presets::FlagPresetResult::Failed(err) => {
+                self.state.update(cx, |s, cx| {
+                    s.push_toast(format!("Preset failed: {err}"), ToastTone::Error, cx)
+                });
+            }
+        }
+    }
+
+    fn load_preset_into_form(
+        &mut self,
+        args: String,
+        output: String,
+        timeout: u32,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let (args_input, output_input, timeout_input) = (
+            self.proc_args_input.clone(),
+            self.proc_output_input.clone(),
+            self.proc_timeout_input.clone(),
+        );
+        window.defer(cx, move |window, cx| {
+            args_input.update(cx, |input, cx| input.set_value(args, window, cx));
+            output_input.update(cx, |input, cx| input.set_value(output, window, cx));
+            timeout_input.update(cx, |input, cx| {
+                input.set_value(timeout.to_string(), window, cx)
+            });
+        });
+        self.state.update(cx, |s, cx| {
+            s.push_toast(
+                "Preset loaded into the Add Processor Tool form",
+                ToastTone::Info,
+                cx,
+            )
+        });
+    }
+
+    fn save_form_preset(&mut self, cx: &mut Context<Self>) {
+        let name = self.preset_name_input.read(cx).value().trim().to_owned();
+        if name.is_empty() {
+            self.state.update(cx, |s, cx| {
+                s.push_toast("Enter a preset name first.", ToastTone::Warning, cx)
+            });
+            return;
+        }
+        let args = self.proc_args_input.read(cx).value().trim().to_owned();
+        let output = self.proc_output_input.read(cx).value().trim().to_owned();
+        let timeout_sec = self
+            .proc_timeout_input
+            .read(cx)
+            .value()
+            .trim()
+            .parse::<u32>()
+            .unwrap_or(120)
+            .clamp(1, 600);
+        let preset = crate::processor_presets::ProcessorPreset {
+            name: name.clone(),
+            args,
+            output_pattern: if output.is_empty() {
+                "{exeName}".to_owned()
+            } else {
+                output
+            },
+            timeout_sec,
+        };
+        let saved = self
+            .state
+            .update(cx, |s, cx| s.save_processor_preset(preset, cx));
+        self.state.update(cx, |s, cx| {
+            s.push_toast(
+                if saved {
+                    format!("Preset saved: {name}")
+                } else {
+                    "Preset was not saved (blank name or preset limit reached).".to_owned()
+                },
+                if saved {
+                    ToastTone::Success
+                } else {
+                    ToastTone::Warning
+                },
+                cx,
+            )
+        });
+    }
+
+    fn remove_custom_preset(&mut self, name: String, cx: &mut Context<Self>) {
+        self.state
+            .update(cx, |s, cx| s.delete_processor_preset(&name, cx));
+        self.state.update(cx, |s, cx| {
+            s.push_toast(format!("Preset removed: {name}"), ToastTone::Info, cx)
+        });
     }
 }

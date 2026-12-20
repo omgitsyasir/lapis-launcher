@@ -1,4 +1,4 @@
-//! Obsidian-themed modal dialogs for editing, uninstalling, and binding an emulator to a game.
+//! Obsidian-themed modal dialogs for editing game details and binding an emulator to a game.
 
 use std::{path::PathBuf, rc::Rc};
 
@@ -10,68 +10,22 @@ use gpui::{
 use gpui_kit::component::{
     ActiveTheme, Disableable, Icon, IconName, Sizable,
     button::{Button, ButtonVariants},
-    checkbox::Checkbox,
     input::{Input, InputState},
     scroll::ScrollableElement,
     theme::Theme,
 };
 use lapis_domain::GameEntity;
-use lapis_engine::{EngineError, UninstallPlan};
-use lapis_launcher_core::{EmulatorStatus, uninstall_options::UninstallChoice};
+use lapis_engine::EngineError;
+use lapis_launcher_core::EmulatorStatus;
 use uuid::Uuid;
 
 use crate::{
     runtime::spawn_with_result,
     state::{LauncherState, Route, ToastTone},
-    widgets::{LapisIcon, format_bytes, status_pill},
+    widgets::{LapisIcon, status_pill},
 };
 
 pub(super) type CloseCb = Rc<dyn Fn(&mut Window, &mut App)>;
-type ToggleItem = (
-    &'static str,
-    &'static str,
-    fn(&UninstallChoice) -> bool,
-    fn(&mut UninstallChoice, bool),
-);
-
-const UNINSTALL_TOGGLES: &[ToggleItem] = &[
-    (
-        "uninst-files",
-        "Remove game files & config profiles",
-        |c| c.files,
-        |c, v| c.files = v,
-    ),
-    (
-        "uninst-saves",
-        "Remove local save files",
-        |c| c.saves,
-        |c, v| c.saves = v,
-    ),
-    (
-        "uninst-snaps",
-        "Remove stored save snapshots",
-        |c| c.snapshots,
-        |c, v| c.snapshots = v,
-    ),
-    (
-        "uninst-media",
-        "Remove cached media & artwork",
-        |c| c.media,
-        |c, v| c.media = v,
-    ),
-    (
-        "uninst-record",
-        "Remove game record from library",
-        |c| c.remove_record,
-        |c, v| c.remove_record = v,
-    ),
-    (
-        "uninst-adopted",
-        "Allow deleting adopted install folder",
-        |c| c.allow_adopted,
-        |c, v| c.allow_adopted = v,
-    ),
-];
 
 pub(super) struct ModalCtx {
     pub(super) state: Entity<LauncherState>,
@@ -293,195 +247,6 @@ impl Render for EditGameDialog {
             "Edit Game Details",
             LapisIcon::Cartridge,
             theme.colors.primary,
-            &self.ctx,
-            body,
-            footer,
-            &theme,
-        )
-    }
-}
-
-/// Modal confirmation dialog showing dynamic uninstall plan impact and deletion options.
-pub struct UninstallDialog {
-    ctx: ModalCtx,
-    title: String,
-    choice: UninstallChoice,
-    plan: Option<UninstallPlan>,
-    plan_loading: bool,
-    plan_seq: u64,
-}
-
-impl UninstallDialog {
-    /// Creates an [`UninstallDialog`] and immediately computes the initial uninstall plan.
-    pub fn new(
-        state: Entity<LauncherState>,
-        game_id: Uuid,
-        title: String,
-        on_close: impl Fn(&mut Window, &mut App) + 'static,
-        _window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> Self {
-        let mut dlg = Self {
-            ctx: ModalCtx::new(state, game_id, on_close),
-            title,
-            choice: UninstallChoice {
-                files: true,
-                ..Default::default()
-            },
-            plan: None,
-            plan_loading: true,
-            plan_seq: 0,
-        };
-        dlg.refresh_plan(cx);
-        dlg
-    }
-
-    fn refresh_plan(&mut self, cx: &mut Context<Self>) {
-        self.plan_seq = self.plan_seq.wrapping_add(1);
-        let seq = self.plan_seq;
-        self.plan_loading = true;
-        cx.notify();
-        let (backend, weak, game_id, choice) = (
-            self.ctx.state.read(cx).backend.clone(),
-            cx.entity().downgrade(),
-            self.ctx.game_id,
-            self.choice.clone(),
-        );
-        spawn_with_result(
-            cx,
-            async move { backend.uninstall_plan(game_id, choice).await },
-            move |res, cx| {
-                let _ = weak.update(cx, |this, cx| {
-                    if this.plan_seq != seq {
-                        return;
-                    }
-                    this.plan_loading = false;
-                    match res {
-                        Ok(p) => {
-                            this.plan = Some(p);
-                            this.ctx.error = None;
-                        }
-                        Err(e) => this.ctx.error = Some(e.message),
-                    }
-                    cx.notify();
-                });
-            },
-        );
-    }
-
-    fn confirm_uninstall(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.ctx.busy {
-            return;
-        }
-        let (backend, game_id, choice, title) = (
-            self.ctx.state.read(cx).backend.clone(),
-            self.ctx.game_id,
-            self.choice.clone(),
-            self.title.clone(),
-        );
-        self.ctx.run_op(
-            window,
-            cx,
-            format!("Uninstalled {title}"),
-            "Uninstall failed",
-            true,
-            |d| &mut d.ctx,
-            async move { backend.uninstall_game(game_id, choice).await },
-        );
-    }
-}
-
-impl Render for UninstallDialog {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = cx.theme().clone();
-        let warn_text = if self.choice.remove_record {
-            format!(
-                "Permanent action: \"{}\" and selected data will be removed.",
-                self.title
-            )
-        } else {
-            format!(
-                "Selected items for \"{}\" will be deleted from disk.",
-                self.title
-            )
-        };
-        let warning = div()
-            .p(px(10.0))
-            .rounded(px(8.0))
-            .border_1()
-            .border_color(theme.colors.warning.opacity(0.45))
-            .bg(theme.colors.warning.opacity(0.10))
-            .text_xs()
-            .text_color(theme.colors.warning)
-            .child(warn_text);
-        let toggles = div()
-            .flex()
-            .flex_col()
-            .gap(px(8.0))
-            .children(UNINSTALL_TOGGLES.iter().map(|&(id, label, get, set)| {
-                Checkbox::new(id)
-                    .checked(get(&self.choice))
-                    .disabled(self.ctx.busy)
-                    .label(label)
-                    .on_click(cx.listener(move |this, next: &bool, _, cx| {
-                        set(&mut this.choice, *next);
-                        this.refresh_plan(cx);
-                    }))
-            }));
-        let summary = if self.plan_loading {
-            "Calculating uninstall plan…".to_string()
-        } else if let Some(p) = &self.plan {
-            let bytes: u64 = p.items.iter().map(|i| i.bytes).sum();
-            let base = format!(
-                "{} item(s) to remove ({}) · {} kept",
-                p.items.len(),
-                format_bytes(bytes),
-                p.kept.len()
-            );
-            if p.safety_snapshot {
-                format!("{base} · Safety save snapshot enabled")
-            } else {
-                base
-            }
-        } else {
-            "No uninstall plan loaded.".to_string()
-        };
-        let summary_box = div()
-            .p(px(12.0))
-            .rounded(px(8.0))
-            .border_1()
-            .border_color(theme.colors.border)
-            .bg(theme.colors.secondary.opacity(0.5))
-            .text_xs()
-            .text_color(theme.colors.muted_foreground)
-            .child(summary);
-        let body = div()
-            .flex()
-            .flex_col()
-            .gap(px(14.0))
-            .child(warning)
-            .child(toggles)
-            .child(summary_box);
-        let footer = modal_footer(
-            "uninst-cancel",
-            "uninst-confirm",
-            if self.ctx.busy {
-                "Uninstalling…"
-            } else {
-                "Uninstall"
-            },
-            true,
-            self.ctx.busy,
-            false,
-            self.ctx.on_close.clone(),
-            cx.listener(|this, _, w, cx| this.confirm_uninstall(w, cx)),
-        );
-        modal_shell(
-            "uninstall-game",
-            500.0,
-            "Uninstall Game",
-            LapisIcon::Cartridge,
-            theme.colors.danger,
             &self.ctx,
             body,
             footer,

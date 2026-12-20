@@ -1,6 +1,6 @@
 //! Central reactive GPUI entity backing the Lapis Launcher shell and feature views.
 
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 use std::time::Duration;
 
 use chrono::{Duration as ChronoDuration, Local, Utc};
@@ -83,6 +83,16 @@ pub struct LauncherState {
     pub banner_hover: BannerHover,
     pub playtime_days: Vec<PlaytimeDay>,
     pub add_game_open: bool,
+    /// Install/update wizard request currently shown by the shell overlay.
+    pub install_wizard: Option<crate::views::install_wizard::InstallWizardRequest>,
+    /// Transfer cards whose download details are expanded in the drawer.
+    pub transfer_expanded: HashSet<uuid::Uuid>,
+    pub transfer_global_speed_limit_kbps: u32,
+    pub transfer_speed_limits: BTreeMap<String, u32>,
+    pub transfer_priority: Vec<String>,
+    pub identity_profiles: Vec<crate::identity_profiles::IdentityProfile>,
+    pub active_identity_profile: Option<String>,
+    pub processor_presets: Vec<crate::processor_presets::ProcessorPreset>,
     pub is_syncing: bool,
     pub available_update: Option<UpdateInfo>,
     pub installing_update: bool,
@@ -144,6 +154,14 @@ impl LauncherState {
             banner_hover: BannerHover::Lift,
             playtime_days: Vec::new(),
             add_game_open: false,
+            install_wizard: None,
+            transfer_expanded: HashSet::new(),
+            transfer_global_speed_limit_kbps: 0,
+            transfer_speed_limits: BTreeMap::new(),
+            transfer_priority: Vec::new(),
+            identity_profiles: Vec::new(),
+            active_identity_profile: None,
+            processor_presets: Vec::new(),
             is_syncing: false,
             available_update: None,
             installing_update: false,
@@ -283,6 +301,12 @@ impl LauncherState {
         self.banner_show_badges = prefs.library_banner_badges;
         self.banner_art = BannerArt::from_pref(&prefs.library_banner_art);
         self.banner_hover = BannerHover::from_pref(&prefs.library_banner_hover);
+        self.transfer_global_speed_limit_kbps = prefs.transfer_global_speed_limit_kbps;
+        self.transfer_speed_limits = prefs.transfer_speed_limits.clone();
+        self.transfer_priority = prefs.transfer_priority.clone();
+        self.identity_profiles = prefs.identity_profiles.clone();
+        self.active_identity_profile = prefs.active_identity_profile.clone();
+        self.processor_presets = prefs.processor_presets.clone();
     }
 
     /// Snapshot of the Steam banner customization preferences.
@@ -331,6 +355,12 @@ impl LauncherState {
             library_banner_badges: self.banner_show_badges,
             library_banner_art: self.banner_art.as_str().to_owned(),
             library_banner_hover: self.banner_hover.as_str().to_owned(),
+            transfer_global_speed_limit_kbps: self.transfer_global_speed_limit_kbps,
+            transfer_speed_limits: self.transfer_speed_limits.clone(),
+            transfer_priority: self.transfer_priority.clone(),
+            identity_profiles: self.identity_profiles.clone(),
+            active_identity_profile: self.active_identity_profile.clone(),
+            processor_presets: self.processor_presets.clone(),
             ..Default::default()
         };
         prefs.set_preset(self.theme_preset);
@@ -510,6 +540,23 @@ impl LauncherState {
         cx.notify();
     }
 
+    /// Opens the Smart Install wizard for `game_id` (install or update mode).
+    pub fn open_install_wizard(
+        &mut self,
+        game_id: uuid::Uuid,
+        update: bool,
+        cx: &mut Context<Self>,
+    ) {
+        self.install_wizard =
+            Some(crate::views::install_wizard::InstallWizardRequest { game_id, update });
+        cx.notify();
+    }
+
+    pub fn close_install_wizard(&mut self, cx: &mut Context<Self>) {
+        self.install_wizard = None;
+        cx.notify();
+    }
+
     /// Sets UI scale factor clamped between 0.85 and 1.40 and persists it.
     pub fn set_ui_scale(&mut self, scale: f32, cx: &mut Context<Self>) {
         let clamped = (scale * 20.0).round() / 20.0;
@@ -646,6 +693,120 @@ impl LauncherState {
         }
     }
 
+    /// Saves (or replaces by name) a named identity profile in preferences.
+    pub fn save_identity_profile(
+        &mut self,
+        profile: crate::identity_profiles::IdentityProfile,
+        cx: &mut Context<Self>,
+    ) {
+        let name = profile.name.trim().to_owned();
+        if name.is_empty() {
+            self.push_toast("Enter a profile name first.", ToastTone::Warning, cx);
+            return;
+        }
+        if crate::identity_profiles::upsert_profile(&mut self.identity_profiles, profile.clone()) {
+            self.persist_prefs();
+            self.push_toast(
+                format!("Identity profile saved: {name}"),
+                ToastTone::Success,
+                cx,
+            );
+        } else {
+            self.push_toast(
+                "Identity profile was not saved (profile limit reached).",
+                ToastTone::Warning,
+                cx,
+            );
+        }
+        cx.notify();
+    }
+
+    /// Deletes a named identity profile from preferences.
+    pub fn delete_identity_profile(&mut self, name: &str, cx: &mut Context<Self>) {
+        crate::identity_profiles::remove_profile(&mut self.identity_profiles, name);
+        if self
+            .active_identity_profile
+            .as_deref()
+            .is_some_and(|active| active.eq_ignore_ascii_case(name))
+        {
+            self.active_identity_profile = None;
+        }
+        self.persist_prefs();
+        self.push_toast(
+            format!("Identity profile removed: {name}"),
+            ToastTone::Info,
+            cx,
+        );
+        cx.notify();
+    }
+
+    /// Applies a named profile to the backend Steam emulator identity.
+    pub fn apply_identity_profile(&mut self, name: &str, cx: &mut Context<Self>) {
+        let Some(profile) =
+            crate::identity_profiles::find_profile(&self.identity_profiles, name).cloned()
+        else {
+            self.push_toast(
+                format!("Identity profile not found: {name}"),
+                ToastTone::Warning,
+                cx,
+            );
+            return;
+        };
+        let backend = self.backend.clone();
+        let weak = cx.entity().downgrade();
+        let profile_name = profile.name.clone();
+        spawn_with_result(
+            cx,
+            async move { backend.set_identity(profile.to_identity()).await },
+            move |res, cx| {
+                let _ = weak.update(cx, |this, cx| {
+                    match res {
+                        Ok(saved) => {
+                            this.identity = Some(saved);
+                            this.active_identity_profile = Some(profile_name.clone());
+                            this.persist_prefs();
+                            this.log_event(format!("Identity profile applied: {profile_name}"));
+                            this.push_toast(
+                                format!("Switched identity profile: {profile_name}"),
+                                ToastTone::Success,
+                                cx,
+                            );
+                            this.refresh_profile(cx);
+                        }
+                        Err(err) => this.push_toast(
+                            format!("Identity profile failed: {}", err.message),
+                            ToastTone::Error,
+                            cx,
+                        ),
+                    }
+                    cx.notify();
+                });
+            },
+        );
+    }
+
+    /// Saves or replaces a custom processor preset in preferences.
+    pub fn save_processor_preset(
+        &mut self,
+        preset: crate::processor_presets::ProcessorPreset,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let saved =
+            crate::processor_presets::upsert_custom_preset(&mut self.processor_presets, preset);
+        if saved {
+            self.persist_prefs();
+            cx.notify();
+        }
+        saved
+    }
+
+    /// Removes a custom processor preset by name.
+    pub fn delete_processor_preset(&mut self, name: &str, cx: &mut Context<Self>) {
+        crate::processor_presets::remove_custom_preset(&mut self.processor_presets, name);
+        self.persist_prefs();
+        cx.notify();
+    }
+
     /// Refreshes all dashboard data concurrently from the active backend.
     pub fn refresh_all(&mut self, cx: &mut Context<Self>) {
         self.refresh_games(cx);
@@ -742,6 +903,155 @@ impl LauncherState {
         });
     }
 
+    /// Retries a failed or interrupted transfer through the engine's resume path.
+    pub fn retry_transfer(&mut self, id: uuid::Uuid, cx: &mut Context<Self>) {
+        self.transfer_job_op(id, cx, |b, id| {
+            Box::pin(async move { b.resume_transfer(id).await })
+        });
+    }
+
+    fn transfer_many_op(
+        &mut self,
+        ids: Vec<uuid::Uuid>,
+        cx: &mut Context<Self>,
+        verb: &'static str,
+        op: TransferOpFn,
+    ) {
+        if ids.is_empty() {
+            return;
+        }
+        let backend = self.backend.clone();
+        let weak = cx.entity().downgrade();
+        spawn_with_result(
+            cx,
+            async move {
+                let mut jobs = Vec::new();
+                let mut failed = 0usize;
+                for id in ids {
+                    match op(backend.clone(), id).await {
+                        Ok(job) => jobs.push(job),
+                        Err(_) => failed += 1,
+                    }
+                }
+                (jobs, failed)
+            },
+            move |(jobs, failed), cx| {
+                let _ = weak.update(cx, |this, cx| {
+                    for job in jobs {
+                        this.apply_transfer_job(job, cx);
+                    }
+                    let count = this
+                        .transfers
+                        .iter()
+                        .filter(|j| j.state.is_active())
+                        .count();
+                    let msg = if failed > 0 {
+                        format!("{verb} transfers: {failed} failed · {count} active")
+                    } else {
+                        format!("{verb} {count} active transfer(s)")
+                    };
+                    this.push_toast(
+                        msg,
+                        if failed > 0 {
+                            ToastTone::Warning
+                        } else {
+                            ToastTone::Info
+                        },
+                        cx,
+                    );
+                    cx.notify();
+                });
+            },
+        );
+    }
+
+    /// Pauses every queued or running transfer.
+    pub fn pause_all_transfers(&mut self, cx: &mut Context<Self>) {
+        let ids: Vec<uuid::Uuid> = self
+            .transfers
+            .iter()
+            .filter(|j| matches!(j.state, TransferState::Queued | TransferState::Running))
+            .map(|j| j.id)
+            .collect();
+        self.transfer_many_op(ids, cx, "Paused", |b, id| {
+            Box::pin(async move { b.pause_transfer(id).await })
+        });
+    }
+
+    /// Resumes every paused, interrupted, or retryable failed transfer.
+    pub fn resume_all_transfers(&mut self, cx: &mut Context<Self>) {
+        let ids: Vec<uuid::Uuid> = self
+            .transfers
+            .iter()
+            .filter(|j| j.state == TransferState::Paused || j.can_resume())
+            .map(|j| j.id)
+            .collect();
+        self.transfer_many_op(ids, cx, "Resumed", |b, id| {
+            Box::pin(async move { b.resume_transfer(id).await })
+        });
+    }
+
+    pub fn toggle_transfer_expanded(&mut self, id: uuid::Uuid, cx: &mut Context<Self>) {
+        if !self.transfer_expanded.remove(&id) {
+            self.transfer_expanded.insert(id);
+        }
+        cx.notify();
+    }
+
+    /// Cycles the global speed-limit preset (saved in UI prefs; engine throttling is not exposed).
+    pub fn cycle_global_speed_limit(&mut self, cx: &mut Context<Self>) {
+        self.transfer_global_speed_limit_kbps =
+            crate::views::transfers::queue::next_speed_limit(self.transfer_global_speed_limit_kbps);
+        self.persist_prefs();
+        cx.notify();
+    }
+
+    /// Sets a per-transfer speed limit in KiB/s (`0` clears the override).
+    pub fn set_transfer_speed_limit(&mut self, id: uuid::Uuid, kbps: u32, cx: &mut Context<Self>) {
+        let key = id.to_string();
+        if kbps == 0 {
+            self.transfer_speed_limits.remove(&key);
+        } else {
+            self.transfer_speed_limits.insert(key, kbps);
+        }
+        self.persist_prefs();
+        cx.notify();
+    }
+
+    /// Moves an active transfer up (`delta = -1`) or down (`delta = 1`) in priority order.
+    pub fn move_transfer_priority(&mut self, id: uuid::Uuid, delta: i32, cx: &mut Context<Self>) {
+        let mut order =
+            crate::views::transfers::queue::current_order(&self.transfers, &self.transfer_priority);
+        if crate::views::transfers::queue::move_priority(&mut order, &id.to_string(), delta)
+            .is_some()
+        {
+            self.transfer_priority = order;
+            self.persist_prefs();
+            cx.notify();
+        }
+    }
+
+    /// Opens a transfer's destination folder in the system file manager.
+    pub fn open_transfer_destination(&mut self, path: String, cx: &mut Context<Self>) {
+        let backend = self.backend.clone();
+        let weak = cx.entity().downgrade();
+        spawn_with_result(
+            cx,
+            async move { backend.open_dir(std::path::PathBuf::from(path)).await },
+            move |res, cx| {
+                if let Err(err) = res {
+                    let _ = weak.update(cx, |this, cx| {
+                        this.push_toast(
+                            format!("Open destination failed: {}", err.message),
+                            ToastTone::Error,
+                            cx,
+                        );
+                    });
+                }
+            },
+        );
+    }
+
     /// Removes a terminal transfer job from the queue and refreshes the library.
     pub fn discard_transfer(&mut self, id: uuid::Uuid, cx: &mut Context<Self>) {
         let backend = self.backend.clone();
@@ -753,6 +1063,10 @@ impl LauncherState {
                 Ok(()) => {
                     let _ = weak.update(cx, |this, cx| {
                         this.transfers.retain(|t| t.id != id);
+                        this.transfer_expanded.remove(&id);
+                        this.transfer_priority.retain(|p| *p != id.to_string());
+                        this.transfer_speed_limits.remove(&id.to_string());
+                        this.persist_prefs();
                         this.refresh_games(cx);
                         cx.notify();
                     });
@@ -814,6 +1128,16 @@ impl LauncherState {
                 if let Ok(transfers) = res {
                     entity.update(cx, |this, cx| {
                         this.transfers = transfers;
+                        let active_ids: HashSet<String> = this
+                            .transfers
+                            .iter()
+                            .filter(|t| !crate::views::transfers::queue::is_history_state(t.state))
+                            .map(|t| t.id.to_string())
+                            .collect();
+                        crate::views::transfers::queue::prune_priority(
+                            &mut this.transfer_priority,
+                            &active_ids,
+                        );
                         cx.notify();
                     });
                 }
@@ -992,6 +1316,9 @@ impl LauncherState {
             }
             EngineEvent::TransferRemoved { id } => {
                 self.transfers.retain(|t| t.id != id);
+                self.transfer_expanded.remove(&id);
+                self.transfer_priority.retain(|p| *p != id.to_string());
+                self.transfer_speed_limits.remove(&id.to_string());
                 cx.notify();
             }
             EngineEvent::SyncStateChanged {

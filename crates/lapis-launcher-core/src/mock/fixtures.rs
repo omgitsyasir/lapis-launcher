@@ -10,9 +10,10 @@ use lapis_domain::{
     DlcEntry, ExeCandidate, ExtensionKind, ExtensionSource, FeatureSource, GameEntity,
     GameMetadata, GameProbe, GameSource, GameSourceKind, GameState, GameSyncKind, GameSyncState,
     GameVersion, InstallOrigin, InstalledExtension, LaunchAction, OverlayBinding, Permission,
-    PlayInterval, ProtectionInfo, Rating, RemoteEncryption, RemoteState, RemoteStatus,
-    SaveLineageEntry, SavePathRule, SnapshotCategory, SteamFeatures, SteamworksInfo, TransferJob,
-    TransferKind, TransferState, TransferStep, VersionCheck, VersionSource,
+    PlayInterval, ProcessorSettings, ProcessorTool, ProtectionInfo, Rating, RemoteEncryption,
+    RemoteState, RemoteStatus, SaveLineageEntry, SavePathRule, SnapshotCategory, SteamFeatures,
+    SteamworksInfo, TransferJob, TransferKind, TransferState, TransferStep, VersionCheck,
+    VersionSource,
 };
 use lapis_engine::{
     CandidateArtwork, ConflictSide, ConflictSideKind, DaemonState, DeviceDto, DiscoveredTag,
@@ -131,6 +132,10 @@ impl MockState {
             id: "play".into(),
             ..LaunchAction::primary("Play Hollow Knight", "hollow_knight.exe")
         }];
+        g2.sources = vec![GameSource {
+            scope: "remote-server-1".into(),
+            ..GameSource::new(GameSourceKind::Server, "lapis-remote-server", "367520")
+        }];
         g2.save_paths = vec![SavePathRule::file(
             "%USERPROFILE%/AppData/LocalLow/Team Cherry/Hollow Knight",
             vec![],
@@ -179,6 +184,17 @@ impl MockState {
         g5.save_paths = vec![SavePathRule::file("{InstallDir}/data/Profile.dat", vec![])];
 
         s.games = vec![g1, g2, g3, g4, g5];
+        // A ready-to-use Steamless processor tool so processor/batch/preset flows work in mock.
+        s.processor_settings = ProcessorSettings {
+            tools: vec![ProcessorTool {
+                id: "steamless".into(),
+                name: "Steamless CLI".into(),
+                path: "/mock/tools/steamless/Steamless.CLI.exe".into(),
+                args: "--quiet {input}".into(),
+                output_pattern: "{exeName}.unpacked.exe".into(),
+                timeout_sec: 120,
+            }],
+        };
         seed_extensions_and_remotes(&mut s, now);
         seed_saves_and_conflicts(&mut s, g1_id, g2_id, now);
         seed_transfers_and_misc(&mut s, g1_id, g3_id, g5_id, now);

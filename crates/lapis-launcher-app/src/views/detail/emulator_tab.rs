@@ -321,6 +321,23 @@ pub fn render_emulator_tab(
         })
         .unwrap_or_else(|| "Unknown".to_owned());
 
+    let (current_identity, identity_profiles, active_profile) = {
+        let st = view.state.read(cx);
+        (
+            st.identity.clone(),
+            st.identity_profiles.clone(),
+            st.active_identity_profile.clone(),
+        )
+    };
+    let current_identity_text = match current_identity.as_ref() {
+        Some(id) => format!(
+            "{} · {} · {}",
+            id.account_name,
+            crate::identity_profiles::short_steam_id(&id.steam_id64),
+            id.language
+        ),
+        None => "Not loaded yet".to_owned(),
+    };
     let mut identity_card = detail_card(card_bg, border)
         .child(
             div()
@@ -335,6 +352,73 @@ pub fn render_emulator_tab(
                         .child("Identity, profiles & targets"),
                 ),
         )
+        .child(row(
+            "Current identity",
+            div()
+                .flex()
+                .items_center()
+                .gap(px(6.0))
+                .child(current_identity_text.clone())
+                .when_some(active_profile.clone(), |r, name| {
+                    r.child(status_pill(format!("Profile: {name}"), accent))
+                }),
+            fg,
+            muted,
+        ));
+    if identity_profiles.is_empty() {
+        identity_card = identity_card.child(row(
+            "Identity profiles",
+            div().child("No named profiles yet. Add them in Settings → Steam & Profile to quick-switch here."),
+            fg,
+            muted,
+        ));
+    } else {
+        let mut chips = div().flex().items_center().flex_wrap().gap(px(6.0));
+        for (idx, profile) in identity_profiles.iter().enumerate() {
+            let apply_name = profile.name.clone();
+            let is_active = active_profile
+                .as_deref()
+                .is_some_and(|active| active.eq_ignore_ascii_case(&profile.name))
+                || current_identity
+                    .as_ref()
+                    .is_some_and(|id| profile.matches_identity(id));
+            let state_entity = view.state.clone();
+            chips = chips.child(
+                Button::new(("emu-profile-apply", idx))
+                    .when(is_active, |b| b.primary())
+                    .when(!is_active, |b| b.outline())
+                    .small()
+                    .label(profile.name.clone())
+                    .tooltip(format!(
+                        "{} · {} · {}",
+                        profile.account_name,
+                        profile.short_steam_id(),
+                        profile.language
+                    ))
+                    .on_click(move |_, _, cx| {
+                        let name = apply_name.clone();
+                        state_entity.update(cx, |s, cx| s.apply_identity_profile(&name, cx));
+                    }),
+            );
+        }
+        identity_card = identity_card.child(row(
+            "Identity profiles",
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(4.0))
+                .child(
+                    div()
+                        .text_xs()
+                        .text_color(muted)
+                        .child("Quick switch applies the profile to the backend identity (configs.user.ini and {StoreUserId} saves); it takes effect at the next launch."),
+                )
+                .child(chips),
+            fg,
+            muted,
+        ));
+    }
+    identity_card = identity_card
         .child(row(
             "Canonical ID",
             div().child(game.canonical_id.to_string()),

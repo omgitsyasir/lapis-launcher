@@ -21,8 +21,8 @@ use crate::views::library::activity::{
 };
 use crate::views::library::banner::{BannerArt, resolve_banner_art};
 use crate::views::library::card_parts::{
-    action_button, fav_button, game_flags, game_key, game_menu_for, pin_badge, pin_button,
-    render_cloud_badge, state_label, title_runs, with_game_menu,
+    action_button, fav_button, game_flags, game_key, game_menu_for, has_deliverable_source,
+    pin_badge, pin_button, render_cloud_badge, state_label, title_runs, with_game_menu,
 };
 use crate::views::library::filter::{cover_hue, game_has_conflict, game_monogram};
 use crate::widgets::{format_bytes, format_playtime};
@@ -235,6 +235,7 @@ pub fn render_hero(game: &GameEntity, ctx: &HomeCtx<'_>) -> impl IntoElement {
                             &game.title,
                             is_installed,
                             is_running,
+                            has_deliverable_source(game),
                             Size::Large,
                             state_entity,
                         ))
@@ -420,6 +421,7 @@ pub fn render_home_card(
                             &game.title,
                             is_installed,
                             is_running,
+                            has_deliverable_source(game),
                             Size::XSmall,
                             state_entity,
                         )),

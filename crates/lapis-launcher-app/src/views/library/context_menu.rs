@@ -85,7 +85,7 @@ fn build_menu(mut menu: PopupMenu, ctx: &GameMenu) -> PopupMenu {
             PopupMenuItem::new("Install")
                 .icon(lucide("icons/download.svg"))
                 .on_click(move |_, _, cx| {
-                    ops::install_many(&install_state, vec![id], cx);
+                    ops::open_install_wizard(&install_state, id, cx);
                 }),
         );
     }

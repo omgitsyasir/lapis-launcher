@@ -141,6 +141,17 @@ impl LibraryView {
                 )
             })
             .child(
+                Button::new("bulk-steamless")
+                    .outline()
+                    .with_size(Size::Small)
+                    .icon(lucide("icons/mod-chip.svg"))
+                    .label("Steamless")
+                    .tooltip("Batch enable and run the Steamless processor with optional flags on the selected installed games")
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.open_batch_patch(cx);
+                    })),
+            )
+            .child(
                 Button::new("bulk-refresh")
                     .outline()
                     .with_size(Size::Small)

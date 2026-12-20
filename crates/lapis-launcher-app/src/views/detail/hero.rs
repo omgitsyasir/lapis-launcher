@@ -168,7 +168,11 @@ pub fn render_hero(
             .text_color(gpui::rgb(0x050811))
             .cursor_pointer()
             .hover(|s| s.opacity(0.90))
-            .on_click(cx.listener(|this, _, _, cx| this.install_game(cx)))
+            .on_click(cx.listener(|this, _, _, cx| {
+                let game_id = this.game_id;
+                this.state
+                    .update(cx, |s, cx| s.open_install_wizard(game_id, false, cx));
+            }))
             .child(
                 Icon::new(LapisIcon::DownloadBolt)
                     .with_size(px(14.0 * scale))

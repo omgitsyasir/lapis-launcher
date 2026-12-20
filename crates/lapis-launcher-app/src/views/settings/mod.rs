@@ -6,6 +6,7 @@ mod discord_config;
 mod discord_presence;
 mod processors;
 mod profile_discord;
+mod scripts;
 mod sync;
 mod system;
 
@@ -22,8 +23,8 @@ use gpui_kit::component::{
     select::{SearchableVec, SelectState},
     theme::Theme,
 };
-use lapis_domain::{EmulatorSaves, ProcessorSettings, ScriptsSettings};
-use lapis_engine::{DeviceDto, StorageUsage};
+use lapis_domain::{EmulatorSaves, ProcessorSettings, ScriptHookKind, ScriptsSettings};
+use lapis_engine::{DeviceDto, ScriptReport, StorageUsage};
 use lapis_launcher_core::{AppInfo, UpdateInfo, steam_language::STEAM_LANGUAGES};
 use serde_json::{Map, Value};
 
@@ -62,6 +63,14 @@ pub struct SettingsView {
     pub(super) proc_args_input: Entity<InputState>,
     pub(super) proc_output_input: Entity<InputState>,
     pub(super) proc_timeout_input: Entity<InputState>,
+    pub(super) preset_name_input: Entity<InputState>,
+    pub(super) profile_name_input: Entity<InputState>,
+    pub(super) script_dialog: Option<(
+        ScriptHookKind,
+        Entity<crate::views::scripts::ScriptHookDialog>,
+    )>,
+    pub(super) script_reports: HashMap<ScriptHookKind, Result<ScriptReport, String>>,
+    pub(super) script_testing: Option<ScriptHookKind>,
     pub(super) device_name_input: Entity<InputState>,
     pub(super) account_name_input: Entity<InputState>,
     pub(super) steam_id_input: Entity<InputState>,
@@ -120,6 +129,9 @@ impl SettingsView {
         let proc_output_input =
             make_input("Output pattern, e.g. {exeName}", "{exeName}", window, cx);
         let proc_timeout_input = make_input("Timeout seconds (1-3600)", "120", window, cx);
+        let preset_name_input = make_input("Custom preset name…", "", window, cx);
+        let profile_name_input =
+            make_input("Profile name, e.g. Deck / Main / Alt…", "", window, cx);
         let discord_line1_template_input =
             make_input("Custom line 1 template, e.g. {status}", "", window, cx);
         let discord_line2_template_input = make_input(
@@ -183,6 +195,11 @@ impl SettingsView {
             proc_args_input,
             proc_output_input,
             proc_timeout_input,
+            preset_name_input,
+            profile_name_input,
+            script_dialog: None,
+            script_reports: HashMap::new(),
+            script_testing: None,
             device_name_input,
             account_name_input,
             steam_id_input,
@@ -526,6 +543,9 @@ impl Render for SettingsView {
                     ),
             );
         if let Some(dlg) = self.add_remote_dialog.clone() {
+            root = root.child(dlg);
+        }
+        if let Some((_, dlg)) = self.script_dialog.clone() {
             root = root.child(dlg);
         }
         root

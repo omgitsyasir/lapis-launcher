@@ -3,8 +3,12 @@
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 
+use crate::identity_profiles::IdentityProfile;
+use crate::processor_presets::ProcessorPreset;
 use crate::theme::LapisThemePreset;
 use crate::views::library::query::{LibraryQuery, SavedLibraryFilter};
 
@@ -58,6 +62,18 @@ pub struct UiPrefs {
     pub library_banner_badges: bool,
     pub library_banner_art: String,
     pub library_banner_hover: String,
+    /// Global transfer speed limit preset in KiB/s (0 = unlimited).
+    pub transfer_global_speed_limit_kbps: u32,
+    /// Per-transfer speed limits keyed by transfer job id (KiB/s; 0/absent = global).
+    pub transfer_speed_limits: BTreeMap<String, u32>,
+    /// Manual display priority order for active transfers (job ids first = higher priority).
+    pub transfer_priority: Vec<String>,
+    /// Named Steam emulator identity profiles available for quick switch.
+    pub identity_profiles: Vec<IdentityProfile>,
+    /// Name of the last applied identity profile, when any.
+    pub active_identity_profile: Option<String>,
+    /// User-saved custom executable processor presets.
+    pub processor_presets: Vec<ProcessorPreset>,
 }
 
 impl Default for UiPrefs {
@@ -90,6 +106,12 @@ impl Default for UiPrefs {
             library_banner_badges: true,
             library_banner_art: "header".to_owned(),
             library_banner_hover: "lift".to_owned(),
+            transfer_global_speed_limit_kbps: 0,
+            transfer_speed_limits: BTreeMap::new(),
+            transfer_priority: Vec::new(),
+            identity_profiles: Vec::new(),
+            active_identity_profile: None,
+            processor_presets: Vec::new(),
         }
     }
 }
@@ -235,6 +257,25 @@ mod tests {
         prefs
             .pinned_games
             .push(uuid::Uuid::from_u128(9).to_string());
+        prefs.transfer_global_speed_limit_kbps = 5120;
+        prefs.transfer_speed_limits.insert("job-1".to_owned(), 1024);
+        prefs.transfer_priority.push("job-2".to_owned());
+        let sample_identity = lapis_launcher_core::Identity {
+            account_name: "Player".to_owned(),
+            steam_id64: "76561198000000001".to_owned(),
+            language: "english".to_owned(),
+            generated: false,
+        };
+        prefs
+            .identity_profiles
+            .push(IdentityProfile::from_identity("Main", &sample_identity));
+        prefs.active_identity_profile = Some("Main".to_owned());
+        prefs.processor_presets.push(ProcessorPreset {
+            name: "Custom".to_owned(),
+            args: "{input}".to_owned(),
+            output_pattern: "{exeName}".to_owned(),
+            timeout_sec: 60,
+        });
 
         save_prefs(&path, &prefs)?;
         let loaded = load_prefs(&path);

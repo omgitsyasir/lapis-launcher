@@ -9,8 +9,9 @@ use gpui_kit::component::{Icon, Sizable, Size, StyledExt, theme::Theme};
 use lapis_domain::{EffectiveDetails, GameEntity};
 
 use super::card_parts::{
-    LibraryRenderCtx, action_button, fav_button, game_flags, game_key, game_menu_for, pin_badge,
-    pin_button, render_cloud_badge, select_toggle, state_label, title_runs, with_game_menu,
+    LibraryRenderCtx, action_button, fav_button, game_flags, game_key, game_menu_for,
+    has_deliverable_source, pin_badge, pin_button, render_cloud_badge, select_toggle, state_label,
+    title_runs, with_game_menu,
 };
 use super::filter::{cover_hue, game_has_conflict, game_monogram, resolve_cover_path};
 use crate::routes::Route;
@@ -190,6 +191,7 @@ fn render_card(
                             &game.title,
                             is_installed,
                             is_running,
+                            has_deliverable_source(game),
                             Size::XSmall,
                             state_entity,
                         )),

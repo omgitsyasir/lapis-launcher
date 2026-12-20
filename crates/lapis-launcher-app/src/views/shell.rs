@@ -20,6 +20,7 @@ use crate::views::command_palette::render_command_palette;
 use crate::views::detail::GameDetailView;
 use crate::views::drawer::render_drawer;
 use crate::views::home::HomeView;
+use crate::views::install_wizard::{InstallWizardRequest, InstallWizardView};
 use crate::views::library::LibraryView;
 use crate::views::placeholders::render_route;
 use crate::views::search::SearchView;
@@ -46,6 +47,7 @@ pub struct ShellView {
     settings_view: Entity<SettingsView>,
     detail_view: Option<(Uuid, Entity<GameDetailView>)>,
     add_game_view: Option<Entity<AddGameView>>,
+    install_wizard_view: Option<(InstallWizardRequest, Entity<InstallWizardView>)>,
     focus_handle: FocusHandle,
     _subscriptions: Vec<Subscription>,
 }
@@ -105,6 +107,7 @@ impl ShellView {
             settings_view,
             detail_view: None,
             add_game_view: None,
+            install_wizard_view: None,
             focus_handle: cx.focus_handle(),
             _subscriptions: vec![input_sub, state_sub, visibility_sub],
         }
@@ -127,8 +130,10 @@ impl ShellView {
         self.state.update(cx, |s, cx| {
             s.close_command_palette(cx);
             s.close_add_game(cx);
+            s.close_install_wizard(cx);
         });
         self.add_game_view = None;
+        self.install_wizard_view = None;
     }
 
     fn on_zoom_in(&mut self, _: &ZoomIn, window: &mut Window, cx: &mut Context<Self>) {
@@ -796,6 +801,27 @@ impl Render for ShellView {
         let add_game_open = self.state.read(cx).add_game_open;
         let drawer_key = self.state.read(cx).drawer_tab as u64;
         let route_key = route_anim_key(route);
+        let wizard_req = self.state.read(cx).install_wizard;
+        match (wizard_req, self.install_wizard_view.as_ref()) {
+            (Some(req), Some((cached, _))) if *cached == req => {}
+            (Some(req), _) => {
+                let state = self.state.clone();
+                let close_state = self.state.clone();
+                let view = cx.new(|cx| {
+                    InstallWizardView::new(
+                        state,
+                        req,
+                        std::rc::Rc::new(move |_, cx| {
+                            close_state.update(cx, |s, cx| s.close_install_wizard(cx));
+                        }),
+                        window,
+                        cx,
+                    )
+                });
+                self.install_wizard_view = Some((req, view));
+            }
+            (None, _) => self.install_wizard_view = None,
+        }
         if add_game_open && self.add_game_view.is_none() {
             let state = self.state.clone();
             let close_state = self.state.clone();
@@ -889,5 +915,11 @@ impl Render for ShellView {
                 this.child(render_command_palette(&self.state, &self.palette_input, cx))
             })
             .when_some(self.add_game_view.clone(), |this, view| this.child(view))
+            .when_some(
+                self.install_wizard_view
+                    .as_ref()
+                    .map(|(_, view)| view.clone()),
+                |this, view| this.child(view),
+            )
     }
 }

@@ -18,7 +18,11 @@ mod media_manager;
 mod overview;
 mod overview_extra;
 mod processor_card;
+mod save_tester;
 mod saves_launch;
+mod scripts_tab;
+mod uninstall_dialog;
+mod update_flow;
 mod version_panel;
 
 use std::collections::{HashMap, HashSet};
@@ -34,8 +38,10 @@ use gpui_kit::component::{
     input::InputState,
     spinner::Spinner,
 };
-use lapis_domain::{GameEntity, ProcessorSettings, SaveLineageEntry};
-use lapis_engine::SaveNodeDto;
+use lapis_domain::{
+    GameEntity, ProcessorSettings, SaveLineageEntry, ScriptHookKind, ScriptsSettings,
+};
+use lapis_engine::{SaveNodeDto, ScriptReport};
 use lapis_launcher_core::{EmulatorStatus, GameDetails, SteamSnapshot, play_info::PlayInfo};
 use serde_json::{Map, Value};
 use uuid::Uuid;
@@ -54,6 +60,7 @@ pub enum DetailTab {
     MediaDlc,
     Discord,
     Emulator,
+    Scripts,
 }
 
 impl DetailTab {
@@ -64,6 +71,7 @@ impl DetailTab {
         Self::MediaDlc,
         Self::Discord,
         Self::Emulator,
+        Self::Scripts,
     ];
 
     pub fn label(self) -> &'static str {
@@ -74,6 +82,7 @@ impl DetailTab {
             Self::MediaDlc => "Media & DLC",
             Self::Discord => "Discord",
             Self::Emulator => "Emulator",
+            Self::Scripts => "Scripts",
         }
     }
 }
@@ -136,8 +145,17 @@ pub struct GameDetailView {
     pub discord_effective: Map<String, Value>,
     pub discord_error: Option<String>,
     pub version_busy: bool,
+    pub update_flow: Option<update_flow::UpdateFlowState>,
+    pub scripts_settings: Option<ScriptsSettings>,
+    pub script_reports: HashMap<ScriptHookKind, Result<ScriptReport, String>>,
+    pub script_testing: Option<ScriptHookKind>,
+    pub(super) script_dialog: Option<(
+        ScriptHookKind,
+        Entity<crate::views::scripts::ScriptHookDialog>,
+    )>,
+    pub save_tester: save_tester::SaveTesterState,
     edit_dialog: Option<Entity<dialogs::EditGameDialog>>,
-    uninstall_dialog: Option<Entity<dialogs::UninstallDialog>>,
+    uninstall_dialog: Option<Entity<uninstall_dialog::UninstallDialog>>,
     emu_dialog: Option<Entity<dialogs::EmulatorBindDialog>>,
     artwork_dialog: Option<Entity<artwork_picker::ArtworkPickerDialog>>,
     actions_dialog: Option<Entity<launch_actions::ActionDialog>>,
@@ -195,6 +213,12 @@ impl GameDetailView {
             discord_effective: Map::new(),
             discord_error: None,
             version_busy: false,
+            update_flow: None,
+            scripts_settings: None,
+            script_reports: HashMap::new(),
+            script_testing: None,
+            script_dialog: None,
+            save_tester: save_tester::SaveTesterState::new(window, cx),
             edit_dialog: None,
             uninstall_dialog: None,
             emu_dialog: None,
@@ -240,7 +264,7 @@ impl GameDetailView {
         let state = self.state.clone();
         let weak = cx.entity().downgrade();
         let dlg = cx.new(|cx| {
-            dialogs::UninstallDialog::new(
+            uninstall_dialog::UninstallDialog::new(
                 state,
                 game.id,
                 game.title,
@@ -518,6 +542,9 @@ impl Render for GameDetailView {
                 DetailTab::Emulator => {
                     emulator_tab::render_emulator_tab(self, &game, cx).into_any_element()
                 }
+                DetailTab::Scripts => {
+                    scripts_tab::render_scripts_tab(self, &game, cx).into_any_element()
+                }
             }
         };
 
@@ -551,6 +578,9 @@ impl Render for GameDetailView {
             root = root.child(dlg);
         }
         if let Some(dlg) = self.discord_dialog.clone() {
+            root = root.child(dlg);
+        }
+        if let Some((_, dlg)) = self.script_dialog.clone() {
             root = root.child(dlg);
         }
         if let Some(src) = self.ach_zoom.clone() {

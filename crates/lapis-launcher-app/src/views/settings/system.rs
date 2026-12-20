@@ -172,6 +172,7 @@ pub(super) fn render_general(view: &SettingsView, cx: &mut Context<SettingsView>
         ))
         .child(engine_card)
         .child(hooks_card)
+        .child(super::scripts::render_global_scripts(view, cx))
 }
 
 /// Renders the Library & Saves settings section.
