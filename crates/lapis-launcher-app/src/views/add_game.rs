@@ -183,6 +183,11 @@ impl AddGameView {
                     this.probing = false;
                     match res {
                         Ok(probe) => {
+                            if this.selected_canonical_id.is_none()
+                                && let Some(app_id) = &probe.detected_app_id
+                            {
+                                this.selected_canonical_id = Some(format!("steam:{app_id}"));
+                            }
                             this.selected_exe =
                                 probe.exe_candidates.first().map(|c| c.path.clone());
                             this.probe = Some(probe);
@@ -590,10 +595,74 @@ impl AddGameView {
             );
         }
 
+        let probe_pills = self.probe.as_ref().map(|p| {
+            let mut row = div().flex().flex_wrap().gap(px(6.0));
+            let pill = |label: String, bg: gpui::Hsla, fg: gpui::Hsla| {
+                div()
+                    .px(px(8.0))
+                    .py(px(3.0))
+                    .rounded(px(999.0))
+                    .bg(bg.opacity(0.16))
+                    .border_1()
+                    .border_color(bg.opacity(0.4))
+                    .text_xs()
+                    .text_color(fg)
+                    .child(label)
+            };
+            if let Some(app_id) = &p.detected_app_id {
+                let src = p.app_id_source.as_deref().unwrap_or("offline");
+                row = row.child(pill(
+                    format!("App ID {app_id} ({src})"),
+                    theme.colors.primary,
+                    theme.colors.primary,
+                ));
+            }
+            if let Some(build) = &p.build_id {
+                row = row.child(pill(
+                    format!("Build {build}"),
+                    theme.colors.info,
+                    theme.colors.info,
+                ));
+            }
+            if let Some(arch) = &p.architecture {
+                row = row.child(pill(
+                    arch.clone(),
+                    theme.colors.muted_foreground,
+                    theme.colors.foreground,
+                ));
+            }
+            if let Some(engine) = &p.engine {
+                row = row.child(pill(
+                    engine.clone(),
+                    theme.colors.muted_foreground,
+                    theme.colors.foreground,
+                ));
+            }
+            if let Some(variant) = &p.variant
+                && variant.kind != "unknown"
+            {
+                let color = if variant.kind == "emulated" {
+                    theme.colors.warning
+                } else {
+                    theme.colors.info
+                };
+                row = row.child(pill(format!("Variant: {}", variant.kind), color, color));
+            }
+            if !p.detected_dlc_ids.is_empty() {
+                row = row.child(pill(
+                    format!("{} DLC/depot ID(s)", p.detected_dlc_ids.len()),
+                    theme.colors.success,
+                    theme.colors.success,
+                ));
+            }
+            row
+        });
+
         div()
             .flex()
             .flex_col()
             .gap(px(16.0))
+            .when_some(probe_pills, |d, row| d.child(row))
             .child(
                 div()
                     .flex()

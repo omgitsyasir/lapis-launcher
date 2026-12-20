@@ -305,6 +305,26 @@ pub fn render_overview(
                 .child(fact_row("Publisher", publishers, fg, muted))
                 .child(fact_row("Release", release_date, fg, muted))
                 .child(fact_row("Genres", genres, fg, muted))
+                .when_some(
+                    game.probe.as_ref().and_then(|p| p.engine.clone()),
+                    |c, eng| c.child(fact_row("Engine", eng, fg, muted)),
+                )
+                .when_some(
+                    game.probe.as_ref().and_then(|p| p.architecture.clone()),
+                    |c, arch| c.child(fact_row("Architecture", arch, fg, muted)),
+                )
+                .when_some(
+                    game.probe.as_ref().and_then(|p| p.build_id.clone()),
+                    |c, b| c.child(fact_row("Build ID", b, fg, muted)),
+                )
+                .when_some(
+                    game.probe
+                        .as_ref()
+                        .and_then(|p| p.variant.as_ref())
+                        .filter(|v| v.kind != "unknown")
+                        .map(|v| v.kind.clone()),
+                    |c, kind| c.child(fact_row("Variant", kind, fg, muted)),
+                )
                 .when(store_url.is_some() || website_url.is_some(), |c| {
                     c.child(
                         div()
