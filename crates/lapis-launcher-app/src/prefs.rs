@@ -26,6 +26,7 @@ pub struct UiPrefs {
     pub discord_browse_rpc: bool,
     pub close_to_tray: bool,
     pub start_with_os: bool,
+    pub verbose_logs: bool,
     pub ask_launch_games: Vec<String>,
 }
 
@@ -40,6 +41,7 @@ impl Default for UiPrefs {
             discord_browse_rpc: false,
             close_to_tray: false,
             start_with_os: false,
+            verbose_logs: false,
             ask_launch_games: Vec::new(),
         }
     }

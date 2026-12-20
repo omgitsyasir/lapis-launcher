@@ -89,7 +89,7 @@ impl DrawerTab {
     /// Display label for tab buttons.
     pub fn label(self) -> &'static str {
         match self {
-            Self::Transfers => "Transfers",
+            Self::Transfers => "Downloads",
             Self::Saves => "Saves",
             Self::Logs => "Logs",
         }

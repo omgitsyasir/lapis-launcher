@@ -95,6 +95,7 @@ pub(super) fn render_general(view: &SettingsView, cx: &mut Context<SettingsView>
 
     let close_to_tray = st.close_to_tray;
     let start_with_os = st.start_with_os;
+    let verbose_logs = st.verbose_logs;
     let hooks_card = settings_card(&theme)
         .child(
             div()
@@ -134,6 +135,28 @@ pub(super) fn render_general(view: &SettingsView, cx: &mut Context<SettingsView>
                         .checked(start_with_os)
                         .on_change(cx.listener(|this, &next, _, cx| {
                             this.state.update(cx, |s, cx| s.set_start_with_os(next, cx));
+                        })),
+                ),
+        )
+        .child(
+            div()
+                .pt(px(10.0))
+                .border_t_1()
+                .border_color(theme.colors.border.opacity(0.6))
+                .flex()
+                .items_center()
+                .justify_between()
+                .gap(px(16.0))
+                .child(card_title(
+                    "Verbose Debug Logs",
+                    Some("Include remote IDs, datasets, game counts, and sync start events in the Activity Logs tab."),
+                    &theme,
+                ))
+                .child(
+                    Switch::new("gen-verbose-logs-switch")
+                        .checked(verbose_logs)
+                        .on_change(cx.listener(|this, &next, _, cx| {
+                            this.state.update(cx, |s, cx| s.set_verbose_logs(next, cx));
                         })),
                 ),
         )

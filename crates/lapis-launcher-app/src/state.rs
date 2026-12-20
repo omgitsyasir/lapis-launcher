@@ -49,6 +49,7 @@ pub struct LauncherState {
     pub discord_browse_rpc: bool,
     pub close_to_tray: bool,
     pub start_with_os: bool,
+    pub verbose_logs: bool,
     pub ask_launch_games: HashSet<String>,
     pub add_game_open: bool,
     pub is_syncing: bool,
@@ -92,6 +93,7 @@ impl LauncherState {
             discord_browse_rpc: false,
             close_to_tray: false,
             start_with_os: false,
+            verbose_logs: false,
             ask_launch_games: HashSet::new(),
             add_game_open: false,
             is_syncing: false,
@@ -171,6 +173,7 @@ impl LauncherState {
         self.discord_browse_rpc = prefs.discord_browse_rpc;
         self.close_to_tray = prefs.close_to_tray;
         self.start_with_os = prefs.start_with_os;
+        self.verbose_logs = prefs.verbose_logs;
         self.ask_launch_games = prefs.ask_launch_games.iter().cloned().collect();
     }
 
@@ -190,6 +193,7 @@ impl LauncherState {
             discord_browse_rpc: self.discord_browse_rpc,
             close_to_tray: self.close_to_tray,
             start_with_os: self.start_with_os,
+            verbose_logs: self.verbose_logs,
             ask_launch_games: self.ask_launch_games.iter().cloned().collect(),
             ..Default::default()
         };
@@ -246,6 +250,18 @@ impl LauncherState {
                 let _ = cmd.output();
             }
         }
+        cx.notify();
+    }
+
+    /// Toggles descriptive/verbose entries in the Activity drawer Logs tab.
+    pub fn set_verbose_logs(&mut self, enabled: bool, cx: &mut Context<Self>) {
+        self.verbose_logs = enabled;
+        self.persist_prefs();
+        self.log_event(if enabled {
+            "Verbose debug logging enabled"
+        } else {
+            "Verbose debug logging disabled"
+        });
         cx.notify();
     }
 
@@ -490,7 +506,9 @@ impl LauncherState {
                         }
                     }
                 });
-                lapis_launcher_core::discord_rpc::send_presence_ws(&app_id, activity.as_ref()).await
+                let ok =
+                    lapis_launcher_core::discord_rpc::set_presence_persistent(app_id, activity);
+                Ok::<bool, String>(ok)
             },
             move |res, cx| {
                 if let Ok(true) = res {
@@ -686,9 +704,39 @@ impl LauncherState {
                 self.transfers.retain(|t| t.id != id);
                 cx.notify();
             }
-            EngineEvent::SyncStateChanged { state, .. } => {
-                self.log_event(format!("Sync state: {state:?}"));
+            EngineEvent::SyncStateChanged {
+                state,
+                remote_id,
+                game_ids,
+                datasets,
+                error,
+            } => {
+                let mut parts = vec![format!("Sync: {state:?}")];
+                if let Some(err) = error.as_ref() {
+                    parts.push(format!("error={}", err.message));
+                }
+                if self.verbose_logs {
+                    if let Some(rid) = remote_id.as_deref() {
+                        parts.push(format!("remote={rid}"));
+                    }
+                    if let Some(ds) = datasets.as_ref().filter(|d| !d.is_empty()) {
+                        let names: Vec<String> = ds.iter().map(|d| format!("{d:?}")).collect();
+                        parts.push(format!("datasets=[{}]", names.join(", ")));
+                    }
+                    if let Some(ids) = game_ids.as_ref().filter(|g| !g.is_empty()) {
+                        parts.push(format!("games={}", ids.len()));
+                    }
+                }
+                // Only log non-empty transitions (always log when verbose or on error).
+                let is_noisy = matches!(state, lapis_engine::SyncEventState::Syncing)
+                    && !self.verbose_logs
+                    && error.is_none();
+                if !is_noisy {
+                    self.log_event(parts.join(" · "));
+                }
                 self.refresh_sync(cx);
+                // Refresh games so the game detail hero sync pill never gets stuck on Syncing.
+                self.refresh_games(cx);
             }
             EngineEvent::ConflictResolved { conflict_id, .. } => {
                 self.log_event(format!("Resolved conflict {conflict_id}"));
