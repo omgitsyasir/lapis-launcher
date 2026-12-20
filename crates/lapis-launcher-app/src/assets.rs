@@ -81,6 +81,92 @@ const EMBEDDED_ASSETS: &[(&str, &[u8])] = &[
         "icons/trophy.svg",
         include_bytes!("../assets/icons/trophy.svg"),
     ),
+    (
+        "icons/brand-steam.svg",
+        include_bytes!("../assets/icons/brand-steam.svg"),
+    ),
+    (
+        "icons/brand-steamdb.svg",
+        include_bytes!("../assets/icons/brand-steamdb.svg"),
+    ),
+    (
+        "icons/brand-steamdeck.svg",
+        include_bytes!("../assets/icons/brand-steamdeck.svg"),
+    ),
+    (
+        "icons/os-windows.svg",
+        include_bytes!("../assets/icons/os-windows.svg"),
+    ),
+    (
+        "icons/os-linux.svg",
+        include_bytes!("../assets/icons/os-linux.svg"),
+    ),
+    (
+        "icons/os-apple.svg",
+        include_bytes!("../assets/icons/os-apple.svg"),
+    ),
+    (
+        "icons/compat-wrench.svg",
+        include_bytes!("../assets/icons/compat-wrench.svg"),
+    ),
+    (
+        "icons/badge-verified.svg",
+        include_bytes!("../assets/icons/badge-verified.svg"),
+    ),
+    (
+        "icons/badge-warning.svg",
+        include_bytes!("../assets/icons/badge-warning.svg"),
+    ),
+    (
+        "icons/badge-ban.svg",
+        include_bytes!("../assets/icons/badge-ban.svg"),
+    ),
+    (
+        "icons/globe.svg",
+        include_bytes!("../assets/icons/globe.svg"),
+    ),
+    (
+        "icons/git-branch.svg",
+        include_bytes!("../assets/icons/git-branch.svg"),
+    ),
+    (
+        "icons/package.svg",
+        include_bytes!("../assets/icons/package.svg"),
+    ),
+    (
+        "icons/calendar.svg",
+        include_bytes!("../assets/icons/calendar.svg"),
+    ),
+    (
+        "icons/folder.svg",
+        include_bytes!("../assets/icons/folder.svg"),
+    ),
+    (
+        "icons/hard-drive.svg",
+        include_bytes!("../assets/icons/hard-drive.svg"),
+    ),
+    ("icons/cpu.svg", include_bytes!("../assets/icons/cpu.svg")),
+    (
+        "icons/monitor.svg",
+        include_bytes!("../assets/icons/monitor.svg"),
+    ),
+    (
+        "icons/file-text.svg",
+        include_bytes!("../assets/icons/file-text.svg"),
+    ),
+    ("icons/lock.svg", include_bytes!("../assets/icons/lock.svg")),
+    (
+        "icons/external-link.svg",
+        include_bytes!("../assets/icons/external-link.svg"),
+    ),
+    (
+        "icons/terminal.svg",
+        include_bytes!("../assets/icons/terminal.svg"),
+    ),
+    (
+        "icons/shield-alert.svg",
+        include_bytes!("../assets/icons/shield-alert.svg"),
+    ),
 ];
 
 /// Combined asset source serving Lapis SVGs first, then `gpui-kit` component icons.
@@ -116,7 +202,7 @@ mod tests {
 
     #[test]
     fn loads_brand_and_all_16_icons() {
-        assert_eq!(EMBEDDED_ASSETS.len(), 18);
+        assert_eq!(EMBEDDED_ASSETS.len(), 41);
         let source = LapisAssets;
         for (path, _) in EMBEDDED_ASSETS {
             let loaded = source.load(path);

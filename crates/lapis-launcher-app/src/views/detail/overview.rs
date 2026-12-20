@@ -1,13 +1,14 @@
 //! Overview tab: 2-column layout with About, Screenshots, Recent Activity, and At-a-Glance tiles.
 
 use chrono::Utc;
-use gpui::{
-    Context, Hsla, InteractiveElement, IntoElement, ObjectFit, ParentElement, Styled, StyledImage,
-    div, img, prelude::FluentBuilder, px,
-};
+use gpui::{Context, Hsla, IntoElement, ParentElement, Styled, div, prelude::FluentBuilder, px};
 use gpui_kit::component::{ActiveTheme, Icon, Sizable, button::Button, progress::Progress};
 use lapis_domain::GameEntity;
 
+use crate::views::detail::media_carousel::{build_media_items, render_media_tile, render_path_bar};
+use crate::views::detail::overview_extra::{
+    render_compatibility_card, render_news_card, render_pc_requirements_card, render_ufs_saves_card,
+};
 use crate::views::detail::{GameDetailView, detail_card, lucide_icon};
 use crate::widgets::{LapisIcon, format_bytes, format_relative};
 
@@ -41,17 +42,12 @@ pub fn render_overview(
             "No store description cached yet. Refresh metadata to fetch details.".to_string()
         });
 
-    let shots: Vec<String> = view
+    let media_items = view
         .details
         .as_ref()
-        .map(|d| {
-            d.screenshots
-                .iter()
-                .take(4)
-                .map(|s| s.thumb.clone())
-                .collect()
-        })
+        .map(build_media_items)
         .unwrap_or_default();
+    let install_path = game.install_dir.clone();
 
     let (unlocked, total_ach) = view
         .details
@@ -124,39 +120,78 @@ pub fn render_overview(
         .child(
             detail_card(card_bg, border)
                 .child(div().text_base().text_color(fg).child("About"))
-                .child(div().text_sm().text_color(muted).child(about)),
+                .child(
+                    div().w_full().flex().justify_center().child(
+                        div()
+                            .max_w(px(760.0))
+                            .text_sm()
+                            .text_color(muted)
+                            .child(about),
+                    ),
+                ),
         )
-        .when(!shots.is_empty(), |col| {
+        .when(!media_items.is_empty(), |col| {
             col.child(
                 detail_card(card_bg, border)
-                    .child(div().text_base().text_color(fg).child("Screenshots"))
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .justify_between()
+                            .child(
+                                div()
+                                    .flex()
+                                    .items_center()
+                                    .gap(px(8.0))
+                                    .child(
+                                        lucide_icon("icons/monitor.svg", 15.0)
+                                            .text_color(game_accent),
+                                    )
+                                    .child(
+                                        div()
+                                            .text_base()
+                                            .text_color(fg)
+                                            .child("Trailers & Screenshots"),
+                                    ),
+                            )
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(muted)
+                                    .child("Videos first · click to expand"),
+                            ),
+                    )
                     .child(div().flex().flex_row().flex_wrap().gap(px(10.0)).children(
-                        shots.into_iter().enumerate().map(|(i, raw)| {
-                            let cached = view.image_cache.get(raw.as_str());
-                            div()
-                                .id(("ov-shot", i))
-                                .w(px(180.0))
-                                .h(px(104.0))
-                                .rounded(px(8.0))
-                                .overflow_hidden()
-                                .border_1()
-                                .border_color(border)
-                                .bg(theme.colors.background)
-                                .flex()
-                                .items_center()
-                                .justify_center()
-                                .map(|tile| match cached {
-                                    Some(crate::image_cache::CachedImage::Ready(r)) => tile.child(
-                                        img(r.clone()).size_full().object_fit(ObjectFit::Cover),
-                                    ),
-                                    _ => tile.child(
-                                        lucide_icon("icons/image.svg", 20.0).text_color(muted),
-                                    ),
-                                })
+                        media_items.iter().take(6).enumerate().map(|(i, item)| {
+                            render_media_tile(
+                                item,
+                                i,
+                                192.0,
+                                108.0,
+                                view,
+                                border,
+                                theme.colors.background,
+                                muted,
+                                game_accent,
+                                "ov-media",
+                                cx,
+                            )
                         }),
                     )),
             )
         })
+        .when_some(
+            view.snapshot
+                .as_ref()
+                .and_then(|s| render_news_card(s, &theme, game_accent, cx)),
+            |col, card| col.child(card),
+        )
+        .when_some(
+            view.snapshot
+                .as_ref()
+                .and_then(|s| render_pc_requirements_card(s, &theme, game_accent)),
+            |col, card| col.child(card),
+        )
         .child(
             detail_card(card_bg, border)
                 .child(div().text_base().text_color(fg).child("Recent Activity"))
@@ -266,6 +301,9 @@ pub fn render_overview(
                     view.save_nodes.len()
                 ))),
         )
+        .when_some(view.snapshot.as_ref(), |col, snap| {
+            col.child(render_compatibility_card(snap, &theme, fg, muted))
+        })
         .child(
             detail_card(card_bg, border)
                 .child(
@@ -286,7 +324,7 @@ pub fn render_overview(
                             div()
                                 .text_base()
                                 .text_color(fg)
-                                .child("Compatibility & Shield"),
+                                .child("Protection & Emulator"),
                         ),
                 )
                 .child(fact_row("DRM", drm_text, fg, muted))
@@ -325,6 +363,31 @@ pub fn render_overview(
                         .map(|v| v.kind.clone()),
                     |c, kind| c.child(fact_row("Variant", kind, fg, muted)),
                 )
+                .when_some(install_path.clone(), |c, dir| {
+                    let sub = dir.to_string_lossy().to_string();
+                    let open_dir = dir;
+                    c.child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap(px(4.0))
+                            .pt(px(4.0))
+                            .child(div().text_xs().text_color(muted).child("Install Directory"))
+                            .child(render_path_bar(
+                                "ov-install-dir",
+                                Some("GameInstall"),
+                                &sub,
+                                None,
+                                game_accent,
+                                theme.colors.background,
+                                border,
+                                fg,
+                                muted,
+                                move |this, cx| this.open_host_folder(open_dir.clone(), cx),
+                                cx,
+                            )),
+                    )
+                })
                 .when(store_url.is_some() || website_url.is_some(), |c| {
                     c.child(
                         div()
@@ -364,6 +427,12 @@ pub fn render_overview(
                             }),
                     )
                 }),
+        )
+        .when_some(
+            view.snapshot
+                .as_ref()
+                .and_then(|s| render_ufs_saves_card(s, &theme, game_accent, install_path, cx)),
+            |col, card| col.child(card),
         );
 
     div()

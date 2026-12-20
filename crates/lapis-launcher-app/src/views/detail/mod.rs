@@ -4,8 +4,10 @@ mod achievements;
 mod actions;
 mod dialogs;
 mod hero;
+mod media_carousel;
 mod media_dlc;
 mod overview;
+mod overview_extra;
 mod saves_launch;
 
 use std::collections::HashMap;
@@ -22,7 +24,7 @@ use gpui_kit::component::{
 };
 use lapis_domain::{GameEntity, SaveLineageEntry};
 use lapis_engine::SaveNodeDto;
-use lapis_launcher_core::{EmulatorStatus, GameDetails, play_info::PlayInfo};
+use lapis_launcher_core::{EmulatorStatus, GameDetails, SteamSnapshot, play_info::PlayInfo};
 use uuid::Uuid;
 
 use crate::image_cache::CachedImage;
@@ -86,6 +88,7 @@ pub struct GameDetailView {
     pub play_privately: bool,
     pub ach_filter: AchFilter,
     pub details: Option<GameDetails>,
+    pub snapshot: Option<SteamSnapshot>,
     pub play_info: Option<PlayInfo>,
     pub save_history: Vec<SaveLineageEntry>,
     pub save_nodes: Vec<SaveNodeDto>,
@@ -93,6 +96,7 @@ pub struct GameDetailView {
     pub loading: bool,
     pub action_busy: bool,
     pub image_cache: HashMap<String, CachedImage>,
+    pub lightbox_idx: Option<usize>,
     edit_dialog: Option<Entity<dialogs::EditGameDialog>>,
     uninstall_dialog: Option<Entity<dialogs::UninstallDialog>>,
     emu_dialog: Option<Entity<dialogs::EmulatorBindDialog>>,
@@ -115,6 +119,7 @@ impl GameDetailView {
             play_privately: false,
             ach_filter: AchFilter::All,
             details: None,
+            snapshot: None,
             play_info: None,
             save_history: Vec::new(),
             save_nodes: Vec::new(),
@@ -122,6 +127,7 @@ impl GameDetailView {
             loading: true,
             action_busy: false,
             image_cache: HashMap::new(),
+            lightbox_idx: None,
             edit_dialog: None,
             uninstall_dialog: None,
             emu_dialog: None,
@@ -206,6 +212,45 @@ impl GameDetailView {
         });
         self.emu_dialog = Some(dlg);
         cx.notify();
+    }
+
+    pub fn open_lightbox(&mut self, idx: usize, cx: &mut Context<Self>) {
+        self.lightbox_idx = Some(idx);
+        cx.notify();
+    }
+
+    pub fn close_lightbox(&mut self, cx: &mut Context<Self>) {
+        self.lightbox_idx = None;
+        cx.notify();
+    }
+
+    pub fn step_lightbox(&mut self, delta: isize, cx: &mut Context<Self>) {
+        let Some(details) = &self.details else {
+            return;
+        };
+        let len = details.trailers.len() + details.screenshots.len();
+        if len == 0 {
+            return;
+        }
+        let cur = self.lightbox_idx.unwrap_or(0) as isize;
+        self.lightbox_idx = Some((cur + delta).rem_euclid(len as isize) as usize);
+        cx.notify();
+    }
+
+    pub fn open_host_folder(&mut self, path: PathBuf, cx: &mut Context<Self>) {
+        let backend = self.state.read(cx).backend.clone();
+        let state = self.state.clone();
+        crate::runtime::spawn_with_result(
+            cx,
+            async move { backend.open_dir(path).await },
+            move |res, cx| {
+                if let Err(err) = res {
+                    state.update(cx, |s, cx| {
+                        s.push_toast(err.message, crate::state::ToastTone::Warning, cx)
+                    });
+                }
+            },
+        );
     }
 
     pub fn game(&self, cx: &App) -> Option<GameEntity> {
@@ -371,6 +416,18 @@ impl Render for GameDetailView {
         }
         if let Some(dlg) = self.emu_dialog.clone() {
             root = root.child(dlg);
+        }
+        if let Some(idx) = self.lightbox_idx
+            && let Some(details) = &self.details
+        {
+            let items = media_carousel::build_media_items(details);
+            root = root.child(media_carousel::render_lightbox(
+                self,
+                &items,
+                idx,
+                game_accent,
+                cx,
+            ));
         }
         root.into_any_element()
     }

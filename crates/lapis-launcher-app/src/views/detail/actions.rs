@@ -13,7 +13,13 @@ impl GameDetailView {
     /// Loads details, play info, save history, save nodes, and emulator status asynchronously.
     pub fn reload_all(&mut self, cx: &mut Context<Self>) {
         let backend = self.state.read(cx).backend.clone();
+        let data_dir = backend.data_dir();
+        let is_mock = backend.is_mock();
         let canonical_id = self.game(cx).map(|g| g.canonical_id.to_string());
+        let steam_app_id = canonical_id
+            .as_deref()
+            .and_then(|cid| cid.strip_prefix("steam:"))
+            .map(str::to_owned);
         let game_id = self.game_id;
         let entity = cx.entity();
         self.loading = true;
@@ -30,20 +36,35 @@ impl GameDetailView {
                 let save_history = backend.save_history(game_id, 25).await.unwrap_or_default();
                 let save_nodes = backend.save_nodes(game_id).await.unwrap_or_default();
                 let emulator_status = backend.emulator_status(game_id).await.ok();
+                let snapshot = match (is_mock, steam_app_id) {
+                    (false, Some(app_id)) => tokio::task::spawn_blocking(move || {
+                        lapis_launcher_core::steam_snapshot::load_or_fetch(
+                            data_dir.as_deref(),
+                            &app_id,
+                            false,
+                        )
+                    })
+                    .await
+                    .ok()
+                    .flatten(),
+                    _ => None,
+                };
                 (
                     details,
+                    snapshot,
                     play_info,
                     save_history,
                     save_nodes,
                     emulator_status,
                 )
             },
-            move |(details, play_info, save_history, save_nodes, emulator_status), cx| {
+            move |(details, snapshot, play_info, save_history, save_nodes, emulator_status), cx| {
                 entity.update(cx, |this, cx| {
                     if let Some(d) = &details {
-                        this.queue_detail_images(d, cx);
+                        this.queue_detail_images(d, snapshot.as_ref(), cx);
                     }
                     this.details = details;
+                    this.snapshot = snapshot;
                     this.play_info = play_info;
                     this.save_history = save_history;
                     this.save_nodes = save_nodes;
@@ -55,15 +76,31 @@ impl GameDetailView {
         );
     }
 
-    /// Loads screenshot thumbnails and achievement icons into the BGRA render-image cache.
+    /// Loads screenshots, trailer posters, DLC headers, and achievement icons into the BGRA cache.
     pub fn queue_detail_images(
         &mut self,
         details: &lapis_launcher_core::GameDetails,
+        snapshot: Option<&lapis_launcher_core::SteamSnapshot>,
         cx: &mut Context<Self>,
     ) {
         let mut sources = Vec::new();
+        for tr in &details.trailers {
+            if let Some(poster) = &tr.poster {
+                sources.push(poster.clone());
+            }
+        }
         for shot in &details.screenshots {
             sources.push(shot.thumb.clone());
+            if shot.full != shot.thumb {
+                sources.push(shot.full.clone());
+            }
+        }
+        if let Some(snap) = snapshot {
+            for dlc in &snap.dlc {
+                if let Some(hdr) = &dlc.header_image {
+                    sources.push(hdr.clone());
+                }
+            }
         }
         for ach in &details.achievements {
             let chosen = if ach.unlocked {
@@ -339,6 +376,7 @@ impl GameDetailView {
         );
     }
 
+    #[allow(dead_code)]
     pub fn toggle_dlc_active(&mut self, dlc_id: String, next_active: bool, cx: &mut Context<Self>) {
         let backend = self.state.read(cx).backend.clone();
         let state = self.state.clone();

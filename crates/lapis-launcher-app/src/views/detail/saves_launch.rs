@@ -1,6 +1,6 @@
 //! Saves & Launch tab: snapshots, save nodes, path rules, launch actions, and Steam Emulator card.
 
-use chrono::Utc;
+use chrono::{DateTime, Utc};
 use gpui::{Context, IntoElement, ParentElement, Styled, div, prelude::FluentBuilder, px};
 use gpui_kit::component::{
     ActiveTheme, Icon, Sizable,
@@ -443,7 +443,8 @@ pub fn render_saves_launch(
             ),
         });
 
-    div()
+    let accent = crate::theme::game_accent_color(&game.title, game.id.as_u64_pair().1);
+    let mut stack = div()
         .flex()
         .flex_col()
         .gap(px(16.0))
@@ -452,5 +453,237 @@ pub fn render_saves_launch(
         .child(nodes_card)
         .child(rules_card)
         .child(actions_card)
-        .child(emu_card)
+        .child(emu_card);
+
+    if let Some(snap) = &view.snapshot {
+        let install_dir = game.install_dir.clone();
+        let inset = theme.colors.background;
+        if !snap.save_rules.is_empty() {
+            let mut ufs_card = detail_card(card_bg, border).child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(8.0))
+                    .child(lucide_icon("icons/cloud-save.svg", 15.0).text_color(accent))
+                    .child(
+                        div()
+                            .text_base()
+                            .text_color(fg)
+                            .child("Steam Cloud Save Rules"),
+                    ),
+            );
+            for (i, rule) in snap.save_rules.iter().enumerate() {
+                let dir_open = install_dir.clone();
+                ufs_card = ufs_card.child(crate::views::detail::media_carousel::render_path_bar(
+                    ("sl-ufs", i),
+                    Some(&rule.root),
+                    &rule.path,
+                    Some(&rule.pattern),
+                    accent,
+                    inset,
+                    border,
+                    fg,
+                    muted,
+                    move |this, cx| {
+                        if let Some(p) = dir_open.clone() {
+                            this.open_host_folder(p, cx);
+                        }
+                    },
+                    cx,
+                ));
+            }
+            stack = stack.child(ufs_card);
+        }
+
+        if !snap.launch.is_empty() {
+            let mut launch_card = detail_card(card_bg, border).child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(8.0))
+                    .child(lucide_icon("icons/terminal.svg", 15.0).text_color(accent))
+                    .child(
+                        div()
+                            .text_base()
+                            .text_color(fg)
+                            .child("Steam Launch Configurations"),
+                    ),
+            );
+            for (i, l) in snap.launch.iter().enumerate() {
+                let title = l.description.as_deref().unwrap_or(&l.executable);
+                let cmd = match &l.arguments {
+                    Some(a) if !a.is_empty() => format!("{} {a}", l.executable),
+                    _ => l.executable.clone(),
+                };
+                launch_card = launch_card.child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .justify_between()
+                        .gap(px(12.0))
+                        .p(px(10.0))
+                        .rounded(px(8.0))
+                        .bg(inset)
+                        .border_1()
+                        .border_color(border)
+                        .child(
+                            div()
+                                .flex()
+                                .flex_col()
+                                .gap(px(2.0))
+                                .min_w_0()
+                                .child(
+                                    div()
+                                        .flex()
+                                        .items_center()
+                                        .gap(px(6.0))
+                                        .child(
+                                            div().text_sm().text_color(fg).child(title.to_string()),
+                                        )
+                                        .when(i == 0, |r| r.child(status_pill("Primary", accent))),
+                                )
+                                .child(div().text_xs().text_color(muted).truncate().child(cmd)),
+                        )
+                        .child(crate::views::detail::media_carousel::os_icons_only(
+                            l.os_list.as_deref(),
+                            border,
+                            card_bg,
+                            fg,
+                        )),
+                );
+            }
+            stack = stack.child(launch_card);
+        }
+
+        if !snap.branches.is_empty() {
+            let mut br_card = detail_card(card_bg, border).child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(8.0))
+                    .child(lucide_icon("icons/git-branch.svg", 15.0).text_color(accent))
+                    .child(
+                        div()
+                            .text_base()
+                            .text_color(fg)
+                            .child(format!("Branches & Build IDs ({})", snap.branches.len())),
+                    ),
+            );
+            for b in &snap.branches {
+                let updated = b
+                    .time_updated
+                    .and_then(|s| DateTime::<Utc>::from_timestamp(s as i64, 0))
+                    .map(|d| d.format("%Y-%m-%d").to_string())
+                    .unwrap_or_else(|| "—".to_string());
+                let build = b.build_id.clone().unwrap_or_else(|| "—".to_string());
+                br_card = br_card.child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .justify_between()
+                        .gap(px(10.0))
+                        .p(px(10.0))
+                        .rounded(px(8.0))
+                        .bg(inset)
+                        .border_1()
+                        .border_color(border)
+                        .child(
+                            div()
+                                .flex()
+                                .items_center()
+                                .gap(px(8.0))
+                                .child(div().text_sm().text_color(fg).child(b.name.clone()))
+                                .when(b.name == "public", |r| {
+                                    r.child(status_pill("Active", success))
+                                })
+                                .when(b.pwd_required, |r| {
+                                    r.child(
+                                        lucide_icon("icons/lock.svg", 12.0)
+                                            .text_color(theme.colors.warning),
+                                    )
+                                }),
+                        )
+                        .child(
+                            div()
+                                .text_xs()
+                                .text_color(muted)
+                                .child(format!("{build} · {updated}")),
+                        ),
+                );
+            }
+            stack = stack.child(br_card);
+        }
+
+        if !snap.depots.is_empty() {
+            let installed_ids: Vec<String> = game
+                .probe
+                .as_ref()
+                .map(|p| p.detected_dlc_ids.clone())
+                .unwrap_or_default();
+            let mut dep_card = detail_card(card_bg, border).child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(8.0))
+                    .child(lucide_icon("icons/hard-drive.svg", 15.0).text_color(accent))
+                    .child(
+                        div()
+                            .text_base()
+                            .text_color(fg)
+                            .child(format!("Depots ({})", snap.depots.len())),
+                    ),
+            );
+            for d in snap.depots.iter().take(20) {
+                let is_installed = installed_ids.iter().any(|id| id == &d.id);
+                let size_str = d
+                    .max_size
+                    .map(format_bytes)
+                    .unwrap_or_else(|| "—".to_string());
+                dep_card = dep_card.child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .justify_between()
+                        .gap(px(10.0))
+                        .p(px(10.0))
+                        .rounded(px(8.0))
+                        .bg(inset)
+                        .border_1()
+                        .border_color(border)
+                        .child(
+                            div()
+                                .flex()
+                                .items_center()
+                                .gap(px(8.0))
+                                .child(
+                                    div()
+                                        .text_xs()
+                                        .text_color(fg)
+                                        .child(format!("Depot {}", d.id)),
+                                )
+                                .when(is_installed, |r| r.child(status_pill("Installed", success)))
+                                .when_some(d.dlc_app_id.clone(), |r, dlc| {
+                                    r.child(status_pill(format!("DLC {dlc}"), accent))
+                                }),
+                        )
+                        .child(
+                            div()
+                                .flex()
+                                .items_center()
+                                .gap(px(8.0))
+                                .child(crate::views::detail::media_carousel::os_icons_only(
+                                    d.os_list.as_deref(),
+                                    border,
+                                    card_bg,
+                                    fg,
+                                ))
+                                .child(div().text_xs().text_color(muted).child(size_str)),
+                        ),
+                );
+            }
+            stack = stack.child(dep_card);
+        }
+    }
+
+    stack
 }
