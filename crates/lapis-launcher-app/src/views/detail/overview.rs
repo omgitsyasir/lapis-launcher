@@ -205,7 +205,7 @@ pub fn render_overview(
                                     div().max_w(px(760.0)).text_sm().text_color(muted).child(
                                         gpui_kit::component::text::TextView::html(
                                             "ov-about-html",
-                                            full,
+                                            strip_html_imgs(&full),
                                         ),
                                     ),
                                 ))
@@ -543,4 +543,33 @@ fn join_or_dash(items: &[String]) -> String {
     } else {
         items.join(", ")
     }
+}
+
+/// Removes `<img ...>` tags (and Steam's `<span class="bb_img_ctn">...</span>` wrappers)
+/// so `TextView::html` renders crisp headings, bold text, and bullets without broken image boxes.
+fn strip_html_imgs(html: &str) -> String {
+    let mut out = String::with_capacity(html.len());
+    let mut rest = html;
+    while let Some(pos) = rest.find('<') {
+        out.push_str(&rest[..pos]);
+        let after = &rest[pos..];
+        let lower = after.get(..16).unwrap_or(after).to_ascii_lowercase();
+        if lower.starts_with("<img")
+            && let Some(end) = after.find('>')
+        {
+            rest = &after[end + 1..];
+            continue;
+        }
+        if let Some(end) = after.find('>') {
+            out.push_str(&after[..=end]);
+            rest = &after[end + 1..];
+        } else {
+            out.push_str(after);
+            rest = "";
+        }
+    }
+    out.push_str(rest);
+    out.replace("<p class=\"bb_paragraph\"></p>", "")
+        .replace("<p></p>", "")
+        .replace("<br><br><br>", "<br><br>")
 }
