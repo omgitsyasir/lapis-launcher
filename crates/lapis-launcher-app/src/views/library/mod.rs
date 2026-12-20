@@ -37,6 +37,8 @@ pub struct LibraryView {
     installed_only: bool,
     filter: LibraryFilter,
     sort: LibrarySort,
+    sort_asc: bool,
+    collection: Option<String>,
     poster_slider: Entity<SliderState>,
     search_input: Entity<InputState>,
     search_query: String,
@@ -98,6 +100,8 @@ impl LibraryView {
                 LibraryFilter::All
             },
             sort: LibrarySort::Title,
+            sort_asc: true,
+            collection: None,
             poster_slider,
             search_input,
             search_query: String::new(),
@@ -182,13 +186,25 @@ impl Render for LibraryView {
         let view_mode = state.library_view_mode;
         let poster_scale = state.poster_scale;
         let theme_key = state.theme_preset as u64;
-        let filtered = filter_and_sort_games(
+        let mut filtered = filter_and_sort_games(
             &state.games,
             &conflict_ids,
             self.filter,
             self.sort,
             &self.search_query,
         );
+        if let Some(shelf) = self.collection.as_deref() {
+            filtered.retain(|g| {
+                g.metadata
+                    .collections
+                    .iter()
+                    .chain(g.metadata.tags.iter())
+                    .any(|c| c.eq_ignore_ascii_case(shelf))
+            });
+        }
+        if !self.sort_asc {
+            filtered.reverse();
+        }
         let filtered_count = filtered.len();
 
         let title = if self.installed_only {
@@ -365,6 +381,21 @@ impl LibraryView {
                             })),
                     )
                     .child(
+                        Button::new("lib-sort-dir")
+                            .outline()
+                            .with_size(Size::Small)
+                            .tooltip("Toggle sort direction")
+                            .label(if self.sort_asc {
+                                "\u{2191}"
+                            } else {
+                                "\u{2193}"
+                            })
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.sort_asc = !this.sort_asc;
+                                cx.notify();
+                            })),
+                    )
+                    .child(
                         div()
                             .flex()
                             .items_center()
@@ -421,6 +452,90 @@ impl LibraryView {
                 ),
             );
 
+        let mut shelf_names: Vec<String> = Vec::new();
+        for game in &self.state.read(cx).games {
+            for c in game
+                .metadata
+                .collections
+                .iter()
+                .chain(game.metadata.tags.iter())
+            {
+                if !c.trim().is_empty() && !shelf_names.iter().any(|s| s.eq_ignore_ascii_case(c)) {
+                    shelf_names.push(c.clone());
+                }
+            }
+        }
+        shelf_names.sort_by_key(|s| s.to_lowercase());
+        shelf_names.truncate(12);
+        let mut shelves = div().flex().items_center().flex_wrap().gap(px(6.0));
+        if !shelf_names.is_empty() {
+            let all_active = self.collection.is_none();
+            shelves = shelves.child(
+                div()
+                    .id("lib-shelf-all")
+                    .px(px(9.0))
+                    .py(px(3.0))
+                    .rounded(px(6.0))
+                    .text_xs()
+                    .text_color(if all_active {
+                        theme.colors.primary
+                    } else {
+                        theme.colors.muted_foreground
+                    })
+                    .bg(if all_active {
+                        theme.colors.primary.opacity(0.14)
+                    } else {
+                        gpui::transparent_black()
+                    })
+                    .cursor_pointer()
+                    .child("All shelves")
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.collection = None;
+                        cx.notify();
+                    })),
+            );
+            for (idx, name) in shelf_names.iter().enumerate() {
+                let active = self.collection.as_deref() == Some(name.as_str());
+                let shelf = name.clone();
+                shelves = shelves.child(
+                    div()
+                        .id(("lib-shelf", idx))
+                        .px(px(9.0))
+                        .py(px(3.0))
+                        .rounded(px(6.0))
+                        .border_1()
+                        .border_color(if active {
+                            theme.colors.primary.opacity(0.55)
+                        } else {
+                            theme.colors.border
+                        })
+                        .text_xs()
+                        .text_color(if active {
+                            theme.colors.primary
+                        } else {
+                            theme.colors.muted_foreground
+                        })
+                        .bg(if active {
+                            theme.colors.primary.opacity(0.14)
+                        } else {
+                            theme.colors.secondary
+                        })
+                        .cursor_pointer()
+                        .child(name.clone())
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.collection = if this.collection.as_deref() == Some(shelf.as_str())
+                            {
+                                None
+                            } else {
+                                Some(shelf.clone())
+                            };
+                            cx.notify();
+                        })),
+                );
+            }
+        }
+
+        let has_shelves = !shelf_names.is_empty();
         let scale_row = div()
             .flex()
             .items_center()
@@ -456,6 +571,7 @@ impl LibraryView {
             .w_full()
             .child(top_row)
             .child(filter_row)
+            .when(has_shelves, |col| col.child(shelves))
             .child(scale_row)
     }
 

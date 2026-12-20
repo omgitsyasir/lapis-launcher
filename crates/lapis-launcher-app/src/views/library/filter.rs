@@ -16,6 +16,7 @@ pub enum LibraryFilter {
     Installed,
     Running,
     Conflicts,
+    Hidden,
 }
 
 impl LibraryFilter {
@@ -26,6 +27,7 @@ impl LibraryFilter {
         Self::Installed,
         Self::Running,
         Self::Conflicts,
+        Self::Hidden,
     ];
 
     /// Short display label for the chip.
@@ -36,6 +38,7 @@ impl LibraryFilter {
             Self::Installed => "Installed",
             Self::Running => "Running",
             Self::Conflicts => "Conflicts",
+            Self::Hidden => "Hidden",
         }
     }
 }
@@ -48,6 +51,7 @@ pub enum LibrarySort {
     Playtime,
     LastPlayed,
     OnDisk,
+    ReleaseDate,
 }
 
 impl LibrarySort {
@@ -58,6 +62,7 @@ impl LibrarySort {
             Self::Playtime => "Playtime",
             Self::LastPlayed => "Last Played",
             Self::OnDisk => "On Disk",
+            Self::ReleaseDate => "Release Date",
         }
     }
 
@@ -67,7 +72,8 @@ impl LibrarySort {
             Self::Title => Self::Playtime,
             Self::Playtime => Self::LastPlayed,
             Self::LastPlayed => Self::OnDisk,
-            Self::OnDisk => Self::Title,
+            Self::OnDisk => Self::ReleaseDate,
+            Self::ReleaseDate => Self::Title,
         }
     }
 }
@@ -120,18 +126,25 @@ pub fn filter_and_sort_games<'a>(
     let needle = query.trim().to_lowercase();
     let mut out: Vec<&'a GameEntity> = games
         .iter()
-        .filter(|g| match filter {
-            LibraryFilter::All => true,
-            LibraryFilter::Favorites => EffectiveDetails::of(g).favorite,
-            LibraryFilter::Installed => matches!(
-                g.state,
-                GameState::Installed
-                    | GameState::Running
-                    | GameState::Suspended
-                    | GameState::Staged
-            ),
-            LibraryFilter::Running => g.state.is_running(),
-            LibraryFilter::Conflicts => game_has_conflict(g, conflict_game_ids),
+        .filter(|g| {
+            let details = EffectiveDetails::of(g);
+            if filter != LibraryFilter::Hidden && details.hidden {
+                return false;
+            }
+            match filter {
+                LibraryFilter::All => true,
+                LibraryFilter::Favorites => details.favorite,
+                LibraryFilter::Installed => matches!(
+                    g.state,
+                    GameState::Installed
+                        | GameState::Running
+                        | GameState::Suspended
+                        | GameState::Staged
+                ),
+                LibraryFilter::Running => g.state.is_running(),
+                LibraryFilter::Conflicts => game_has_conflict(g, conflict_game_ids),
+                LibraryFilter::Hidden => details.hidden,
+            }
         })
         .filter(|g| {
             if needle.is_empty() {
@@ -150,6 +163,8 @@ pub fn filter_and_sort_games<'a>(
             g.metadata
                 .genres
                 .iter()
+                .chain(g.metadata.tags.iter())
+                .chain(g.metadata.publishers.iter())
                 .any(|genre| genre.to_lowercase().contains(&needle))
         })
         .collect();
@@ -176,6 +191,11 @@ fn compare_games(a: &GameEntity, b: &GameEntity, sort: LibrarySort) -> Ordering 
             .install_size_bytes
             .unwrap_or(0)
             .cmp(&a.install_size_bytes.unwrap_or(0))
+            .then_with(by_title),
+        LibrarySort::ReleaseDate => b
+            .metadata
+            .released_on
+            .cmp(&a.metadata.released_on)
             .then_with(by_title),
     }
 }

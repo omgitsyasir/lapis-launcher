@@ -7,7 +7,8 @@ use chrono::Utc;
 use gpui::{App, Context, Entity};
 use lapis_domain::{GameEntity, GameState, SaveLineageEntry, TransferJob, TransferState};
 use lapis_engine::{
-    EngineEvent, ExtensionsOverview, RemoteDto, SyncConflictDto, SyncStatusDto, SyncStatusState,
+    EngineEvent, ExtensionsOverview, MediaOverrideInput, RemoteDto, SyncConflictDto, SyncStatusDto,
+    SyncStatusState, UserDetailsInput,
 };
 use lapis_launcher_core::{Backend, DiscordStatus, EngineStatus, Identity, UpdateInfo};
 use serde_json::Value;
@@ -268,6 +269,66 @@ impl LauncherState {
         self.discord_browse_rpc = enabled;
         self.persist_prefs();
         cx.notify();
+    }
+
+    /// Flips a game's favorite flag, preserving every other user detail field.
+    pub fn toggle_favorite(&mut self, game_id: uuid::Uuid, cx: &mut Context<Self>) {
+        let Some(game) = self.games.iter().find(|g| g.id == game_id).cloned() else {
+            return;
+        };
+        let u = game.user;
+        let input = UserDetailsInput {
+            sort_title: u.sort_title,
+            released_on: u.released_on,
+            developers: u.developers,
+            publishers: u.publishers,
+            genres: u.genres,
+            tags: u.tags,
+            completion_status: u.completion_status,
+            description: u.description,
+            links: u.links,
+            hidden: u.hidden,
+            favorite: !u.favorite,
+            playtime_seconds_override: u.playtime_seconds_override,
+            play_count_override: u.play_count_override,
+            last_played_override: u.last_played_override,
+            icon: Some(MediaOverrideInput::Keep),
+            cover: Some(MediaOverrideInput::Keep),
+            background: Some(MediaOverrideInput::Keep),
+            logo: Some(MediaOverrideInput::Keep),
+            screenshots: None,
+            trailers: None,
+        };
+        let backend = self.backend.clone();
+        let weak = cx.entity().downgrade();
+        spawn_with_result(
+            cx,
+            async move { backend.set_user_details(game_id, input).await },
+            move |res, cx| {
+                let _ = weak.update(cx, |this, cx| match res {
+                    Ok(updated) => {
+                        if let Some(existing) = this.games.iter_mut().find(|g| g.id == game_id) {
+                            *existing = updated.clone();
+                        }
+                        this.push_toast(
+                            if updated.user.favorite {
+                                "Added to favorites"
+                            } else {
+                                "Removed from favorites"
+                            },
+                            ToastTone::Info,
+                            cx,
+                        );
+                        cx.notify();
+                    }
+                    Err(err) => this.push_toast(
+                        format!("Favorite failed: {}", err.message),
+                        ToastTone::Error,
+                        cx,
+                    ),
+                });
+            },
+        );
     }
 
     /// Enables/disables motion transitions and persists it.

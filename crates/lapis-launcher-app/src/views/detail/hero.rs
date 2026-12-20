@@ -10,7 +10,7 @@ use gpui_kit::component::{
     ActiveTheme, Icon, Sizable,
     button::{Button, ButtonVariants},
 };
-use lapis_domain::{ArtworkKind, GameEntity, GameState, GameSyncKind};
+use lapis_domain::{ArtworkKind, EffectiveDetails, GameEntity, GameState, GameSyncKind};
 
 use crate::state::Route;
 use crate::views::detail::{GameDetailView, local_path_if_exists, lucide_icon};
@@ -259,6 +259,23 @@ pub fn render_hero(
                                 .flex()
                                 .items_center()
                                 .gap(px(6.0))
+                                .child({
+                                    let fav_state = view.state.clone();
+                                    let game_id = game.id;
+                                    let is_fav = EffectiveDetails::of(game).favorite;
+                                    Button::new("hero-fav-btn")
+                                        .ghost()
+                                        .small()
+                                        .label(if is_fav {
+                                            "\u{2605} Favorite"
+                                        } else {
+                                            "\u{2606} Favorite"
+                                        })
+                                        .on_click(move |_, _, cx| {
+                                            fav_state
+                                                .update(cx, |s, cx| s.toggle_favorite(game_id, cx));
+                                        })
+                                })
                                 .child(
                                     Button::new("hero-edit-btn")
                                         .ghost()

@@ -261,14 +261,28 @@ fn render_banner(
                                         .text_color(theme.colors.foreground)
                                         .child(game.title.clone()),
                                 )
-                                .when(details.favorite, |row| {
-                                    row.child(
-                                        div()
-                                            .flex_shrink_0()
-                                            .text_xs()
-                                            .text_color(theme.colors.warning)
-                                            .child("\u{2605}"),
-                                    )
+                                .child({
+                                    let fav_entity = state_entity.clone();
+                                    let fav = details.favorite;
+                                    div()
+                                        .id(("steam-fav", id_key))
+                                        .flex_shrink_0()
+                                        .px(px(5.0))
+                                        .py(px(2.0))
+                                        .rounded(px(5.0))
+                                        .cursor_pointer()
+                                        .text_xs()
+                                        .text_color(if fav {
+                                            theme.colors.warning
+                                        } else {
+                                            theme.colors.muted_foreground.opacity(0.55)
+                                        })
+                                        .child(if fav { "\u{2605}" } else { "\u{2606}" })
+                                        .on_click(move |_, _, cx| {
+                                            cx.stop_propagation();
+                                            fav_entity
+                                                .update(cx, |s, cx| s.toggle_favorite(game_id, cx));
+                                        })
                                 }),
                         )
                         .when(!genres_line.is_empty(), |col| {
