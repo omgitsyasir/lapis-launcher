@@ -31,6 +31,17 @@ fn main() {
     let args: Vec<String> = std::env::args().collect();
     let use_mock = args.iter().any(|a| a == "--mock");
     let use_mock_empty = args.iter().any(|a| a == "--mock-empty");
+    let portable = args.iter().any(|a| a == "--portable") && !use_mock && !use_mock_empty;
+    let portable_dir = if portable {
+        std::env::current_exe()
+            .ok()
+            .and_then(|exe| exe.parent().map(|p| p.join("lapis-data")))
+    } else {
+        None
+    };
+    if let Some(dir) = &portable_dir {
+        prefs::set_portable_dir(dir.clone());
+    }
 
     let rt = match tokio::runtime::Builder::new_multi_thread()
         .enable_all()
@@ -48,7 +59,11 @@ fn main() {
     } else if use_mock {
         Backend::mock()
     } else {
-        rt.block_on(Backend::open_live(LiveBackendOptions::default()))
+        let options = LiveBackendOptions {
+            data_dir_override: portable_dir.clone(),
+            ..LiveBackendOptions::default()
+        };
+        rt.block_on(Backend::open_live(options))
     };
     let shutdown_backend = backend.clone();
     let rt_handle = rt.handle().clone();

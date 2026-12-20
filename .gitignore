@@ -32,3 +32,5 @@ mock_dumps/
 .env
 .env.*
 
+
+.lapis/

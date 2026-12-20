@@ -1,6 +1,7 @@
 //! Pure-Rust UI preferences persistence for Lapis Launcher.
 
 use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
 
 use serde::{Deserialize, Serialize};
 
@@ -9,6 +10,13 @@ use crate::theme::LapisThemePreset;
 const APP_DIR_NAME: &str = "dev.lapis.launcher-gpui";
 const PREFS_FILE_NAME: &str = "ui-prefs.json";
 const DEFAULT_THEME_PRESET: &str = "lapis-oled";
+
+static PORTABLE_DIR: OnceLock<PathBuf> = OnceLock::new();
+
+/// Sets the portable data folder so prefs live beside the executable.
+pub fn set_portable_dir(dir: PathBuf) {
+    let _ = PORTABLE_DIR.set(dir);
+}
 
 pub const UI_SCALE_MIN: f32 = 0.85;
 pub const UI_SCALE_MAX: f32 = 1.40;
@@ -110,6 +118,9 @@ pub fn clamp_poster_scale(scale: f32) -> f32 {
 /// Debug builds follow `LAPIS_DATA_DIR` exactly like the engine data folder; release builds
 /// ignore it (the engine refuses to open with the variable set anyway).
 pub fn prefs_path() -> Option<PathBuf> {
+    if let Some(dir) = PORTABLE_DIR.get() {
+        return Some(dir.join(PREFS_FILE_NAME));
+    }
     if cfg!(debug_assertions)
         && let Some(dir) = std::env::var_os("LAPIS_DATA_DIR").filter(|v| !v.is_empty())
     {
