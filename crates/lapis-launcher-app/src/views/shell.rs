@@ -1,0 +1,699 @@
+//! Main 3-zone Lapis Launcher shell: collapsible left rail, top bar, viewport, drawer, toasts.
+
+use gpui::{
+    AppContext, Context, Entity, FocusHandle, InteractiveElement, IntoElement, ParentElement,
+    Render, StatefulInteractiveElement, Styled, Subscription, Window, WindowControlArea, div,
+    prelude::FluentBuilder, px,
+};
+use gpui_kit::component::{
+    ActiveTheme, Disableable, Icon, IconName, Sizable, Size,
+    button::{Button, ButtonVariants},
+    input::{InputEvent, InputState},
+};
+
+use uuid::Uuid;
+
+use crate::state::{DrawerTab, LauncherState, Route, SettingsSection, ToastTone};
+use crate::views::add_game::AddGameView;
+use crate::views::command_palette::render_command_palette;
+use crate::views::detail::GameDetailView;
+use crate::views::drawer::render_drawer;
+use crate::views::library::LibraryView;
+use crate::views::placeholders::render_route;
+use crate::views::search::SearchView;
+use crate::views::settings::SettingsView;
+use crate::views::tools::{ExtensionsView, SavesView, StatsView};
+use crate::widgets::{LapisIcon, SyncBadgeTone, brand_gem, count_pill, sync_indicator};
+
+gpui_kit::actions!(
+    lapis,
+    [OpenCommandPalette, CloseOverlay, ZoomIn, ZoomOut, ZoomReset]
+);
+
+/// Root application view hosting the shell chrome and active route viewport.
+pub struct ShellView {
+    pub state: Entity<LauncherState>,
+    palette_input: Entity<InputState>,
+    library_view: Entity<LibraryView>,
+    installed_view: Entity<LibraryView>,
+    search_view: Entity<SearchView>,
+    saves_view: Entity<SavesView>,
+    stats_view: Entity<StatsView>,
+    extensions_view: Entity<ExtensionsView>,
+    settings_view: Entity<SettingsView>,
+    detail_view: Option<(Uuid, Entity<GameDetailView>)>,
+    add_game_view: Option<Entity<AddGameView>>,
+    focus_handle: FocusHandle,
+    _subscriptions: Vec<Subscription>,
+}
+
+impl ShellView {
+    /// Builds the shell view, wires state observation and command palette input events.
+    pub fn new(state: Entity<LauncherState>, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let palette_input = cx.new(|cx| {
+            let mut input = InputState::new(window, cx);
+            input.set_placeholder("Search games, routes, actions…", window, cx);
+            input
+        });
+
+        let state_lib = state.clone();
+        let library_view = cx.new(|cx| LibraryView::new(state_lib, false, window, cx));
+        let state_inst = state.clone();
+        let installed_view = cx.new(|cx| LibraryView::new(state_inst, true, window, cx));
+        let state_search = state.clone();
+        let search_view = cx.new(|cx| SearchView::new(state_search, window, cx));
+        let state_saves = state.clone();
+        let saves_view = cx.new(|cx| SavesView::new(state_saves, window, cx));
+        let state_stats = state.clone();
+        let stats_view = cx.new(|cx| StatsView::new(state_stats, window, cx));
+        let state_ext = state.clone();
+        let extensions_view = cx.new(|cx| ExtensionsView::new(state_ext, window, cx));
+        let state_settings = state.clone();
+        let settings_view = cx.new(|cx| SettingsView::new(state_settings, window, cx));
+
+        let state_for_input = state.clone();
+        let input_sub = cx.subscribe(&palette_input, move |_, input, event: &InputEvent, cx| {
+            if matches!(event, InputEvent::Change) {
+                let text = input.read(cx).value().to_string();
+                state_for_input.update(cx, |s, cx| s.set_search_query(text, cx));
+            }
+        });
+        let state_sub = cx.observe(&state, |_, _, cx| cx.notify());
+
+        Self {
+            state,
+            palette_input,
+            library_view,
+            installed_view,
+            search_view,
+            saves_view,
+            stats_view,
+            extensions_view,
+            settings_view,
+            detail_view: None,
+            add_game_view: None,
+            focus_handle: cx.focus_handle(),
+            _subscriptions: vec![input_sub, state_sub],
+        }
+    }
+
+    fn on_open_palette(
+        &mut self,
+        _: &OpenCommandPalette,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.palette_input.update(cx, |input, cx| {
+            input.set_value("", window, cx);
+            input.focus(window, cx);
+        });
+        self.state.update(cx, |s, cx| s.open_command_palette(cx));
+    }
+
+    fn on_close_overlay(&mut self, _: &CloseOverlay, _: &mut Window, cx: &mut Context<Self>) {
+        self.state.update(cx, |s, cx| {
+            s.close_command_palette(cx);
+            s.close_add_game(cx);
+        });
+        self.add_game_view = None;
+    }
+
+    fn on_zoom_in(&mut self, _: &ZoomIn, window: &mut Window, cx: &mut Context<Self>) {
+        let next = self.state.read(cx).ui_scale + 0.05;
+        self.state.update(cx, |s, cx| s.set_ui_scale(next, cx));
+        let scale = self.state.read(cx).ui_scale;
+        window.set_rem_size(px(16.0 * scale));
+    }
+
+    fn on_zoom_out(&mut self, _: &ZoomOut, window: &mut Window, cx: &mut Context<Self>) {
+        let next = self.state.read(cx).ui_scale - 0.05;
+        self.state.update(cx, |s, cx| s.set_ui_scale(next, cx));
+        let scale = self.state.read(cx).ui_scale;
+        window.set_rem_size(px(16.0 * scale));
+    }
+
+    fn on_zoom_reset(&mut self, _: &ZoomReset, window: &mut Window, cx: &mut Context<Self>) {
+        self.state.update(cx, |s, cx| s.set_ui_scale(1.0, cx));
+        window.set_rem_size(px(16.0));
+    }
+
+    fn render_sidebar(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = cx.theme().clone();
+        let state = self.state.read(cx);
+        let collapsed = state.sidebar_collapsed;
+        let current = state.route;
+        let installed = state.installed_game_count();
+        let conflicts = state.conflict_count();
+        let total_games = state.games.len();
+        let tone = state.sync_tone();
+        let sync_label = if state.is_syncing {
+            "Syncing…"
+        } else if conflicts > 0 {
+            "Conflicts"
+        } else if tone == SyncBadgeTone::Ok {
+            "Synced"
+        } else {
+            "Offline"
+        };
+
+        let scale = state.ui_scale;
+        let nav_item = |id: &'static str,
+                        icon: LapisIcon,
+                        label: &'static str,
+                        route: Route,
+                        badge: Option<(usize, gpui::Hsla)>,
+                        entity: Entity<LauncherState>| {
+            let active = current == route;
+            let bg = if active {
+                theme.colors.sidebar_accent
+            } else {
+                gpui::transparent_black()
+            };
+            let fg = if active {
+                theme.colors.foreground
+            } else {
+                theme.colors.muted_foreground
+            };
+            let icon_color = if active {
+                theme.colors.primary
+            } else {
+                theme.colors.muted_foreground
+            };
+            let mut row = div()
+                .id(id)
+                .flex()
+                .items_center()
+                .gap(px(10.0 * scale))
+                .px(px(10.0 * scale))
+                .py(px(8.0 * scale))
+                .rounded(px(8.0 * scale))
+                .bg(bg)
+                .cursor_pointer()
+                .hover(|s| s.bg(theme.colors.sidebar_accent.opacity(0.75)))
+                .child(Icon::new(icon).with_size(px(16.0 * scale)).text_color(icon_color));
+
+            if !collapsed {
+                row = row
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .overflow_hidden()
+                            .text_ellipsis()
+                            .text_sm()
+                            .font_weight(gpui::FontWeight::NORMAL)
+                            .text_color(fg)
+                            .child(label),
+                    )
+                    .children(badge.filter(|(c, _)| *c > 0).map(|(c, col)| count_pill(c, col, active)));
+            }
+
+            row.on_click(move |_, _, cx| {
+                entity.update(cx, |s, cx| s.navigate(route, cx));
+            })
+        };
+
+        let sync_nav_entity = self.state.clone();
+        let settings_entity = self.state.clone();
+
+        div()
+            .w(px(if collapsed { 58.0 * scale } else { 220.0 * scale }))
+            .h_full()
+            .flex_shrink_0()
+            .flex()
+            .flex_col()
+            .justify_between()
+            .border_r_1()
+            .border_color(theme.colors.sidebar_border)
+            .bg(theme.colors.sidebar)
+            .p(px(10.0))
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(14.0))
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap(px(4.0))
+                            .child(nav_item("nav-library", LapisIcon::Cartridge, "Library", Route::Library, Some((total_games, theme.colors.muted_foreground)), self.state.clone()))
+                            .child(nav_item("nav-installed", LapisIcon::Gamepad, "Installed", Route::Installed, Some((installed, theme.colors.primary)), self.state.clone()))
+                            .child(nav_item("nav-discover", LapisIcon::ArcadeCompass, "Discover", Route::Search, None, self.state.clone())),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap(px(4.0))
+                            .pt(px(8.0))
+                            .border_t_1()
+                            .border_color(theme.colors.sidebar_border.opacity(0.6))
+                            .child(nav_item("nav-saves", LapisIcon::MemoryCard, "Saves", Route::Saves, Some((conflicts, theme.colors.warning)), self.state.clone()))
+                            .child(nav_item("nav-stats", LapisIcon::Leaderboard, "Stats", Route::Stats, None, self.state.clone()))
+                            .child(nav_item("nav-ext", LapisIcon::ModChip, "Extensions", Route::Extensions, None, self.state.clone())),
+                    ),
+            )
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(6.0))
+                    .pt(px(12.0))
+                    .border_t_1()
+                    .border_color(theme.colors.sidebar_border.opacity(0.6))
+                    .child(
+                        div()
+                            .id("sidebar-sync-btn")
+                            .cursor_pointer()
+                            .on_click(move |_, _, cx| {
+                                sync_nav_entity.update(cx, |s, cx| {
+                                    s.navigate(Route::Settings(SettingsSection::ServerSync), cx);
+                                });
+                            })
+                            .child(if collapsed {
+                                gpui::IntoElement::into_any_element(
+                                    div()
+                                        .flex()
+                                        .justify_center()
+                                        .py(px(6.0))
+                                        .child(Icon::new(LapisIcon::ServerNode).with_size(px(16.0 * scale)).text_color(tone.color(&theme))),
+                                )
+                            } else {
+                                gpui::IntoElement::into_any_element(sync_indicator(tone, sync_label, &theme))
+                            }),
+                    )
+                    .child({
+                        let active = matches!(current, Route::Settings(_));
+                        let bg = if active {
+                            theme.colors.sidebar_accent
+                        } else {
+                            gpui::transparent_black()
+                        };
+                        let fg = if active {
+                            theme.colors.foreground
+                        } else {
+                            theme.colors.muted_foreground
+                        };
+                        let icon_color = if active {
+                            theme.colors.primary
+                        } else {
+                            theme.colors.muted_foreground
+                        };
+                        let mut row = div()
+                            .id("nav-settings")
+                            .flex()
+                            .items_center()
+                            .gap(px(10.0 * scale))
+                            .px(px(10.0 * scale))
+                            .py(px(8.0 * scale))
+                            .rounded(px(8.0 * scale))
+                            .bg(bg)
+                            .cursor_pointer()
+                            .hover(|s| s.bg(theme.colors.sidebar_accent.opacity(0.75)))
+                            .child(Icon::new(IconName::Settings).with_size(px(16.0 * scale)).text_color(icon_color));
+                        if !collapsed {
+                            row = row.child(
+                                div()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .text_sm()
+                                    .font_weight(gpui::FontWeight::NORMAL)
+                                    .text_color(fg)
+                                    .child("Settings"),
+                            );
+                        }
+                        row.on_click(move |_, _, cx| {
+                            settings_entity.update(cx, |s, cx| {
+                                s.navigate(Route::Settings(SettingsSection::Appearance), cx)
+                            });
+                        })
+                    }),
+            )
+    }
+
+    fn render_topbar(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = cx.theme().clone();
+        let state = self.state.read(cx);
+        let collapsed = state.sidebar_collapsed;
+        let can_back = state.can_go_back();
+        let can_fwd = state.can_go_forward();
+        let active_transfers = state.active_transfer_count();
+        let is_syncing = state.is_syncing;
+        let drawer_open = state.drawer_open;
+        let title = state.route.title();
+
+        let collapse_e = self.state.clone();
+        let back_e = self.state.clone();
+        let fwd_e = self.state.clone();
+        let pal_e = self.state.clone();
+        let sync_e = self.state.clone();
+        let drawer_e = self.state.clone();
+        let scale = state.ui_scale;
+
+        div()
+            .h(px(38.0 * scale))
+            .w_full()
+            .flex_shrink_0()
+            .flex()
+            .items_center()
+            .border_b_1()
+            .border_color(theme.colors.border)
+            .bg(theme.colors.title_bar)
+            .pl(px(12.0 * scale))
+            .child(
+                // Left clickable navigation group (fixed flex_1 so center search stays locked!)
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .h_full()
+                    .flex()
+                    .items_center()
+                    .gap(px(6.0 * scale))
+                    .child(brand_gem(px(18.0 * scale)).flex_shrink_0())
+                    .child(
+                        Button::new("sidebar-toggle")
+                            .ghost()
+                            .with_size(Size::XSmall)
+                            .icon(Icon::new(if collapsed {
+                                IconName::PanelLeftOpen
+                            } else {
+                                IconName::PanelLeftClose
+                            }))
+                            .on_click(move |_, _, cx| {
+                                collapse_e.update(cx, |s, cx| s.toggle_sidebar(cx));
+                            }),
+                    )
+                    .child(
+                        div()
+                            .w(px(1.0))
+                            .h(px(14.0))
+                            .mx(px(2.0))
+                            .bg(theme.colors.border),
+                    )
+                    .child(
+                        Button::new("nav-back")
+                            .ghost()
+                            .with_size(Size::XSmall)
+                            .disabled(!can_back)
+                            .icon(Icon::new(IconName::ArrowLeft))
+                            .on_click(move |_, _, cx| {
+                                back_e.update(cx, |s, cx| s.go_back(cx));
+                            }),
+                    )
+                    .child(
+                        Button::new("nav-fwd")
+                            .ghost()
+                            .with_size(Size::XSmall)
+                            .disabled(!can_fwd)
+                            .icon(Icon::new(IconName::ArrowRight))
+                            .on_click(move |_, _, cx| {
+                                fwd_e.update(cx, |s, cx| s.go_forward(cx));
+                            }),
+                    )
+                    .child(
+                        div()
+                            .min_w_0()
+                            .pl(px(4.0))
+                            .overflow_hidden()
+                            .text_ellipsis()
+                            .text_xs()
+                            .font_weight(gpui::FontWeight::NORMAL)
+                            .text_color(theme.colors.foreground.opacity(0.85))
+                            .child(title),
+                    )
+                    .child(
+                        // Draggable filler on the remaining left space
+                        div()
+                            .flex_1()
+                            .h_full()
+                            .window_control_area(WindowControlArea::Drag),
+                    ),
+            )
+            .child(
+                // Fixed dead-center search trigger (never moves with title length!)
+                div()
+                    .id("search-trigger")
+                    .w(px(290.0 * scale))
+                    .flex_shrink_0()
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .px(px(10.0 * scale))
+                    .py(px(4.0 * scale))
+                    .rounded(px(6.0))
+                    .border_1()
+                    .border_color(theme.colors.border)
+                    .bg(theme.colors.muted)
+                    .text_xs()
+                    .text_color(theme.colors.muted_foreground)
+                    .cursor_pointer()
+                    .hover(|s| s.border_color(theme.colors.primary.opacity(0.65)))
+                    .child("Search games & actions…")
+                    .child("Ctrl+K")
+                    .on_click(move |_, _, cx| {
+                        pal_e.update(cx, |s, cx| s.open_command_palette(cx));
+                    }),
+            )
+            .child(
+                // Right balanced flex_1 group: drag spacer + actions + native window controls
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .h_full()
+                    .flex()
+                    .items_center()
+                    .justify_end()
+                    .gap(px(4.0))
+                    .child(
+                        div()
+                            .flex_1()
+                            .h_full()
+                            .window_control_area(WindowControlArea::Drag),
+                    )
+                    .child(
+                        Button::new("topbar-sync")
+                            .ghost()
+                            .with_size(Size::XSmall)
+                            .icon(Icon::new(LapisIcon::CloudSync))
+                            .label(if is_syncing { "Syncing…" } else { "Sync" })
+                            .on_click(move |_, _, cx| {
+                                sync_e.update(cx, |s, cx| s.trigger_sync_now(cx));
+                            }),
+                    )
+                    .child(
+                        Button::new("topbar-drawer")
+                            .with_size(Size::XSmall)
+                            .when(drawer_open, |b| b.primary())
+                            .when(!drawer_open, |b| b.ghost())
+                            .icon(Icon::new(IconName::PanelRightOpen))
+                            .label(if active_transfers > 0 {
+                                format!("{active_transfers}")
+                            } else {
+                                String::new()
+                            })
+                            .on_click(move |_, _, cx| {
+                                drawer_e.update(cx, |s, cx| {
+                                    if s.drawer_open {
+                                        s.toggle_drawer(cx);
+                                    } else {
+                                        s.set_drawer_tab(DrawerTab::Transfers, cx);
+                                    }
+                                });
+                            }),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .h_full()
+                            .pl(px(4.0))
+                            .child(
+                                div()
+                                    .id("win-min")
+                                    .w(px(38.0 * scale))
+                                    .h_full()
+                                    .flex()
+                                    .items_center()
+                                    .justify_center()
+                                    .text_color(theme.colors.muted_foreground)
+                                    .hover(|s| s.bg(theme.colors.accent).text_color(theme.colors.foreground))
+                                    .window_control_area(WindowControlArea::Min)
+                                    .child(Icon::new(IconName::Minus).with_size(px(13.0 * scale))),
+                            )
+                            .child(
+                                div()
+                                    .id("win-max")
+                                    .w(px(38.0 * scale))
+                                    .h_full()
+                                    .flex()
+                                    .items_center()
+                                    .justify_center()
+                                    .text_color(theme.colors.muted_foreground)
+                                    .hover(|s| s.bg(theme.colors.accent).text_color(theme.colors.foreground))
+                                    .window_control_area(WindowControlArea::Max)
+                                    .child(Icon::new(IconName::Square).with_size(px(11.0 * scale))),
+                            )
+                            .child(
+                                div()
+                                    .id("win-close")
+                                    .w(px(42.0 * scale))
+                                    .h_full()
+                                    .flex()
+                                    .items_center()
+                                    .justify_center()
+                                    .text_color(theme.colors.muted_foreground)
+                                    .hover(|s| s.bg(theme.colors.danger).text_color(theme.colors.danger_foreground))
+                                    .window_control_area(WindowControlArea::Close)
+                                    .child(Icon::new(IconName::Close).with_size(px(13.0 * scale))),
+                            ),
+                    ),
+            )
+    }
+
+    fn render_toasts(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = cx.theme().clone();
+        let toasts = self.state.read(cx).toasts.clone();
+        let mut stack = div()
+            .absolute()
+            .bottom(px(16.0))
+            .right(px(16.0))
+            .flex()
+            .flex_col()
+            .gap(px(8.0));
+        for item in toasts {
+            let color = match item.tone {
+                ToastTone::Info => theme.colors.info,
+                ToastTone::Success => theme.colors.success,
+                ToastTone::Warning => theme.colors.warning,
+                ToastTone::Error => theme.colors.danger,
+            };
+            let entity = self.state.clone();
+            let id = item.id;
+            stack = stack.child(
+                div()
+                    .id(("toast", id))
+                    .flex()
+                    .items_center()
+                    .gap(px(10.0))
+                    .px(px(12.0))
+                    .py(px(8.0))
+                    .rounded(px(8.0))
+                    .border_1()
+                    .border_color(color.opacity(0.45))
+                    .bg(theme.colors.popover)
+                    .shadow_md()
+                    .text_xs()
+                    .text_color(theme.colors.foreground)
+                    .cursor_pointer()
+                    .child(div().w(px(6.0)).h(px(6.0)).rounded_full().bg(color))
+                    .child(item.message)
+                    .on_click(move |_, _, cx| {
+                        entity.update(cx, |s, cx| s.dismiss_toast(id, cx));
+                    }),
+            );
+        }
+        stack
+    }
+}
+
+impl Render for ShellView {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = cx.theme().clone();
+        let route = self.state.read(cx).route;
+        let drawer_open = self.state.read(cx).drawer_open;
+        let palette_open = self.state.read(cx).command_palette_open;
+        let add_game_open = self.state.read(cx).add_game_open;
+        if add_game_open && self.add_game_view.is_none() {
+            let state = self.state.clone();
+            let close_state = self.state.clone();
+            let view = cx.new(|cx| {
+                AddGameView::new(
+                    state,
+                    std::rc::Rc::new(move |_, cx| {
+                        close_state.update(cx, |s, cx| s.close_add_game(cx));
+                    }),
+                    window,
+                    cx,
+                )
+            });
+            self.add_game_view = Some(view);
+        } else if !add_game_open {
+            self.add_game_view = None;
+        }
+
+        if let Route::GameDetail(game_id) = route {
+            let needs_new = self
+                .detail_view
+                .as_ref()
+                .is_none_or(|(cached_id, _)| *cached_id != game_id);
+            if needs_new {
+                let state = self.state.clone();
+                let view = cx.new(|cx| GameDetailView::new(state, game_id, window, cx));
+                self.detail_view = Some((game_id, view));
+            }
+        }
+
+        let viewport = match route {
+            Route::Library => self.library_view.clone().into_any_element(),
+            Route::Installed => self.installed_view.clone().into_any_element(),
+            Route::Search => self.search_view.clone().into_any_element(),
+            Route::Saves => self.saves_view.clone().into_any_element(),
+            Route::Stats => self.stats_view.clone().into_any_element(),
+            Route::Extensions => self.extensions_view.clone().into_any_element(),
+            Route::Settings(_) => self.settings_view.clone().into_any_element(),
+            Route::GameDetail(_) => self
+                .detail_view
+                .as_ref()
+                .map(|(_, view)| view.clone().into_any_element())
+                .unwrap_or_else(|| render_route(&self.state, cx).into_any_element()),
+        };
+
+        window.set_rem_size(px(16.0 * self.state.read(cx).ui_scale));
+        div()
+            .key_context("LapisShell")
+            .track_focus(&self.focus_handle)
+            .on_action(cx.listener(Self::on_open_palette))
+            .on_action(cx.listener(Self::on_close_overlay))
+            .on_action(cx.listener(Self::on_zoom_in))
+            .on_action(cx.listener(Self::on_zoom_out))
+            .on_action(cx.listener(Self::on_zoom_reset))
+            .relative()
+            .w_full()
+            .h_full()
+            .flex()
+            .flex_col()
+            .overflow_hidden()
+            .bg(theme.colors.background)
+            .text_color(theme.colors.foreground)
+            .child(self.render_topbar(cx))
+            .child(
+                div()
+                    .flex_1()
+                    .min_h_0()
+                    .w_full()
+                    .flex()
+                    .overflow_hidden()
+                    .child(self.render_sidebar(cx))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .h_full()
+                            .flex()
+                            .overflow_hidden()
+                            .child(viewport)
+                            .when(drawer_open, |this| {
+                                this.child(render_drawer(&self.state, window, cx))
+                            }),
+                    ),
+            )
+            .child(self.render_toasts(cx))
+            .when(palette_open, |this| {
+                this.child(render_command_palette(&self.state, &self.palette_input, cx))
+            })
+            .when_some(self.add_game_view.clone(), |this, view| {
+                this.child(view)
+            })
+    }
+}

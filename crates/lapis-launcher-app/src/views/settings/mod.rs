@@ -1,0 +1,327 @@
+//! Unified Settings Workspace with left category rail and scrollable section body.
+
+mod add_remote;
+mod appearance;
+mod profile_discord;
+mod sync;
+mod system;
+
+use std::collections::HashMap;
+
+use gpui::{
+    AppContext, Context, Div, Entity, InteractiveElement, IntoElement, ParentElement, Render,
+    StatefulInteractiveElement, Styled, Subscription, Window, div, px,
+};
+use gpui_kit::component::{
+    ActiveTheme, Icon, IconName, IndexPath, Sizable, StyledExt,
+    input::InputState,
+    scroll::ScrollableElement,
+    select::{SearchableVec, SelectState},
+    theme::Theme,
+};
+use lapis_domain::{EmulatorSaves, ProcessorSettings, ScriptsSettings};
+use lapis_engine::{DeviceDto, StorageUsage};
+use lapis_launcher_core::{AppInfo, UpdateInfo, steam_language::STEAM_LANGUAGES};
+
+use crate::runtime::spawn_with_result;
+use crate::state::{LauncherState, Route, SettingsSection};
+use crate::widgets::{LapisIcon, count_pill};
+use profile_discord::SteamLanguageItem;
+
+/// Full-page Settings workspace synced with `Route::Settings(section)`.
+pub struct SettingsView {
+    pub state: Entity<LauncherState>,
+    pub(super) devices: Vec<DeviceDto>,
+    pub(super) storage: Option<StorageUsage>,
+    pub(super) emulator_saves: EmulatorSaves,
+    pub(super) scripts_settings: Option<ScriptsSettings>,
+    pub(super) processor_settings: Option<ProcessorSettings>,
+    pub(super) app_info: Option<AppInfo>,
+    pub(super) update_info: Option<UpdateInfo>,
+    pub(super) update_checked: bool,
+    pub(super) update_error: Option<String>,
+    pub(super) checking_update: bool,
+    pub(super) busy_storage: bool,
+    pub(super) busy_conflict: Option<String>,
+    pub(super) busy_remote: Option<String>,
+    pub(super) remote_feedback: HashMap<String, (bool, String)>,
+    pub(super) busy_identity: bool,
+    pub(super) busy_discord: bool,
+    pub(super) device_name_input: Entity<InputState>,
+    pub(super) account_name_input: Entity<InputState>,
+    pub(super) steam_id_input: Entity<InputState>,
+    pub(self) lang_select: Entity<SelectState<SearchableVec<SteamLanguageItem>>>,
+    pub(super) discord_app_id_input: Entity<InputState>,
+    pub(super) pending_sync_identity: bool,
+    pub(super) pending_sync_discord: Option<Option<String>>,
+    pub(super) pending_sync_device_name: Option<String>,
+    add_remote_dialog: Option<Entity<add_remote::AddRemoteDialog>>,
+    _subscriptions: Vec<Subscription>,
+}
+
+impl SettingsView {
+    /// Creates the unified Settings Workspace and loads initial backend settings.
+    pub fn new(state: Entity<LauncherState>, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let initial_id = state.read(cx).identity.clone();
+        let initial_name = initial_id.as_ref().map(|i| i.account_name.as_str()).unwrap_or("");
+        let initial_sid = initial_id.as_ref().map(|i| i.steam_id64.as_str()).unwrap_or("");
+        let initial_lang = initial_id.as_ref().map(|i| i.language.as_str()).unwrap_or("english");
+
+        let device_name_input = make_input("This device name…", "", window, cx);
+        let account_name_input = make_input("Player", initial_name, window, cx);
+        let steam_id_input = make_input("76561198000000000", initial_sid, window, cx);
+        let discord_app_id_input = make_input("15–24 digit Discord Application ID…", "", window, cx);
+
+        let lang_items: Vec<SteamLanguageItem> = STEAM_LANGUAGES
+            .iter()
+            .map(|(steam, bcp47)| SteamLanguageItem {
+                value: (*steam).to_string(),
+                label: format!("{steam} ({bcp47})").into(),
+            })
+            .collect();
+        let selected_lang_ix = lang_items.iter().position(|i| i.value == initial_lang).map(IndexPath::new);
+        let lang_select = cx.new(|cx| {
+            SelectState::new(SearchableVec::new(lang_items), selected_lang_ix, window, cx).searchable(true)
+        });
+
+        let state_sub = cx.observe(&state, |_, _, cx| cx.notify());
+        let mut view = Self {
+            state,
+            devices: Vec::new(),
+            storage: None,
+            emulator_saves: EmulatorSaves::PerGame,
+            scripts_settings: None,
+            processor_settings: None,
+            app_info: None,
+            update_info: None,
+            update_checked: false,
+            update_error: None,
+            checking_update: false,
+            busy_storage: false,
+            busy_conflict: None,
+            busy_remote: None,
+            remote_feedback: HashMap::new(),
+            busy_identity: false,
+            busy_discord: false,
+            device_name_input,
+            account_name_input,
+            steam_id_input,
+            lang_select,
+            discord_app_id_input,
+            pending_sync_identity: false,
+            pending_sync_discord: None,
+            pending_sync_device_name: None,
+            add_remote_dialog: None,
+            _subscriptions: vec![state_sub],
+        };
+        view.reload_all(cx);
+        view
+    }
+
+    /// Loads devices, storage, emulator mode, scripts/processor, identity, and Discord App ID.
+    pub fn reload_all(&mut self, cx: &mut Context<Self>) {
+        let backend = self.state.read(cx).backend.clone();
+        let state = self.state.clone();
+        let weak = cx.entity().downgrade();
+        spawn_with_result(
+            cx,
+            async move {
+                (
+                    backend.devices().await.ok(),
+                    backend.storage_usage(false).await.ok(),
+                    backend.emulator_saves_mode().await.ok(),
+                    backend.scripts_settings().await.ok(),
+                    backend.processor_settings().await.ok(),
+                    backend.app_info().await.ok(),
+                    backend.get_identity().await.ok(),
+                    backend.get_discord_app_id().await.ok(),
+                )
+            },
+            move |(devices, storage, emu, scripts, proc_cfg, app_info, id, app_id), cx| {
+                if let Some(identity) = id.clone() {
+                    state.update(cx, |s, cx| { s.identity = Some(identity); cx.notify(); });
+                }
+                let _ = weak.update(cx, |this, cx| {
+                    if let Some(devs) = devices {
+                        this.pending_sync_device_name = devs.iter().find(|d| d.is_this_device).map(|d| d.name.clone());
+                        this.devices = devs;
+                    }
+                    if storage.is_some() { this.storage = storage; }
+                    if let Some(mode) = emu { this.emulator_saves = mode; }
+                    if scripts.is_some() { this.scripts_settings = scripts; }
+                    if proc_cfg.is_some() { this.processor_settings = proc_cfg; }
+                    if app_info.is_some() { this.app_info = app_info; }
+                    if id.is_some() { this.pending_sync_identity = true; }
+                    if let Some(maybe_id) = app_id { this.pending_sync_discord = Some(maybe_id); }
+                    cx.notify();
+                });
+            },
+        );
+    }
+
+    fn flush_pending_inputs(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let sync_id = self.pending_sync_identity;
+        let sync_discord = self.pending_sync_discord.take();
+        let sync_device = self.pending_sync_device_name.take();
+        if !sync_id && sync_discord.is_none() && sync_device.is_none() {
+            return;
+        }
+        self.pending_sync_identity = false;
+        let identity = if sync_id { self.state.read(cx).identity.clone() } else { None };
+        let (acc_in, sid_in, lang_sel, disc_in, dev_in) = (
+            self.account_name_input.clone(),
+            self.steam_id_input.clone(),
+            self.lang_select.clone(),
+            self.discord_app_id_input.clone(),
+            self.device_name_input.clone(),
+        );
+        window.defer(cx, move |window, cx| {
+            if let Some(id) = identity {
+                acc_in.update(cx, |i, cx| i.set_value(id.account_name, window, cx));
+                sid_in.update(cx, |i, cx| i.set_value(id.steam_id64, window, cx));
+                lang_sel.update(cx, |s, cx| s.set_selected_value(&id.language, window, cx));
+            }
+            if let Some(maybe_app_id) = sync_discord {
+                disc_in.update(cx, |i, cx| i.set_value(maybe_app_id.unwrap_or_default(), window, cx));
+            }
+            if let Some(dev_name) = sync_device {
+                dev_in.update(cx, |i, cx| i.set_value(dev_name, window, cx));
+            }
+        });
+    }
+
+    pub(super) fn open_add_remote(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let state = self.state.clone();
+        let weak = cx.entity().downgrade();
+        let dlg = cx.new(|cx| {
+            add_remote::AddRemoteDialog::new(
+                state,
+                std::rc::Rc::new(move |_, cx| {
+                    let _ = weak.update(cx, |this, cx| {
+                        this.add_remote_dialog = None;
+                        cx.notify();
+                    });
+                }),
+                window,
+                cx,
+            )
+        });
+        self.add_remote_dialog = Some(dlg);
+        cx.notify();
+    }
+
+    fn active_section(&self, cx: &gpui::App) -> SettingsSection {
+        match self.state.read(cx).route {
+            Route::Settings(section) => section,
+            _ => SettingsSection::Appearance,
+        }
+    }
+}
+
+impl Render for SettingsView {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.flush_pending_inputs(window, cx);
+        let theme = cx.theme().clone();
+        let active = self.active_section(cx);
+        let conflicts = self.state.read(cx).conflict_count();
+        let discord_detected = self.state.read(cx).discord_status.as_ref().is_some_and(|d| d.detected);
+
+        let mut nav_list = div().flex().flex_col().gap(px(4.0));
+        for section in SettingsSection::ALL {
+            let s = *section;
+            let selected = active == s;
+            let state_e = self.state.clone();
+            let fg = if selected { theme.colors.foreground } else { theme.colors.muted_foreground };
+            let icon_col = if selected { theme.colors.primary } else { theme.colors.muted_foreground };
+            let (label, icon) = section_meta(s, icon_col);
+            let mut row = div()
+                .id(("settings-cat", s as usize))
+                .flex().items_center().gap(px(10.0)).px(px(10.0)).py(px(8.0)).rounded(px(8.0)).cursor_pointer()
+                .bg(if selected { theme.colors.sidebar_accent } else { gpui::transparent_black() })
+                .hover(|st| st.bg(theme.colors.sidebar_accent.opacity(0.7)))
+                .child(icon)
+                .child(div().flex_1().min_w_0().text_sm().font_weight(gpui::FontWeight::NORMAL).text_color(fg).child(label));
+            if s == SettingsSection::ServerSync && conflicts > 0 {
+                row = row.child(count_pill(conflicts, theme.colors.warning, selected));
+            } else if s == SettingsSection::Discord {
+                let dot = if discord_detected { theme.colors.success } else { theme.colors.muted_foreground.opacity(0.45) };
+                row = row.child(div().w(px(7.0)).h(px(7.0)).rounded_full().bg(dot));
+            }
+            nav_list = nav_list.child(row.on_click(move |_, _, cx| state_e.update(cx, |st, cx| st.navigate(Route::Settings(s), cx))));
+        }
+
+        let body = match active {
+            SettingsSection::Appearance => appearance::render_appearance(self, cx),
+            SettingsSection::General => system::render_general(self, cx),
+            SettingsSection::LibrarySaves => system::render_library_saves(self, cx),
+            SettingsSection::ServerSync => sync::render_sync(self, cx),
+            SettingsSection::SteamProfile => profile_discord::render_steam_profile(self, cx),
+            SettingsSection::Discord => profile_discord::render_discord(self, cx),
+            SettingsSection::Storage => system::render_storage(self, cx),
+            SettingsSection::About => system::render_about(self, cx),
+        };
+
+        let scale = self.state.read(cx).ui_scale;
+        let mut root = div().relative().w_full().h_full().flex().overflow_hidden()
+            .child(
+                div().w(px(220.0 * scale)).h_full().flex_shrink_0().border_r_1().border_color(theme.colors.border)
+                    .bg(theme.colors.sidebar.opacity(0.7)).p(px(16.0)).flex().flex_col().gap(px(14.0))
+                    .child(div().px(px(6.0)).flex().flex_col().gap(px(2.0))
+                        .child(div().text_base().font_bold().text_color(theme.colors.foreground).child("Settings"))
+                        .child(div().text_xs().text_color(theme.colors.muted_foreground).child("Preferences, sync & profile")))
+                    .child(nav_list),
+            )
+            .child(
+                div().id("settings-body-scroll").flex_1().min_w_0().h_full().overflow_y_scrollbar().p(px(28.0))
+                    .child(div().w_full().max_w(px(860.0)).flex().flex_col().gap(px(18.0)).child(body)),
+            );
+        if let Some(dlg) = self.add_remote_dialog.clone() {
+            root = root.child(dlg);
+        }
+        root
+    }
+}
+
+fn make_input(placeholder: &str, value: &str, window: &mut Window, cx: &mut Context<SettingsView>) -> Entity<InputState> {
+    let (ph, val) = (placeholder.to_string(), value.to_string());
+    cx.new(|cx| {
+        let mut input = InputState::new(window, cx);
+        input.set_placeholder(ph, window, cx);
+        if !val.is_empty() { input.set_value(val, window, cx); }
+        input
+    })
+}
+
+fn section_meta(section: SettingsSection, color: gpui::Hsla) -> (&'static str, gpui::AnyElement) {
+    let icon = |el: Icon| el.with_size(px(15.0)).text_color(color).into_any_element();
+    match section {
+        SettingsSection::Appearance => ("Appearance", icon(Icon::new(IconName::Palette))),
+        SettingsSection::General => ("General & Play", icon(Icon::new(IconName::Settings2))),
+        SettingsSection::LibrarySaves => ("Library & Saves", icon(Icon::new(LapisIcon::MemoryCard))),
+        SettingsSection::ServerSync => ("Server & Cloud Sync", icon(Icon::new(LapisIcon::ServerNode))),
+        SettingsSection::SteamProfile => ("Steam & Profile", icon(Icon::new(IconName::User))),
+        SettingsSection::Discord => ("Discord", icon(Icon::new(LapisIcon::Discord))),
+        SettingsSection::Storage => ("Storage", icon(Icon::new(IconName::HardDrive))),
+        SettingsSection::About => ("About", icon(Icon::new(IconName::Info))),
+    }
+}
+
+pub(super) fn section_header(title: &str, subtitle: &str, theme: &Theme) -> Div {
+    div().flex().flex_col().gap(px(4.0)).pb(px(4.0))
+        .child(div().text_xl().font_bold().text_color(theme.colors.foreground).child(title.to_string()))
+        .child(div().text_sm().text_color(theme.colors.muted_foreground).child(subtitle.to_string()))
+}
+
+pub(super) fn settings_card(theme: &Theme) -> Div {
+    div().p(px(18.0)).rounded(px(12.0)).border_1().border_color(theme.colors.border)
+        .bg(theme.colors.secondary).flex().flex_col().gap(px(14.0))
+}
+
+pub(super) fn card_title(title: &str, desc: Option<&str>, theme: &Theme) -> Div {
+    let mut box_div = div().flex().flex_col().gap(px(3.0))
+        .child(div().text_sm().font_semibold().text_color(theme.colors.foreground).child(title.to_string()));
+    if let Some(d) = desc {
+        box_div = box_div.child(div().text_xs().text_color(theme.colors.muted_foreground).child(d.to_string()));
+    }
+    box_div
+}

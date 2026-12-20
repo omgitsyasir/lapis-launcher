@@ -1,0 +1,47 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/lapis-launcher-core",
+    "crates/lapis-launcher-app",
+    "xtask",
+]
+
+[workspace.package]
+version = "0.1.0-gpui.1"
+edition = "2024"
+rust-version = "1.90"
+license = "MPL-2.0"
+publish = false
+
+[workspace.dependencies]
+lapis-launcher-core = { path = "crates/lapis-launcher-core" }
+
+lapis-domain = { git = "https://github.com/omgitsyasir/lapis-core", tag = "gpui-v0.1.0-gpui.1" }
+lapis-engine = { git = "https://github.com/omgitsyasir/lapis-core", tag = "gpui-v0.1.0-gpui.1" }
+lapis-extensions = { git = "https://github.com/omgitsyasir/lapis-core", tag = "gpui-v0.1.0-gpui.1" }
+lapis-extpack = { git = "https://github.com/omgitsyasir/lapis-core", tag = "gpui-v0.1.0-gpui.1" }
+lapis-fs = { git = "https://github.com/omgitsyasir/lapis-core", tag = "gpui-v0.1.0-gpui.1" }
+
+async-channel = "2"
+chrono = { version = "0.4", default-features = false, features = ["std", "serde"] }
+gpui-kit = "1.0.0"
+image = { version = "0.25", default-features = false, features = ["gif", "ico", "jpeg", "png", "webp"] }
+rusqlite = { version = "0.44", features = ["bundled"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+semver = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tempfile = "3"
+thiserror = "2"
+tokio = { version = "1", features = ["sync", "time", "net", "io-util", "process", "rt", "rt-multi-thread", "macros", "fs"] }
+ureq = { version = "3.6", default-features = false, features = ["rustls-no-provider", "rustls-webpki-roots"] }
+uuid = { version = "1", features = ["serde", "v4"] }
+zip = { version = "4.6", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+unwrap_used = "deny"
+expect_used = "deny"
+dbg_macro = "deny"
+todo = "deny"
+unimplemented = "deny"

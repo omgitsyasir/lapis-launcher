@@ -1,54 +1,51 @@
-# Every recipe delegates to scripts/dev.ps1 (PowerShell 7) so the two entry points can't drift.
+# Pure Rust GPUI Workspace (Lapis Launcher v0.1.0-gpui.1)
 set windows-shell := ["pwsh", "-NoLogo", "-NoProfile", "-Command"]
-
-run := "pwsh -NoLogo -NoProfile -ExecutionPolicy Bypass -File scripts/dev.ps1"
 
 default: verify
 
-# svelte-check + vite build + cargo check
-verify:
-    {{run}} verify
-
-# frontend only, in a plain browser on :1420
-dev-web:
-    {{run}} dev-web
-
-# the Tauri app
+# Build and run with interactive mode prompt (default: clone live data to auto-deleted temp dir)
 dev:
-    {{run}} dev
+    pwsh -NoLogo -NoProfile -ExecutionPolicy Bypass -File scripts/dev.ps1 -Mode prompt
 
-# checks, then commit from .lapis/change.json
-ship:
-    {{run}} ship
+# Safe clone of release data into an ephemeral temp dir (auto-deleted on close)
+dev-clone:
+    pwsh -NoLogo -NoProfile -ExecutionPolicy Bypass -File scripts/dev.ps1 -Mode clone-live
 
-# ship, then push the current branch
-ship-push:
-    {{run}} ship-push
+# Blank ephemeral temp dir (auto-deleted on close)
+dev-temp:
+    pwsh -NoLogo -NoProfile -ExecutionPolicy Bypass -File scripts/dev.ps1 -Mode temp
 
-# validate change.json, branch and audit gate only
-ship-dry:
-    {{run}} ship-dry
+# Run directly against the live release data dir (%LOCALAPPDATA%\dev.lapis.launcher-gpui)
+dev-live:
+    pwsh -NoLogo -NoProfile -ExecutionPolicy Bypass -File scripts/dev.ps1 -Mode live
 
-# empty the .lapis/ flow files
-reset-flow:
-    {{run}} reset-flow
+# Run with rich in-memory mock data (zero disk writes)
+dev-mock:
+    pwsh -NoLogo -NoProfile -ExecutionPolicy Bypass -File scripts/dev.ps1 -Mode mock
 
-# copy the worker handoff prompt
-prompt-worker:
-    {{run}} prompt-worker
+# Run with empty in-memory mock data
+dev-mock-empty:
+    cargo run -p lapis-launcher -- --mock-empty
 
-# copy the auditor handoff prompt
-prompt-audit:
-    {{run}} prompt-audit
+# Remove stale debug incremental caches and orphaned temp dev dirs to prevent disk bloat
+clean-bloat:
+    pwsh -NoLogo -NoProfile -Command "Remove-Item -Recurse -Force -ErrorAction SilentlyContinue target/debug/incremental; Get-ChildItem -LiteralPath \$env:TEMP -Directory -Filter 'lapis-gpui-dev-*' -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue; Write-Host 'Swept incremental cache and stale temp dev dirs.'"
 
-# installers without updater signing (NSIS on Windows)
-bundle:
-    {{run}} bundle
+# Check formatting, lints, tests, and docs/safety gates
+verify:
+    cargo fmt --check
+    cargo clippy -p lapis-launcher -p xtask --all-targets --no-deps -- -D warnings
+    cargo test --workspace
+    cargo run -p xtask -- docs-check
 
-# download the pinned official extensions into src-tauri/resources/extensions
+# Download pinned official extensions into resources/extensions/
 fetch-extensions:
-    {{run}} fetch-extensions
+    cargo run -p xtask -- fetch-extensions
 
-# docs/reference/ covers every command, event and api method
+# Run docs and safety checks (dispatch parity, bundled pins, no legacy logo, no unwrap/expect)
 docs-check:
-    {{run}} docs-check
+    cargo run -p xtask -- docs-check
+
+# Build optimized release binary (CARGO_INCREMENTAL=0 prevents bloat)
+build-release:
+    pwsh -NoLogo -NoProfile -Command "\$env:CARGO_INCREMENTAL='0'; cargo build --release -p lapis-launcher"

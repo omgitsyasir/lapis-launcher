@@ -1,0 +1,194 @@
+//! Pure-Rust UI preferences persistence for Lapis Launcher.
+
+use std::path::{Path, PathBuf};
+
+use serde::{Deserialize, Serialize};
+
+use crate::theme::LapisThemePreset;
+
+const APP_DIR_NAME: &str = "dev.lapis.launcher-gpui";
+const PREFS_FILE_NAME: &str = "ui-prefs.json";
+const DEFAULT_THEME_PRESET: &str = "lapis-oled";
+
+pub const UI_SCALE_MIN: f32 = 0.85;
+pub const UI_SCALE_MAX: f32 = 1.40;
+pub const UI_SCALE_DEFAULT: f32 = 1.0;
+
+/// Persisted user interface preferences for Lapis Launcher.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct UiPrefs {
+    pub theme_preset: String,
+    pub accent_hex: Option<u32>,
+    pub adapt_artwork: bool,
+    pub ui_scale: f32,
+    pub sidebar_collapsed: bool,
+}
+
+impl Default for UiPrefs {
+    fn default() -> Self {
+        Self {
+            theme_preset: DEFAULT_THEME_PRESET.to_owned(),
+            accent_hex: None,
+            adapt_artwork: true,
+            ui_scale: UI_SCALE_DEFAULT,
+            sidebar_collapsed: false,
+        }
+    }
+}
+
+impl UiPrefs {
+    /// Resolve `theme_preset` to a [`LapisThemePreset`], defaulting to [`LapisThemePreset::LapisOled`].
+    pub fn preset(&self) -> LapisThemePreset {
+        match self.theme_preset.as_str() {
+            "lapis-oled" => LapisThemePreset::LapisOled,
+            "lapis-navy" => LapisThemePreset::LapisNavy,
+            "tokyo-night" => LapisThemePreset::TokyoNight,
+            "catppuccin" => LapisThemePreset::Catppuccin,
+            "lapis-light" => LapisThemePreset::LapisLight,
+            _ => LapisThemePreset::LapisOled,
+        }
+    }
+
+    /// Update `theme_preset` from a [`LapisThemePreset`].
+    pub fn set_preset(&mut self, preset: LapisThemePreset) {
+        self.theme_preset = match preset {
+            LapisThemePreset::LapisOled => "lapis-oled",
+            LapisThemePreset::LapisNavy => "lapis-navy",
+            LapisThemePreset::TokyoNight => "tokyo-night",
+            LapisThemePreset::Catppuccin => "catppuccin",
+            LapisThemePreset::LapisLight => "lapis-light",
+        }
+        .to_owned();
+    }
+}
+
+/// Clamp `scale` to `0.85..=1.40`, falling back to `1.0` for non-finite values.
+pub fn clamp_ui_scale(scale: f32) -> f32 {
+    if scale.is_finite() {
+        scale.clamp(UI_SCALE_MIN, UI_SCALE_MAX)
+    } else {
+        UI_SCALE_DEFAULT
+    }
+}
+
+/// Return the platform-specific path to `ui-prefs.json`.
+pub fn prefs_path() -> Option<PathBuf> {
+    #[cfg(target_os = "windows")]
+    {
+        let base = std::env::var_os("LOCALAPPDATA").filter(|v| !v.is_empty())?;
+        Some(PathBuf::from(base).join(APP_DIR_NAME).join(PREFS_FILE_NAME))
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        if let Some(xdg) = std::env::var_os("XDG_CONFIG_HOME").filter(|v| !v.is_empty()) {
+            return Some(PathBuf::from(xdg).join(APP_DIR_NAME).join(PREFS_FILE_NAME));
+        }
+        let home = std::env::var_os("HOME").filter(|v| !v.is_empty())?;
+        Some(PathBuf::from(home).join(".config").join(APP_DIR_NAME).join(PREFS_FILE_NAME))
+    }
+}
+
+/// Load preferences from `path`, returning [`UiPrefs::default()`] if missing or corrupt.
+pub fn load_prefs(path: &Path) -> UiPrefs {
+    let Ok(bytes) = std::fs::read(path) else {
+        return UiPrefs::default();
+    };
+    let Ok(mut prefs) = serde_json::from_slice::<UiPrefs>(&bytes) else {
+        return UiPrefs::default();
+    };
+    prefs.ui_scale = clamp_ui_scale(prefs.ui_scale);
+    prefs
+}
+
+/// Save preferences as pretty JSON to `path`, creating parent directories if needed.
+pub fn save_prefs(path: &Path, prefs: &UiPrefs) -> std::io::Result<()> {
+    if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
+        std::fs::create_dir_all(parent)?;
+    }
+    let mut normalized = prefs.clone();
+    normalized.ui_scale = clamp_ui_scale(normalized.ui_scale);
+    let json = serde_json::to_string_pretty(&normalized)
+        .map_err(|err| std::io::Error::new(std::io::ErrorKind::InvalidData, err))?;
+    std::fs::write(path, json)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn test_dir(label: &str) -> PathBuf {
+        std::env::temp_dir().join(format!("lapis-prefs-test-{}-{label}", std::process::id()))
+    }
+
+    #[test]
+    fn round_trip_save_and_load() -> std::io::Result<()> {
+        let dir = test_dir("round-trip");
+        let path = dir.join("nested").join(PREFS_FILE_NAME);
+        let _ = std::fs::remove_dir_all(&dir);
+
+        let mut prefs = UiPrefs::default();
+        prefs.set_preset(LapisThemePreset::TokyoNight);
+        prefs.accent_hex = Some(0x3B82F6);
+        prefs.adapt_artwork = false;
+        prefs.ui_scale = 1.25;
+        prefs.sidebar_collapsed = true;
+
+        save_prefs(&path, &prefs)?;
+        let loaded = load_prefs(&path);
+        let _ = std::fs::remove_dir_all(&dir);
+
+        assert_eq!(loaded, prefs);
+        assert_eq!(loaded.preset(), LapisThemePreset::TokyoNight);
+        Ok(())
+    }
+
+    #[test]
+    fn missing_and_corrupt_files_return_default() -> std::io::Result<()> {
+        let dir = test_dir("missing-corrupt");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir)?;
+
+        let missing = dir.join("does-not-exist.json");
+        assert_eq!(load_prefs(&missing), UiPrefs::default());
+
+        let corrupt = dir.join("corrupt.json");
+        std::fs::write(&corrupt, b"{ not valid json")?;
+        assert_eq!(load_prefs(&corrupt), UiPrefs::default());
+
+        let _ = std::fs::remove_dir_all(&dir);
+        Ok(())
+    }
+
+    #[test]
+    fn ui_scale_is_clamped_on_load_and_save() -> std::io::Result<()> {
+        let dir = test_dir("clamp");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir)?;
+
+        let low_path = dir.join("low.json");
+        std::fs::write(&low_path, r#"{"ui_scale": 0.25}"#)?;
+        assert_eq!(load_prefs(&low_path).ui_scale, UI_SCALE_MIN);
+
+        let high_path = dir.join("high.json");
+        let prefs = UiPrefs { ui_scale: 3.0, ..UiPrefs::default() };
+        save_prefs(&high_path, &prefs)?;
+        assert_eq!(load_prefs(&high_path).ui_scale, UI_SCALE_MAX);
+        assert_eq!(clamp_ui_scale(f32::NAN), UI_SCALE_DEFAULT);
+
+        let _ = std::fs::remove_dir_all(&dir);
+        Ok(())
+    }
+
+    #[test]
+    fn preset_mapping_covers_all_variants() {
+        let mut prefs = UiPrefs::default();
+        assert_eq!(prefs.preset(), LapisThemePreset::LapisOled);
+        for &preset in LapisThemePreset::ALL {
+            prefs.set_preset(preset);
+            assert_eq!(prefs.preset(), preset);
+        }
+        prefs.theme_preset = "unknown-theme".to_owned();
+        assert_eq!(prefs.preset(), LapisThemePreset::LapisOled);
+    }
+}

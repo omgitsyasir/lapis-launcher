@@ -1,5 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="720" height="200" viewBox="0 0 720 200">
-<path d="M20 120Q50 80 80 120T140 120T200 120" fill="none" stroke="hsl(190 80% 70%)" stroke-width="8" stroke-linecap="round"/>
-<path d="M20 150Q50 110 80 150T140 150T200 150" fill="none" stroke="hsl(200 85% 55%)" stroke-width="8" stroke-linecap="round"/>
-<text x="225" y="128" font-family="'Trebuchet MS', Verdana, sans-serif" font-size="86" font-weight="300" font-style="italic" letter-spacing="-1" fill="hsl(190 90% 92%)">Tidewake</text>
-</svg>

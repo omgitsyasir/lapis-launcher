@@ -1,6 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="720" height="200" viewBox="0 0 720 200">
-<path d="M70 40 112 100 70 160 28 100Z" fill="hsl(8 85% 58%)" stroke="hsl(8 90% 92%)" stroke-width="6" stroke-linejoin="round"/>
-<path d="M70 70 90 100 70 130 50 100Z" fill="hsl(38 90% 78%)"/>
-<text x="140" y="92" font-family="Georgia, 'Times New Roman', serif" font-size="68" font-weight="700" letter-spacing="10" fill="hsl(8 90% 92%)">EMBER</text>
-<text x="142" y="158" font-family="Georgia, 'Times New Roman', serif" font-size="56" font-weight="400" letter-spacing="26" fill="hsl(38 90% 78%)">VAULT</text>
-</svg>

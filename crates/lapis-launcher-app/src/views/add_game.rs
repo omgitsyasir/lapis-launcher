@@ -1,0 +1,295 @@
+//! Obsidian-themed 3-step modal wizard for adding a local game folder to the library.
+
+use std::path::PathBuf;
+use std::rc::Rc;
+
+use gpui::{
+    AnyElement, App, AppContext, Context, Entity, FontWeight, InteractiveElement, IntoElement,
+    ParentElement, PathPromptOptions, Render, StatefulInteractiveElement, Styled, Subscription,
+    Window, div, prelude::FluentBuilder, px,
+};
+use gpui_kit::component::{
+    ActiveTheme, Disableable, Icon, IconName, Sizable, Size,
+    button::{Button, ButtonVariants},
+    input::{Input, InputEvent, InputState},
+    scroll::ScrollableElement,
+    spinner::Spinner,
+    theme::Theme,
+};
+use lapis_engine::{GameProbe, LibraryCandidate, ProbeTarget};
+use lapis_launcher_core::library_edit::AddGameInput;
+
+use crate::runtime::spawn_with_result;
+use crate::state::{LauncherState, Route, ToastTone};
+use crate::widgets::LapisIcon;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum WizardStep { Folder, Match, Confirm }
+impl WizardStep {
+    const ALL: [Self; 3] = [Self::Folder, Self::Match, Self::Confirm];
+    fn number(self) -> &'static str { match self { Self::Folder => "1", Self::Match => "2", Self::Confirm => "3" } }
+    fn label(self) -> &'static str { match self { Self::Folder => "Folder & Scan", Self::Match => "Executable & Match", Self::Confirm => "Confirm & Add" } }
+}
+
+/// Modal overlay wizard for adding a game from disk with explicit store-ID matching.
+pub struct AddGameView {
+    state: Entity<LauncherState>,
+    on_close: Rc<dyn Fn(&mut Window, &mut App)>,
+    step: WizardStep,
+    folder_input: Entity<InputState>,
+    title_input: Entity<InputState>,
+    search_input: Entity<InputState>,
+    probe: Option<GameProbe>,
+    selected_exe: Option<String>,
+    candidates: Vec<LibraryCandidate>,
+    selected_canonical_id: Option<String>,
+    probing: bool,
+    searching: bool,
+    submitting: bool,
+    error: Option<String>,
+    _subscriptions: Vec<Subscription>,
+}
+
+impl AddGameView {
+    /// Creates the Add Game from Disk wizard modal.
+    pub fn new(state: Entity<LauncherState>, on_close: Rc<dyn Fn(&mut Window, &mut App)>, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let folder_input = make_input("C:\\Games\\My Game", window, cx);
+        let title_input = make_input("Game title", window, cx);
+        let search_input = make_input("Search Steam catalog to link metadata…", window, cx);
+        let search_sub = cx.subscribe(&search_input, |this, _, event: &InputEvent, cx| {
+            if matches!(event, InputEvent::PressEnter { secondary: false, .. }) { this.search_matches(cx); }
+        });
+        let folder_sub = cx.subscribe(&folder_input, |this, _, event: &InputEvent, cx| {
+            if matches!(event, InputEvent::PressEnter { secondary: false, .. }) { this.scan_folder(cx); }
+        });
+        Self {
+            state, on_close, step: WizardStep::Folder, folder_input, title_input, search_input,
+            probe: None, selected_exe: None, candidates: Vec::new(), selected_canonical_id: None,
+            probing: false, searching: false, submitting: false, error: None,
+            _subscriptions: vec![search_sub, folder_sub],
+        }
+    }
+
+    fn browse_folder(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let rx = cx.prompt_for_paths(PathPromptOptions { files: false, directories: true, multiple: false, prompt: Some("Select game folder".into()) });
+        let (folder_input, title_input, search_input) = (self.folder_input.clone(), self.title_input.clone(), self.search_input.clone());
+        cx.spawn_in(window, async move |this, cx| {
+            let Ok(Ok(Some(paths))) = rx.await else { return };
+            let Some(path) = paths.into_iter().next() else { return };
+            let path_str = path.to_string_lossy().to_string();
+            let inferred = path.file_name().and_then(|n| n.to_str()).unwrap_or("").to_string();
+            let _ = cx.update(|window, cx| {
+                folder_input.update(cx, |s, cx| s.set_value(path_str, window, cx));
+                if title_input.read(cx).value().trim().is_empty() && !inferred.is_empty() {
+                    title_input.update(cx, |s, cx| s.set_value(inferred.clone(), window, cx));
+                    search_input.update(cx, |s, cx| s.set_value(inferred, window, cx));
+                }
+            });
+            let _ = this.update(cx, |v, cx| { v.error = None; cx.notify(); });
+        }).detach();
+    }
+
+    fn scan_folder(&mut self, cx: &mut Context<Self>) {
+        let folder = self.folder_input.read(cx).value().trim().to_string();
+        if folder.is_empty() { self.error = Some("Enter or browse to a game folder first.".to_string()); cx.notify(); return; }
+        self.probing = true; self.error = None; cx.notify();
+        let (backend, entity) = (self.state.read(cx).backend.clone(), cx.entity());
+        spawn_with_result(cx, async move { backend.probe_game_folder(ProbeTarget::Path(PathBuf::from(folder))).await }, move |res, cx| {
+            entity.update(cx, |this, cx| {
+                this.probing = false;
+                match res {
+                    Ok(probe) => { this.selected_exe = probe.exe_candidates.first().map(|c| c.path.clone()); this.probe = Some(probe); this.step = WizardStep::Match; }
+                    Err(err) => this.error = Some(err.message),
+                }
+                cx.notify();
+            });
+        });
+    }
+
+    fn search_matches(&mut self, cx: &mut Context<Self>) {
+        let query = self.search_input.read(cx).value().trim().to_string();
+        if query.is_empty() { return; }
+        self.searching = true; self.error = None; cx.notify();
+        let (backend, entity) = (self.state.read(cx).backend.clone(), cx.entity());
+        spawn_with_result(cx, async move { backend.search_games(query, 8, None).await }, move |res, cx| {
+            entity.update(cx, |this, cx| {
+                this.searching = false;
+                match res { Ok(r) => this.candidates = r.candidates, Err(err) => this.error = Some(err.message) }
+                cx.notify();
+            });
+        });
+    }
+
+    fn submit(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let (install_dir, title) = (self.folder_input.read(cx).value().trim().to_string(), self.title_input.read(cx).value().trim().to_string());
+        if install_dir.is_empty() || title.is_empty() { self.error = Some("Folder path and game title are required.".to_string()); cx.notify(); return; }
+        let input = AddGameInput { title, install_dir, canonical_id: self.selected_canonical_id.clone() };
+        self.submitting = true; self.error = None; cx.notify();
+        let (backend, state, on_close, entity) = (self.state.read(cx).backend.clone(), self.state.clone(), self.on_close.clone(), cx.entity());
+        cx.spawn_in(window, async move |_, cx| {
+            let res = backend.add_local_game(input).await;
+            let _ = cx.update(|window, cx| match res {
+                Ok(game) => {
+                    let (id, name) = (game.id, game.title.clone());
+                    state.update(cx, |s, cx| { s.refresh_games(cx); s.push_toast(format!("Added {name}"), ToastTone::Success, cx); s.navigate(Route::GameDetail(id), cx); });
+                    (on_close)(window, cx);
+                }
+                Err(err) => entity.update(cx, |this, cx| { this.submitting = false; this.error = Some(err.message); cx.notify(); }),
+            });
+        }).detach();
+    }
+}
+
+impl Render for AddGameView {
+    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = cx.theme().clone();
+        let (on_close, close_btn) = (self.on_close.clone(), self.on_close.clone());
+
+        let header = div().flex().items_center().justify_between().px(px(20.0)).py(px(16.0))
+            .border_b_1().border_color(theme.colors.border)
+            .child(div().flex().items_center().gap(px(10.0))
+                .child(Icon::new(LapisIcon::Cartridge).with_size(px(18.0)).text_color(theme.colors.primary))
+                .child(div().text_base().font_weight(FontWeight::SEMIBOLD).text_color(theme.colors.foreground).child("Add Game from Disk")))
+            .child(Button::new("add-game-close").ghost().xsmall().icon(Icon::new(IconName::Close))
+                .on_click(move |_, w, cx| (close_btn)(w, cx)));
+
+        let stepper = div().flex().items_center().gap(px(12.0)).px(px(20.0)).py(px(12.0))
+            .border_b_1().border_color(theme.colors.border)
+            .children(WizardStep::ALL.iter().map(|s| {
+                let active = *s == self.step;
+                let done = (*s as u8) < (self.step as u8);
+                div().flex().items_center().gap(px(8.0))
+                    .child(div().w(px(22.0)).h(px(22.0)).rounded_full().flex().items_center().justify_center().text_xs()
+                        .bg(if active || done { theme.colors.primary } else { theme.colors.secondary })
+                        .text_color(if active || done { theme.colors.primary_foreground } else { theme.colors.muted_foreground })
+                        .child(s.number()))
+                    .child(div().text_xs().text_color(if active { theme.colors.foreground } else { theme.colors.muted_foreground }).child(s.label()))
+            }));
+
+        let body: AnyElement = match self.step {
+            WizardStep::Folder => self.render_step_folder(&theme, cx),
+            WizardStep::Match => self.render_step_match(&theme, cx),
+            WizardStep::Confirm => self.render_step_confirm(&theme, cx),
+        };
+
+        let error_bar = self.error.as_ref().map(|msg| div().mx(px(20.0)).mb(px(8.0)).px(px(12.0)).py(px(8.0)).rounded(px(8.0))
+            .bg(theme.colors.danger.opacity(0.14)).border_1().border_color(theme.colors.danger.opacity(0.4))
+            .text_xs().text_color(theme.colors.danger).child(msg.clone()));
+        let modal = div().id("add-game-modal").w(px(640.0)).max_h(px(640.0)).flex().flex_col().rounded(px(14.0))
+            .bg(theme.colors.popover).border_1().border_color(theme.colors.border).overflow_hidden()
+            .on_click(|_, _, cx| cx.stop_propagation()).child(header).child(stepper)
+            .child(div().flex_1().overflow_y_scrollbar().p(px(20.0)).child(body))
+            .when_some(error_bar, |d, bar| d.child(bar)).child(self.render_footer(&theme, cx));
+        div().id("add-game-backdrop").absolute().inset_0().flex().items_center().justify_center()
+            .bg(theme.colors.background.opacity(0.76)).on_click(move |_, w, cx| (on_close)(w, cx)).child(modal)
+    }
+}
+
+impl AddGameView {
+    fn render_step_folder(&self, theme: &Theme, cx: &mut Context<Self>) -> AnyElement {
+        div().flex().flex_col().gap(px(12.0))
+            .child(div().text_sm().text_color(theme.colors.muted_foreground).child("Select an installed game directory to scan for executables."))
+            .child(div().flex().items_center().gap(px(8.0)).child(div().flex_1().child(Input::new(&self.folder_input)))
+                .child(Button::new("add-game-browse").outline().label("Browse…").on_click(cx.listener(|t, _, w, cx| t.browse_folder(w, cx)))))
+            .when(self.probing, |d| d.child(div().flex().items_center().gap(px(8.0)).text_xs().text_color(theme.colors.muted_foreground)
+                .child(Spinner::new().with_size(Size::Small)).child("Scanning folder…"))).into_any_element()
+    }
+
+    fn render_step_match(&self, theme: &Theme, cx: &mut Context<Self>) -> AnyElement {
+        let exes = self.probe.as_ref().map(|p| p.exe_candidates.as_slice()).unwrap_or(&[]);
+        let mut exe_list = div().flex().flex_col().gap(px(6.0));
+        if exes.is_empty() {
+            exe_list = exe_list.child(div().text_xs().text_color(theme.colors.muted_foreground).child("No executables detected; you can configure launch actions later."));
+        } else {
+            for (idx, exe) in exes.iter().take(6).enumerate() {
+                let selected = self.selected_exe.as_deref() == Some(exe.path.as_str());
+                let path = exe.path.clone();
+                exe_list = exe_list.child(
+                    div().id(("add-exe", idx)).px(px(12.0)).py(px(8.0)).rounded(px(8.0)).border_1()
+                        .border_color(if selected { theme.colors.primary } else { theme.colors.border })
+                        .bg(if selected { theme.colors.primary.opacity(0.12) } else { theme.colors.secondary.opacity(0.5) })
+                        .cursor_pointer().flex().items_center().justify_between()
+                        .on_click(cx.listener(move |this, _, _, cx| { this.selected_exe = Some(path.clone()); cx.notify(); }))
+                        .child(div().text_xs().text_color(theme.colors.foreground).child(exe.path.clone()))
+                        .child(div().text_xs().text_color(theme.colors.muted_foreground).child(format!("score {}", exe.score))),
+                );
+            }
+        }
+
+        let matched_badge = self.selected_canonical_id.as_ref().map(|cid| {
+            div().flex().items_center().justify_between().px(px(10.0)).py(px(6.0)).rounded(px(8.0))
+                .bg(theme.colors.primary.opacity(0.14)).border_1().border_color(theme.colors.primary.opacity(0.45))
+                .child(div().text_xs().text_color(theme.colors.primary).child(format!("Matched: {cid}")))
+                .child(Button::new("clear-match").ghost().xsmall().label("Clear match")
+                    .on_click(cx.listener(|this, _, _, cx| { this.selected_canonical_id = None; cx.notify(); })))
+        });
+
+        let mut cand_list = div().flex().flex_col().gap(px(4.0));
+        for (idx, item) in self.candidates.iter().enumerate() {
+            let (cid, title) = (item.candidate.canonical_id.to_string(), item.candidate.title.clone());
+            let selected = self.selected_canonical_id.as_deref() == Some(cid.as_str());
+            let (cid_click, title_click) = (cid.clone(), title.clone());
+            cand_list = cand_list.child(
+                div().id(("add-match", idx)).px(px(10.0)).py(px(7.0)).rounded(px(7.0)).border_1()
+                    .border_color(if selected { theme.colors.primary } else { theme.colors.border })
+                    .bg(if selected { theme.colors.primary.opacity(0.12) } else { gpui::transparent_black() })
+                    .cursor_pointer().flex().items_center().justify_between()
+                    .on_click(cx.listener(move |this, _, w, cx| {
+                        this.selected_canonical_id = Some(cid_click.clone());
+                        this.title_input.update(cx, |s, cx| s.set_value(title_click.clone(), w, cx));
+                        cx.notify();
+                    }))
+                    .child(div().text_xs().text_color(theme.colors.foreground).child(title))
+                    .child(div().text_xs().text_color(theme.colors.muted_foreground).child(cid)),
+            );
+        }
+
+        div().flex().flex_col().gap(px(16.0))
+            .child(div().flex().flex_col().gap(px(6.0)).child(field_label("Primary Executable", theme)).child(exe_list))
+            .child(div().flex().flex_col().gap(px(6.0)).child(field_label("Game Title", theme)).child(Input::new(&self.title_input)))
+            .child(div().flex().flex_col().gap(px(8.0)).child(field_label("Optional Steam Match", theme))
+                .when_some(matched_badge, |d, b| d.child(b))
+                .child(div().flex().gap(px(8.0))
+                    .child(div().flex_1().child(Input::new(&self.search_input)))
+                    .child(Button::new("add-game-search").outline().label(if self.searching { "Searching…" } else { "Search" })
+                        .disabled(self.searching).on_click(cx.listener(|this, _, _, cx| this.search_matches(cx)))))
+                .child(cand_list))
+            .into_any_element()
+    }
+
+    fn render_step_confirm(&self, theme: &Theme, cx: &mut Context<Self>) -> AnyElement {
+        let folder = self.folder_input.read(cx).value().trim().to_string();
+        let title = self.title_input.read(cx).value().trim().to_string();
+        let exe = self.selected_exe.clone().unwrap_or_else(|| "None selected".to_string());
+        let store_id = self.selected_canonical_id.clone().unwrap_or_else(|| "local".to_string());
+        div().flex().flex_col().gap(px(10.0)).p(px(16.0)).rounded(px(10.0)).bg(theme.colors.secondary.opacity(0.45))
+            .border_1().border_color(theme.colors.border).child(summary_row("Folder", folder, theme))
+            .child(summary_row("Title", title, theme)).child(summary_row("Executable", exe, theme))
+            .child(summary_row("Store ID", store_id, theme)).into_any_element()
+    }
+
+    fn render_footer(&self, theme: &Theme, cx: &mut Context<Self>) -> impl IntoElement {
+        let on_cancel = self.on_close.clone();
+        let left = match self.step {
+            WizardStep::Folder => Button::new("add-cancel").ghost().label("Cancel").on_click(move |_, w, cx| (on_cancel)(w, cx)),
+            WizardStep::Match => Button::new("add-back-1").ghost().label("Back").on_click(cx.listener(|t, _, _, cx| { t.step = WizardStep::Folder; cx.notify(); })),
+            WizardStep::Confirm => Button::new("add-back-2").ghost().label("Back").on_click(cx.listener(|t, _, _, cx| { t.step = WizardStep::Match; cx.notify(); })),
+        };
+        let right = match self.step {
+            WizardStep::Folder => Button::new("add-scan").primary().label(if self.probing { "Scanning…" } else { "Scan Folder" }).disabled(self.probing).on_click(cx.listener(|t, _, _, cx| t.scan_folder(cx))),
+            WizardStep::Match => Button::new("add-next").primary().label("Continue").on_click(cx.listener(|t, _, _, cx| { t.step = WizardStep::Confirm; cx.notify(); })),
+            WizardStep::Confirm => Button::new("add-submit").primary().label(if self.submitting { "Adding…" } else { "Add to Library" }).disabled(self.submitting).on_click(cx.listener(|t, _, w, cx| t.submit(w, cx))),
+        };
+        div().flex().items_center().justify_between().px(px(20.0)).py(px(14.0)).border_t_1().border_color(theme.colors.border).child(left).child(right)
+    }
+}
+
+fn make_input(placeholder: &'static str, window: &mut Window, cx: &mut Context<AddGameView>) -> Entity<InputState> {
+    cx.new(|cx| { let mut input = InputState::new(window, cx); input.set_placeholder(placeholder, window, cx); input })
+}
+fn field_label(text: &'static str, theme: &Theme) -> impl IntoElement { div().text_xs().text_color(theme.colors.muted_foreground).child(text) }
+fn summary_row(label: &'static str, value: String, theme: &Theme) -> impl IntoElement {
+    div().flex().items_center().justify_between().gap(px(16.0))
+        .child(div().text_xs().text_color(theme.colors.muted_foreground).child(label))
+        .child(div().text_xs().text_color(theme.colors.foreground).child(value))
+}

@@ -1,0 +1,342 @@
+//! Game Detail View: atmospheric hero, underline tabs, and shared card/icon helpers.
+
+mod achievements;
+mod actions;
+mod dialogs;
+mod hero;
+mod media_dlc;
+mod overview;
+mod saves_launch;
+
+use std::path::PathBuf;
+
+use gpui::{
+    App, AppContext, Context, Div, Entity, Hsla, InteractiveElement, IntoElement, ParentElement,
+    Render, StatefulInteractiveElement, Styled, Subscription, Window, div, px,
+};
+use gpui_kit::component::{
+    ActiveTheme, Icon, Sizable,
+    button::{Button, ButtonVariants},
+};
+use lapis_domain::{GameEntity, SaveLineageEntry};
+use lapis_engine::SaveNodeDto;
+use lapis_launcher_core::{EmulatorStatus, GameDetails, play_info::PlayInfo};
+use uuid::Uuid;
+
+use crate::state::{LauncherState, Route};
+use crate::widgets::LapisIcon;
+
+/// Tabs available on the Game Detail page.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum DetailTab {
+    #[default]
+    Overview,
+    SavesLaunch,
+    Achievements,
+    MediaDlc,
+}
+
+impl DetailTab {
+    pub const ALL: &'static [Self] = &[
+        Self::Overview,
+        Self::SavesLaunch,
+        Self::Achievements,
+        Self::MediaDlc,
+    ];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Overview => "Overview",
+            Self::SavesLaunch => "Saves & Launch",
+            Self::Achievements => "Achievements",
+            Self::MediaDlc => "Media & DLC",
+        }
+    }
+}
+
+/// Filter chip state for the Achievements tab.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum AchFilter {
+    #[default]
+    All,
+    Unlocked,
+    Locked,
+}
+
+impl AchFilter {
+    pub const ALL: &'static [Self] = &[Self::All, Self::Unlocked, Self::Locked];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::All => "All",
+            Self::Unlocked => "Unlocked",
+            Self::Locked => "Locked",
+        }
+    }
+}
+
+/// Full-page detail view for a single game.
+pub struct GameDetailView {
+    pub state: Entity<LauncherState>,
+    pub game_id: Uuid,
+    pub active_tab: DetailTab,
+    pub play_privately: bool,
+    pub ach_filter: AchFilter,
+    pub details: Option<GameDetails>,
+    pub play_info: Option<PlayInfo>,
+    pub save_history: Vec<SaveLineageEntry>,
+    pub save_nodes: Vec<SaveNodeDto>,
+    pub emulator_status: Option<EmulatorStatus>,
+    pub loading: bool,
+    pub action_busy: bool,
+    edit_dialog: Option<Entity<dialogs::EditGameDialog>>,
+    uninstall_dialog: Option<Entity<dialogs::UninstallDialog>>,
+    emu_dialog: Option<Entity<dialogs::EmulatorBindDialog>>,
+    _subscriptions: Vec<Subscription>,
+}
+
+impl GameDetailView {
+    /// Creates a new [`GameDetailView`] and asynchronously loads details, saves, and emulator state.
+    pub fn new(
+        state: Entity<LauncherState>,
+        game_id: Uuid,
+        _window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let sub = cx.observe(&state, |_, _, cx| cx.notify());
+        let mut view = Self {
+            state,
+            game_id,
+            active_tab: DetailTab::Overview,
+            play_privately: false,
+            ach_filter: AchFilter::All,
+            details: None,
+            play_info: None,
+            save_history: Vec::new(),
+            save_nodes: Vec::new(),
+            emulator_status: None,
+            loading: true,
+            action_busy: false,
+            edit_dialog: None,
+            uninstall_dialog: None,
+            emu_dialog: None,
+            _subscriptions: vec![sub],
+        };
+        view.reload_all(cx);
+        view
+    }
+
+    pub(super) fn open_edit_dialog(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(game) = self.game(cx) else {
+            return;
+        };
+        let state = self.state.clone();
+        let weak = cx.entity().downgrade();
+        let dlg = cx.new(|cx| {
+            dialogs::EditGameDialog::new(
+                state,
+                &game,
+                move |_, cx| {
+                    let _ = weak.update(cx, |this, cx| {
+                        this.edit_dialog = None;
+                        this.reload_all(cx);
+                        cx.notify();
+                    });
+                },
+                window,
+                cx,
+            )
+        });
+        self.edit_dialog = Some(dlg);
+        cx.notify();
+    }
+
+    pub(super) fn open_uninstall_dialog(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(game) = self.game(cx) else {
+            return;
+        };
+        let state = self.state.clone();
+        let weak = cx.entity().downgrade();
+        let dlg = cx.new(|cx| {
+            dialogs::UninstallDialog::new(
+                state,
+                game.id,
+                game.title,
+                move |_, cx| {
+                    let _ = weak.update(cx, |this, cx| {
+                        this.uninstall_dialog = None;
+                        cx.notify();
+                    });
+                },
+                window,
+                cx,
+            )
+        });
+        self.uninstall_dialog = Some(dlg);
+        cx.notify();
+    }
+
+    pub(super) fn open_emu_dialog(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(status) = self.emulator_status.clone() else {
+            return;
+        };
+        let state = self.state.clone();
+        let game_id = self.game_id;
+        let weak = cx.entity().downgrade();
+        let dlg = cx.new(|cx| {
+            dialogs::EmulatorBindDialog::new(
+                state,
+                game_id,
+                status,
+                move |_, cx| {
+                    let _ = weak.update(cx, |this, cx| {
+                        this.emu_dialog = None;
+                        this.reload_all(cx);
+                        cx.notify();
+                    });
+                },
+                window,
+                cx,
+            )
+        });
+        self.emu_dialog = Some(dlg);
+        cx.notify();
+    }
+
+    pub fn game(&self, cx: &App) -> Option<GameEntity> {
+        self.state
+            .read(cx)
+            .games
+            .iter()
+            .find(|g| g.id == self.game_id)
+            .cloned()
+    }
+
+    fn render_tabs(&self, game_accent: Hsla, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = cx.theme();
+        let border = theme.colors.border;
+        let fg = theme.colors.foreground;
+        let muted = theme.colors.muted_foreground;
+        let active = self.active_tab;
+
+        div()
+            .flex()
+            .flex_row()
+            .items_center()
+            .gap(px(4.0))
+            .w_full()
+            .border_b_1()
+            .border_color(border)
+            .px(px(28.0))
+            .flex_shrink_0()
+            .children(DetailTab::ALL.iter().copied().map(|tab| {
+                let is_active = tab == active;
+                let indicator = if is_active { game_accent } else { gpui::transparent_black() };
+                div()
+                    .id(("detail-tab", tab as usize))
+                    .cursor_pointer()
+                    .px(px(14.0))
+                    .py(px(11.0))
+                    .border_b_2()
+                    .border_color(indicator)
+                    .text_sm()
+                    .text_color(if is_active { fg } else { muted })
+                    .hover(|s| s.text_color(fg))
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.active_tab = tab;
+                        cx.notify();
+                    }))
+                    .child(tab.label())
+            }))
+    }
+}
+
+impl Render for GameDetailView {
+    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let Some(game) = self.game(cx) else {
+            let theme = cx.theme();
+            let state = self.state.clone();
+            return div()
+                .flex()
+                .flex_col()
+                .items_center()
+                .justify_center()
+                .size_full()
+                .gap(px(14.0))
+                .p(px(32.0))
+                .bg(theme.colors.background)
+                .child(Icon::new(LapisIcon::Cartridge).with_size(px(40.0)).text_color(theme.colors.muted_foreground))
+                .child(div().text_xl().text_color(theme.colors.foreground).child("Game not found"))
+                .child(div().text_sm().text_color(theme.colors.muted_foreground).child("This title may have been removed from your library."))
+                .child(
+                    Button::new("detail-back-empty")
+                        .primary()
+                        .label("Back to Library")
+                        .on_click(move |_, _, cx| {
+                            state.update(cx, |s, cx| s.navigate(Route::Library, cx));
+                        }),
+                )
+                .into_any_element();
+        };
+
+        let game_accent = crate::theme::game_accent_color(&game.title, game.id.as_u64_pair().1);
+        let bg = cx.theme().colors.background;
+        let body = match self.active_tab {
+            DetailTab::Overview => overview::render_overview(self, &game, cx).into_any_element(),
+            DetailTab::SavesLaunch => saves_launch::render_saves_launch(self, &game, cx).into_any_element(),
+            DetailTab::Achievements => achievements::render_achievements(self, cx).into_any_element(),
+            DetailTab::MediaDlc => media_dlc::render_media_dlc(self, &game, cx).into_any_element(),
+        };
+
+        let mut root = div()
+            .relative()
+            .size_full()
+            .overflow_hidden()
+            .bg(bg)
+            .child(
+                div()
+                    .id("game-detail-scroll")
+                    .flex()
+                    .flex_col()
+                    .size_full()
+                    .overflow_y_scroll()
+                    .child(hero::render_hero(self, &game, cx))
+                    .child(self.render_tabs(game_accent, cx))
+                    .child(div().w_full().p(px(28.0)).child(body)),
+            );
+        if let Some(dlg) = self.edit_dialog.clone() {
+            root = root.child(dlg);
+        }
+        if let Some(dlg) = self.uninstall_dialog.clone() {
+            root = root.child(dlg);
+        }
+        if let Some(dlg) = self.emu_dialog.clone() {
+            root = root.child(dlg);
+        }
+        root.into_any_element()
+    }
+}
+
+/// Returns `Some(PathBuf)` only when `raw` points to an existing local file on disk.
+pub(super) fn local_path_if_exists(raw: Option<&str>) -> Option<PathBuf> {
+    let p = PathBuf::from(raw?);
+    if p.is_absolute() && p.is_file() { Some(p) } else { None }
+}
+
+/// Helper for crisp bundled Lucide SVGs served through `gpui-kit::assets::Assets`.
+pub(super) fn lucide_icon(path: &'static str, size: f32) -> Icon {
+    Icon::empty().path(path).with_size(px(size))
+}
+
+/// Shared themed card container used across detail tabs.
+pub(super) fn detail_card(bg: Hsla, border: Hsla) -> Div {
+    div()
+        .flex()
+        .flex_col()
+        .gap(px(10.0))
+        .p(px(18.0))
+        .rounded(px(10.0))
+        .border_1()
+        .border_color(border)
+        .bg(bg)
+}

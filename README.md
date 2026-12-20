@@ -1,155 +1,134 @@
 <div align="center">
 
+<img src="icons/lapis-gem.svg" width="96" alt="Lapis Launcher" />
+
 # Lapis Launcher
 
-**A local-first launcher for the games already on your PC, with your saves on storage you control.**
+**Pure-Rust native GPUI desktop game launcher — zero WebView, zero Node, zero Tauri.**
 
-[![Beta v0.5.0-beta.1](docs/assets/readme/badge-release.svg)](https://github.com/omgitsyasir/lapis-launcher/releases/tag/v0.5.0-beta.1)
-![Windows and Linux](docs/assets/readme/badge-platforms.svg)
-[![License MPL-2.0](docs/assets/readme/badge-license.svg)](LICENSE)
-[![verify](https://github.com/omgitsyasir/lapis-launcher/actions/workflows/verify.yml/badge.svg?branch=dev)](https://github.com/omgitsyasir/lapis-launcher/actions/workflows/verify.yml)
+**Branch:** `lapis-launcher-gpui` · **Version:** `0.1.0-gpui.1` · **License:** [MPL-2.0](LICENSE) · **Platforms:** Windows & Linux
 
-[Download the beta](https://github.com/omgitsyasir/lapis-launcher/releases/tag/v0.5.0-beta.1) · [What it does](#what-it-does) · [Privacy](PRIVACY.md) · [Build from source](#build-from-source)
-
-<img src="docs/assets/readme/library.webp" alt="The Lapis library: a grid of games with their install state and playtime" width="900">
+[Highlights](#highlights) · [What It Does](#what-it-does) · [Development & Disk-Safe Commands](#development--disk-safe-commands) · [Data Isolation](#data-isolation) · [Workspace Layout](#workspace-layout) · [Related Projects](#related-projects)
 
 </div>
 
 > [!NOTE]
-> Lapis is in beta. Launching games, save sync and peer-to-peer transfers have not been tested
-> end to end for this release, so keep your own copy of any save you care about.
+> `lapis-launcher-gpui` (`0.1.0-gpui.1`) is the native **GPUI + `gpui-component`** edition of Lapis Launcher.
+> Sync is scoped strictly to **Local + Server/Cloud remotes only (no P2P)**. Keep your own backup copy of any save files you care about.
 
-## What it does
+---
 
-<table>
-<tr>
-<td width="50%" valign="top"><b>Add your games</b><br>Point Lapis at an installed folder (a repack, a local copy) and let it probe it, or fill in the details yourself.</td>
-<td width="50%" valign="top"><b>Search and add from Steam</b><br>Browse the Steam catalogue, add a game to your library from it, or link one you have to its entry for descriptions and artwork.</td>
-</tr>
-<tr>
-<td valign="top"><b>Steam emulator</b><br>For games you own: swap one onto the bundled <code>lapis-emu</code> while it runs. Games where Lapis detects invasive DRM or kernel anti-cheat are refused; other known protection asks you first.</td>
-<td valign="top"><b>Save snapshots</b><br>Keep a history of a game's saves and restore an older one.</td>
-</tr>
-<tr>
-<td valign="top"><b>Multi-device sync</b><br>Carry saves, achievements and playtime between your own PCs, and choose what to keep when saves conflict.</td>
-<td valign="top"><b>Your own remote</b><br>Google Drive, S3-compatible storage, WebDAV, or a folder or NAS. That includes an S3 or WebDAV server you host.</td>
-</tr>
-<tr>
-<td valign="top"><b>Friends</b><br>Add friends by invite link, see who is online, compare stats, and send them games or extensions. They decide whether to take what you send.</td>
-<td valign="top"><b>Discord Rich Presence</b><br>Show what you are playing, with a preview and per-game overrides. On by default, easy to turn off.</td>
-</tr>
-<tr>
-<td valign="top"><b>In-game HUD</b><br>Achievement toasts and a basic quick menu (session time and recent unlocks) in an overlay window. It does not show over exclusive fullscreen. On Linux it is X11 only (XWayland on Wayland desktops).</td>
-<td valign="top"><b>Playtime stats</b><br>See how much you have played, when, and on which device.</td>
-</tr>
-</table>
+## Highlights
+
+- **100% Pure Rust Native UI** — Rendered directly on the GPU with **GPUI + `gpui-component`** (`gpui-kit`), backed by `lapis-core`. No WebView2, no Electron, no Node.js, and no Tauri runtime.
+- **Local + Server/Cloud Sync Only (No P2P)** — Sync saves, achievements, and playtime across your machines using Local/NAS folders, WebDAV, S3-compatible storage, or Google Drive—with client-side encryption and conflict resolution, and zero peer-to-peer networking.
+- **Themes & Per-Game Hero Accents** — Ships with a **Pure Black OLED** (`Lapis OLED`) default alongside `Lapis Navy`, `Tokyo Night`, `Catppuccin Mocha`, and `Lapis Light`, **12 curated accent colors**, and dynamic **per-game hero accents** extracted from game artwork.
+- **Custom Desktop Shell** — Frameless custom titlebar, interactive UI scaling (`Ctrl +` / `Ctrl -` / `Ctrl 0`), a **`Ctrl+K` Command Palette** for instant navigation and actions, and a custom gaming SVG icon set.
+- **Beta-Aware Updates** — Built-in update checks that respect beta/prerelease channels cleanly.
+- **Reliable Integrations** — Fixed Google Drive OAuth external browser opener and fixed Discord Rich Presence local pipe detection with standard `SET_ACTIVITY` RPC fallback.
+
+---
+
+## What It Does
 
 <table>
 <tr>
-<td width="33%" valign="top"><img src="docs/assets/readme/game-page.webp" alt="A game page with Play, sync status and an overview"><br><sub><b>Game page</b></sub></td>
-<td width="33%" valign="top"><img src="docs/assets/readme/devices-sync.webp" alt="Devices and sync settings with a linked device and a cloud remote"><br><sub><b>Devices and sync</b></sub></td>
-<td width="33%" valign="top"><img src="docs/assets/readme/connection.webp" alt="Connection settings showing reachability and STUN servers"><br><sub><b>Connection settings</b></sub></td>
+<td width="50%" valign="top"><b>Manage Local &amp; Catalog Libraries</b><br>Point Lapis at an installed game folder and probe executables automatically, or browse and link entries from Steam metadata with descriptions, artwork, and achievement schemas.</td>
+<td width="50%" valign="top"><b>Server &amp; Cloud Save Sync</b><br>Carry saves, achievements, and playtime across PCs over your own Local/NAS folder, WebDAV, S3-compatible server, or Google Drive remote with local passphrase encryption.</td>
+</tr>
+<tr>
+<td valign="top"><b>Save Snapshots &amp; History</b><br>Maintain versioned local snapshots of game saves and restore any earlier point-in-time backup in one click.</td>
+<td valign="top"><b>Discord Rich Presence</b><br>Show what you are playing in Discord with live previews, privacy levels, per-game presence overrides, and resilient pipe/RPC reconnects.</td>
+</tr>
+<tr>
+<td valign="top"><b>Steam Emulator &amp; In-Game HUD</b><br>Apply bundled overlay packs (<code>lapis-emu-steam</code>) per launch with kernel anti-cheat / invasive DRM guards, and receive achievement toasts via <code>lapis-hud</code> over local IPC.</td>
+<td valign="top"><b>Command Palette &amp; Shortcuts</b><br>Press <code>Ctrl+K</code> anywhere to jump between views, filter games, or switch themes; adjust UI density live with <code>Ctrl +</code>, <code>Ctrl -</code>, and <code>Ctrl 0</code>.</td>
 </tr>
 </table>
 
-<div align="center"><sub>Screenshots show sample data with made-up games.</sub></div>
+---
 
-## What sets it apart
+## Development & Disk-Safe Commands
 
-- **Local-first and private.** No telemetry, analytics or crash reporting, no Lapis account, and no
-  server run by the Lapis developers. Some features contact other services (Steam, GitHub, STUN
-  servers, Discord); [PRIVACY.md](PRIVACY.md) lists each one.
-- **Your storage, your keys.** Cloud and folder remotes are yours. Data is encrypted on your PC with
-  your passphrase before upload, unless you turn encryption off.
-- **Peer-to-peer, not a cloud store.** Lapis does not sell or host games. Transfers go from one
-  paired PC to another, directly where possible, or through a relay you set up.
-- **Open extension system.** Add extensions from GitHub, a file or a folder. One you add stays off
-  until you turn it on, after a list of what it asks for. "Official" only means it ships in the
-  installer; those start on and can be turned off. Permissions are not a sandbox: an enabled
-  extension runs with your user rights.
-- **Built on [lapis-core](https://github.com/omgitsyasir/lapis-core).** The engine is a separate,
-  UI-agnostic Rust library.
+### Prerequisites
 
-## Coming next
+- **Rust toolchain:** `1.90+` (Edition 2024)
+- **Windows:** Microsoft C++ Build Tools (MSVC) + PowerShell 7 (`pwsh`)
+- **Linux:** Vulkan / Wayland / X11 development headers required by GPUI
+- **Task runner:** [`just`](https://github.com/casey/just)
 
-Planned, and **not in the current beta**: co-op connections between friends over the internet.
+### Disk-Safe Dev Recipes
 
-## Install
+Development builds can clone your live data into an ephemeral temp folder (skipping heavy `media` and `cache` directories) and automatically sweep stale temp folders so your real profile and disk space stay clean:
 
-Get **[v0.5.0-beta.1](https://github.com/omgitsyasir/lapis-launcher/releases/tag/v0.5.0-beta.1)**.
-It is a beta that you install by hand; the built-in updater does not offer beta builds.
+| Command | Behavior |
+| :--- | :--- |
+| `just dev` | Interactive mode prompt (defaults to cloning live data into an auto-deleted temp dir) |
+| `just dev-clone` | Clone live release DB & config into an ephemeral temp dir (auto-deleted on close) |
+| `just dev-temp` | Launch with a blank ephemeral temp dir (auto-deleted on close) |
+| `just dev-mock` | Launch with rich in-memory mock library fixtures (zero disk writes) |
+| `just dev-mock-empty` | Launch with empty in-memory mock fixtures |
+| `just dev-live` | Launch directly against your live release data directory |
+| `just clean-bloat` | Sweep `target/debug/incremental` and orphaned `lapis-gpui-dev-*` temp dirs |
+| `just fetch-extensions` | Download and verify pinned official extensions into `resources/extensions/` |
+| `just build-release` | Build optimized release binary with `CARGO_INCREMENTAL=0` to prevent disk bloat |
+| `just verify` | Run `cargo fmt --check`, `clippy -D warnings`, `cargo test --workspace`, and `xtask docs-check` |
 
-| Platform | File | Good to know |
-| :--- | :--- | :--- |
-| Windows (x64) | `x64-setup.exe` | Not code-signed: if SmartScreen warns, choose **More info**, then **Run anyway**. Installs per user. |
-| Linux (x86_64) | `.AppImage` or `.deb` | The `.deb` never updates itself. |
+> [!TIP]
+> Running Cargo directly is also supported (`cargo run -p lapis-launcher -- --mock`, `--mock-empty`, or `cargo build --release -p lapis-launcher`), and `just docs-check` validates dispatch parity, bundled extension pins, zero-`unwrap`/`expect` safety, and brand logo rules.
 
-Known limits of this beta:
+---
 
-- Offering a game you added from disk yourself fails.
-- Friends has not been tried between two separate machines or over the internet.
-- Your identity belongs to one install: it does not sync between devices and has no recovery kit.
-- OneDrive and Dropbox sign-in are not available.
+## Data Isolation
 
-## Build from source
+The GPUI branch uses its own dedicated application data directory so it never collides with legacy builds:
 
-<details>
-<summary>Prerequisites and commands</summary>
+| Platform | Default Data Directory |
+| :--- | :--- |
+| **Windows** | `%LOCALAPPDATA%\dev.lapis.launcher-gpui` |
+| **Linux** | `$XDG_DATA_HOME/dev.lapis.launcher-gpui` *(falls back to `~/.local/share/dev.lapis.launcher-gpui`)* |
 
-You need:
+Set `LAPIS_DATA_DIR` to override the active data path at any time (handled automatically by `just dev-clone` and `just dev-temp`).
 
-- Node.js 24 and pnpm (the version is pinned in [package.json](package.json))
-- A stable Rust toolchain
-- The Tauri 2 system requirements: Microsoft C++ Build Tools and WebView2 on Windows; on Linux, the
-  packages listed in [the CI workflow](.github/workflows/verify.yml)
-- Optional, for the recipes in the [justfile](justfile): `just` and PowerShell 7
+---
 
-```sh
-git clone https://github.com/omgitsyasir/lapis-launcher
-cd lapis-launcher
-pnpm install
-node scripts/release/fetch-extensions.ts   # the bundled official extensions
-pnpm tauri dev                             # run the app
-```
-
-`pnpm dev` runs only the interface, with sample data, at `http://localhost:1420`. `just bundle`
-builds installers.
-
-A development build uses the same data folder as an installed copy. Set `LAPIS_DATA_DIR` to an empty
-folder to keep them apart. Cloud sign-in and Discord Rich Presence need app IDs that a source build
-does not include.
-
-</details>
-
-## Documentation
-
-- [Privacy](PRIVACY.md)
-- [Launcher reference](docs/reference/README.md): commands, events and the data adapter
-- [Bundled extensions](docs/reference/bundled-extensions.md)
-- [Writing extensions](https://github.com/omgitsyasir/lapis-core/blob/v0.1.0-beta.10/docs/extensions.md)
-- [Report a problem](https://github.com/omgitsyasir/lapis-launcher/issues) (issues are public)
-
-## How it fits together
+## Workspace Layout
 
 ```mermaid
 flowchart LR
-    app["Lapis Launcher"] --> core["lapis-core engine"]
-    core --> games["Your game folders"]
-    core <-->|local IPC| run["Running game: HUD and emulator"]
-    core --> ext["Extensions"]
-    ext --> remote["Your cloud, server or folder"]
-    ext <--> peers["Your paired PCs"]
+    app["lapis-launcher (GPUI app)"] --> core["lapis-launcher-core (Live / Mock facade)"]
+    core --> engine["lapis-core (P2P-free engine)"]
+    engine --> games["Local game folders & saves"]
+    engine <-->|local IPC| run["Running game: HUD & emulator"]
+    engine --> ext["Extensions"]
+    ext --> remote["Local / NAS / WebDAV / S3 / Google Drive"]
 ```
 
-| Project | What it is |
+| Crate / Path | Role |
 | :--- | :--- |
-| [lapis-core](https://github.com/omgitsyasir/lapis-core) | Headless Rust engine: library, installs, launching, save snapshots, extensions |
-| [lapis-p2p](https://github.com/omgitsyasir/lapis-p2p) | Peer-to-peer networking engine and daemon that connects your devices directly |
-| [lapis-extensions-official](https://github.com/omgitsyasir/lapis-extensions-official) | Steam metadata, Discord, peer-to-peer and cloud remote extensions |
-| [lapis-hud](https://github.com/omgitsyasir/lapis-hud) | In-game overlay for achievement toasts and a quick menu |
+| `crates/lapis-launcher-core` | Backend facade (`LiveBackend` / `MockBackend`), DTOs, and async dispatch |
+| `crates/lapis-launcher-app` | Native GPUI desktop app (`gpui-kit` + `gpui-component`), themes, shell, views |
+| `xtask` | Workspace CLI (`fetch-extensions`, `docs-check`) |
+| `scripts/dev.ps1` | Disk-safe dev runner with ephemeral temp cloning & cleanup |
+| `bundled-extensions.json` | Pinned official extension releases |
+
+---
+
+## Related Projects
+
+| Project | Role |
+| :--- | :--- |
+| [lapis-core](https://github.com/omgitsyasir/lapis-core) (`lapis-core-gpui`) | P2P-free headless Rust engine powering `lapis-launcher-gpui` (`0.1.0-gpui.1`) |
+| [lapis-extensions-official](https://github.com/omgitsyasir/lapis-extensions-official) (`lapis-ext-gpui`) | Official sidecars: `lapis-meta-steam`, `lapis-discord`, and `lapis-remote-store` |
+| [lapis-hud](https://github.com/omgitsyasir/lapis-hud) | In-game overlay for achievement toasts and quick menu |
 | [lapis-emu](https://github.com/omgitsyasir/lapis-emu) | Steam API emulator extension |
 
+---
 
-## License
+## Documentation & License
+
+- [Privacy](PRIVACY.md)
+- [Bundled extensions](docs/reference/bundled-extensions.md)
+- [Report a problem](https://github.com/omgitsyasir/lapis-launcher/issues)
 
 Lapis Launcher is open source under the [Mozilla Public License 2.0](LICENSE).

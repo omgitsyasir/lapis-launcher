@@ -1,0 +1,333 @@
+//! Pure filtering, sorting, view-mode, and cover-fallback helpers for the Library view.
+
+use std::cmp::Ordering;
+use std::collections::HashSet;
+use std::path::{Path, PathBuf};
+
+use lapis_domain::{ArtworkKind, GameEntity, GameState, GameSyncKind};
+use uuid::Uuid;
+
+/// Filter chip selection for the Library toolbar.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum LibraryFilter {
+    #[default]
+    All,
+    Installed,
+    Running,
+    Conflicts,
+}
+
+impl LibraryFilter {
+    /// All filter chips in toolbar display order.
+    pub const ALL: &'static [LibraryFilter] = &[
+        Self::All,
+        Self::Installed,
+        Self::Running,
+        Self::Conflicts,
+    ];
+
+    /// Short display label for the chip.
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::All => "All",
+            Self::Installed => "Installed",
+            Self::Running => "Running",
+            Self::Conflicts => "Conflicts",
+        }
+    }
+}
+
+/// Sort order cycled by the Library sort selector button.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum LibrarySort {
+    #[default]
+    Title,
+    Playtime,
+    LastPlayed,
+    OnDisk,
+}
+
+impl LibrarySort {
+    /// Display label for the sort button.
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Title => "Title",
+            Self::Playtime => "Playtime",
+            Self::LastPlayed => "Last Played",
+            Self::OnDisk => "On Disk",
+        }
+    }
+
+    /// Advances to the next sort mode in cycle order.
+    pub fn next(self) -> Self {
+        match self {
+            Self::Title => Self::Playtime,
+            Self::Playtime => Self::LastPlayed,
+            Self::LastPlayed => Self::OnDisk,
+            Self::OnDisk => Self::Title,
+        }
+    }
+}
+
+/// Presentation layout for the Library content area.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum LibraryViewMode {
+    #[default]
+    Grid,
+    List,
+}
+
+/// Returns `true` when the game has an active conflict either in sync state or conflict list.
+pub fn game_has_conflict(game: &GameEntity, conflict_game_ids: &HashSet<Uuid>) -> bool {
+    game.sync.state == GameSyncKind::Conflict || conflict_game_ids.contains(&game.id)
+}
+
+/// Filters and sorts games according to the active chip, search query, and sort order.
+pub fn filter_and_sort_games<'a>(
+    games: &'a [GameEntity],
+    conflict_game_ids: &HashSet<Uuid>,
+    filter: LibraryFilter,
+    sort: LibrarySort,
+    query: &str,
+) -> Vec<&'a GameEntity> {
+    let needle = query.trim().to_lowercase();
+    let mut out: Vec<&'a GameEntity> = games
+        .iter()
+        .filter(|g| match filter {
+            LibraryFilter::All => true,
+            LibraryFilter::Installed => matches!(
+                g.state,
+                GameState::Installed | GameState::Running | GameState::Suspended | GameState::Staged
+            ),
+            LibraryFilter::Running => g.state.is_running(),
+            LibraryFilter::Conflicts => game_has_conflict(g, conflict_game_ids),
+        })
+        .filter(|g| {
+            if needle.is_empty() {
+                return true;
+            }
+            if g.title.to_lowercase().contains(&needle) {
+                return true;
+            }
+            if g.metadata
+                .developers
+                .iter()
+                .any(|d| d.to_lowercase().contains(&needle))
+            {
+                return true;
+            }
+            g.metadata
+                .genres
+                .iter()
+                .any(|genre| genre.to_lowercase().contains(&needle))
+        })
+        .collect();
+
+    out.sort_by(|a, b| compare_games(a, b, sort));
+    out
+}
+
+fn compare_games(a: &GameEntity, b: &GameEntity, sort: LibrarySort) -> Ordering {
+    let by_title = || a.title.to_lowercase().cmp(&b.title.to_lowercase());
+    match sort {
+        LibrarySort::Title => by_title(),
+        LibrarySort::Playtime => b
+            .playtime
+            .total_seconds()
+            .cmp(&a.playtime.total_seconds())
+            .then_with(by_title),
+        LibrarySort::LastPlayed => b
+            .playtime
+            .last_played()
+            .cmp(&a.playtime.last_played())
+            .then_with(by_title),
+        LibrarySort::OnDisk => b
+            .install_size_bytes
+            .unwrap_or(0)
+            .cmp(&a.install_size_bytes.unwrap_or(0))
+            .then_with(by_title),
+    }
+}
+
+/// Resolves a local poster image path on disk, falling back to `Header` if no poster exists.
+pub fn resolve_cover_path(game: &GameEntity, media_root: Option<&Path>) -> Option<PathBuf> {
+    let img = game
+        .artwork
+        .first(ArtworkKind::Poster)
+        .or_else(|| game.artwork.first(ArtworkKind::Header))?;
+    let rel = img.local_path.as_deref()?;
+    if rel.trim().is_empty() {
+        return None;
+    }
+    let candidate = Path::new(rel);
+    let full = if candidate.is_absolute() {
+        candidate.to_path_buf()
+    } else if let Some(root) = media_root {
+        root.join(candidate)
+    } else {
+        candidate.to_path_buf()
+    };
+    full.is_file().then_some(full)
+}
+
+/// Builds a 1-2 character uppercase monogram from a game title for fallback cover art.
+pub fn game_monogram(title: &str) -> String {
+    let mut chars = title
+        .split_whitespace()
+        .filter_map(|word| word.chars().find(|c| c.is_alphanumeric()))
+        .map(|c| c.to_ascii_uppercase());
+    match (chars.next(), chars.next()) {
+        (Some(a), Some(b)) => format!("{a}{b}"),
+        (Some(a), None) => a.to_string(),
+        _ => "?".to_string(),
+    }
+}
+
+/// Deterministic hue (`0.0..1.0`) hashed from a game's UUID for fallback cover gradients.
+pub fn cover_hue(id: Uuid) -> f32 {
+    let bytes = id.as_bytes();
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+    for byte in bytes {
+        hash ^= u64::from(*byte);
+        hash = hash.wrapping_mul(0x0100_0000_01b3);
+    }
+    ((hash % 360) as f32) / 360.0
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use chrono::{Duration, Utc};
+    use lapis_domain::CanonicalId;
+
+    fn sample_game(
+        title: &str,
+        state: GameState,
+        seconds: u64,
+        size: Option<u64>,
+        developer: &str,
+    ) -> GameEntity {
+        let slug = title.to_lowercase().replace(' ', "-");
+        let cid = CanonicalId::parse(&format!("test:{slug}"))
+            .unwrap_or_else(|_| CanonicalId::steam(0));
+        let mut g = GameEntity::new(cid, title);
+        g.state = state;
+        g.install_size_bytes = size;
+        if !developer.is_empty() {
+            g.metadata.developers.push(developer.to_string());
+        }
+        if seconds > 0 {
+            g.playtime.record_session("dev-1", Utc::now(), seconds);
+        }
+        g
+    }
+
+    #[test]
+    fn filters_by_chip_and_query() {
+        let mut g_conflict = sample_game("Celeste", GameState::Installed, 3600, Some(100), "Maddy");
+        g_conflict.sync.state = GameSyncKind::Conflict;
+        let g_running = sample_game("Hades", GameState::Running, 7200, Some(500), "Supergiant");
+        let g_catalog = sample_game("Hollow Knight", GameState::Catalog, 0, None, "Team Cherry");
+        let games = vec![g_conflict.clone(), g_running.clone(), g_catalog];
+        let conflicts = HashSet::new();
+
+        assert_eq!(
+            filter_and_sort_games(&games, &conflicts, LibraryFilter::All, LibrarySort::Title, "")
+                .len(),
+            3
+        );
+        assert_eq!(
+            filter_and_sort_games(
+                &games,
+                &conflicts,
+                LibraryFilter::Installed,
+                LibrarySort::Title,
+                ""
+            )
+            .len(),
+            2
+        );
+        assert_eq!(
+            filter_and_sort_games(
+                &games,
+                &conflicts,
+                LibraryFilter::Running,
+                LibrarySort::Title,
+                ""
+            )[0]
+            .title,
+            "Hades"
+        );
+        assert_eq!(
+            filter_and_sort_games(
+                &games,
+                &conflicts,
+                LibraryFilter::Conflicts,
+                LibrarySort::Title,
+                ""
+            )[0]
+            .title,
+            "Celeste"
+        );
+        assert_eq!(
+            filter_and_sort_games(
+                &games,
+                &conflicts,
+                LibraryFilter::All,
+                LibrarySort::Title,
+                "supergiant"
+            )[0]
+            .title,
+            "Hades"
+        );
+    }
+
+    #[test]
+    fn sorts_by_playtime_last_played_and_size() {
+        let now = Utc::now();
+        let mut a = sample_game("Alpha", GameState::Installed, 600, Some(2_000), "");
+        let mut b = sample_game("Beta", GameState::Installed, 3600, Some(500), "");
+        a.playtime.devices.clear();
+        b.playtime.devices.clear();
+        a.playtime.record_session("d1", now - Duration::hours(1), 600);
+        b.playtime.record_session("d1", now - Duration::days(2), 3600);
+        let games = vec![a, b];
+        let conflicts = HashSet::new();
+
+        assert_eq!(
+            filter_and_sort_games(&games, &conflicts, LibraryFilter::All, LibrarySort::Playtime, "")
+                [0]
+            .title,
+            "Beta"
+        );
+        assert_eq!(
+            filter_and_sort_games(
+                &games,
+                &conflicts,
+                LibraryFilter::All,
+                LibrarySort::LastPlayed,
+                ""
+            )[0]
+            .title,
+            "Alpha"
+        );
+        assert_eq!(
+            filter_and_sort_games(&games, &conflicts, LibraryFilter::All, LibrarySort::OnDisk, "")
+                [0]
+            .title,
+            "Alpha"
+        );
+    }
+
+    #[test]
+    fn monogram_and_hue_are_deterministic() {
+        assert_eq!(game_monogram("Hollow Knight"), "HK");
+        assert_eq!(game_monogram("Hades"), "H");
+        assert_eq!(game_monogram("   "), "?");
+        let id = Uuid::from_u128(42);
+        let h1 = cover_hue(id);
+        let h2 = cover_hue(id);
+        assert_eq!(h1, h2);
+        assert!((0.0..1.0).contains(&h1));
+    }
+}

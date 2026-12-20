@@ -1,0 +1,579 @@
+//! Central reactive GPUI entity backing the Lapis Launcher shell and feature views.
+
+use std::collections::HashSet;
+use std::time::Duration;
+
+use chrono::Utc;
+use gpui::{App, Context, Entity};
+use lapis_domain::{GameEntity, GameState, SaveLineageEntry, TransferJob, TransferState};
+use lapis_engine::{
+    EngineEvent, ExtensionsOverview, RemoteDto, SyncConflictDto, SyncStatusDto, SyncStatusState,
+};
+use lapis_launcher_core::{Backend, DiscordStatus, EngineStatus, Identity};
+
+pub use crate::routes::{DrawerTab, LogEntry, Route, SettingsSection, ToastItem, ToastTone};
+use crate::runtime::{BackendGlobal, spawn_with_result};
+use crate::theme::{LapisThemePreset, set_theme_preset};
+use crate::widgets::SyncBadgeTone;
+
+const MAX_LOGS: usize = 120;
+const MAX_TOASTS: usize = 4;
+
+/// Shared launcher state observed by the shell, drawer, palette, and all route views.
+pub struct LauncherState {
+    pub backend: Backend,
+    pub games: Vec<GameEntity>,
+    pub transfers: Vec<TransferJob>,
+    pub saves: Vec<SaveLineageEntry>,
+    pub sync_status: Option<SyncStatusDto>,
+    pub remotes: Vec<RemoteDto>,
+    pub conflicts: Vec<SyncConflictDto>,
+    pub extensions: Option<ExtensionsOverview>,
+    pub identity: Option<Identity>,
+    pub discord_status: Option<DiscordStatus>,
+    pub engine_status: Option<EngineStatus>,
+    pub clock_tick: u64,
+    pub route: Route,
+    history: Vec<Route>,
+    history_index: usize,
+    pub sidebar_collapsed: bool,
+    pub drawer_open: bool,
+    pub drawer_tab: DrawerTab,
+    pub command_palette_open: bool,
+    pub search_query: String,
+    pub theme_preset: LapisThemePreset,
+    pub accent_hex: Option<u32>,
+    #[allow(dead_code)]
+    pub adapt_artwork: bool,
+    pub ui_scale: f32,
+    pub add_game_open: bool,
+    pub is_syncing: bool,
+    pub toasts: Vec<ToastItem>,
+    pub logs: Vec<LogEntry>,
+    next_toast_id: u64,
+}
+
+impl LauncherState {
+    /// Creates a new state entity wired to `backend` and kicks off initial loads + listeners.
+    pub fn new(backend: Backend, _cx: &mut Context<Self>) -> Self {
+        let initial_route = Route::Library;
+        Self {
+            backend,
+            games: Vec::new(),
+            transfers: Vec::new(),
+            saves: Vec::new(),
+            sync_status: None,
+            remotes: Vec::new(),
+            conflicts: Vec::new(),
+            extensions: None,
+            identity: None,
+            discord_status: None,
+            engine_status: None,
+            clock_tick: 0,
+            route: initial_route,
+            history: vec![initial_route],
+            history_index: 0,
+            sidebar_collapsed: false,
+            drawer_open: false,
+            drawer_tab: DrawerTab::Transfers,
+            command_palette_open: false,
+            search_query: String::new(),
+            theme_preset: LapisThemePreset::LapisOled,
+            accent_hex: None,
+            adapt_artwork: true,
+            ui_scale: 1.0,
+            add_game_open: false,
+            is_syncing: false,
+            toasts: Vec::new(),
+            logs: Vec::new(),
+            next_toast_id: 1,
+        }
+    }
+
+    /// Starts initial data load, engine event forwarding, and the 30s live-clock ticker.
+    pub fn start(&mut self, cx: &mut Context<Self>) {
+        let mode_label = if self.backend.is_mock() {
+            "Started in mock mode"
+        } else {
+            "Connected to live engine"
+        };
+        self.log_event(mode_label);
+        self.refresh_all(cx);
+        self.start_event_listener(cx);
+        self.start_clock_ticker(cx);
+    }
+
+    /// Convenience accessor for the active backend from globals.
+    #[allow(dead_code)]
+    pub fn backend_from(cx: &App) -> Option<Backend> {
+        cx.try_global::<BackendGlobal>().map(|g| g.0.clone())
+    }
+
+    /// Navigates to `next`, truncating any forward history.
+    pub fn navigate(&mut self, next: Route, cx: &mut Context<Self>) {
+        if self.route == next {
+            return;
+        }
+        self.history.truncate(self.history_index + 1);
+        self.history.push(next);
+        self.history_index = self.history.len().saturating_sub(1);
+        self.route = next;
+        self.command_palette_open = false;
+        cx.notify();
+    }
+
+    pub fn can_go_back(&self) -> bool {
+        self.history_index > 0
+    }
+
+    pub fn can_go_forward(&self) -> bool {
+        self.history_index + 1 < self.history.len()
+    }
+
+    pub fn go_back(&mut self, cx: &mut Context<Self>) {
+        if self.can_go_back() {
+            self.history_index -= 1;
+            self.route = self.history[self.history_index];
+            cx.notify();
+        }
+    }
+
+    pub fn go_forward(&mut self, cx: &mut Context<Self>) {
+        if self.can_go_forward() {
+            self.history_index += 1;
+            self.route = self.history[self.history_index];
+            cx.notify();
+        }
+    }
+
+    /// Restores UI preferences from disk on startup.
+    pub fn apply_loaded_prefs(&mut self, prefs: &crate::prefs::UiPrefs) {
+        self.theme_preset = prefs.preset();
+        self.accent_hex = prefs.accent_hex;
+        self.adapt_artwork = prefs.adapt_artwork;
+        self.ui_scale = crate::prefs::clamp_ui_scale(prefs.ui_scale);
+        self.sidebar_collapsed = prefs.sidebar_collapsed;
+    }
+
+    /// Saves current UI preferences to disk (no-op in mock mode).
+    pub fn persist_prefs(&self) {
+        if self.backend.is_mock() {
+            return;
+        }
+        let Some(path) = crate::prefs::prefs_path() else {
+            return;
+        };
+        let mut prefs = crate::prefs::UiPrefs {
+            accent_hex: self.accent_hex,
+            adapt_artwork: self.adapt_artwork,
+            ui_scale: self.ui_scale,
+            sidebar_collapsed: self.sidebar_collapsed,
+            ..Default::default()
+        };
+        prefs.set_preset(self.theme_preset);
+        let _ = crate::prefs::save_prefs(&path, &prefs);
+    }
+
+    /// Applies an accent swatch hex override and persists it.
+    pub fn apply_accent(&mut self, hex: Option<u32>, cx: &mut Context<Self>) {
+        self.accent_hex = hex;
+        let accent = hex.map(crate::theme::swatch_hsla);
+        crate::theme::set_theme_preset(self.theme_preset, accent, cx);
+        self.persist_prefs();
+        cx.notify();
+    }
+
+    pub fn open_add_game(&mut self, cx: &mut Context<Self>) {
+        self.add_game_open = true;
+        cx.notify();
+    }
+
+    pub fn close_add_game(&mut self, cx: &mut Context<Self>) {
+        self.add_game_open = false;
+        cx.notify();
+    }
+
+    /// Sets UI scale factor clamped between 0.85 and 1.40 and persists it.
+    pub fn set_ui_scale(&mut self, scale: f32, cx: &mut Context<Self>) {
+        let clamped = (scale * 20.0).round() / 20.0;
+        self.ui_scale = clamped.clamp(0.85, 1.40);
+        self.persist_prefs();
+        cx.notify();
+    }
+
+    pub fn toggle_sidebar(&mut self, cx: &mut Context<Self>) {
+        self.sidebar_collapsed = !self.sidebar_collapsed;
+        self.persist_prefs();
+        cx.notify();
+    }
+
+    pub fn toggle_drawer(&mut self, cx: &mut Context<Self>) {
+        self.drawer_open = !self.drawer_open;
+        cx.notify();
+    }
+
+    pub fn set_drawer_tab(&mut self, tab: DrawerTab, cx: &mut Context<Self>) {
+        self.drawer_tab = tab;
+        self.drawer_open = true;
+        cx.notify();
+    }
+
+    pub fn open_command_palette(&mut self, cx: &mut Context<Self>) {
+        self.command_palette_open = true;
+        self.search_query.clear();
+        cx.notify();
+    }
+
+    pub fn close_command_palette(&mut self, cx: &mut Context<Self>) {
+        if self.command_palette_open {
+            self.command_palette_open = false;
+            cx.notify();
+        }
+    }
+
+    pub fn set_search_query(&mut self, query: String, cx: &mut Context<Self>) {
+        self.search_query = query;
+        cx.notify();
+    }
+
+    pub fn apply_theme(&mut self, preset: LapisThemePreset, cx: &mut Context<Self>) {
+        self.theme_preset = preset;
+        set_theme_preset(preset, None, cx);
+        self.push_toast(format!("Theme: {}", preset.label()), ToastTone::Info, cx);
+        cx.notify();
+    }
+
+    pub fn push_toast(&mut self, message: impl Into<String>, tone: ToastTone, cx: &mut Context<Self>) {
+        let id = self.next_toast_id;
+        self.next_toast_id += 1;
+        let msg = message.into();
+        self.toasts.push(ToastItem {
+            id,
+            message: msg,
+            tone,
+        });
+        if self.toasts.len() > MAX_TOASTS {
+            self.toasts.remove(0);
+        }
+        cx.notify();
+        let entity: Entity<Self> = cx.entity();
+        cx.spawn(async move |_, cx| {
+            cx.background_executor().timer(Duration::from_secs(4)).await;
+            entity.update(cx, |this, cx| this.dismiss_toast(id, cx));
+        })
+        .detach();
+    }
+
+    pub fn dismiss_toast(&mut self, id: u64, cx: &mut Context<Self>) {
+        let before = self.toasts.len();
+        self.toasts.retain(|t| t.id != id);
+        if self.toasts.len() != before {
+            cx.notify();
+        }
+    }
+
+    pub fn log_event(&mut self, message: impl Into<String>) {
+        self.logs.insert(
+            0,
+            LogEntry {
+                at: Utc::now(),
+                message: message.into(),
+            },
+        );
+        self.logs.truncate(MAX_LOGS);
+    }
+
+    pub fn installed_game_count(&self) -> usize {
+        self.games
+            .iter()
+            .filter(|g| matches!(g.state, GameState::Installed | GameState::Running | GameState::Suspended))
+            .count()
+    }
+
+    pub fn active_transfer_count(&self) -> usize {
+        self.transfers
+            .iter()
+            .filter(|t| matches!(t.state, TransferState::Queued | TransferState::Running))
+            .count()
+    }
+
+    pub fn conflict_count(&self) -> usize {
+        self.conflicts.len()
+    }
+
+    pub fn sync_tone(&self) -> SyncBadgeTone {
+        if self.is_syncing {
+            return SyncBadgeTone::Syncing;
+        }
+        if !self.conflicts.is_empty() {
+            return SyncBadgeTone::Warning;
+        }
+        match self.sync_status.as_ref().map(|s| s.state) {
+            Some(SyncStatusState::Syncing) => SyncBadgeTone::Syncing,
+            Some(SyncStatusState::Idle) => SyncBadgeTone::Ok,
+            Some(SyncStatusState::Disabled | SyncStatusState::Offline) => SyncBadgeTone::Offline,
+            Some(SyncStatusState::Error) => SyncBadgeTone::Danger,
+            None => SyncBadgeTone::Offline,
+        }
+    }
+
+    /// Refreshes all dashboard data concurrently from the active backend.
+    pub fn refresh_all(&mut self, cx: &mut Context<Self>) {
+        self.refresh_games(cx);
+        self.refresh_transfers(cx);
+        self.refresh_saves(cx);
+        self.refresh_sync(cx);
+        self.refresh_extensions(cx);
+        self.refresh_profile(cx);
+    }
+
+    pub fn refresh_games(&mut self, cx: &mut Context<Self>) {
+        let backend = self.backend.clone();
+        let entity = cx.entity();
+        spawn_with_result(cx, async move { backend.list_games().await }, move |res, cx| {
+            if let Ok(games) = res {
+                entity.update(cx, |this, cx| {
+                    this.games = games;
+                    cx.notify();
+                });
+            }
+        });
+    }
+
+    pub fn refresh_transfers(&mut self, cx: &mut Context<Self>) {
+        let backend = self.backend.clone();
+        let entity = cx.entity();
+        spawn_with_result(cx, async move { backend.list_transfers(60).await }, move |res, cx| {
+            if let Ok(transfers) = res {
+                entity.update(cx, |this, cx| {
+                    this.transfers = transfers;
+                    cx.notify();
+                });
+            }
+        });
+    }
+
+    pub fn refresh_saves(&mut self, cx: &mut Context<Self>) {
+        let backend = self.backend.clone();
+        let entity = cx.entity();
+        spawn_with_result(cx, async move { backend.list_saves(5).await }, move |res, cx| {
+            if let Ok(saves) = res {
+                entity.update(cx, |this, cx| {
+                    this.saves = saves;
+                    cx.notify();
+                });
+            }
+        });
+    }
+
+    pub fn refresh_sync(&mut self, cx: &mut Context<Self>) {
+        let backend = self.backend.clone();
+        let entity = cx.entity();
+        spawn_with_result(
+            cx,
+            async move {
+                (
+                    backend.sync_status().await,
+                    backend.remotes().await,
+                    backend.list_conflicts(None).await,
+                )
+            },
+            move |(status, remotes, conflicts), cx| {
+                entity.update(cx, |this, cx| {
+                    if let Ok(s) = status {
+                        this.sync_status = Some(s);
+                    }
+                    if let Ok(r) = remotes {
+                        this.remotes = r;
+                    }
+                    if let Ok(c) = conflicts {
+                        this.conflicts = deduplicate_conflicts(c);
+                    }
+                    cx.notify();
+                });
+            },
+        );
+    }
+
+    pub fn refresh_extensions(&mut self, cx: &mut Context<Self>) {
+        let backend = self.backend.clone();
+        let entity = cx.entity();
+        spawn_with_result(cx, async move { backend.list_extensions().await }, move |res, cx| {
+            if let Ok(ext) = res {
+                entity.update(cx, |this, cx| {
+                    this.extensions = Some(ext);
+                    cx.notify();
+                });
+            }
+        });
+    }
+
+    pub fn refresh_profile(&mut self, cx: &mut Context<Self>) {
+        let backend = self.backend.clone();
+        let entity = cx.entity();
+        spawn_with_result(
+            cx,
+            async move {
+                (
+                    backend.get_identity().await,
+                    backend.discord_status().await,
+                    backend.get_engine_status().await,
+                )
+            },
+            move |(identity, discord, engine), cx| {
+                entity.update(cx, |this, cx| {
+                    if let Ok(id) = identity {
+                        this.identity = Some(id);
+                    }
+                    if let Ok(d) = discord {
+                        this.discord_status = Some(d);
+                    }
+                    if let Ok(e) = engine {
+                        this.engine_status = Some(e);
+                    }
+                    cx.notify();
+                });
+            },
+        );
+    }
+
+    /// Triggers an immediate sync pass across all configured remotes.
+    pub fn trigger_sync_now(&mut self, cx: &mut Context<Self>) {
+        if self.is_syncing {
+            return;
+        }
+        self.is_syncing = true;
+        self.log_event("Sync pass started");
+        cx.notify();
+        let backend = self.backend.clone();
+        let entity = cx.entity();
+        spawn_with_result(cx, async move { backend.sync_now(None).await }, move |res, cx| {
+            entity.update(cx, |this, cx| {
+                this.is_syncing = false;
+                match res {
+                    Ok(_) => {
+                        this.log_event("Sync pass completed");
+                        this.push_toast("Sync complete", ToastTone::Success, cx);
+                        this.refresh_sync(cx);
+                        this.refresh_saves(cx);
+                    }
+                    Err(err) => {
+                        this.log_event(format!("Sync failed: {}", err.message));
+                        this.push_toast(format!("Sync failed: {}", err.message), ToastTone::Error, cx);
+                    }
+                }
+                cx.notify();
+            });
+        });
+    }
+
+    fn start_event_listener(&self, cx: &mut Context<Self>) {
+        let rx = self.backend.subscribe_events();
+        let entity = cx.entity();
+        cx.spawn(async move |_, cx| {
+            while let Ok(event) = rx.recv().await {
+                let keep_going = !matches!(event, EngineEvent::ShutDown);
+                entity.update(cx, |this, cx| this.handle_engine_event(event, cx));
+                if !keep_going {
+                    break;
+                }
+            }
+        })
+        .detach();
+    }
+
+    fn handle_engine_event(&mut self, event: EngineEvent, cx: &mut Context<Self>) {
+        match event {
+            EngineEvent::GameChanged { .. } | EngineEvent::GameStateChanged { .. } => {
+                self.refresh_games(cx);
+            }
+            EngineEvent::TransferChanged { job } => {
+                if let Some(existing) = self.transfers.iter_mut().find(|t| t.id == job.id) {
+                    *existing = job;
+                } else {
+                    self.transfers.insert(0, job);
+                }
+                cx.notify();
+            }
+            EngineEvent::TransferRemoved { id } => {
+                self.transfers.retain(|t| t.id != id);
+                cx.notify();
+            }
+            EngineEvent::SyncStateChanged { state, .. } => {
+                self.log_event(format!("Sync state: {state:?}"));
+                self.refresh_sync(cx);
+            }
+            EngineEvent::ConflictResolved { conflict_id, .. } => {
+                self.log_event(format!("Resolved conflict {conflict_id}"));
+                self.refresh_sync(cx);
+                self.refresh_saves(cx);
+            }
+            EngineEvent::RemotesChanged => self.refresh_sync(cx),
+            EngineEvent::ExtensionsChanged | EngineEvent::ExtensionConfigChanged { .. } => {
+                self.refresh_extensions(cx);
+            }
+            EngineEvent::Resync => self.refresh_all(cx),
+            EngineEvent::ShutDown => self.log_event("Engine shutting down"),
+            _ => {}
+        }
+    }
+
+    fn start_clock_ticker(&self, cx: &mut Context<Self>) {
+        let weak = cx.entity().downgrade();
+        cx.spawn(async move |_, cx| {
+            loop {
+                cx.background_executor().timer(Duration::from_secs(30)).await;
+                let alive = weak.update(cx, |this, cx| {
+                    this.clock_tick = this.clock_tick.wrapping_add(1);
+                    cx.notify();
+                });
+                if alive.is_err() {
+                    break;
+                }
+            }
+        })
+        .detach();
+    }
+}
+
+/// Deduplicates sync conflicts by `(conflict.id, conflict.game_id)` preserving order.
+pub fn deduplicate_conflicts(items: Vec<SyncConflictDto>) -> Vec<SyncConflictDto> {
+    let mut seen = HashSet::new();
+    let mut out = Vec::with_capacity(items.len());
+    for item in items {
+        if seen.insert((item.id.clone(), item.game_id)) {
+            out.push(item);
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use lapis_domain::Dataset;
+    use uuid::Uuid;
+
+    fn sample_conflict(id: &str, game_id: Uuid) -> SyncConflictDto {
+        SyncConflictDto {
+            id: id.to_string(),
+            dataset: Dataset::Saves,
+            game_id,
+            detected_at: Utc::now(),
+            sides: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn deduplicates_conflicts_by_id_and_game_id() {
+        let g1 = Uuid::from_u128(1);
+        let g2 = Uuid::from_u128(2);
+        let deduped = deduplicate_conflicts(vec![
+            sample_conflict("c1", g1),
+            sample_conflict("c1", g1),
+            sample_conflict("c1", g2),
+            sample_conflict("c2", g1),
+        ]);
+        assert_eq!(deduped.len(), 3);
+    }
+}
