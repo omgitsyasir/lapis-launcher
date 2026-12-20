@@ -369,26 +369,17 @@ fn render_remotes_card(
     theme: &Theme,
     cx: &mut Context<SettingsView>,
 ) -> Div {
-    let mut card = settings_card(theme).child(
-        div()
-            .flex()
-            .items_center()
-            .justify_between()
-            .gap(px(12.0))
-            .child(card_title(
-                "Server & Cloud Remotes",
-                Some("Configured Lapis Server and Cloud Storage endpoints."),
-                theme,
-            ))
-            .child(
-                Button::new("settings-add-remote")
-                    .primary()
-                    .with_size(Size::Small)
-                    .icon(Icon::new(IconName::Plus))
-                    .label("Add Remote")
-                    .on_click(cx.listener(|this, _, window, cx| this.open_add_remote(window, cx))),
-            ),
-    );
+    let mut card = settings_card(theme).child(super::setting_row(
+        "Server & Cloud Remotes",
+        Some("Configured Lapis Server and Cloud Storage endpoints."),
+        Button::new("settings-add-remote")
+            .primary()
+            .with_size(Size::Small)
+            .icon(Icon::new(IconName::Plus))
+            .label("Add Remote")
+            .on_click(cx.listener(|this, _, window, cx| this.open_add_remote(window, cx))),
+        theme,
+    ));
     if remotes.is_empty() {
         return card.child(
             div()

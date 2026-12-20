@@ -141,17 +141,17 @@ fn validate_and_extract_discord_app_id() {
     assert_eq!(validate_discord_app_id(None).ok(), Some(None));
     assert_eq!(validate_discord_app_id(Some("   ")).ok(), Some(None));
     assert_eq!(
-        validate_discord_app_id(Some(" 123456789012345 ")).ok(),
-        Some(Some("123456789012345".to_owned()))
+        validate_discord_app_id(Some(" 12345678901234567 ")).ok(),
+        Some(Some("12345678901234567".to_owned()))
     );
     assert_eq!(
-        validate_discord_app_id(Some("123456789012345678901234")).ok(),
-        Some(Some("123456789012345678901234".to_owned()))
+        validate_discord_app_id(Some("12345678901234567890")).ok(),
+        Some(Some("12345678901234567890".to_owned()))
     );
     for invalid in [
-        "12345678901234",
-        "1234567890123456789012345",
-        "12345abcde12345",
+        "1234567890123456",
+        "123456789012345678901",
+        "12345abcde1234567",
     ] {
         let err = validate_discord_app_id(Some(invalid)).err();
         assert_eq!(

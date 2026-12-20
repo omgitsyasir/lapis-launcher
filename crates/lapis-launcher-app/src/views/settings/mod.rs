@@ -2,6 +2,8 @@
 
 mod add_remote;
 mod appearance;
+mod discord_config;
+mod discord_presence;
 mod profile_discord;
 mod sync;
 mod system;
@@ -9,8 +11,8 @@ mod system;
 use std::collections::HashMap;
 
 use gpui::{
-    AppContext, Context, Div, Entity, InteractiveElement, IntoElement, ParentElement, Render,
-    StatefulInteractiveElement, Styled, Subscription, Window, div, px,
+    AppContext, Context, Div, ElementId, Entity, InteractiveElement, IntoElement, ParentElement,
+    Render, StatefulInteractiveElement, Styled, Subscription, Window, div, px,
 };
 use gpui_kit::component::{
     ActiveTheme, Icon, IconName, IndexPath, Sizable, StyledExt,
@@ -22,7 +24,9 @@ use gpui_kit::component::{
 use lapis_domain::{EmulatorSaves, ProcessorSettings, ScriptsSettings};
 use lapis_engine::{DeviceDto, StorageUsage};
 use lapis_launcher_core::{AppInfo, UpdateInfo, steam_language::STEAM_LANGUAGES};
+use serde_json::{Map, Value};
 
+use crate::anim;
 use crate::runtime::spawn_with_result;
 use crate::state::{LauncherState, Route, SettingsSection};
 use crate::widgets::{LapisIcon, count_pill};
@@ -54,8 +58,15 @@ pub struct SettingsView {
     pub(super) steam_id_input: Entity<InputState>,
     pub(self) lang_select: Entity<SelectState<SearchableVec<SteamLanguageItem>>>,
     pub(super) discord_app_id_input: Entity<InputState>,
+    pub(super) discord_form: Option<discord_config::DiscordForm>,
+    pub(super) discord_original: Map<String, Value>,
+    pub(super) discord_line1_template_input: Entity<InputState>,
+    pub(super) discord_line2_template_input: Entity<InputState>,
+    pub(super) discord_large_text_input: Entity<InputState>,
+    pub(super) discord_small_text_input: Entity<InputState>,
     pub(super) pending_sync_identity: bool,
     pub(super) pending_sync_discord: Option<Option<String>>,
+    pub(super) pending_sync_discord_form: bool,
     pub(super) pending_sync_device_name: Option<String>,
     add_remote_dialog: Option<Entity<add_remote::AddRemoteDialog>>,
     _subscriptions: Vec<Subscription>,
@@ -82,7 +93,19 @@ impl SettingsView {
         let account_name_input = make_input("Player", initial_name, window, cx);
         let steam_id_input = make_input("76561198000000000", initial_sid, window, cx);
         let discord_app_id_input =
-            make_input("15–24 digit Discord Application ID…", "", window, cx);
+            make_input("17-20 digit Discord Application ID.", "", window, cx);
+        let discord_line1_template_input =
+            make_input("Custom line 1 template, e.g. {status}", "", window, cx);
+        let discord_line2_template_input = make_input(
+            "Custom line 2 template, e.g. {playtime} played",
+            "",
+            window,
+            cx,
+        );
+        let discord_large_text_input =
+            make_input("Large image hover text, e.g. {title}", "", window, cx);
+        let discord_small_text_input =
+            make_input("Small image hover text, e.g. Lapis", "", window, cx);
         let remote_passphrase_input = cx.new(|cx| {
             let mut s = InputState::new(window, cx).masked(true);
             s.set_placeholder("Enter encryption passphrase…", window, cx);
@@ -131,8 +154,15 @@ impl SettingsView {
             steam_id_input,
             lang_select,
             discord_app_id_input,
+            discord_form: None,
+            discord_original: Map::new(),
+            discord_line1_template_input,
+            discord_line2_template_input,
+            discord_large_text_input,
+            discord_small_text_input,
             pending_sync_identity: false,
             pending_sync_discord: None,
+            pending_sync_discord_form: false,
             pending_sync_device_name: None,
             add_remote_dialog: None,
             _subscriptions: vec![state_sub],
@@ -158,9 +188,14 @@ impl SettingsView {
                     backend.app_info().await.ok(),
                     backend.get_identity().await.ok(),
                     backend.get_discord_app_id().await.ok(),
+                    backend
+                        .extension_config("lapis-discord".to_owned())
+                        .await
+                        .ok(),
                 )
             },
-            move |(devices, storage, emu, scripts, proc_cfg, app_info, id, app_id), cx| {
+            move |(devices, storage, emu, scripts, proc_cfg, app_info, id, app_id, discord_cfg),
+                  cx| {
                 if let Some(identity) = id.clone() {
                     state.update(cx, |s, cx| {
                         s.identity = Some(identity);
@@ -196,6 +231,26 @@ impl SettingsView {
                     if let Some(maybe_id) = app_id {
                         this.pending_sync_discord = Some(maybe_id);
                     }
+                    if let Some(dto) = discord_cfg {
+                        let mut loaded = discord_config::load(&dto.value);
+                        // Carry over the old local browsing toggle once, before the extension
+                        // config has a stored `browsing` key.
+                        if dto.value.get("browsing").is_none() && state.read(cx).discord_browse_rpc
+                        {
+                            loaded.form.browsing = true;
+                        }
+                        let browsing = loaded.form.browsing;
+                        this.discord_form = Some(loaded.form);
+                        this.discord_original = loaded.original;
+                        this.pending_sync_discord_form = true;
+                        state.update(cx, |s, cx| {
+                            if s.discord_browse_rpc != browsing {
+                                s.discord_browse_rpc = browsing;
+                                s.persist_prefs();
+                                cx.notify();
+                            }
+                        });
+                    }
                     cx.notify();
                 });
             },
@@ -205,13 +260,27 @@ impl SettingsView {
     fn flush_pending_inputs(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let sync_id = self.pending_sync_identity;
         let sync_discord = self.pending_sync_discord.take();
+        let sync_form = self.pending_sync_discord_form;
         let sync_device = self.pending_sync_device_name.take();
-        if !sync_id && sync_discord.is_none() && sync_device.is_none() {
+        if !sync_id && sync_discord.is_none() && !sync_form && sync_device.is_none() {
             return;
         }
         self.pending_sync_identity = false;
+        self.pending_sync_discord_form = false;
         let identity = if sync_id {
             self.state.read(cx).identity.clone()
+        } else {
+            None
+        };
+        let form_text = if sync_form {
+            self.discord_form.as_ref().map(|f| {
+                (
+                    f.line1_template.clone(),
+                    f.line2_template.clone(),
+                    f.large_image_text.clone(),
+                    f.small_image_text.clone(),
+                )
+            })
         } else {
             None
         };
@@ -221,6 +290,12 @@ impl SettingsView {
             self.lang_select.clone(),
             self.discord_app_id_input.clone(),
             self.device_name_input.clone(),
+        );
+        let (l1_in, l2_in, large_in, small_in) = (
+            self.discord_line1_template_input.clone(),
+            self.discord_line2_template_input.clone(),
+            self.discord_large_text_input.clone(),
+            self.discord_small_text_input.clone(),
         );
         window.defer(cx, move |window, cx| {
             if let Some(id) = identity {
@@ -232,6 +307,12 @@ impl SettingsView {
                 disc_in.update(cx, |i, cx| {
                     i.set_value(maybe_app_id.unwrap_or_default(), window, cx)
                 });
+            }
+            if let Some((l1, l2, large, small)) = form_text {
+                l1_in.update(cx, |i, cx| i.set_value(l1, window, cx));
+                l2_in.update(cx, |i, cx| i.set_value(l2, window, cx));
+                large_in.update(cx, |i, cx| i.set_value(large, window, cx));
+                small_in.update(cx, |i, cx| i.set_value(small, window, cx));
             }
             if let Some(dev_name) = sync_device {
                 dev_in.update(cx, |i, cx| i.set_value(dev_name, window, cx));
@@ -342,12 +423,13 @@ impl Render for SettingsView {
             SettingsSection::LibrarySaves => system::render_library_saves(self, cx),
             SettingsSection::ServerSync => sync::render_sync(self, cx),
             SettingsSection::SteamProfile => profile_discord::render_steam_profile(self, cx),
-            SettingsSection::Discord => profile_discord::render_discord(self, cx),
+            SettingsSection::Discord => discord_presence::render_discord(self, cx),
             SettingsSection::Storage => system::render_storage(self, cx),
             SettingsSection::About => system::render_about(self, cx),
         };
 
         let scale = self.state.read(cx).ui_scale;
+        let section_key = ((active as u64) << 8) | (self.state.read(cx).theme_preset as u64);
         let mut root = div()
             .relative()
             .w_full()
@@ -403,7 +485,7 @@ impl Render for SettingsView {
                             .flex()
                             .flex_col()
                             .gap(px(18.0))
-                            .child(body),
+                            .child(anim::enter_up(("settings-section", section_key), body)),
                     ),
             );
         if let Some(dlg) = self.add_remote_dialog.clone() {
@@ -483,8 +565,9 @@ pub(super) fn settings_card(theme: &Theme) -> Div {
 }
 
 pub(super) fn card_title(title: &str, desc: Option<&str>, theme: &Theme) -> Div {
-    let mut box_div = div().flex().flex_col().gap(px(3.0)).child(
+    let mut box_div = div().flex().flex_col().gap(px(3.0)).min_w_0().child(
         div()
+            .min_w_0()
             .text_sm()
             .font_semibold()
             .text_color(theme.colors.foreground)
@@ -493,10 +576,96 @@ pub(super) fn card_title(title: &str, desc: Option<&str>, theme: &Theme) -> Div 
     if let Some(d) = desc {
         box_div = box_div.child(
             div()
+                .min_w_0()
                 .text_xs()
                 .text_color(theme.colors.muted_foreground)
                 .child(d.to_string()),
         );
     }
     box_div
+}
+
+/// A settings row with a flexible wrapping text column and a fixed trailing control.
+pub(super) fn setting_row(
+    title: &str,
+    desc: Option<&str>,
+    control: impl IntoElement,
+    theme: &Theme,
+) -> Div {
+    div()
+        .flex()
+        .items_start()
+        .justify_between()
+        .gap(px(20.0))
+        .w_full()
+        .min_w_0()
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .child(card_title(title, desc, theme)),
+        )
+        .child(div().flex_shrink_0().child(control))
+}
+
+/// Wraps a row with the hairline divider used between settings rows.
+pub(super) fn divided_row(theme: &Theme, row: Div) -> Div {
+    div()
+        .w_full()
+        .pt(px(12.0))
+        .border_t_1()
+        .border_color(theme.colors.border.opacity(0.6))
+        .child(row)
+}
+
+/// A full-width labelled block (label and description above the control).
+pub(super) fn setting_block(
+    title: &str,
+    desc: Option<&str>,
+    control: impl IntoElement,
+    theme: &Theme,
+) -> Div {
+    div()
+        .flex()
+        .flex_col()
+        .gap(px(8.0))
+        .w_full()
+        .min_w_0()
+        .child(card_title(title, desc, theme))
+        .child(control)
+}
+
+/// A selectable pill used for compact single-choice settings.
+pub(super) fn choice_chip(
+    id: impl Into<ElementId>,
+    label: &str,
+    active: bool,
+    theme: &Theme,
+) -> gpui::Stateful<Div> {
+    div()
+        .id(id)
+        .px(px(10.0))
+        .py(px(5.0))
+        .rounded(px(7.0))
+        .border_1()
+        .border_color(if active {
+            theme.colors.primary.opacity(0.65)
+        } else {
+            theme.colors.border
+        })
+        .bg(if active {
+            theme.colors.primary.opacity(0.16)
+        } else {
+            theme.colors.muted
+        })
+        .text_xs()
+        .font_medium()
+        .text_color(if active {
+            theme.colors.primary
+        } else {
+            theme.colors.muted_foreground
+        })
+        .cursor_pointer()
+        .hover(|s| s.border_color(theme.colors.primary.opacity(0.6)))
+        .child(label.to_string())
 }

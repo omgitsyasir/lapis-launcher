@@ -4,6 +4,7 @@
 
 extern crate gpui_kit as gpui;
 
+mod anim;
 mod assets;
 mod image_cache;
 mod prefs;

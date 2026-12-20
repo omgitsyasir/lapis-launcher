@@ -2,8 +2,8 @@
 
 use gpui::{
     AppContext, Context, Entity, FocusHandle, InteractiveElement, IntoElement, ParentElement,
-    Render, StatefulInteractiveElement, Styled, Subscription, Window, WindowControlArea, div,
-    prelude::FluentBuilder, px,
+    Render, StatefulInteractiveElement, Styled, Subscription, Window, WindowControlArea,
+    WindowVisibility, div, prelude::FluentBuilder, px,
 };
 use gpui_kit::component::{
     ActiveTheme, Disableable, Icon, IconName, Sizable, Size,
@@ -13,6 +13,7 @@ use gpui_kit::component::{
 
 use uuid::Uuid;
 
+use crate::anim;
 use crate::state::{DrawerTab, LauncherState, Route, SettingsSection, ToastTone};
 use crate::views::add_game::AddGameView;
 use crate::views::command_palette::render_command_palette;
@@ -79,6 +80,13 @@ impl ShellView {
             }
         });
         let state_sub = cx.observe(&state, |_, _, cx| cx.notify());
+        let visibility_sub =
+            cx.observe_window_visibility(window, |this, visibility, _window, cx| {
+                let visible = visibility == WindowVisibility::Visible;
+                this.state
+                    .update(cx, |s, cx| s.set_launcher_visible(visible, cx));
+            });
+        state.update(cx, |s, cx| s.set_launcher_visible(true, cx));
 
         Self {
             state,
@@ -93,7 +101,7 @@ impl ShellView {
             detail_view: None,
             add_game_view: None,
             focus_handle: cx.focus_handle(),
-            _subscriptions: vec![input_sub, state_sub],
+            _subscriptions: vec![input_sub, state_sub, visibility_sub],
         }
     }
 
@@ -137,7 +145,7 @@ impl ShellView {
         window.set_rem_size(px(16.0));
     }
 
-    fn render_sidebar(&self, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render_sidebar(&self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme().clone();
         let state = self.state.read(cx);
         let collapsed = state.sidebar_collapsed;
@@ -157,6 +165,17 @@ impl ShellView {
         };
 
         let scale = state.ui_scale;
+        let sidebar_width = gpui_kit::base::motion::transition(
+            "sidebar-width",
+            px(if collapsed {
+                48.0 * scale
+            } else {
+                220.0 * scale
+            }),
+            gpui_kit::base::motion::Transition::new(std::time::Duration::from_millis(160)),
+            window,
+            cx,
+        );
         let nav_item = |id: &'static str,
                         icon: LapisIcon,
                         label: &'static str,
@@ -226,13 +245,10 @@ impl ShellView {
         let settings_entity = self.state.clone();
 
         div()
-            .w(px(if collapsed {
-                48.0 * scale
-            } else {
-                220.0 * scale
-            }))
+            .w(sidebar_width)
             .h_full()
             .flex_shrink_0()
+            .overflow_hidden()
             .flex()
             .flex_col()
             .justify_between()
@@ -709,31 +725,47 @@ impl ShellView {
             };
             let entity = self.state.clone();
             let id = item.id;
-            stack = stack.child(
-                div()
-                    .id(("toast", id))
-                    .flex()
-                    .items_center()
-                    .gap(px(10.0))
-                    .px(px(12.0))
-                    .py(px(8.0))
-                    .rounded(px(8.0))
-                    .border_1()
-                    .border_color(color.opacity(0.45))
-                    .bg(theme.colors.popover)
-                    .shadow_md()
-                    .text_xs()
-                    .text_color(theme.colors.foreground)
-                    .cursor_pointer()
-                    .child(div().w(px(6.0)).h(px(6.0)).rounded_full().bg(color))
-                    .child(item.message)
-                    .on_click(move |_, _, cx| {
-                        entity.update(cx, |s, cx| s.dismiss_toast(id, cx));
-                    }),
-            );
+            let toast = div()
+                .id(("toast", id))
+                .flex()
+                .items_center()
+                .gap(px(10.0))
+                .px(px(12.0))
+                .py(px(8.0))
+                .rounded(px(8.0))
+                .border_1()
+                .border_color(color.opacity(0.45))
+                .bg(theme.colors.popover)
+                .shadow_md()
+                .text_xs()
+                .text_color(theme.colors.foreground)
+                .cursor_pointer()
+                .child(div().w(px(6.0)).h(px(6.0)).rounded_full().bg(color))
+                .child(item.message)
+                .on_click(move |_, _, cx| {
+                    entity.update(cx, |s, cx| s.dismiss_toast(id, cx));
+                });
+            stack = stack.child(anim::enter_right(("toast-enter", id), toast));
         }
         stack
     }
+}
+
+fn route_anim_key(route: Route) -> u64 {
+    let (kind, detail): (u64, u64) = match route {
+        Route::Library => (0, 0),
+        Route::Installed => (1, 0),
+        Route::Search => (2, 0),
+        Route::Saves => (3, 0),
+        Route::Stats => (4, 0),
+        Route::Extensions => (5, 0),
+        Route::Settings(section) => (6, section as u64),
+        Route::GameDetail(id) => {
+            let (a, b) = id.as_u64_pair();
+            (7, (a ^ b.rotate_left(17)) & 0x00FF_FFFF_FFFF_FFFF)
+        }
+    };
+    (kind << 56) | detail
 }
 
 impl Render for ShellView {
@@ -743,6 +775,8 @@ impl Render for ShellView {
         let drawer_open = self.state.read(cx).drawer_open;
         let palette_open = self.state.read(cx).command_palette_open;
         let add_game_open = self.state.read(cx).add_game_open;
+        let drawer_key = self.state.read(cx).drawer_tab as u64;
+        let route_key = route_anim_key(route);
         if add_game_open && self.add_game_view.is_none() {
             let state = self.state.clone();
             let close_state = self.state.clone();
@@ -813,7 +847,7 @@ impl Render for ShellView {
                     .w_full()
                     .flex()
                     .overflow_hidden()
-                    .child(self.render_sidebar(cx))
+                    .child(self.render_sidebar(window, cx))
                     .child(
                         div()
                             .flex_1()
@@ -821,9 +855,12 @@ impl Render for ShellView {
                             .h_full()
                             .flex()
                             .overflow_hidden()
-                            .child(viewport)
+                            .child(anim::enter_page(("route-view", route_key), viewport))
                             .when(drawer_open, |this| {
-                                this.child(render_drawer(&self.state, window, cx))
+                                this.child(anim::enter_right(
+                                    ("drawer-view", drawer_key),
+                                    div().h_full().child(render_drawer(&self.state, window, cx)),
+                                ))
                             }),
                     ),
             )

@@ -11,7 +11,7 @@ use gpui_kit::component::{
     theme::Theme,
 };
 
-use super::{SettingsView, card_title, section_header, settings_card};
+use super::{SettingsView, card_title, section_header, setting_row, settings_card};
 use crate::state::ToastTone;
 use crate::theme::{ACCENT_SWATCHES, LapisThemePreset, swatch_hsla};
 use crate::widgets::{LapisIcon, status_pill};
@@ -127,35 +127,26 @@ pub(super) fn render_appearance(view: &SettingsView, cx: &mut Context<SettingsVi
 
     let ui_scale = state_read.ui_scale;
     let adapt_state = view.state.clone();
-    let adapt_row = div()
-        .flex()
-        .items_center()
-        .justify_between()
-        .gap(px(16.0))
-        .child(card_title(
-            "Adapt Accent to Artwork",
-            Some(
-                "Subtly tint buttons and highlights using the selected game's dominant cover hue.",
-            ),
-            &theme,
-        ))
-        .child(
-            Switch::new("settings-adapt-artwork")
-                .checked(adapt_artwork)
-                .on_change(move |&next, _, cx| {
-                    adapt_state.update(cx, |s, cx| {
-                        s.adapt_artwork = next;
-                        s.persist_prefs();
-                        let msg = if next {
-                            "Artwork accent adaptation enabled"
-                        } else {
-                            "Artwork accent adaptation disabled"
-                        };
-                        s.push_toast(msg, ToastTone::Info, cx);
-                        cx.notify();
-                    });
-                }),
-        );
+    let adapt_row = setting_row(
+        "Adapt Accent to Artwork",
+        Some("Subtly tint buttons and highlights using the selected game's dominant cover hue."),
+        Switch::new("settings-adapt-artwork")
+            .checked(adapt_artwork)
+            .on_change(move |&next, _, cx| {
+                adapt_state.update(cx, |s, cx| {
+                    s.adapt_artwork = next;
+                    s.persist_prefs();
+                    let msg = if next {
+                        "Artwork accent adaptation enabled"
+                    } else {
+                        "Artwork accent adaptation disabled"
+                    };
+                    s.push_toast(msg, ToastTone::Info, cx);
+                    cx.notify();
+                });
+            }),
+        &theme,
+    );
 
     div()
         .flex()
@@ -190,60 +181,51 @@ pub(super) fn render_appearance(view: &SettingsView, cx: &mut Context<SettingsVi
             let scale_up = view.state.clone();
             let scale_reset = view.state.clone();
             let pct = format!("{}%", (ui_scale * 100.0).round() as i32);
-            settings_card(&theme).child(
+            settings_card(&theme).child(setting_row(
+                "UI Scale",
+                Some("Adjust interface scaling for maximized or high-DPI screens (Ctrl +, Ctrl -, Ctrl 0)."),
                 div()
                     .flex()
                     .items_center()
-                    .justify_between()
-                    .gap(px(16.0))
-                    .child(card_title(
-                        "UI Scale",
-                        Some("Adjust interface scaling for maximized or high-DPI screens (Ctrl +, Ctrl -, Ctrl 0)."),
-                        &theme,
-                    ))
+                    .gap(px(6.0))
+                    .child(
+                        Button::new("scale-minus")
+                            .outline()
+                            .with_size(Size::Small)
+                            .label("-")
+                            .on_click(move |_, _, cx| {
+                                scale_down.update(cx, |s, cx| s.set_ui_scale(s.ui_scale - 0.05, cx));
+                            }),
+                    )
                     .child(
                         div()
-                            .flex()
-                            .items_center()
-                            .gap(px(6.0))
-                            .child(
-                                Button::new("scale-minus")
-                                    .outline()
-                                    .with_size(Size::Small)
-                                    .label("-")
-                                    .on_click(move |_, _, cx| {
-                                        scale_down.update(cx, |s, cx| s.set_ui_scale(s.ui_scale - 0.05, cx));
-                                    }),
-                            )
-                            .child(
-                                div()
-                                    .w(px(52.0))
-                                    .text_center()
-                                    .text_sm()
-                                    .font_semibold()
-                                    .text_color(theme.colors.foreground)
-                                    .child(pct),
-                            )
-                            .child(
-                                Button::new("scale-plus")
-                                    .outline()
-                                    .with_size(Size::Small)
-                                    .label("+")
-                                    .on_click(move |_, _, cx| {
-                                        scale_up.update(cx, |s, cx| s.set_ui_scale(s.ui_scale + 0.05, cx));
-                                    }),
-                            )
-                            .child(
-                                Button::new("scale-reset")
-                                    .ghost()
-                                    .with_size(Size::Small)
-                                    .label("Reset")
-                                    .on_click(move |_, _, cx| {
-                                        scale_reset.update(cx, |s, cx| s.set_ui_scale(1.0, cx));
-                                    }),
-                            ),
+                            .w(px(52.0))
+                            .text_center()
+                            .text_sm()
+                            .font_semibold()
+                            .text_color(theme.colors.foreground)
+                            .child(pct),
+                    )
+                    .child(
+                        Button::new("scale-plus")
+                            .outline()
+                            .with_size(Size::Small)
+                            .label("+")
+                            .on_click(move |_, _, cx| {
+                                scale_up.update(cx, |s, cx| s.set_ui_scale(s.ui_scale + 0.05, cx));
+                            }),
+                    )
+                    .child(
+                        Button::new("scale-reset")
+                            .ghost()
+                            .with_size(Size::Small)
+                            .label("Reset")
+                            .on_click(move |_, _, cx| {
+                                scale_reset.update(cx, |s, cx| s.set_ui_scale(1.0, cx));
+                            }),
                     ),
-            )
+                &theme,
+            ))
         })
         .child(render_preview_card(current_preset, &theme))
 }

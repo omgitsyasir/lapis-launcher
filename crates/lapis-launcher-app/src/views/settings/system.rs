@@ -10,9 +10,9 @@ use gpui_kit::component::{
 use lapis_domain::EmulatorSaves;
 use lapis_engine::{EngineError, StorageUsage};
 
-use super::{SettingsView, card_title, section_header, settings_card};
+use super::{SettingsView, card_title, divided_row, section_header, setting_row, settings_card};
 use crate::runtime::spawn_with_result;
-use crate::state::ToastTone;
+use crate::state::{Route, ToastTone};
 use crate::widgets::{LapisIcon, brand_gem, format_bytes, format_relative, status_pill};
 
 enum CleanupKind {
@@ -93,113 +93,67 @@ pub(super) fn render_general(view: &SettingsView, cx: &mut Context<SettingsView>
                 ),
         );
 
-    let close_to_tray = st.close_to_tray;
     let start_with_os = st.start_with_os;
     let verbose_logs = st.verbose_logs;
+    let nav_state = view.state.clone();
+    let proc_desc = if proc_count == 0 {
+        "No executable processor tools are registered yet. Provider extensions and engines live in Extensions.".to_owned()
+    } else {
+        format!(
+            "{proc_count} processor tool(s) registered with the engine. Configure them per game; manage providers in Extensions."
+        )
+    };
     let hooks_card = settings_card(&theme)
-        .child(
-            div()
-                .flex()
-                .items_center()
-                .justify_between()
-                .gap(px(16.0))
-                .child(card_title(
-                    "Minimize to System Tray on Close",
-                    Some("Preference for keeping Lapis Launcher running in the background when the window closes (tray host ships in the next update)."),
-                    &theme,
-                ))
-                .child(
-                    Switch::new("gen-tray-switch")
-                        .checked(close_to_tray)
-                        .on_change(cx.listener(|this, &next, _, cx| {
-                            this.state.update(cx, |s, cx| s.set_close_to_tray(next, cx));
-                        })),
-                ),
-        )
-        .child(
-            div()
-                .pt(px(10.0))
-                .border_t_1()
-                .border_color(theme.colors.border.opacity(0.6))
-                .flex()
-                .items_center()
-                .justify_between()
-                .gap(px(16.0))
-                .child(card_title(
-                    "Start with Windows",
-                    Some("Automatically start Lapis Launcher when you sign in to Windows."),
-                    &theme,
-                ))
-                .child(
-                    Switch::new("gen-startup-switch")
-                        .checked(start_with_os)
-                        .on_change(cx.listener(|this, &next, _, cx| {
-                            this.state.update(cx, |s, cx| s.set_start_with_os(next, cx));
-                        })),
-                ),
-        )
-        .child(
-            div()
-                .pt(px(10.0))
-                .border_t_1()
-                .border_color(theme.colors.border.opacity(0.6))
-                .flex()
-                .items_center()
-                .justify_between()
-                .gap(px(16.0))
-                .child(card_title(
-                    "Verbose Debug Logs",
-                    Some("Include remote IDs, datasets, game counts, and sync start events in the Activity Logs tab."),
-                    &theme,
-                ))
-                .child(
-                    Switch::new("gen-verbose-logs-switch")
-                        .checked(verbose_logs)
-                        .on_change(cx.listener(|this, &next, _, cx| {
-                            this.state.update(cx, |s, cx| s.set_verbose_logs(next, cx));
-                        })),
-                ),
-        )
-        .child(
-            div()
-                .pt(px(10.0))
-                .border_t_1()
-                .border_color(theme.colors.border.opacity(0.6))
-                .flex()
-                .items_center()
-                .justify_between()
-                .gap(px(16.0))
-                .child(card_title(
-                    "Global Launch Scripts",
-                    Some("Run configured pre-launch and post-exit hooks around game sessions."),
-                    &theme,
-                ))
-                .child(
-                    Switch::new("gen-scripts-switch")
-                        .checked(scripts_enabled)
-                        .on_change(cx.listener(|this, &next, _, cx| this.toggle_scripts(next, cx))),
-                ),
-        )
-        .child(
-            div()
-                .pt(px(10.0))
-                .border_t_1()
-                .border_color(theme.colors.border.opacity(0.6))
-                .flex()
-                .items_center()
-                .justify_between()
-                .child(card_title(
-                    "Executable Processors",
-                    Some(
-                        "Pre-launch binary patchers and wrapper tools registered with the engine.",
-                    ),
-                    &theme,
-                ))
-                .child(status_pill(
-                    format!("{proc_count} tool(s)"),
-                    theme.colors.muted_foreground,
-                )),
-        );
+        .child(setting_row(
+            "Start with Windows",
+            Some("Automatically start Lapis Launcher when you sign in to Windows."),
+            Switch::new("gen-startup-switch")
+                .checked(start_with_os)
+                .on_change(cx.listener(|this, &next, _, cx| {
+                    this.state.update(cx, |s, cx| s.set_start_with_os(next, cx));
+                })),
+            &theme,
+        ))
+        .child(divided_row(
+            &theme,
+            setting_row(
+                "Verbose Debug Logs",
+                Some("Include remote IDs, datasets, game counts, and sync start events in the Activity Logs tab."),
+                Switch::new("gen-verbose-logs-switch")
+                    .checked(verbose_logs)
+                    .on_change(cx.listener(|this, &next, _, cx| {
+                        this.state.update(cx, |s, cx| s.set_verbose_logs(next, cx));
+                    })),
+                &theme,
+            ),
+        ))
+        .child(divided_row(
+            &theme,
+            setting_row(
+                "Global Launch Scripts",
+                Some("Run configured pre-launch and post-exit hooks around game sessions."),
+                Switch::new("gen-scripts-switch")
+                    .checked(scripts_enabled)
+                    .on_change(cx.listener(|this, &next, _, cx| this.toggle_scripts(next, cx))),
+                &theme,
+            ),
+        ))
+        .child(divided_row(
+            &theme,
+            setting_row(
+                "Executable Processors",
+                Some(proc_desc.as_str()),
+                Button::new("gen-open-extensions")
+                    .outline()
+                    .with_size(Size::Small)
+                    .icon(Icon::new(LapisIcon::ModChip))
+                    .label("Manage tools")
+                    .on_click(move |_, _, cx| {
+                        nav_state.update(cx, |s, cx| s.navigate(Route::Extensions, cx));
+                    }),
+                &theme,
+            ),
+        ));
 
     div()
         .flex()

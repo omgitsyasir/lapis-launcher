@@ -14,6 +14,7 @@ use lapis_launcher_core::{Backend, DiscordStatus, EngineStatus, Identity, Update
 pub use crate::routes::{DrawerTab, LogEntry, Route, SettingsSection, ToastItem, ToastTone};
 use crate::runtime::{BackendGlobal, spawn_with_result};
 use crate::theme::{LapisThemePreset, set_theme_preset};
+use crate::views::library::LibraryViewMode;
 use crate::widgets::SyncBadgeTone;
 
 const MAX_LOGS: usize = 120;
@@ -46,8 +47,9 @@ pub struct LauncherState {
     #[allow(dead_code)]
     pub adapt_artwork: bool,
     pub ui_scale: f32,
+    pub poster_scale: f32,
+    pub library_view_mode: LibraryViewMode,
     pub discord_browse_rpc: bool,
-    pub close_to_tray: bool,
     pub start_with_os: bool,
     pub verbose_logs: bool,
     pub update_channel: lapis_launcher_core::updates::UpdateChannel,
@@ -56,7 +58,6 @@ pub struct LauncherState {
     pub is_syncing: bool,
     pub available_update: Option<UpdateInfo>,
     pub installing_update: bool,
-    last_rpc_game: Option<String>,
     pub toasts: Vec<ToastItem>,
     pub logs: Vec<LogEntry>,
     next_toast_id: u64,
@@ -91,8 +92,9 @@ impl LauncherState {
             accent_hex: None,
             adapt_artwork: true,
             ui_scale: 1.0,
+            poster_scale: crate::prefs::POSTER_SCALE_DEFAULT,
+            library_view_mode: LibraryViewMode::Grid,
             discord_browse_rpc: false,
-            close_to_tray: false,
             start_with_os: false,
             verbose_logs: false,
             update_channel: lapis_launcher_core::updates::UpdateChannel::Beta,
@@ -101,7 +103,6 @@ impl LauncherState {
             is_syncing: false,
             available_update: None,
             installing_update: false,
-            last_rpc_game: None,
             toasts: Vec::new(),
             logs: Vec::new(),
             next_toast_id: 1,
@@ -171,9 +172,10 @@ impl LauncherState {
         self.accent_hex = prefs.accent_hex;
         self.adapt_artwork = prefs.adapt_artwork;
         self.ui_scale = crate::prefs::clamp_ui_scale(prefs.ui_scale);
+        self.poster_scale = crate::prefs::clamp_poster_scale(prefs.poster_scale);
+        self.library_view_mode = LibraryViewMode::from_pref(&prefs.library_view_mode);
         self.sidebar_collapsed = prefs.sidebar_collapsed;
         self.discord_browse_rpc = prefs.discord_browse_rpc;
-        self.close_to_tray = prefs.close_to_tray;
         self.start_with_os = prefs.start_with_os;
         self.verbose_logs = prefs.verbose_logs;
         self.update_channel =
@@ -193,9 +195,10 @@ impl LauncherState {
             accent_hex: self.accent_hex,
             adapt_artwork: self.adapt_artwork,
             ui_scale: self.ui_scale,
+            poster_scale: self.poster_scale,
+            library_view_mode: self.library_view_mode.as_str().to_owned(),
             sidebar_collapsed: self.sidebar_collapsed,
             discord_browse_rpc: self.discord_browse_rpc,
-            close_to_tray: self.close_to_tray,
             start_with_os: self.start_with_os,
             verbose_logs: self.verbose_logs,
             update_channel: self.update_channel.as_str().to_owned(),
@@ -206,20 +209,45 @@ impl LauncherState {
         let _ = crate::prefs::save_prefs(&path, &prefs);
     }
 
-    /// Toggles Discord Rich Presence while browsing the launcher (no game running).
+    /// Mirrors the lapis-discord `browsing` option into the local preferences.
     pub fn set_discord_browse_rpc(&mut self, enabled: bool, cx: &mut Context<Self>) {
         self.discord_browse_rpc = enabled;
-        self.last_rpc_game = None;
         self.persist_prefs();
-        self.sync_discord_presence_ws(cx);
         cx.notify();
     }
 
-    /// Toggles keeping Lapis Launcher minimized to the system tray on close.
-    pub fn set_close_to_tray(&mut self, enabled: bool, cx: &mut Context<Self>) {
-        self.close_to_tray = enabled;
+    /// Sets the poster card scale clamped to `0.65..=1.60` and persists it.
+    pub fn set_poster_scale(&mut self, scale: f32, cx: &mut Context<Self>) {
+        let clamped = (scale * 20.0).round() / 20.0;
+        self.poster_scale = crate::prefs::clamp_poster_scale(clamped);
         self.persist_prefs();
         cx.notify();
+    }
+
+    /// Switches the Library presentation mode and persists it.
+    pub fn set_library_view_mode(&mut self, mode: LibraryViewMode, cx: &mut Context<Self>) {
+        self.library_view_mode = mode;
+        self.persist_prefs();
+        cx.notify();
+    }
+
+    /// Sends the launcher window visibility to the lapis-discord host params (gates the
+    /// browsing presence).
+    pub fn set_launcher_visible(&mut self, visible: bool, cx: &mut Context<Self>) {
+        let backend = self.backend.clone();
+        let weak = cx.entity().downgrade();
+        spawn_with_result(
+            cx,
+            async move { backend.set_launcher_visible(visible).await },
+            move |res, cx| {
+                if let Err(err) = res {
+                    let _ = weak.update(cx, |s, cx| {
+                        s.log_event(format!("Discord visibility update failed: {}", err.message));
+                        cx.notify();
+                    });
+                }
+            },
+        );
     }
 
     /// Toggles launching Lapis Launcher automatically on Windows sign-in.
@@ -227,33 +255,33 @@ impl LauncherState {
         self.start_with_os = enabled;
         self.persist_prefs();
         #[cfg(target_os = "windows")]
+        if !self.backend.is_mock()
+            && let Ok(exe) = std::env::current_exe()
         {
-            if let Ok(exe) = std::env::current_exe() {
-                let exe_str = format!("\"{}\"", exe.display());
-                let mut cmd = std::process::Command::new("reg");
-                if enabled {
-                    cmd.args([
-                        "add",
-                        r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run",
-                        "/v",
-                        "LapisLauncher",
-                        "/t",
-                        "REG_SZ",
-                        "/d",
-                        &exe_str,
-                        "/f",
-                    ]);
-                } else {
-                    cmd.args([
-                        "delete",
-                        r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run",
-                        "/v",
-                        "LapisLauncher",
-                        "/f",
-                    ]);
-                }
-                let _ = cmd.output();
+            let exe_str = format!("\"{}\"", exe.display());
+            let mut cmd = std::process::Command::new("reg");
+            if enabled {
+                cmd.args([
+                    "add",
+                    r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run",
+                    "/v",
+                    "LapisLauncher",
+                    "/t",
+                    "REG_SZ",
+                    "/d",
+                    &exe_str,
+                    "/f",
+                ]);
+            } else {
+                cmd.args([
+                    "delete",
+                    r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run",
+                    "/v",
+                    "LapisLauncher",
+                    "/f",
+                ]);
             }
+            let _ = cmd.output();
         }
         cx.notify();
     }
@@ -344,7 +372,9 @@ impl LauncherState {
 
     pub fn apply_theme(&mut self, preset: LapisThemePreset, cx: &mut Context<Self>) {
         self.theme_preset = preset;
-        set_theme_preset(preset, None, cx);
+        let accent = self.accent_hex.map(crate::theme::swatch_hsla);
+        set_theme_preset(preset, accent, cx);
+        self.persist_prefs();
         self.push_toast(format!("Theme: {}", preset.label()), ToastTone::Info, cx);
         cx.notify();
     }
@@ -453,76 +483,6 @@ impl LauncherState {
                 if let Ok(games) = res {
                     entity.update(cx, |this, cx| {
                         this.games = games;
-                        this.sync_discord_presence_ws(cx);
-                        cx.notify();
-                    });
-                }
-            },
-        );
-    }
-
-    /// Updates built-in Discord WebSocket RPC presence when the running game changes.
-    pub fn sync_discord_presence_ws(&mut self, cx: &mut Context<Self>) {
-        if self.backend.is_mock() {
-            return;
-        }
-        let running = self
-            .games
-            .iter()
-            .find(|g| g.state == GameState::Running)
-            .map(|g| g.title.clone());
-        let desired = running.or_else(|| {
-            if self.discord_browse_rpc {
-                Some("__browsing__".to_string())
-            } else {
-                None
-            }
-        });
-        if desired == self.last_rpc_game {
-            return;
-        }
-        self.last_rpc_game = desired.clone();
-        let backend = self.backend.clone();
-        let weak = cx.entity().downgrade();
-        spawn_with_result(
-            cx,
-            async move {
-                let app_id = backend
-                    .get_discord_app_id()
-                    .await
-                    .ok()
-                    .flatten()
-                    .or_else(|| option_env!("LAPIS_DISCORD_APP_ID").map(str::to_owned));
-                let Some(app_id) = app_id.filter(|id| !id.trim().is_empty()) else {
-                    return Ok::<bool, String>(false);
-                };
-                let activity = desired.as_deref().map(|key| {
-                    if key == "__browsing__" {
-                        lapis_launcher_core::discord_rpc::PresenceActivity {
-                            details: "Browsing library".to_string(),
-                            state: Some("Lapis Launcher".to_string()),
-                            started_unix: Some(Utc::now().timestamp()),
-                        }
-                    } else {
-                        lapis_launcher_core::discord_rpc::PresenceActivity {
-                            details: format!("Playing {key}"),
-                            state: Some("via Lapis Launcher".to_string()),
-                            started_unix: Some(Utc::now().timestamp()),
-                        }
-                    }
-                });
-                let ok =
-                    lapis_launcher_core::discord_rpc::set_presence_persistent(app_id, activity);
-                Ok::<bool, String>(ok)
-            },
-            move |res, cx| {
-                if let Ok(true) = res {
-                    let _ = weak.update(cx, |this, cx| {
-                        if let Some(st) = this.discord_status.as_mut() {
-                            st.detected = true;
-                            st.discord = "connected".to_string();
-                            st.showing = this.last_rpc_game.is_some();
-                        }
                         cx.notify();
                     });
                 }
@@ -639,6 +599,17 @@ impl LauncherState {
         );
     }
 
+    /// Refreshes identity, engine, and Discord status again after `delay` (used after a
+    /// Discord config change restarts the extension so its new status is picked up).
+    pub fn refresh_profile_after(&self, delay: Duration, cx: &mut Context<Self>) {
+        let entity: Entity<Self> = cx.entity();
+        cx.spawn(async move |_, cx| {
+            cx.background_executor().timer(delay).await;
+            entity.update(cx, |this, cx| this.refresh_profile(cx));
+        })
+        .detach();
+    }
+
     /// Triggers an immediate sync pass across all configured remotes.
     pub fn trigger_sync_now(&mut self, cx: &mut Context<Self>) {
         if self.is_syncing {
@@ -751,6 +722,7 @@ impl LauncherState {
             EngineEvent::RemotesChanged => self.refresh_sync(cx),
             EngineEvent::ExtensionsChanged | EngineEvent::ExtensionConfigChanged { .. } => {
                 self.refresh_extensions(cx);
+                self.refresh_profile(cx);
             }
             EngineEvent::Resync => self.refresh_all(cx),
             EngineEvent::ShutDown => self.log_event("Engine shutting down"),

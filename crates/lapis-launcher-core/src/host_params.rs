@@ -111,17 +111,17 @@ pub fn extract_discord_override(settings: &Map<String, Value>) -> Option<String>
         .map(str::to_owned)
 }
 
-/// Validates a custom Discord Application ID (15..=24 ASCII digits, or empty/None to clear).
+/// Validates a custom Discord Application ID (17..=20 ASCII digits, or empty/None to clear).
 pub fn validate_discord_app_id(raw: Option<&str>) -> Result<Option<String>, EngineError> {
     let Some(trimmed) = raw.map(str::trim).filter(|s| !s.is_empty()) else {
         return Ok(None);
     };
-    if (15..=24).contains(&trimmed.len()) && trimmed.bytes().all(|b| b.is_ascii_digit()) {
+    if (17..=20).contains(&trimmed.len()) && trimmed.bytes().all(|b| b.is_ascii_digit()) {
         Ok(Some(trimmed.to_owned()))
     } else {
         Err(engine_error(
             "discord.invalidAppId",
-            "A Discord Application ID must be 15 to 24 digits.",
+            "A Discord Application ID must be 17 to 20 digits.",
         ))
     }
 }

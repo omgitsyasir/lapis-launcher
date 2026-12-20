@@ -237,7 +237,11 @@ fn render_card(
         )
 }
 
-fn render_fallback_poster(game: &GameEntity, scale: f32, theme: &Theme) -> impl IntoElement {
+pub(super) fn render_fallback_poster(
+    game: &GameEntity,
+    scale: f32,
+    theme: &Theme,
+) -> impl IntoElement {
     let hue = cover_hue(game.id);
     let hue_alt = (hue + 0.09) % 1.0;
     let c1 = hsla(hue, 0.42, 0.24, 1.0);
@@ -279,7 +283,7 @@ fn render_fallback_poster(game: &GameEntity, scale: f32, theme: &Theme) -> impl 
         )
 }
 
-fn render_cloud_badge(
+pub(super) fn render_cloud_badge(
     sync_state: GameSyncKind,
     has_conflict: bool,
     is_running: bool,
@@ -313,7 +317,7 @@ fn render_cloud_badge(
         .child(Icon::new(icon).with_size(px(13.0)).text_color(color))
 }
 
-fn state_label(state: GameState) -> &'static str {
+pub(super) fn state_label(state: GameState) -> &'static str {
     match state {
         GameState::Running => "Running",
         GameState::Suspended => "Suspended",

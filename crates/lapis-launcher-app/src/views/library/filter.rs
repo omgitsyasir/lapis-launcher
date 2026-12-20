@@ -68,9 +68,33 @@ impl LibrarySort {
 /// Presentation layout for the Library content area.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum LibraryViewMode {
+    /// Poster cards with metadata below, scalable via the poster-size slider.
     #[default]
     Grid,
+    /// Dense, Steam-style cover wall: art-only tiles with a hover action overlay.
+    Steam,
+    /// Compact table rows.
     List,
+}
+
+impl LibraryViewMode {
+    /// Stable preference key stored in `ui-prefs.json`.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Grid => "grid",
+            Self::Steam => "steam",
+            Self::List => "list",
+        }
+    }
+
+    /// Parses a stored preference, falling back to the poster-card grid.
+    pub fn from_pref(raw: &str) -> Self {
+        match raw {
+            "steam" => Self::Steam,
+            "list" => Self::List,
+            _ => Self::Grid,
+        }
+    }
 }
 
 /// Returns `true` when the game has an active conflict either in sync state or conflict list.
@@ -346,5 +370,18 @@ mod tests {
         let h2 = cover_hue(id);
         assert_eq!(h1, h2);
         assert!((0.0..1.0).contains(&h1));
+    }
+
+    #[test]
+    fn view_mode_preferences_round_trip() {
+        for mode in [
+            LibraryViewMode::Grid,
+            LibraryViewMode::Steam,
+            LibraryViewMode::List,
+        ] {
+            assert_eq!(LibraryViewMode::from_pref(mode.as_str()), mode);
+        }
+        assert_eq!(LibraryViewMode::from_pref("unknown"), LibraryViewMode::Grid);
+        assert_eq!(LibraryViewMode::default(), LibraryViewMode::Grid);
     }
 }

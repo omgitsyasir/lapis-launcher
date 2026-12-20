@@ -14,6 +14,10 @@ pub const UI_SCALE_MIN: f32 = 0.85;
 pub const UI_SCALE_MAX: f32 = 1.40;
 pub const UI_SCALE_DEFAULT: f32 = 1.0;
 
+pub const POSTER_SCALE_MIN: f32 = 0.65;
+pub const POSTER_SCALE_MAX: f32 = 1.60;
+pub const POSTER_SCALE_DEFAULT: f32 = 1.0;
+
 /// Persisted user interface preferences for Lapis Launcher.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -22,6 +26,8 @@ pub struct UiPrefs {
     pub accent_hex: Option<u32>,
     pub adapt_artwork: bool,
     pub ui_scale: f32,
+    pub poster_scale: f32,
+    pub library_view_mode: String,
     pub sidebar_collapsed: bool,
     pub discord_browse_rpc: bool,
     pub close_to_tray: bool,
@@ -38,6 +44,8 @@ impl Default for UiPrefs {
             accent_hex: None,
             adapt_artwork: true,
             ui_scale: UI_SCALE_DEFAULT,
+            poster_scale: POSTER_SCALE_DEFAULT,
+            library_view_mode: "grid".to_owned(),
             sidebar_collapsed: false,
             discord_browse_rpc: false,
             close_to_tray: false,
@@ -84,8 +92,25 @@ pub fn clamp_ui_scale(scale: f32) -> f32 {
     }
 }
 
+/// Clamp `scale` to `0.65..=1.60`, falling back to `1.0` for non-finite values.
+pub fn clamp_poster_scale(scale: f32) -> f32 {
+    if scale.is_finite() {
+        scale.clamp(POSTER_SCALE_MIN, POSTER_SCALE_MAX)
+    } else {
+        POSTER_SCALE_DEFAULT
+    }
+}
+
 /// Return the platform-specific path to `ui-prefs.json`.
+///
+/// Debug builds follow `LAPIS_DATA_DIR` exactly like the engine data folder; release builds
+/// ignore it (the engine refuses to open with the variable set anyway).
 pub fn prefs_path() -> Option<PathBuf> {
+    if cfg!(debug_assertions)
+        && let Some(dir) = std::env::var_os("LAPIS_DATA_DIR").filter(|v| !v.is_empty())
+    {
+        return Some(PathBuf::from(dir).join(PREFS_FILE_NAME));
+    }
     #[cfg(target_os = "windows")]
     {
         let base = std::env::var_os("LOCALAPPDATA").filter(|v| !v.is_empty())?;
@@ -115,6 +140,7 @@ pub fn load_prefs(path: &Path) -> UiPrefs {
         return UiPrefs::default();
     };
     prefs.ui_scale = clamp_ui_scale(prefs.ui_scale);
+    prefs.poster_scale = clamp_poster_scale(prefs.poster_scale);
     prefs
 }
 
@@ -125,6 +151,7 @@ pub fn save_prefs(path: &Path, prefs: &UiPrefs) -> std::io::Result<()> {
     }
     let mut normalized = prefs.clone();
     normalized.ui_scale = clamp_ui_scale(normalized.ui_scale);
+    normalized.poster_scale = clamp_poster_scale(normalized.poster_scale);
     let json = serde_json::to_string_pretty(&normalized)
         .map_err(|err| std::io::Error::new(std::io::ErrorKind::InvalidData, err))?;
     std::fs::write(path, json)
@@ -149,6 +176,8 @@ mod tests {
         prefs.accent_hex = Some(0x3B82F6);
         prefs.adapt_artwork = false;
         prefs.ui_scale = 1.25;
+        prefs.poster_scale = 1.35;
+        prefs.library_view_mode = "steam".to_owned();
         prefs.sidebar_collapsed = true;
 
         save_prefs(&path, &prefs)?;
@@ -195,6 +224,17 @@ mod tests {
         save_prefs(&high_path, &prefs)?;
         assert_eq!(load_prefs(&high_path).ui_scale, UI_SCALE_MAX);
         assert_eq!(clamp_ui_scale(f32::NAN), UI_SCALE_DEFAULT);
+
+        let poster_path = dir.join("poster.json");
+        std::fs::write(&poster_path, r#"{"poster_scale": 0.1}"#)?;
+        assert_eq!(load_prefs(&poster_path).poster_scale, POSTER_SCALE_MIN);
+        let poster_high = UiPrefs {
+            poster_scale: 9.0,
+            ..UiPrefs::default()
+        };
+        save_prefs(&poster_path, &poster_high)?;
+        assert_eq!(load_prefs(&poster_path).poster_scale, POSTER_SCALE_MAX);
+        assert_eq!(clamp_poster_scale(f32::NAN), POSTER_SCALE_DEFAULT);
 
         let _ = std::fs::remove_dir_all(&dir);
         Ok(())
