@@ -1,25 +1,36 @@
-//! Library view: poster grid and compact list with filters, sort cycling, and quick actions.
+//! Library view: smart shelves, advanced filters, saved filters, bulk actions, and cards.
 
+pub mod activity;
+pub mod banner;
+pub mod banner_bar;
+pub mod bulk_bar;
+pub mod card_parts;
+pub mod context_menu;
 pub mod filter;
-mod grid;
-mod list;
-mod states;
-mod steam_grid;
+pub mod filter_panel;
+pub mod grid;
+pub mod header;
+pub mod list;
+pub mod ops;
+pub mod prefs_ops;
+pub mod query;
+pub mod search;
+pub mod shelves;
+pub mod states;
+pub mod steam_grid;
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use gpui::prelude::FluentBuilder;
 use gpui::{
-    App, AppContext, Context, Div, Entity, InteractiveElement, IntoElement, ParentElement, Render,
-    StatefulInteractiveElement, Styled, Subscription, Window, div, px,
+    App, AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled, Subscription,
+    Window, div, px,
 };
 use gpui_kit::component::{
-    ActiveTheme, IconName, Sizable, Size, StyledExt,
-    button::{Button, ButtonVariants},
-    input::{Input, InputEvent, InputState},
+    ActiveTheme,
+    input::{InputEvent, InputState},
     scroll::ScrollableElement,
-    slider::{Slider, SliderEvent, SliderState, SliderValue},
-    theme::Theme,
+    slider::{SliderEvent, SliderState},
 };
 use lapis_engine::LaunchRequestDto;
 use uuid::Uuid;
@@ -28,21 +39,33 @@ use crate::anim;
 use crate::routes::ToastTone;
 use crate::runtime::{BackendGlobal, spawn_with_result};
 use crate::state::LauncherState;
-use crate::widgets::count_pill;
-pub use filter::{LibraryFilter, LibrarySort, LibraryViewMode, filter_and_sort_games};
+pub use filter::{LibraryFilter, LibrarySort, LibraryViewMode};
+
+use card_parts::LibraryRenderCtx;
+use query::{LibraryQuery, SavedLibraryFilter};
+use search::SearchScope;
+use shelves::SmartShelf;
 
 /// Main game library view supporting both all-games and installed-only routes.
 pub struct LibraryView {
-    state: Entity<LauncherState>,
-    installed_only: bool,
-    filter: LibraryFilter,
-    sort: LibrarySort,
-    sort_asc: bool,
-    collection: Option<String>,
-    poster_slider: Entity<SliderState>,
-    search_input: Entity<InputState>,
-    search_query: String,
-    /// Hook flag toggled by `"Add game"` so Phase 4 can open the Add Game wizard directly.
+    pub(super) state: Entity<LauncherState>,
+    pub(super) installed_only: bool,
+    pub(super) filter: LibraryFilter,
+    pub(super) sort: LibrarySort,
+    pub(super) sort_asc: bool,
+    pub(super) shelf: SmartShelf,
+    pub(super) query: LibraryQuery,
+    pub(super) scope: SearchScope,
+    pub(super) search_input: Entity<InputState>,
+    pub(super) search_query: String,
+    pub(super) save_input: Entity<InputState>,
+    pub(super) saving_filter: bool,
+    pub(super) tag_input: Entity<InputState>,
+    pub(super) advanced_open: bool,
+    pub(super) clear_save_input: bool,
+    pub(super) clear_tag_input: bool,
+    pub(super) poster_slider: Entity<SliderState>,
+    /// Hook flag toggled by `"Add game"` so the Add Game wizard can open directly.
     #[allow(dead_code)]
     pub open_add_game: bool,
     _subscriptions: Vec<Subscription>,
@@ -57,12 +80,36 @@ impl LibraryView {
         cx: &mut Context<Self>,
     ) -> Self {
         let search_input = cx.new(|cx| {
-            InputState::new(window, cx).placeholder("Filter by title, studio, or genre...")
+            InputState::new(window, cx).placeholder("Search title, studio, genre, or tags\u{2026}")
         });
-        let input_sub = cx.subscribe(&search_input, |this, input, event: &InputEvent, cx| {
-            if matches!(event, InputEvent::Change) {
-                this.search_query = input.read(cx).value().to_string();
-                cx.notify();
+        let input_sub =
+            cx.subscribe(
+                &search_input,
+                |this, input, event: &InputEvent, cx| match event {
+                    InputEvent::Change => {
+                        this.search_query = input.read(cx).value().to_string();
+                        cx.notify();
+                    }
+                    InputEvent::PressEnter { .. } => {
+                        let query = this.search_query.clone();
+                        this.state
+                            .update(cx, |s, cx| s.push_search_recent(&query, cx));
+                    }
+                    _ => {}
+                },
+            );
+        let save_input =
+            cx.new(|cx| InputState::new(window, cx).placeholder("Name this smart filter\u{2026}"));
+        let save_sub = cx.subscribe(&save_input, |this, _input, event: &InputEvent, cx| {
+            if matches!(event, InputEvent::PressEnter { .. }) {
+                this.save_current_filter(cx);
+            }
+        });
+        let tag_input =
+            cx.new(|cx| InputState::new(window, cx).placeholder("Add tag\u{2026} (Enter)"));
+        let tag_sub = cx.subscribe(&tag_input, |this, _input, event: &InputEvent, cx| {
+            if matches!(event, InputEvent::PressEnter { .. }) {
+                this.apply_bulk_tag(cx);
             }
         });
         let state_sub = cx.observe(&state, |_, _, cx| cx.notify());
@@ -91,22 +138,45 @@ impl LibraryView {
             },
         );
 
+        let (filter, sort, sort_asc, query, scope) = if installed_only {
+            (
+                LibraryFilter::Installed,
+                LibrarySort::Title,
+                true,
+                LibraryQuery::default(),
+                SearchScope::All,
+            )
+        } else {
+            let s = state.read(cx);
+            (
+                s.library_filter,
+                s.library_sort,
+                s.library_sort_asc,
+                s.library_query.clone(),
+                s.library_search_scope,
+            )
+        };
+
         Self {
             state,
             installed_only,
-            filter: if installed_only {
-                LibraryFilter::Installed
-            } else {
-                LibraryFilter::All
-            },
-            sort: LibrarySort::Title,
-            sort_asc: true,
-            collection: None,
-            poster_slider,
+            filter,
+            sort,
+            sort_asc,
+            shelf: SmartShelf::All,
+            query,
+            scope,
             search_input,
             search_query: String::new(),
+            save_input,
+            saving_filter: false,
+            tag_input,
+            advanced_open: false,
+            clear_save_input: false,
+            clear_tag_input: false,
+            poster_slider,
             open_add_game: false,
-            _subscriptions: vec![input_sub, state_sub, slider_sub],
+            _subscriptions: vec![input_sub, save_sub, tag_sub, state_sub, slider_sub],
         }
     }
 
@@ -117,16 +187,109 @@ impl LibraryView {
         cx.notify();
     }
 
-    fn clear_filters(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    /// Persists the current main-library filter/sort/query state if this is the main view.
+    pub(super) fn persist_view_prefs(&self, cx: &mut Context<Self>) {
+        if self.installed_only {
+            return;
+        }
+        let (filter, sort, sort_asc, query, scope) = (
+            self.filter,
+            self.sort,
+            self.sort_asc,
+            self.query.clone(),
+            self.scope,
+        );
+        self.state.update(cx, |s, cx| {
+            s.library_filter = filter;
+            s.library_sort = sort;
+            s.library_sort_asc = sort_asc;
+            s.library_query = query;
+            s.library_search_scope = scope;
+            s.persist_prefs();
+            cx.notify();
+        });
+    }
+
+    pub(super) fn clear_filters(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.filter = if self.installed_only {
             LibraryFilter::Installed
         } else {
             LibraryFilter::All
         };
+        self.shelf = SmartShelf::All;
+        self.query.clear();
+        self.scope = SearchScope::All;
         self.search_query.clear();
         self.search_input.update(cx, |input, cx| {
             input.set_value("", window, cx);
         });
+        self.state.update(cx, |s, cx| s.clear_selection(cx));
+        self.persist_view_prefs(cx);
+        cx.notify();
+    }
+
+    pub(super) fn save_current_filter(&mut self, cx: &mut Context<Self>) {
+        let raw_entity = self.save_input.clone();
+        let name = raw_entity.read(cx).value().trim().to_string();
+        if name.is_empty() {
+            return;
+        }
+        let mut saved = SavedLibraryFilter::new(name.clone());
+        saved.filter = self.filter;
+        saved.shelf = self.shelf.clone();
+        saved.query = self.query.clone();
+        saved.sort = self.sort;
+        saved.sort_asc = self.sort_asc;
+        saved.search = self.search_query.trim().to_string();
+        saved.scope = self.scope;
+        self.saving_filter = false;
+        self.clear_save_input = true;
+        self.state.update(cx, |s, cx| {
+            s.save_library_filter(saved, cx);
+            s.push_toast(format!("Saved filter: {name}"), ToastTone::Info, cx);
+        });
+        cx.notify();
+    }
+
+    pub(super) fn apply_saved_filter(
+        &mut self,
+        saved: &SavedLibraryFilter,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.filter = saved.filter;
+        self.shelf = saved.shelf.clone();
+        self.query = saved.query.clone();
+        self.sort = saved.sort;
+        self.sort_asc = saved.sort_asc;
+        self.scope = saved.scope;
+        self.search_query = saved.search.clone();
+        let text = saved.search.clone();
+        self.search_input.update(cx, |input, cx| {
+            input.set_value(text, window, cx);
+        });
+        self.state.update(cx, |s, cx| s.clear_selection(cx));
+        self.persist_view_prefs(cx);
+        cx.notify();
+    }
+
+    pub(super) fn apply_bulk_tag(&mut self, cx: &mut Context<Self>) {
+        let tag = self.tag_input.read(cx).value().trim().to_string();
+        if tag.is_empty() {
+            return;
+        }
+        let ids: Vec<Uuid> = self
+            .state
+            .read(cx)
+            .library_selection
+            .iter()
+            .copied()
+            .collect();
+        if ids.is_empty() {
+            return;
+        }
+        ops::add_tag_many(&self.state, ids, &tag, cx);
+        self.clear_tag_input = true;
         cx.notify();
     }
 }
@@ -172,472 +335,147 @@ pub(crate) fn launch_or_stop_game(
 }
 
 impl Render for LibraryView {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if self.clear_save_input {
+            self.clear_save_input = false;
+            self.save_input
+                .update(cx, |input, cx| input.set_value("", window, cx));
+        }
+        if self.clear_tag_input {
+            self.clear_tag_input = false;
+            self.tag_input
+                .update(cx, |input, cx| input.set_value("", window, cx));
+        }
         let theme = cx.theme().clone();
-        let state = self.state.read(cx);
-        let engine_error = state
-            .engine_status
-            .as_ref()
-            .and_then(|s| s.error.as_ref())
-            .map(|e| e.message.clone());
-        let total_games = state.games.len();
-        let conflict_ids: HashSet<Uuid> = state.conflicts.iter().map(|c| c.game_id).collect();
-        let media_root = state.backend.media_root();
-        let view_mode = state.library_view_mode;
-        let poster_scale = state.poster_scale;
-        let theme_key = state.theme_preset as u64;
-        let mut filtered = filter_and_sort_games(
-            &state.games,
-            &conflict_ids,
-            self.filter,
-            self.sort,
-            &self.search_query,
-        );
-        if let Some(shelf) = self.collection.as_deref() {
-            filtered.retain(|g| {
-                g.metadata
-                    .collections
-                    .iter()
-                    .chain(g.metadata.tags.iter())
-                    .any(|c| c.eq_ignore_ascii_case(shelf))
-            });
-        }
-        if !self.sort_asc {
-            filtered.reverse();
-        }
-        let filtered_count = filtered.len();
 
+        let (body, filtered_count, total_games, visible_ids) = {
+            let state = self.state.read(cx);
+            let engine_error = state
+                .engine_status
+                .as_ref()
+                .and_then(|s| s.error.as_ref())
+                .map(|e| e.message.clone());
+            let total_games = state.games.len();
+            let conflict_ids: HashSet<Uuid> = state.conflicts.iter().map(|c| c.game_id).collect();
+            let media_root = state.backend.media_root();
+            let view_mode = state.library_view_mode;
+            let poster_scale = state.poster_scale;
+            let now = chrono::Utc::now();
+            let banner = state.banner_config();
+            let pinned = state.pinned_games.clone();
+            let selected = state.library_selection.clone();
+            let playtime_days = state.playtime_days.clone();
+            let shelf = self.shelf.clone();
+            let include_hidden =
+                self.filter == LibraryFilter::Hidden || shelf == SmartShelf::Hidden;
+
+            let mut filtered = filter::filter_and_sort_games_scoped(
+                &state.games,
+                &conflict_ids,
+                self.filter,
+                self.sort,
+                &self.search_query,
+                self.scope,
+                &self.query,
+                include_hidden,
+            );
+            if shelf != SmartShelf::All {
+                filtered.retain(|game| shelf.matches(game, pinned.contains(&game.id), now));
+            }
+            if !self.sort_asc {
+                filtered.reverse();
+            }
+            let filtered_count = filtered.len();
+            let visible_ids: Vec<Uuid> = filtered.iter().map(|game| game.id).collect();
+
+            let highlights: HashMap<Uuid, Vec<usize>> = if self.search_query.trim().is_empty()
+                || !matches!(self.scope, SearchScope::All | SearchScope::Title)
+            {
+                HashMap::new()
+            } else {
+                filtered
+                    .iter()
+                    .filter_map(|game| {
+                        let indices =
+                            search::title_highlight_indices(&game.title, &self.search_query);
+                        (!indices.is_empty()).then_some((game.id, indices))
+                    })
+                    .collect()
+            };
+
+            let ctx = LibraryRenderCtx {
+                conflict_ids: &conflict_ids,
+                media_root: media_root.as_deref(),
+                state: &self.state,
+                theme: &theme,
+                highlights: &highlights,
+                selected: &selected,
+                pinned: &pinned,
+                banner,
+                playtime_days: &playtime_days,
+                now,
+            };
+
+            let body: gpui::AnyElement = if let Some(err_msg) = engine_error {
+                states::render_error_state(err_msg, &theme, cx).into_any_element()
+            } else if total_games == 0 {
+                states::render_empty_library(&theme, cx).into_any_element()
+            } else if filtered.is_empty() {
+                states::render_no_matches(&theme, cx).into_any_element()
+            } else {
+                match view_mode {
+                    LibraryViewMode::Grid => {
+                        grid::render_grid(&filtered, &ctx, poster_scale).into_any_element()
+                    }
+                    LibraryViewMode::Steam => {
+                        steam_grid::render_steam_grid(&filtered, &ctx, poster_scale)
+                            .into_any_element()
+                    }
+                    LibraryViewMode::List => list::render_list(&filtered, &ctx).into_any_element(),
+                }
+            };
+            (body, filtered_count, total_games, visible_ids)
+        };
+
+        let view_mode = self.state.read(cx).library_view_mode;
+        let theme_key = self.state.read(cx).theme_preset as u64;
+        let has_selection = !self.state.read(cx).library_selection.is_empty();
         let title = if self.installed_only {
             "Installed"
         } else {
             "Library"
         };
-
-        let body: gpui::AnyElement = if let Some(err_msg) = engine_error {
-            states::render_error_state(err_msg, &theme, cx).into_any_element()
-        } else if total_games == 0 {
-            states::render_empty_library(&theme, cx).into_any_element()
-        } else if filtered.is_empty() {
-            states::render_no_matches(&theme, cx).into_any_element()
-        } else {
-            match view_mode {
-                LibraryViewMode::Grid => grid::render_grid(
-                    &filtered,
-                    &conflict_ids,
-                    media_root.as_deref(),
-                    poster_scale,
-                    &self.state,
-                    &theme,
-                )
-                .into_any_element(),
-                LibraryViewMode::Steam => steam_grid::render_steam_grid(
-                    &filtered,
-                    &conflict_ids,
-                    media_root.as_deref(),
-                    poster_scale,
-                    &self.state,
-                    &theme,
-                )
-                .into_any_element(),
-                LibraryViewMode::List => list::render_list(
-                    &filtered,
-                    &conflict_ids,
-                    media_root.as_deref(),
-                    &self.state,
-                    &theme,
-                )
-                .into_any_element(),
-            }
-        };
-
-        let header = self.render_header(title, filtered_count, total_games, &theme, cx);
+        let header = self.render_header(
+            title,
+            filtered_count,
+            total_games,
+            &visible_ids,
+            &theme,
+            window,
+            cx,
+        );
         let body_key = ((view_mode as u64) << 24)
             | ((self.filter as u64) << 16)
             | ((self.sort as u64) << 8)
             | theme_key;
+        let bulk = if has_selection {
+            Some(self.render_bulk_bar(&theme, cx))
+        } else {
+            None
+        };
 
         div()
             .size_full()
             .flex()
             .flex_col()
-            .gap(px(16.0))
+            .gap(px(12.0))
             .p(px(24.0))
             .overflow_y_scrollbar()
             .child(header)
+            .when_some(bulk, |root, bar| root.child(bar))
             .child(anim::enter_up(
                 ("library-body", body_key),
                 div().w_full().child(body),
             ))
-    }
-}
-
-impl LibraryView {
-    fn render_header(
-        &self,
-        _title: &'static str,
-        filtered_count: usize,
-        total_games: usize,
-        theme: &Theme,
-        cx: &mut Context<Self>,
-    ) -> Div {
-        let view_mode = self.state.read(cx).library_view_mode;
-        let mut chips = div().flex().items_center().flex_wrap().gap(px(6.0));
-        for chip in LibraryFilter::ALL.iter().copied() {
-            let active = self.filter == chip;
-            let fg = if active {
-                theme.colors.primary
-            } else {
-                theme.colors.muted_foreground
-            };
-            let bg = if active {
-                theme.colors.primary.opacity(0.16)
-            } else {
-                theme.colors.secondary
-            };
-            let border = if active {
-                theme.colors.primary.opacity(0.45)
-            } else {
-                theme.colors.border
-            };
-            chips = chips.child(
-                div()
-                    .id(("lib-chip", chip as usize))
-                    .px(px(10.0))
-                    .py(px(4.0))
-                    .rounded_full()
-                    .border_1()
-                    .border_color(border)
-                    .bg(bg)
-                    .text_xs()
-                    .font_medium()
-                    .text_color(fg)
-                    .cursor_pointer()
-                    .hover(|s| s.border_color(theme.colors.primary.opacity(0.6)))
-                    .child(chip.label())
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.filter = chip;
-                        cx.notify();
-                    })),
-            );
-        }
-
-        let mode_button = |id: &'static str,
-                           mode: LibraryViewMode,
-                           icon: IconName,
-                           tip: &'static str,
-                           entity: Entity<LauncherState>| {
-            Button::new(id)
-                .with_size(Size::Small)
-                .map(|b| {
-                    if view_mode == mode {
-                        b.primary()
-                    } else {
-                        b.outline()
-                    }
-                })
-                .icon(icon)
-                .tooltip(tip)
-                .on_click(move |_, _, cx| {
-                    entity.update(cx, |s, cx| s.set_library_view_mode(mode, cx));
-                })
-        };
-
-        let top_row = div()
-            .flex()
-            .items_center()
-            .justify_between()
-            .flex_wrap()
-            .gap(px(10.0))
-            .w_full()
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(px(8.0))
-                    .child(count_pill(filtered_count, theme.colors.primary, true))
-                    .child(
-                        div()
-                            .text_xs()
-                            .text_color(theme.colors.muted_foreground)
-                            .child(format!("of {total_games} titles")),
-                    ),
-            )
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .flex_wrap()
-                    .justify_end()
-                    .gap(px(8.0))
-                    .child(
-                        Button::new("lib-sort")
-                            .outline()
-                            .with_size(Size::Small)
-                            .icon(IconName::ChevronsUpDown)
-                            .label(format!("Sort: {}", self.sort.label()))
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.sort = this.sort.next();
-                                cx.notify();
-                            })),
-                    )
-                    .child(
-                        Button::new("lib-sort-dir")
-                            .outline()
-                            .with_size(Size::Small)
-                            .tooltip("Toggle sort direction")
-                            .label(if self.sort_asc {
-                                "\u{2191}"
-                            } else {
-                                "\u{2193}"
-                            })
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.sort_asc = !this.sort_asc;
-                                cx.notify();
-                            })),
-                    )
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .gap(px(4.0))
-                            .child(mode_button(
-                                "lib-view-grid",
-                                LibraryViewMode::Grid,
-                                IconName::LayoutDashboard,
-                                "Poster cards",
-                                self.state.clone(),
-                            ))
-                            .child(mode_button(
-                                "lib-view-steam",
-                                LibraryViewMode::Steam,
-                                IconName::GalleryVerticalEnd,
-                                "Steam-style landscape banners",
-                                self.state.clone(),
-                            ))
-                            .child(mode_button(
-                                "lib-view-list",
-                                LibraryViewMode::List,
-                                IconName::Menu,
-                                "Compact list",
-                                self.state.clone(),
-                            )),
-                    )
-                    .when(total_games > 0, |row| {
-                        row.child(
-                            Button::new("lib-add-game")
-                                .primary()
-                                .with_size(Size::Small)
-                                .icon(IconName::Plus)
-                                .label("Add game")
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    this.request_add_game(cx);
-                                })),
-                        )
-                    }),
-            );
-
-        let filter_row = div()
-            .flex()
-            .items_center()
-            .justify_between()
-            .flex_wrap()
-            .gap(px(10.0))
-            .w_full()
-            .child(div().flex_1().min_w_0().child(chips))
-            .child(
-                div().w(px(280.0)).max_w_full().flex_shrink_0().child(
-                    Input::new(&self.search_input)
-                        .prefix(IconName::Search)
-                        .cleanable(true),
-                ),
-            );
-
-        let mut shelf_names: Vec<String> = Vec::new();
-        for game in &self.state.read(cx).games {
-            for c in game
-                .metadata
-                .collections
-                .iter()
-                .chain(game.metadata.tags.iter())
-            {
-                if !c.trim().is_empty() && !shelf_names.iter().any(|s| s.eq_ignore_ascii_case(c)) {
-                    shelf_names.push(c.clone());
-                }
-            }
-        }
-        shelf_names.sort_by_key(|s| s.to_lowercase());
-        shelf_names.truncate(12);
-        let mut shelves = div().flex().items_center().flex_wrap().gap(px(6.0));
-        if !shelf_names.is_empty() {
-            let all_active = self.collection.is_none();
-            shelves = shelves.child(
-                div()
-                    .id("lib-shelf-all")
-                    .px(px(9.0))
-                    .py(px(3.0))
-                    .rounded(px(6.0))
-                    .text_xs()
-                    .text_color(if all_active {
-                        theme.colors.primary
-                    } else {
-                        theme.colors.muted_foreground
-                    })
-                    .bg(if all_active {
-                        theme.colors.primary.opacity(0.14)
-                    } else {
-                        gpui::transparent_black()
-                    })
-                    .cursor_pointer()
-                    .child("All shelves")
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.collection = None;
-                        cx.notify();
-                    })),
-            );
-            for (idx, name) in shelf_names.iter().enumerate() {
-                let active = self.collection.as_deref() == Some(name.as_str());
-                let shelf = name.clone();
-                shelves = shelves.child(
-                    div()
-                        .id(("lib-shelf", idx))
-                        .px(px(9.0))
-                        .py(px(3.0))
-                        .rounded(px(6.0))
-                        .border_1()
-                        .border_color(if active {
-                            theme.colors.primary.opacity(0.55)
-                        } else {
-                            theme.colors.border
-                        })
-                        .text_xs()
-                        .text_color(if active {
-                            theme.colors.primary
-                        } else {
-                            theme.colors.muted_foreground
-                        })
-                        .bg(if active {
-                            theme.colors.primary.opacity(0.14)
-                        } else {
-                            theme.colors.secondary
-                        })
-                        .cursor_pointer()
-                        .child(name.clone())
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            this.collection = if this.collection.as_deref() == Some(shelf.as_str())
-                            {
-                                None
-                            } else {
-                                Some(shelf.clone())
-                            };
-                            cx.notify();
-                        })),
-                );
-            }
-        }
-
-        let has_shelves = !shelf_names.is_empty();
-        let scale_row = div()
-            .flex()
-            .items_center()
-            .justify_between()
-            .flex_wrap()
-            .gap(px(10.0))
-            .w_full()
-            .when(view_mode != LibraryViewMode::List, |row| {
-                row.child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap(px(10.0))
-                        .child(
-                            div()
-                                .flex_shrink_0()
-                                .text_xs()
-                                .text_color(theme.colors.muted_foreground)
-                                .child(if view_mode == LibraryViewMode::Steam {
-                                    "Banner size"
-                                } else {
-                                    "Poster size"
-                                }),
-                        )
-                        .child(self.render_poster_scale(theme, cx)),
-                )
-            });
-
-        div()
-            .flex()
-            .flex_col()
-            .gap(px(10.0))
-            .w_full()
-            .child(top_row)
-            .child(filter_row)
-            .when(has_shelves, |col| col.child(shelves))
-            .child(scale_row)
-    }
-
-    fn render_poster_scale(&self, theme: &Theme, cx: &mut Context<Self>) -> Div {
-        let poster_scale = self.state.read(cx).poster_scale;
-        let pct = format!("{}%", (poster_scale * 100.0).round() as i32);
-        div()
-            .flex()
-            .flex_row()
-            .items_center()
-            .flex_shrink_0()
-            .gap(px(4.0))
-            .px(px(8.0))
-            .py(px(4.0))
-            .rounded_full()
-            .border_1()
-            .border_color(theme.colors.border)
-            .bg(theme.colors.secondary)
-            .child(
-                Button::new("lib-poster-minus")
-                    .ghost()
-                    .with_size(Size::XSmall)
-                    .label("\u{2212}")
-                    .tooltip("Smaller")
-                    .on_click(cx.listener(|this, _, window, cx| {
-                        let next = crate::prefs::clamp_poster_scale(
-                            this.state.read(cx).poster_scale - 0.05,
-                        );
-                        this.state.update(cx, |s, cx| s.set_poster_scale(next, cx));
-                        this.poster_slider.update(cx, |slider, cx| {
-                            slider.set_value(SliderValue::Single(next), window, cx)
-                        });
-                    })),
-            )
-            .child(
-                div().w(px(140.0)).flex_shrink_0().child(
-                    Slider::new(&self.poster_slider)
-                        .horizontal()
-                        .accessibility_label("Poster size"),
-                ),
-            )
-            .child(
-                Button::new("lib-poster-plus")
-                    .ghost()
-                    .with_size(Size::XSmall)
-                    .label("+")
-                    .tooltip("Larger")
-                    .on_click(cx.listener(|this, _, window, cx| {
-                        let next = crate::prefs::clamp_poster_scale(
-                            this.state.read(cx).poster_scale + 0.05,
-                        );
-                        this.state.update(cx, |s, cx| s.set_poster_scale(next, cx));
-                        this.poster_slider.update(cx, |slider, cx| {
-                            slider.set_value(SliderValue::Single(next), window, cx)
-                        });
-                    })),
-            )
-            .child(
-                div()
-                    .w(px(50.0))
-                    .flex_shrink_0()
-                    .text_right()
-                    .text_sm()
-                    .font_medium()
-                    .text_color(theme.colors.foreground)
-                    .child(pct),
-            )
     }
 }

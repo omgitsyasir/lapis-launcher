@@ -1,44 +1,28 @@
 //! Steam-store-style landscape banner rows for the Library view.
-//!
-//! Each game is a wide horizontal card: a landscape capsule (header/hero art) on the left and
-//! title, genres, tags, release date, playtime and actions on the right, mirroring the Steam
-//! store/search layout instead of a portrait poster wall.
-
-use std::collections::HashSet;
-use std::path::Path;
 
 use gpui::prelude::FluentBuilder;
 use gpui::{
-    App, Div, Entity, InteractiveElement, IntoElement, ObjectFit, ParentElement,
-    StatefulInteractiveElement, Styled, StyledImage, div, hsla, img, linear_color_stop,
-    linear_gradient, px,
+    Div, InteractiveElement, IntoElement, ObjectFit, ParentElement, StatefulInteractiveElement,
+    Styled, StyledImage, div, hsla, img, linear_color_stop, linear_gradient, px,
 };
-use gpui_kit::component::{
-    IconName, Sizable, Size, StyledExt,
-    button::{Button, ButtonVariants},
-    theme::Theme,
-};
-use lapis_domain::{EffectiveDetails, GameEntity, GameState};
-use uuid::Uuid;
+use gpui_kit::component::{Sizable, Size, StyledExt, theme::Theme};
+use lapis_domain::{EffectiveDetails, GameEntity};
 
-use super::filter::{cover_hue, game_has_conflict, game_monogram, resolve_landscape_path};
-use super::grid::{render_cloud_badge, state_label};
-use super::launch_or_stop_game;
+use super::activity::{played_indicator, render_sparkline, sparkline_buckets, window_total};
+use super::banner::{BannerArt, BannerHover, resolve_banner_art};
+use super::card_parts::{
+    LibraryRenderCtx, action_button, fav_button, game_flags, game_key, game_menu_for, pin_button,
+    render_cloud_badge, select_toggle, state_label, title_runs, with_game_menu,
+};
+use super::filter::{cover_hue, game_has_conflict, game_monogram};
 use crate::routes::Route;
-use crate::state::LauncherState;
-use crate::widgets::{format_bytes, format_playtime};
-
-const BANNER_WIDTH: f32 = 320.0;
-const BANNER_HEIGHT: f32 = 150.0;
+use crate::widgets::{format_bytes, format_playtime, lucide};
 
 /// Renders the Steam-style landscape rows for `games`, scaled by `scale` (`0.65..=1.60`).
 pub(super) fn render_steam_grid(
     games: &[&GameEntity],
-    conflict_game_ids: &HashSet<Uuid>,
-    media_root: Option<&Path>,
+    ctx: &LibraryRenderCtx<'_>,
     scale: f32,
-    state_entity: &Entity<LauncherState>,
-    theme: &Theme,
 ) -> Div {
     let mut list = div()
         .w_full()
@@ -48,16 +32,9 @@ pub(super) fn render_steam_grid(
         .pb(px(24.0));
 
     for game in games {
-        let has_conflict = game_has_conflict(game, conflict_game_ids);
-        let cover_path = resolve_landscape_path(game, media_root);
-        list = list.child(render_banner(
-            game,
-            has_conflict,
-            cover_path,
-            scale,
-            state_entity,
-            theme,
-        ));
+        let has_conflict = game_has_conflict(game, ctx.conflict_ids);
+        let cover_path = resolve_banner_art(game, ctx.media_root, ctx.banner.art);
+        list = list.child(render_banner(game, has_conflict, cover_path, scale, ctx));
     }
     list
 }
@@ -67,20 +44,22 @@ fn render_banner(
     has_conflict: bool,
     cover_path: Option<std::path::PathBuf>,
     scale: f32,
-    state_entity: &Entity<LauncherState>,
-    theme: &Theme,
+    ctx: &LibraryRenderCtx<'_>,
 ) -> impl IntoElement {
+    let theme = ctx.theme;
+    let state_entity = ctx.state;
+    let banner = ctx.banner;
     let details = EffectiveDetails::of(game);
     let game_id = game.id;
     let nav_entity = state_entity.clone();
-    let is_running = game.state.is_running();
-    let is_installed = matches!(
-        game.state,
-        GameState::Installed | GameState::Running | GameState::Suspended | GameState::Staged
-    );
-    let width = (BANNER_WIDTH * scale).max(210.0);
-    let height = (BANNER_HEIGHT * scale).max(104.0);
+    let (is_installed, is_running) = game_flags(game);
+    let width = banner.width(scale);
+    let height = banner.height(scale);
     let pad = (14.0 * scale).max(10.0);
+    let id_key = game_key(game_id);
+    let selected = ctx.is_selected(&game_id);
+    let pinned = ctx.is_pinned(game_id);
+    let highlight = ctx.highlight_for(game_id);
 
     let art: gpui::AnyElement = if let Some(path) = cover_path {
         img(path)
@@ -88,24 +67,11 @@ fn render_banner(
             .object_fit(ObjectFit::Cover)
             .into_any_element()
     } else {
-        landscape_fallback(game, scale, theme).into_any_element()
+        match banner.art {
+            BannerArt::Poster => banner_poster_fallback(game, scale, theme).into_any_element(),
+            _ => landscape_fallback(game, scale, theme).into_any_element(),
+        }
     };
-
-    let action_entity = state_entity.clone();
-    let action_title = game.title.clone();
-    let action_label = if is_running {
-        "Stop"
-    } else if is_installed {
-        "Play"
-    } else {
-        "Open"
-    };
-    let action_icon = if is_running {
-        IconName::Square
-    } else {
-        IconName::Play
-    };
-    let id_key = game_id.as_u64_pair().0 ^ game_id.as_u64_pair().1.rotate_left(17);
 
     let genres_line = {
         let mut parts: Vec<String> = Vec::new();
@@ -135,44 +101,63 @@ fn render_banner(
         format!("Playtime {playtime}")
     };
     let size_text = game.install_size_bytes.filter(|&b| b > 0).map(format_bytes);
+    let buckets = sparkline_buckets(game_id, ctx.playtime_days, ctx.now);
+    let recent_total = window_total(&buckets);
+    let played_text = played_indicator(details.last_played, ctx.now);
 
-    let overlay_btn = div()
-        .id(("steam-row-act", id_key))
+    let border_base = if selected {
+        theme.colors.primary.opacity(0.85)
+    } else if is_running {
+        theme.colors.success.opacity(0.65)
+    } else {
+        theme.colors.border
+    };
+    let hover_mode = banner.hover;
+    let expand_width = width + 28.0;
+
+    let art_tile = div()
+        .relative()
+        .w(px(width))
         .flex_shrink_0()
-        .on_click(|_, _, cx| cx.stop_propagation())
+        .overflow_hidden()
+        .bg(theme.colors.muted)
+        .when(hover_mode == BannerHover::Expand, |tile| {
+            tile.group_hover("steam-row", move |s| s.w(px(expand_width)))
+        })
+        .child(art)
         .child(
-            Button::new(("steam-row-play", id_key))
-                .with_size(Size::Small)
-                .map(|btn| {
-                    if is_running {
-                        btn.danger()
-                    } else if is_installed {
-                        btn.primary()
-                    } else {
-                        btn.outline()
-                    }
-                })
-                .icon(action_icon)
-                .label(action_label)
-                .on_click(move |_, _, cx: &mut App| {
-                    if is_installed {
-                        launch_or_stop_game(
-                            action_entity.clone(),
-                            game_id,
-                            action_title.clone(),
-                            is_running,
-                            cx,
-                        );
-                    } else {
-                        action_entity
-                            .update(cx, |s, cx| s.navigate(Route::GameDetail(game_id), cx));
-                    }
-                }),
-        );
+            div()
+                .absolute()
+                .top(px(8.0))
+                .left(px(8.0))
+                .child(select_toggle(
+                    "steam-sel",
+                    id_key,
+                    game_id,
+                    selected,
+                    state_entity,
+                    theme,
+                )),
+        )
+        .when(banner.show_badges, |tile| {
+            tile.child(
+                div()
+                    .absolute()
+                    .top(px(8.0))
+                    .right(px(8.0))
+                    .child(render_cloud_badge(
+                        game.sync.state,
+                        has_conflict,
+                        is_running,
+                        theme,
+                    )),
+            )
+        });
 
-    div()
+    let row = div()
         .id(("steam-row", id_key))
         .group("steam-row")
+        .relative()
         .w_full()
         .min_h(px(height))
         .flex()
@@ -181,53 +166,24 @@ fn render_banner(
         .overflow_hidden()
         .rounded(px(10.0))
         .border_1()
-        .border_color(if is_running {
-            theme.colors.success.opacity(0.65)
+        .border_color(border_base)
+        .when(selected, |r| r.border_2())
+        .bg(if selected {
+            theme.colors.primary.opacity(0.08)
         } else {
-            theme.colors.border
+            theme.colors.secondary
         })
-        .bg(theme.colors.secondary)
         .cursor_pointer()
-        .hover(|s| {
-            s.border_color(theme.colors.primary)
-                .bg(theme.colors.accent.opacity(0.55))
+        .when(hover_mode != BannerHover::None, |r| {
+            r.hover(|s| {
+                s.border_color(theme.colors.primary)
+                    .bg(theme.colors.accent.opacity(0.55))
+            })
         })
         .on_click(move |_, _, cx| {
             nav_entity.update(cx, |s, cx| s.navigate(Route::GameDetail(game_id), cx));
         })
-        .child(
-            div()
-                .relative()
-                .w(px(width))
-                .flex_shrink_0()
-                .overflow_hidden()
-                .bg(theme.colors.muted)
-                .child(art)
-                .when(is_running, |tile| {
-                    tile.child(
-                        div()
-                            .absolute()
-                            .top(px(8.0))
-                            .left(px(8.0))
-                            .w(px(8.0))
-                            .h(px(8.0))
-                            .rounded_full()
-                            .bg(theme.colors.success),
-                    )
-                })
-                .child(
-                    div()
-                        .absolute()
-                        .top(px(8.0))
-                        .right(px(8.0))
-                        .child(render_cloud_badge(
-                            game.sync.state,
-                            has_conflict,
-                            is_running,
-                            theme,
-                        )),
-                ),
-        )
+        .child(art_tile)
         .child(
             div()
                 .relative()
@@ -251,39 +207,38 @@ fn render_banner(
                                 .items_center()
                                 .gap(px(8.0))
                                 .min_w_0()
-                                .child(
-                                    div()
-                                        .flex_1()
-                                        .min_w_0()
-                                        .truncate()
-                                        .text_lg()
-                                        .font_semibold()
-                                        .text_color(theme.colors.foreground)
-                                        .child(game.title.clone()),
-                                )
-                                .child({
-                                    let fav_entity = state_entity.clone();
-                                    let fav = details.favorite;
-                                    div()
-                                        .id(("steam-fav", id_key))
-                                        .flex_shrink_0()
-                                        .px(px(5.0))
-                                        .py(px(2.0))
-                                        .rounded(px(5.0))
-                                        .cursor_pointer()
-                                        .text_xs()
-                                        .text_color(if fav {
-                                            theme.colors.warning
-                                        } else {
-                                            theme.colors.muted_foreground.opacity(0.55)
-                                        })
-                                        .child(if fav { "\u{2605}" } else { "\u{2606}" })
-                                        .on_click(move |_, _, cx| {
-                                            cx.stop_propagation();
-                                            fav_entity
-                                                .update(cx, |s, cx| s.toggle_favorite(game_id, cx));
-                                        })
-                                }),
+                                .when(is_running, |title_row| {
+                                    title_row.child(
+                                        div()
+                                            .w(px(8.0))
+                                            .h(px(8.0))
+                                            .rounded_full()
+                                            .flex_shrink_0()
+                                            .bg(theme.colors.success),
+                                    )
+                                })
+                                .child(div().flex_1().min_w_0().child(title_runs(
+                                    &game.title,
+                                    highlight,
+                                    theme,
+                                    true,
+                                )))
+                                .child(pin_button(
+                                    "steam-pin",
+                                    id_key,
+                                    game_id,
+                                    pinned,
+                                    state_entity,
+                                    theme,
+                                ))
+                                .child(fav_button(
+                                    "steam-fav",
+                                    id_key,
+                                    game_id,
+                                    details.favorite,
+                                    state_entity,
+                                    theme,
+                                )),
                         )
                         .when(!genres_line.is_empty(), |col| {
                             col.child(
@@ -323,20 +278,56 @@ fn render_banner(
                         .child(
                             div()
                                 .flex()
-                                .items_center()
                                 .flex_wrap()
+                                .items_center()
                                 .gap(px(8.0))
                                 .text_xs()
                                 .text_color(theme.colors.muted_foreground)
-                                .child(playtime_label)
+                                .child(played_text)
+                                .child(format!("\u{2022}  {playtime_label}"))
                                 .when_some(size_text, |row, size| {
                                     row.child(format!("\u{2022}  {size}"))
                                 })
-                                .child(format!("\u{2022}  {}", state_label(game.state))),
+                                .child(format!("\u{2022}  {}", state_label(game.state)))
+                                .when(recent_total > 0, |row| {
+                                    row.child(render_sparkline(&buckets, theme))
+                                }),
                         )
-                        .child(overlay_btn),
+                        .child(action_button(
+                            "steam-play",
+                            id_key,
+                            game_id,
+                            &game.title,
+                            is_installed,
+                            is_running,
+                            Size::Small,
+                            state_entity,
+                        )),
                 ),
         )
+        .when(pinned && banner.show_badges, |r| {
+            r.child(
+                div().absolute().bottom(px(8.0)).left(px(8.0)).child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .w(px(22.0))
+                        .h(px(22.0))
+                        .rounded_full()
+                        .bg(theme.colors.background.opacity(0.78))
+                        .border_1()
+                        .border_color(theme.colors.primary.opacity(0.5))
+                        .child(
+                            lucide("icons/pin.svg")
+                                .with_size(px(12.0))
+                                .text_color(theme.colors.primary),
+                        ),
+                ),
+            )
+        });
+
+    with_game_menu(row, game_menu_for(game, state_entity, pinned))
 }
 
 fn landscape_fallback(game: &GameEntity, scale: f32, theme: &Theme) -> impl IntoElement {
@@ -365,5 +356,45 @@ fn landscape_fallback(game: &GameEntity, scale: f32, theme: &Theme) -> impl Into
                 .font_bold()
                 .text_color(theme.colors.foreground.opacity(0.92))
                 .child(game_monogram(&game.title)),
+        )
+}
+
+fn banner_poster_fallback(game: &GameEntity, scale: f32, theme: &Theme) -> Div {
+    let hue = cover_hue(game.id);
+    let c1 = hsla(hue, 0.42, 0.24, 1.0);
+    let c2 = hsla((hue + 0.09) % 1.0, 0.48, 0.12, 1.0);
+    div()
+        .size_full()
+        .flex()
+        .flex_col()
+        .items_center()
+        .justify_center()
+        .gap(px(8.0))
+        .bg(linear_gradient(
+            145.0,
+            linear_color_stop(c1, 0.0),
+            linear_color_stop(c2, 1.0),
+        ))
+        .child(
+            div()
+                .w(px(56.0 * scale))
+                .h(px(56.0 * scale))
+                .rounded_full()
+                .border_1()
+                .border_color(theme.colors.foreground.opacity(0.22))
+                .bg(theme.colors.overlay.opacity(0.28))
+                .flex()
+                .items_center()
+                .justify_center()
+                .text_2xl()
+                .font_bold()
+                .text_color(theme.colors.foreground.opacity(0.92))
+                .child(game_monogram(&game.title)),
+        )
+        .child(
+            div()
+                .text_xs()
+                .text_color(theme.colors.foreground.opacity(0.75))
+                .child("Poster art"),
         )
 }

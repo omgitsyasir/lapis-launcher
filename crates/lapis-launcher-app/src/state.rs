@@ -3,9 +3,11 @@
 use std::collections::HashSet;
 use std::time::Duration;
 
-use chrono::Utc;
+use chrono::{Duration as ChronoDuration, Local, Utc};
 use gpui::{App, Context, Entity};
-use lapis_domain::{GameEntity, GameState, SaveLineageEntry, TransferJob, TransferState};
+use lapis_domain::{
+    GameEntity, GameState, PlaytimeDay, SaveLineageEntry, TransferJob, TransferState,
+};
 use lapis_engine::{
     EngineEvent, ExtensionsOverview, MediaOverrideInput, RemoteDto, SyncConflictDto, SyncStatusDto,
     SyncStatusState, UserDetailsInput,
@@ -17,6 +19,10 @@ pub use crate::routes::{DrawerTab, LogEntry, Route, SettingsSection, ToastItem, 
 use crate::runtime::{BackendGlobal, spawn_with_result};
 use crate::theme::{LapisThemePreset, set_theme_preset};
 use crate::views::library::LibraryViewMode;
+use crate::views::library::banner::{BannerArt, BannerConfig, BannerDensity, BannerHover};
+use crate::views::library::filter::{LibraryFilter, LibrarySort};
+use crate::views::library::query::{LibraryQuery, SavedLibraryFilter};
+use crate::views::library::search::SearchScope;
 use crate::widgets::SyncBadgeTone;
 
 type TransferOpFuture = std::pin::Pin<
@@ -63,6 +69,20 @@ pub struct LauncherState {
     pub verbose_logs: bool,
     pub update_channel: lapis_launcher_core::updates::UpdateChannel,
     pub ask_launch_games: HashSet<String>,
+    pub library_sort: LibrarySort,
+    pub library_sort_asc: bool,
+    pub library_filter: LibraryFilter,
+    pub library_query: LibraryQuery,
+    pub library_search_scope: SearchScope,
+    pub library_search_recents: Vec<String>,
+    pub saved_library_filters: Vec<SavedLibraryFilter>,
+    pub pinned_games: HashSet<uuid::Uuid>,
+    pub library_selection: HashSet<uuid::Uuid>,
+    pub banner_density: BannerDensity,
+    pub banner_show_badges: bool,
+    pub banner_art: BannerArt,
+    pub banner_hover: BannerHover,
+    pub playtime_days: Vec<PlaytimeDay>,
     pub add_game_open: bool,
     pub is_syncing: bool,
     pub available_update: Option<UpdateInfo>,
@@ -75,7 +95,7 @@ pub struct LauncherState {
 impl LauncherState {
     /// Creates a new state entity wired to `backend` and kicks off initial loads + listeners.
     pub fn new(backend: Backend, _cx: &mut Context<Self>) -> Self {
-        let initial_route = Route::Library;
+        let initial_route = Route::Home;
         Self {
             backend,
             games: Vec::new(),
@@ -110,6 +130,20 @@ impl LauncherState {
             verbose_logs: false,
             update_channel: lapis_launcher_core::updates::UpdateChannel::Beta,
             ask_launch_games: HashSet::new(),
+            library_sort: LibrarySort::Title,
+            library_sort_asc: true,
+            library_filter: LibraryFilter::All,
+            library_query: LibraryQuery::default(),
+            library_search_scope: SearchScope::All,
+            library_search_recents: Vec::new(),
+            saved_library_filters: Vec::new(),
+            pinned_games: HashSet::new(),
+            library_selection: HashSet::new(),
+            banner_density: BannerDensity::Normal,
+            banner_show_badges: true,
+            banner_art: BannerArt::Header,
+            banner_hover: BannerHover::Lift,
+            playtime_days: Vec::new(),
             add_game_open: false,
             is_syncing: false,
             available_update: None,
@@ -234,6 +268,32 @@ impl LauncherState {
         self.update_channel =
             lapis_launcher_core::updates::UpdateChannel::from_pref(&prefs.update_channel);
         self.ask_launch_games = prefs.ask_launch_games.iter().cloned().collect();
+        self.library_sort = LibrarySort::from_pref(&prefs.library_sort);
+        self.library_sort_asc = prefs.library_sort_asc;
+        self.library_filter = LibraryFilter::from_pref(&prefs.library_filter);
+        self.library_query = prefs.library_query.clone();
+        self.library_search_scope = SearchScope::from_pref(&prefs.library_search_scope);
+        self.library_search_recents = prefs.library_search_recents.clone();
+        self.saved_library_filters = prefs.library_saved_filters.clone();
+        self.pinned_games = prefs
+            .pinned_games
+            .iter()
+            .filter_map(|raw| uuid::Uuid::parse_str(raw).ok())
+            .collect();
+        self.banner_density = BannerDensity::from_pref(&prefs.library_banner_density);
+        self.banner_show_badges = prefs.library_banner_badges;
+        self.banner_art = BannerArt::from_pref(&prefs.library_banner_art);
+        self.banner_hover = BannerHover::from_pref(&prefs.library_banner_hover);
+    }
+
+    /// Snapshot of the Steam banner customization preferences.
+    pub fn banner_config(&self) -> BannerConfig {
+        BannerConfig {
+            density: self.banner_density,
+            show_badges: self.banner_show_badges,
+            art: self.banner_art,
+            hover: self.banner_hover,
+        }
     }
 
     /// Saves current UI preferences to disk (no-op in mock mode).
@@ -244,6 +304,8 @@ impl LauncherState {
         let Some(path) = crate::prefs::prefs_path() else {
             return;
         };
+        let mut pinned: Vec<String> = self.pinned_games.iter().map(|id| id.to_string()).collect();
+        pinned.sort();
         let mut prefs = crate::prefs::UiPrefs {
             accent_hex: self.accent_hex,
             adapt_artwork: self.adapt_artwork,
@@ -258,6 +320,18 @@ impl LauncherState {
             verbose_logs: self.verbose_logs,
             update_channel: self.update_channel.as_str().to_owned(),
             ask_launch_games: self.ask_launch_games.iter().cloned().collect(),
+            library_sort: self.library_sort.as_str().to_owned(),
+            library_sort_asc: self.library_sort_asc,
+            library_filter: self.library_filter.as_str().to_owned(),
+            library_query: self.library_query.clone(),
+            library_search_scope: self.library_search_scope.as_str().to_owned(),
+            library_search_recents: self.library_search_recents.clone(),
+            library_saved_filters: self.saved_library_filters.clone(),
+            pinned_games: pinned,
+            library_banner_density: self.banner_density.as_str().to_owned(),
+            library_banner_badges: self.banner_show_badges,
+            library_banner_art: self.banner_art.as_str().to_owned(),
+            library_banner_hover: self.banner_hover.as_str().to_owned(),
             ..Default::default()
         };
         prefs.set_preset(self.theme_preset);
@@ -597,6 +671,7 @@ impl LauncherState {
     /// Refreshes all dashboard data concurrently from the active backend.
     pub fn refresh_all(&mut self, cx: &mut Context<Self>) {
         self.refresh_games(cx);
+        self.refresh_playtime_days(cx);
         self.refresh_transfers(cx);
         self.refresh_saves(cx);
         self.refresh_sync(cx);
@@ -614,6 +689,28 @@ impl LauncherState {
                 if let Ok(games) = res {
                     entity.update(cx, |this, cx| {
                         this.games = games;
+                        this.refresh_playtime_days(cx);
+                        cx.notify();
+                    });
+                }
+            },
+        );
+    }
+
+    /// Loads daily per-game playtime for the recent activity sparkline window.
+    pub fn refresh_playtime_days(&mut self, cx: &mut Context<Self>) {
+        let backend = self.backend.clone();
+        let entity = cx.entity();
+        let to = Utc::now();
+        let from = to - ChronoDuration::days(crate::views::library::activity::SPARK_DAYS as i64);
+        let offset_minutes = Local::now().offset().local_minus_utc() / 60;
+        spawn_with_result(
+            cx,
+            async move { backend.playtime_days(from, to, offset_minutes, None).await },
+            move |res, cx| {
+                if let Ok(days) = res {
+                    entity.update(cx, |this, cx| {
+                        this.playtime_days = days;
                         cx.notify();
                     });
                 }

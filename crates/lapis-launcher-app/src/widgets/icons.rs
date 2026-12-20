@@ -1,7 +1,7 @@
 //! Custom gaming icon enum and backgroundless brand gem helper.
 
 use gpui::{Img, ObjectFit, Pixels, SharedString, Styled, StyledImage, Svg, img, px, svg};
-use gpui_kit::component::IconNamed;
+use gpui_kit::component::{Icon, IconNamed};
 
 use crate::assets::BRAND_GEM_PATH;
 
@@ -61,4 +61,10 @@ pub fn brand_gem(size: impl Into<Pixels>) -> Img {
 #[allow(dead_code)]
 pub fn lapis_icon_svg(icon: LapisIcon, size: f32) -> Svg {
     svg().path(icon.path()).w(px(size)).h(px(size))
+}
+
+/// References any bundled Lucide icon path (for example `icons/pin.svg`) that is not part of
+/// the curated [`gpui_kit::component::IconName`] set.
+pub fn lucide(path: &'static str) -> Icon {
+    Icon::empty().path(path)
 }

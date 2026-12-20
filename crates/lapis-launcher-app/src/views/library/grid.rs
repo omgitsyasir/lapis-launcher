@@ -1,40 +1,26 @@
 //! Responsive poster-card grid layout for the Library view.
 
-use std::collections::HashSet;
-use std::path::Path;
-
 use gpui::prelude::FluentBuilder;
 use gpui::{
-    App, Div, Entity, InteractiveElement, IntoElement, ObjectFit, ParentElement,
-    StatefulInteractiveElement, Styled, StyledImage, div, hsla, img, linear_color_stop,
-    linear_gradient, px,
+    Div, InteractiveElement, IntoElement, ObjectFit, ParentElement, StatefulInteractiveElement,
+    Styled, StyledImage, div, hsla, img, linear_color_stop, linear_gradient, px,
 };
-use gpui_kit::component::{
-    Icon, IconName, Sizable, Size, StyledExt,
-    button::{Button, ButtonVariants},
-    theme::Theme,
-};
-use lapis_domain::{GameEntity, GameState, GameSyncKind};
-use uuid::Uuid;
+use gpui_kit::component::{Icon, Sizable, Size, StyledExt, theme::Theme};
+use lapis_domain::{EffectiveDetails, GameEntity};
 
+use super::card_parts::{
+    LibraryRenderCtx, action_button, fav_button, game_flags, game_key, game_menu_for, pin_badge,
+    pin_button, render_cloud_badge, select_toggle, state_label, title_runs, with_game_menu,
+};
 use super::filter::{cover_hue, game_has_conflict, game_monogram, resolve_cover_path};
-use super::launch_or_stop_game;
 use crate::routes::Route;
-use crate::state::LauncherState;
 use crate::widgets::{LapisIcon, format_bytes, format_playtime};
 
 const CARD_WIDTH: f32 = 178.0;
 const POSTER_HEIGHT: f32 = 267.0;
 
 /// Renders the responsive poster-card grid for `games`.
-pub fn render_grid(
-    games: &[&GameEntity],
-    conflict_game_ids: &HashSet<Uuid>,
-    media_root: Option<&Path>,
-    scale: f32,
-    state_entity: &Entity<LauncherState>,
-    theme: &Theme,
-) -> Div {
+pub fn render_grid(games: &[&GameEntity], ctx: &LibraryRenderCtx<'_>, scale: f32) -> Div {
     let mut grid = div()
         .w_full()
         .flex()
@@ -43,16 +29,9 @@ pub fn render_grid(
         .pb(px(24.0 * scale));
 
     for game in games {
-        let has_conflict = game_has_conflict(game, conflict_game_ids);
-        let cover_path = resolve_cover_path(game, media_root);
-        grid = grid.child(render_card(
-            game,
-            has_conflict,
-            cover_path,
-            scale,
-            state_entity,
-            theme,
-        ));
+        let has_conflict = game_has_conflict(game, ctx.conflict_ids);
+        let cover_path = resolve_cover_path(game, ctx.media_root);
+        grid = grid.child(render_card(game, has_conflict, cover_path, scale, ctx));
     }
     grid
 }
@@ -62,18 +41,20 @@ fn render_card(
     has_conflict: bool,
     cover_path: Option<std::path::PathBuf>,
     scale: f32,
-    state_entity: &Entity<LauncherState>,
-    theme: &Theme,
+    ctx: &LibraryRenderCtx<'_>,
 ) -> impl IntoElement {
+    let theme = ctx.theme;
+    let state_entity = ctx.state;
+    let details = EffectiveDetails::of(game);
     let game_id = game.id;
     let nav_entity = state_entity.clone();
-    let is_running = game.state.is_running();
-    let is_installed = matches!(
-        game.state,
-        GameState::Installed | GameState::Running | GameState::Suspended | GameState::Staged
-    );
+    let (is_installed, is_running) = game_flags(game);
+    let id_key = game_key(game_id);
+    let selected = ctx.is_selected(&game_id);
+    let pinned = ctx.is_pinned(game_id);
+    let highlight = ctx.highlight_for(game_id);
 
-    let playtime_text = format_playtime(game.playtime.total_seconds());
+    let playtime_text = format_playtime(details.playtime_seconds);
     let size_text = game
         .install_size_bytes
         .filter(|&b| b > 0)
@@ -89,64 +70,16 @@ fn render_card(
         render_fallback_poster(game, scale, theme).into_any_element()
     };
 
-    let border_color = if is_running {
-        theme.colors.success.opacity(0.65)
+    let border_color = if selected || is_running {
+        theme.colors.primary.opacity(0.85)
     } else {
         theme.colors.border
     };
 
-    let action_entity = state_entity.clone();
-    let action_title = game.title.clone();
-    let action_label = if is_running {
-        "Stop"
-    } else if is_installed {
-        "Play"
-    } else {
-        "Open"
-    };
-    let action_icon = if is_running {
-        IconName::Square
-    } else {
-        IconName::Play
-    };
-
-    let id_key = game_id.as_u64_pair().0 ^ game_id.as_u64_pair().1.rotate_left(17);
-    let overlay_btn = div()
-        .id(("lib-grid-act", id_key))
-        .on_click(|_, _, cx| cx.stop_propagation())
-        .child(
-            Button::new(("lib-grid-play", id_key))
-                .with_size(Size::XSmall)
-                .map(|btn| {
-                    if is_running {
-                        btn.danger()
-                    } else if is_installed {
-                        btn.primary()
-                    } else {
-                        btn.outline()
-                    }
-                })
-                .icon(action_icon)
-                .label(action_label)
-                .on_click(move |_, _, cx: &mut App| {
-                    if is_installed {
-                        launch_or_stop_game(
-                            action_entity.clone(),
-                            game_id,
-                            action_title.clone(),
-                            is_running,
-                            cx,
-                        );
-                    } else {
-                        action_entity
-                            .update(cx, |s, cx| s.navigate(Route::GameDetail(game_id), cx));
-                    }
-                }),
-        );
-
-    div()
+    let card = div()
         .id(("lib-card", id_key))
         .group("lib-card")
+        .relative()
         .w(px(CARD_WIDTH * scale))
         .flex()
         .flex_col()
@@ -154,7 +87,12 @@ fn render_card(
         .rounded(px(10.0))
         .border_1()
         .border_color(border_color)
-        .bg(theme.colors.secondary)
+        .when(selected, |c| c.border_2())
+        .bg(if selected {
+            theme.colors.primary.opacity(0.10)
+        } else {
+            theme.colors.secondary
+        })
         .cursor_pointer()
         .hover(|s| {
             s.border_color(theme.colors.primary)
@@ -175,11 +113,38 @@ fn render_card(
                     div()
                         .absolute()
                         .top(px(8.0))
+                        .left(px(8.0))
+                        .child(select_toggle(
+                            "lib-grid-sel",
+                            id_key,
+                            game_id,
+                            selected,
+                            state_entity,
+                            theme,
+                        )),
+                )
+                .child(
+                    div()
+                        .absolute()
+                        .top(px(8.0))
                         .right(px(8.0))
-                        .child(render_cloud_badge(
-                            game.sync.state,
-                            has_conflict,
-                            is_running,
+                        .flex()
+                        .items_center()
+                        .gap(px(4.0))
+                        .child(pin_button(
+                            "lib-grid-pin",
+                            id_key,
+                            game_id,
+                            pinned,
+                            state_entity,
+                            theme,
+                        ))
+                        .child(fav_button(
+                            "lib-grid-fav",
+                            id_key,
+                            game_id,
+                            details.favorite,
+                            state_entity,
                             theme,
                         )),
                 )
@@ -194,6 +159,7 @@ fn render_card(
                         .flex()
                         .items_center()
                         .justify_between()
+                        .gap(px(6.0))
                         .bg(linear_gradient(
                             180.0,
                             linear_color_stop(theme.colors.overlay.opacity(0.0), 0.0),
@@ -201,11 +167,32 @@ fn render_card(
                         ))
                         .child(
                             div()
-                                .text_xs()
-                                .text_color(theme.colors.foreground.opacity(0.92))
-                                .child(state_label(game.state)),
+                                .flex()
+                                .items_center()
+                                .gap(px(5.0))
+                                .child(render_cloud_badge(
+                                    game.sync.state,
+                                    has_conflict,
+                                    is_running,
+                                    theme,
+                                ))
+                                .child(
+                                    div()
+                                        .text_xs()
+                                        .text_color(theme.colors.foreground.opacity(0.92))
+                                        .child(state_label(game.state)),
+                                ),
                         )
-                        .child(overlay_btn),
+                        .child(action_button(
+                            "lib-grid-play",
+                            id_key,
+                            game_id,
+                            &game.title,
+                            is_installed,
+                            is_running,
+                            Size::XSmall,
+                            state_entity,
+                        )),
                 ),
         )
         .child(
@@ -217,11 +204,17 @@ fn render_card(
                 .py(px(9.0))
                 .child(
                     div()
-                        .text_sm()
-                        .font_semibold()
-                        .text_color(theme.colors.foreground)
-                        .truncate()
-                        .child(game.title.clone()),
+                        .flex()
+                        .items_center()
+                        .gap(px(5.0))
+                        .min_w_0()
+                        .when(pinned, |row| row.child(pin_badge(theme)))
+                        .child(div().flex_1().min_w_0().child(title_runs(
+                            &game.title,
+                            highlight,
+                            theme,
+                            false,
+                        ))),
                 )
                 .child(
                     div()
@@ -234,7 +227,9 @@ fn render_card(
                         .child(div().truncate().child(playtime_text))
                         .child(div().flex_shrink_0().child(size_text)),
                 ),
-        )
+        );
+
+    with_game_menu(card, game_menu_for(game, state_entity, pinned))
 }
 
 pub(super) fn render_fallback_poster(
@@ -281,52 +276,4 @@ pub(super) fn render_fallback_poster(
                 .with_size(px(18.0 * scale))
                 .text_color(theme.colors.foreground.opacity(0.55)),
         )
-}
-
-pub(super) fn render_cloud_badge(
-    sync_state: GameSyncKind,
-    has_conflict: bool,
-    is_running: bool,
-    theme: &Theme,
-) -> impl IntoElement {
-    let (icon, color) = if has_conflict {
-        (LapisIcon::CloudAlert, theme.colors.warning)
-    } else if is_running {
-        (LapisIcon::Gamepad, theme.colors.success)
-    } else {
-        match sync_state {
-            GameSyncKind::Conflict => (LapisIcon::CloudAlert, theme.colors.warning),
-            GameSyncKind::Syncing | GameSyncKind::Pending => {
-                (LapisIcon::CloudSync, theme.colors.primary)
-            }
-            GameSyncKind::Synced => (LapisIcon::CloudSave, theme.colors.success),
-            GameSyncKind::NotSynced => (LapisIcon::CloudSave, theme.colors.muted_foreground),
-        }
-    };
-
-    div()
-        .w(px(24.0))
-        .h(px(24.0))
-        .rounded_full()
-        .border_1()
-        .border_color(color.opacity(0.45))
-        .bg(theme.colors.background.opacity(0.78))
-        .flex()
-        .items_center()
-        .justify_center()
-        .child(Icon::new(icon).with_size(px(13.0)).text_color(color))
-}
-
-pub(super) fn state_label(state: GameState) -> &'static str {
-    match state {
-        GameState::Running => "Running",
-        GameState::Suspended => "Suspended",
-        GameState::Installed => "Installed",
-        GameState::Staged => "Staged",
-        GameState::Queued => "Queued",
-        GameState::Transferring => "Downloading",
-        GameState::Broken => "Needs repair",
-        GameState::Available => "Available",
-        GameState::Catalog => "Catalog",
-    }
 }

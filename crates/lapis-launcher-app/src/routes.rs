@@ -6,6 +6,7 @@ use uuid::Uuid;
 /// Top-level application routes rendered inside the shell viewport.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Route {
+    Home,
     Library,
     Installed,
     Search,
@@ -20,6 +21,7 @@ impl Route {
     /// Display title used in the top header bar and command palette.
     pub fn title(self) -> &'static str {
         match self {
+            Self::Home => "Home",
             Self::Library => "Library",
             Self::Installed => "Installed",
             Self::Search => "Discover",

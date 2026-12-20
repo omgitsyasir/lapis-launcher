@@ -26,6 +26,7 @@ pub fn render_command_palette(
     let query = state.search_query.trim().to_lowercase();
 
     let routes: &[(Route, &str, LapisIcon)] = &[
+        (Route::Home, "Go to Home", LapisIcon::ArcadeCompass),
         (Route::Library, "Go to Library", LapisIcon::Cartridge),
         (Route::Installed, "Go to Installed", LapisIcon::Gamepad),
         (Route::Search, "Go to Discover", LapisIcon::ArcadeCompass),

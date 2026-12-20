@@ -19,6 +19,7 @@ use crate::views::add_game::AddGameView;
 use crate::views::command_palette::render_command_palette;
 use crate::views::detail::GameDetailView;
 use crate::views::drawer::render_drawer;
+use crate::views::home::HomeView;
 use crate::views::library::LibraryView;
 use crate::views::placeholders::render_route;
 use crate::views::search::SearchView;
@@ -35,6 +36,7 @@ gpui_kit::actions!(
 pub struct ShellView {
     pub state: Entity<LauncherState>,
     palette_input: Entity<InputState>,
+    home_view: Entity<HomeView>,
     library_view: Entity<LibraryView>,
     installed_view: Entity<LibraryView>,
     search_view: Entity<SearchView>,
@@ -57,6 +59,8 @@ impl ShellView {
             input
         });
 
+        let state_home = state.clone();
+        let home_view = cx.new(|cx| HomeView::new(state_home, cx));
         let state_lib = state.clone();
         let library_view = cx.new(|cx| LibraryView::new(state_lib, false, window, cx));
         let state_inst = state.clone();
@@ -91,6 +95,7 @@ impl ShellView {
         Self {
             state,
             palette_input,
+            home_view,
             library_view,
             installed_view,
             search_view,
@@ -271,6 +276,14 @@ impl ShellView {
                             .flex()
                             .flex_col()
                             .gap(px(4.0))
+                            .child(nav_item(
+                                "nav-home",
+                                LapisIcon::ArcadeCompass,
+                                "Home",
+                                Route::Home,
+                                None,
+                                self.state.clone(),
+                            ))
                             .child(nav_item(
                                 "nav-library",
                                 LapisIcon::Cartridge,
@@ -758,6 +771,7 @@ impl ShellView {
 
 fn route_anim_key(route: Route) -> u64 {
     let (kind, detail): (u64, u64) = match route {
+        Route::Home => (8, 0),
         Route::Library => (0, 0),
         Route::Installed => (1, 0),
         Route::Search => (2, 0),
@@ -813,6 +827,7 @@ impl Render for ShellView {
         }
 
         let viewport = match route {
+            Route::Home => self.home_view.clone().into_any_element(),
             Route::Library => self.library_view.clone().into_any_element(),
             Route::Installed => self.installed_view.clone().into_any_element(),
             Route::Search => self.search_view.clone().into_any_element(),

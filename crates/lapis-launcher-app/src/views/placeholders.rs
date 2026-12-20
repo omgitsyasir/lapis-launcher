@@ -22,6 +22,7 @@ pub fn render_route(state_entity: &Entity<LauncherState>, cx: &mut gpui::App) ->
     let theme = cx.theme().clone();
     let state = state_entity.read(cx);
     let content = match state.route {
+        Route::Home => render_library(state, state_entity, &theme, false),
         Route::Library => render_library(state, state_entity, &theme, false),
         Route::Installed => render_library(state, state_entity, &theme, true),
         Route::Search => render_discover(state, &theme),

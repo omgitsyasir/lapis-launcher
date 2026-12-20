@@ -1,37 +1,27 @@
 //! Compact table-style list layout for the Library view.
 
-use std::collections::HashSet;
-use std::path::Path;
-
 use chrono::Utc;
 use gpui::prelude::FluentBuilder;
 use gpui::{
-    App, Div, Entity, InteractiveElement, IntoElement, ObjectFit, ParentElement,
-    StatefulInteractiveElement, Styled, StyledImage, div, hsla, img, linear_color_stop,
-    linear_gradient, px,
+    Div, InteractiveElement, IntoElement, ObjectFit, ParentElement, StatefulInteractiveElement,
+    Styled, StyledImage, div, hsla, img, linear_color_stop, linear_gradient, px,
 };
-use gpui_kit::component::{
-    Icon, IconName, Sizable, Size, StyledExt,
-    button::{Button, ButtonVariants},
-    theme::Theme,
-};
-use lapis_domain::{GameEntity, GameState, GameSyncKind};
-use uuid::Uuid;
+use gpui_kit::component::{Icon, Sizable, Size, StyledExt, theme::Theme};
+use lapis_domain::{EffectiveDetails, GameEntity, GameState, GameSyncKind};
 
+use super::card_parts::{
+    LibraryRenderCtx, action_button, fav_button, game_flags, game_key, game_menu_for, pin_button,
+    select_toggle, title_runs, with_game_menu,
+};
 use super::filter::{cover_hue, game_has_conflict, game_monogram, resolve_cover_path};
-use super::launch_or_stop_game;
 use crate::routes::Route;
-use crate::state::LauncherState;
 use crate::widgets::{LapisIcon, format_bytes, format_playtime, format_relative, status_pill};
 
+const ROW_GAP: f32 = 8.0;
+
 /// Renders the compact list/table layout for `games`.
-pub fn render_list(
-    games: &[&GameEntity],
-    conflict_game_ids: &HashSet<Uuid>,
-    media_root: Option<&Path>,
-    state_entity: &Entity<LauncherState>,
-    theme: &Theme,
-) -> Div {
+pub fn render_list(games: &[&GameEntity], ctx: &LibraryRenderCtx<'_>) -> Div {
+    let theme = ctx.theme;
     let now = Utc::now();
     let mut table = div()
         .w_full()
@@ -43,11 +33,13 @@ pub fn render_list(
         .border_color(theme.colors.border)
         .bg(theme.colors.secondary.opacity(0.6));
 
+    let header_cell =
+        |width: f32, label: &'static str| div().w(px(width)).flex_shrink_0().child(label);
     table = table.child(
         div()
             .flex()
             .items_center()
-            .gap(px(12.0))
+            .gap(px(ROW_GAP))
             .px(px(14.0))
             .py(px(8.0))
             .border_b_1()
@@ -55,19 +47,21 @@ pub fn render_list(
             .text_xs()
             .font_medium()
             .text_color(theme.colors.muted_foreground)
+            .child(div().w(px(20.0)).flex_shrink_0())
             .child(div().w(px(32.0)).flex_shrink_0())
             .child(div().flex_1().min_w_0().child("TITLE"))
-            .child(div().w(px(108.0)).flex_shrink_0().child("STATUS"))
-            .child(div().w(px(88.0)).flex_shrink_0().child("PLAYTIME"))
-            .child(div().w(px(96.0)).flex_shrink_0().child("LAST PLAYED"))
-            .child(div().w(px(74.0)).flex_shrink_0().child("CLOUD"))
-            .child(div().w(px(84.0)).flex_shrink_0().child("ON DISK"))
-            .child(div().w(px(82.0)).flex_shrink_0()),
+            .child(header_cell(100.0, "STATUS"))
+            .child(header_cell(78.0, "PLAYTIME"))
+            .child(header_cell(88.0, "LAST PLAYED"))
+            .child(header_cell(70.0, "CLOUD"))
+            .child(header_cell(78.0, "ON DISK"))
+            .child(div().w(px(52.0)).flex_shrink_0())
+            .child(div().w(px(76.0)).flex_shrink_0()),
     );
 
     for (idx, game) in games.iter().enumerate() {
-        let has_conflict = game_has_conflict(game, conflict_game_ids);
-        let cover_path = resolve_cover_path(game, media_root);
+        let has_conflict = game_has_conflict(game, ctx.conflict_ids);
+        let cover_path = resolve_cover_path(game, ctx.media_root);
         let is_last = idx + 1 == games.len();
         table = table.child(render_row(
             game,
@@ -75,8 +69,7 @@ pub fn render_list(
             cover_path,
             now,
             is_last,
-            state_entity,
-            theme,
+            ctx,
         ));
     }
     table
@@ -88,31 +81,29 @@ fn render_row(
     cover_path: Option<std::path::PathBuf>,
     now: chrono::DateTime<Utc>,
     is_last: bool,
-    state_entity: &Entity<LauncherState>,
-    theme: &Theme,
+    ctx: &LibraryRenderCtx<'_>,
 ) -> impl IntoElement {
+    let theme = ctx.theme;
+    let state_entity = ctx.state;
+    let details = EffectiveDetails::of(game);
     let game_id = game.id;
     let nav_entity = state_entity.clone();
-    let action_entity = state_entity.clone();
-    let action_title = game.title.clone();
-    let is_running = game.state.is_running();
-    let is_installed = matches!(
-        game.state,
-        GameState::Installed | GameState::Running | GameState::Suspended | GameState::Staged
-    );
+    let (is_installed, is_running) = game_flags(game);
+    let id_key = game_key(game_id);
+    let selected = ctx.is_selected(&game_id);
+    let pinned = ctx.is_pinned(game_id);
+    let highlight = ctx.highlight_for(game_id);
 
-    let developer = game
-        .metadata
+    let developer = details
         .developers
         .first()
         .cloned()
         .unwrap_or_else(|| "Unknown developer".to_string());
 
     let (status_label, status_color) = state_badge(game.state, theme);
-    let playtime = format_playtime(game.playtime.total_seconds());
-    let last_played = game
-        .playtime
-        .last_played()
+    let playtime = format_playtime(details.playtime_seconds);
+    let last_played = details
+        .last_played
         .map(|ts| format_relative(ts, now))
         .unwrap_or_else(|| "Never".to_string());
     let disk_size = game
@@ -161,58 +152,15 @@ fn render_row(
             .into_any_element()
     };
 
-    let id_key = game_id.as_u64_pair().0 ^ game_id.as_u64_pair().1.rotate_left(17);
-    let action_btn = div()
-        .id(("lib-list-act", id_key))
-        .on_click(|_, _, cx| cx.stop_propagation())
-        .child(
-            Button::new(("lib-list-play", id_key))
-                .with_size(Size::XSmall)
-                .map(|btn| {
-                    if is_running {
-                        btn.danger()
-                    } else if is_installed {
-                        btn.primary()
-                    } else {
-                        btn.outline()
-                    }
-                })
-                .icon(if is_running {
-                    IconName::Square
-                } else {
-                    IconName::Play
-                })
-                .label(if is_running {
-                    "Stop"
-                } else if is_installed {
-                    "Play"
-                } else {
-                    "Open"
-                })
-                .on_click(move |_, _, cx: &mut App| {
-                    if is_installed {
-                        launch_or_stop_game(
-                            action_entity.clone(),
-                            game_id,
-                            action_title.clone(),
-                            is_running,
-                            cx,
-                        );
-                    } else {
-                        action_entity
-                            .update(cx, |s, cx| s.navigate(Route::GameDetail(game_id), cx));
-                    }
-                }),
-        );
-
     let mut row = div()
         .id(("lib-row", id_key))
         .flex()
         .items_center()
-        .gap(px(12.0))
+        .gap(px(ROW_GAP))
         .px(px(14.0))
         .py(px(8.0))
         .cursor_pointer()
+        .when(selected, |r| r.bg(theme.colors.primary.opacity(0.10)))
         .hover(|s| s.bg(theme.colors.accent.opacity(0.75)))
         .on_click(move |_, _, cx| {
             nav_entity.update(cx, |s, cx| s.navigate(Route::GameDetail(game_id), cx));
@@ -224,96 +172,140 @@ fn render_row(
             .border_color(theme.colors.border.opacity(0.6));
     }
 
-    row.child(
-        div()
-            .w(px(32.0))
-            .h(px(46.0))
-            .rounded(px(5.0))
-            .overflow_hidden()
-            .border_1()
-            .border_color(theme.colors.border.opacity(0.7))
-            .flex_shrink_0()
-            .child(thumb),
-    )
-    .child(
-        div()
-            .flex_1()
-            .min_w_0()
-            .flex()
-            .flex_col()
-            .gap(px(2.0))
-            .child(
-                div()
-                    .text_sm()
-                    .font_semibold()
-                    .text_color(theme.colors.foreground)
-                    .truncate()
-                    .child(game.title.clone()),
-            )
-            .child(
-                div()
-                    .text_xs()
-                    .text_color(theme.colors.muted_foreground)
-                    .truncate()
-                    .child(developer),
-            ),
-    )
-    .child(
-        div()
-            .w(px(108.0))
-            .flex_shrink_0()
-            .flex()
-            .items_center()
-            .child(status_pill(status_label, status_color)),
-    )
-    .child(
-        div()
-            .w(px(88.0))
-            .flex_shrink_0()
-            .text_xs()
-            .text_color(theme.colors.foreground)
-            .child(playtime),
-    )
-    .child(
-        div()
-            .w(px(96.0))
-            .flex_shrink_0()
-            .text_xs()
-            .text_color(theme.colors.muted_foreground)
-            .child(last_played),
-    )
-    .child(
-        div()
-            .w(px(74.0))
-            .flex_shrink_0()
-            .flex()
-            .items_center()
-            .gap(px(4.0))
-            .text_xs()
-            .text_color(cloud_color)
-            .child(
-                Icon::new(cloud_icon)
-                    .with_size(px(13.0))
-                    .text_color(cloud_color),
-            )
-            .child(cloud_label),
-    )
-    .child(
-        div()
-            .w(px(84.0))
-            .flex_shrink_0()
-            .text_xs()
-            .text_color(theme.colors.muted_foreground)
-            .child(disk_size),
-    )
-    .child(
-        div()
-            .w(px(82.0))
-            .flex_shrink_0()
-            .flex()
-            .justify_end()
-            .child(action_btn),
-    )
+    row = row
+        .child(div().w(px(20.0)).flex_shrink_0().child(select_toggle(
+            "lib-list-sel",
+            id_key,
+            game_id,
+            selected,
+            state_entity,
+            theme,
+        )))
+        .child(
+            div()
+                .w(px(32.0))
+                .h(px(46.0))
+                .rounded(px(5.0))
+                .overflow_hidden()
+                .border_1()
+                .border_color(theme.colors.border.opacity(0.7))
+                .flex_shrink_0()
+                .child(thumb),
+        )
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .flex()
+                .flex_col()
+                .gap(px(2.0))
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(4.0))
+                        .min_w_0()
+                        .child(title_runs(&game.title, highlight, theme, false)),
+                )
+                .child(
+                    div()
+                        .text_xs()
+                        .text_color(theme.colors.muted_foreground)
+                        .truncate()
+                        .child(developer),
+                ),
+        )
+        .child(
+            div()
+                .w(px(100.0))
+                .flex_shrink_0()
+                .flex()
+                .items_center()
+                .child(status_pill(status_label, status_color)),
+        )
+        .child(
+            div()
+                .w(px(78.0))
+                .flex_shrink_0()
+                .text_xs()
+                .text_color(theme.colors.foreground)
+                .child(playtime),
+        )
+        .child(
+            div()
+                .w(px(88.0))
+                .flex_shrink_0()
+                .text_xs()
+                .text_color(theme.colors.muted_foreground)
+                .child(last_played),
+        )
+        .child(
+            div()
+                .w(px(70.0))
+                .flex_shrink_0()
+                .flex()
+                .items_center()
+                .gap(px(4.0))
+                .text_xs()
+                .text_color(cloud_color)
+                .child(
+                    Icon::new(cloud_icon)
+                        .with_size(px(13.0))
+                        .text_color(cloud_color),
+                )
+                .child(cloud_label),
+        )
+        .child(
+            div()
+                .w(px(78.0))
+                .flex_shrink_0()
+                .text_xs()
+                .text_color(theme.colors.muted_foreground)
+                .child(disk_size),
+        )
+        .child(
+            div()
+                .w(px(52.0))
+                .flex_shrink_0()
+                .flex()
+                .items_center()
+                .gap(px(4.0))
+                .child(fav_button(
+                    "lib-list-fav",
+                    id_key,
+                    game_id,
+                    details.favorite,
+                    state_entity,
+                    theme,
+                ))
+                .child(pin_button(
+                    "lib-list-pin",
+                    id_key,
+                    game_id,
+                    pinned,
+                    state_entity,
+                    theme,
+                )),
+        )
+        .child(
+            div()
+                .w(px(76.0))
+                .flex_shrink_0()
+                .flex()
+                .justify_end()
+                .child(action_button(
+                    "lib-list-play",
+                    id_key,
+                    game_id,
+                    &game.title,
+                    is_installed,
+                    is_running,
+                    Size::XSmall,
+                    state_entity,
+                )),
+        );
+
+    with_game_menu(row, game_menu_for(game, state_entity, pinned))
 }
 
 fn state_badge(state: GameState, theme: &Theme) -> (&'static str, gpui::Hsla) {

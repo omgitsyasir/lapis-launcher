@@ -276,6 +276,19 @@ pub fn render_hero(
                                                 .update(cx, |s, cx| s.toggle_favorite(game_id, cx));
                                         })
                                 })
+                                .child({
+                                    let pin_state = view.state.clone();
+                                    let game_id = game.id;
+                                    let is_pinned =
+                                        view.state.read(cx).pinned_games.contains(&game_id);
+                                    Button::new("hero-pin-btn")
+                                        .ghost()
+                                        .small()
+                                        .label(if is_pinned { "Unpin" } else { "Pin" })
+                                        .on_click(move |_, _, cx| {
+                                            pin_state.update(cx, |s, cx| s.toggle_pin(game_id, cx));
+                                        })
+                                })
                                 .child(
                                     Button::new("hero-edit-btn")
                                         .ghost()

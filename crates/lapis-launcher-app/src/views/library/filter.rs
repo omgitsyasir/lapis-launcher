@@ -5,10 +5,15 @@ use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 use lapis_domain::{ArtworkKind, EffectiveDetails, GameEntity, GameState, GameSyncKind};
+use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
+use super::query::LibraryQuery;
+use super::search::{SearchScope, score_game};
+
 /// Filter chip selection for the Library toolbar.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum LibraryFilter {
     #[default]
     All,
@@ -41,10 +46,35 @@ impl LibraryFilter {
             Self::Hidden => "Hidden",
         }
     }
+
+    /// Stable preference key.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::All => "all",
+            Self::Favorites => "favorites",
+            Self::Installed => "installed",
+            Self::Running => "running",
+            Self::Conflicts => "conflicts",
+            Self::Hidden => "hidden",
+        }
+    }
+
+    /// Parses a stored key, falling back to all games.
+    pub fn from_pref(raw: &str) -> Self {
+        match raw {
+            "favorites" => Self::Favorites,
+            "installed" => Self::Installed,
+            "running" => Self::Running,
+            "conflicts" => Self::Conflicts,
+            "hidden" => Self::Hidden,
+            _ => Self::All,
+        }
+    }
 }
 
 /// Sort order cycled by the Library sort selector button.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum LibrarySort {
     #[default]
     Title,
@@ -52,6 +82,9 @@ pub enum LibrarySort {
     LastPlayed,
     OnDisk,
     ReleaseDate,
+    RecentlyAdded,
+    Publisher,
+    Rating,
 }
 
 impl LibrarySort {
@@ -63,6 +96,37 @@ impl LibrarySort {
             Self::LastPlayed => "Last Played",
             Self::OnDisk => "On Disk",
             Self::ReleaseDate => "Release Date",
+            Self::RecentlyAdded => "Recently Added",
+            Self::Publisher => "Publisher",
+            Self::Rating => "Rating",
+        }
+    }
+
+    /// Stable preference key.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Title => "title",
+            Self::Playtime => "playtime",
+            Self::LastPlayed => "last_played",
+            Self::OnDisk => "on_disk",
+            Self::ReleaseDate => "release_date",
+            Self::RecentlyAdded => "recently_added",
+            Self::Publisher => "publisher",
+            Self::Rating => "rating",
+        }
+    }
+
+    /// Parses a stored key, falling back to title order.
+    pub fn from_pref(raw: &str) -> Self {
+        match raw {
+            "playtime" => Self::Playtime,
+            "last_played" => Self::LastPlayed,
+            "on_disk" => Self::OnDisk,
+            "release_date" => Self::ReleaseDate,
+            "recently_added" => Self::RecentlyAdded,
+            "publisher" => Self::Publisher,
+            "rating" => Self::Rating,
+            _ => Self::Title,
         }
     }
 
@@ -73,9 +137,34 @@ impl LibrarySort {
             Self::Playtime => Self::LastPlayed,
             Self::LastPlayed => Self::OnDisk,
             Self::OnDisk => Self::ReleaseDate,
-            Self::ReleaseDate => Self::Title,
+            Self::ReleaseDate => Self::RecentlyAdded,
+            Self::RecentlyAdded => Self::Publisher,
+            Self::Publisher => Self::Rating,
+            Self::Rating => Self::Title,
         }
     }
+}
+
+/// Returns `true` for states with installed game files on this computer.
+pub fn is_installed_state(state: GameState) -> bool {
+    matches!(
+        state,
+        GameState::Installed | GameState::Running | GameState::Suspended | GameState::Staged
+    )
+}
+
+/// Best available review rating normalized to `0..=100`, if the game has one.
+pub fn game_rating_score(game: &GameEntity) -> Option<u32> {
+    game.metadata
+        .ratings
+        .iter()
+        .filter_map(|rating| {
+            rating
+                .percent
+                .map(u32::from)
+                .or_else(|| rating.score.map(|s| if s <= 10 { s * 10 } else { s }))
+        })
+        .max()
 }
 
 /// Presentation layout for the Library content area.
@@ -116,6 +205,7 @@ pub fn game_has_conflict(game: &GameEntity, conflict_game_ids: &HashSet<Uuid>) -
 }
 
 /// Filters and sorts games according to the active chip, search query, and sort order.
+#[allow(dead_code)]
 pub fn filter_and_sort_games<'a>(
     games: &'a [GameEntity],
     conflict_game_ids: &HashSet<Uuid>,
@@ -123,50 +213,49 @@ pub fn filter_and_sort_games<'a>(
     sort: LibrarySort,
     query: &str,
 ) -> Vec<&'a GameEntity> {
-    let needle = query.trim().to_lowercase();
+    filter_and_sort_games_scoped(
+        games,
+        conflict_game_ids,
+        filter,
+        sort,
+        query,
+        SearchScope::All,
+        &LibraryQuery::default(),
+        filter == LibraryFilter::Hidden,
+    )
+}
+
+/// Full library filter: chip, fuzzy search scope, advanced query, hidden inclusion, and sort.
+#[allow(clippy::too_many_arguments)]
+pub fn filter_and_sort_games_scoped<'a>(
+    games: &'a [GameEntity],
+    conflict_game_ids: &HashSet<Uuid>,
+    filter: LibraryFilter,
+    sort: LibrarySort,
+    query: &str,
+    scope: SearchScope,
+    advanced: &LibraryQuery,
+    include_hidden: bool,
+) -> Vec<&'a GameEntity> {
+    let trimmed = query.trim();
     let mut out: Vec<&'a GameEntity> = games
         .iter()
         .filter(|g| {
             let details = EffectiveDetails::of(g);
-            if filter != LibraryFilter::Hidden && details.hidden {
+            if !include_hidden && details.hidden {
                 return false;
             }
             match filter {
                 LibraryFilter::All => true,
                 LibraryFilter::Favorites => details.favorite,
-                LibraryFilter::Installed => matches!(
-                    g.state,
-                    GameState::Installed
-                        | GameState::Running
-                        | GameState::Suspended
-                        | GameState::Staged
-                ),
+                LibraryFilter::Installed => is_installed_state(g.state),
                 LibraryFilter::Running => g.state.is_running(),
                 LibraryFilter::Conflicts => game_has_conflict(g, conflict_game_ids),
                 LibraryFilter::Hidden => details.hidden,
             }
         })
-        .filter(|g| {
-            if needle.is_empty() {
-                return true;
-            }
-            if g.title.to_lowercase().contains(&needle) {
-                return true;
-            }
-            if g.metadata
-                .developers
-                .iter()
-                .any(|d| d.to_lowercase().contains(&needle))
-            {
-                return true;
-            }
-            g.metadata
-                .genres
-                .iter()
-                .chain(g.metadata.tags.iter())
-                .chain(g.metadata.publishers.iter())
-                .any(|genre| genre.to_lowercase().contains(&needle))
-        })
+        .filter(|g| advanced.matches(g, conflict_game_ids))
+        .filter(|g| trimmed.is_empty() || score_game(g, trimmed, scope).is_some())
         .collect();
 
     out.sort_by(|a, b| compare_games(a, b, sort));
@@ -197,11 +286,30 @@ fn compare_games(a: &GameEntity, b: &GameEntity, sort: LibrarySort) -> Ordering 
             .released_on
             .cmp(&a.metadata.released_on)
             .then_with(by_title),
+        LibrarySort::RecentlyAdded => b
+            .metadata
+            .fetched_on
+            .cmp(&a.metadata.fetched_on)
+            .then_with(by_title),
+        LibrarySort::Publisher => {
+            let publisher = |g: &GameEntity| {
+                EffectiveDetails::of(g)
+                    .publishers
+                    .first()
+                    .map(|s| s.to_lowercase())
+                    .unwrap_or_default()
+            };
+            publisher(a).cmp(&publisher(b)).then_with(by_title)
+        }
+        LibrarySort::Rating => game_rating_score(b)
+            .unwrap_or(0)
+            .cmp(&game_rating_score(a).unwrap_or(0))
+            .then_with(by_title),
     }
 }
 
 /// Resolves the first local artwork file among `kinds` that exists on disk.
-fn resolve_artwork_path(
+pub(super) fn resolve_artwork_path(
     game: &GameEntity,
     media_root: Option<&Path>,
     kinds: &[ArtworkKind],
@@ -237,15 +345,6 @@ pub fn resolve_cover_path(game: &GameEntity, media_root: Option<&Path>) -> Optio
         game,
         media_root,
         &[ArtworkKind::Poster, ArtworkKind::Header],
-    )
-}
-
-/// Resolves a landscape Steam-style capsule image path (header, then hero, then poster).
-pub fn resolve_landscape_path(game: &GameEntity, media_root: Option<&Path>) -> Option<PathBuf> {
-    resolve_artwork_path(
-        game,
-        media_root,
-        &[ArtworkKind::Header, ArtworkKind::Hero, ArtworkKind::Poster],
     )
 }
 

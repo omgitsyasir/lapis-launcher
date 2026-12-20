@@ -6,6 +6,7 @@ use std::sync::OnceLock;
 use serde::{Deserialize, Serialize};
 
 use crate::theme::LapisThemePreset;
+use crate::views::library::query::{LibraryQuery, SavedLibraryFilter};
 
 const APP_DIR_NAME: &str = "dev.lapis.launcher-gpui";
 const PREFS_FILE_NAME: &str = "ui-prefs.json";
@@ -45,6 +46,18 @@ pub struct UiPrefs {
     pub verbose_logs: bool,
     pub update_channel: String,
     pub ask_launch_games: Vec<String>,
+    pub library_sort: String,
+    pub library_sort_asc: bool,
+    pub library_filter: String,
+    pub library_query: LibraryQuery,
+    pub library_search_scope: String,
+    pub library_search_recents: Vec<String>,
+    pub library_saved_filters: Vec<SavedLibraryFilter>,
+    pub pinned_games: Vec<String>,
+    pub library_banner_density: String,
+    pub library_banner_badges: bool,
+    pub library_banner_art: String,
+    pub library_banner_hover: String,
 }
 
 impl Default for UiPrefs {
@@ -65,6 +78,18 @@ impl Default for UiPrefs {
             verbose_logs: false,
             update_channel: "beta".to_owned(),
             ask_launch_games: Vec::new(),
+            library_sort: "title".to_owned(),
+            library_sort_asc: true,
+            library_filter: "all".to_owned(),
+            library_query: LibraryQuery::default(),
+            library_search_scope: "all".to_owned(),
+            library_search_recents: Vec::new(),
+            library_saved_filters: Vec::new(),
+            pinned_games: Vec::new(),
+            library_banner_density: "normal".to_owned(),
+            library_banner_badges: true,
+            library_banner_art: "header".to_owned(),
+            library_banner_hover: "lift".to_owned(),
         }
     }
 }
@@ -194,6 +219,22 @@ mod tests {
         prefs.poster_scale = 1.35;
         prefs.library_view_mode = "steam".to_owned();
         prefs.sidebar_collapsed = true;
+        prefs.library_sort = "rating".to_owned();
+        prefs.library_sort_asc = false;
+        prefs.library_filter = "favorites".to_owned();
+        prefs.library_search_scope = "developer".to_owned();
+        prefs.library_search_recents = vec!["hades".to_owned()];
+        prefs.library_banner_density = "tall".to_owned();
+        prefs.library_banner_badges = false;
+        prefs.library_banner_art = "hero".to_owned();
+        prefs.library_banner_hover = "expand".to_owned();
+        let mut saved = SavedLibraryFilter::new("Indie RPGs");
+        saved.filter = crate::views::library::filter::LibraryFilter::Favorites;
+        saved.query.genres.push("RPG".to_owned());
+        prefs.library_saved_filters.push(saved);
+        prefs
+            .pinned_games
+            .push(uuid::Uuid::from_u128(9).to_string());
 
         save_prefs(&path, &prefs)?;
         let loaded = load_prefs(&path);
