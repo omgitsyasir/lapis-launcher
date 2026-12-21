@@ -1,16 +1,17 @@
 //! Right contextual drawer: active Transfers, recent Saves, and live Activity Logs.
 
 use crate::diagnostics;
-use crate::routes::{DrawerTab, LogFilter, LogLevel, ToastTone};
+use crate::routes::{DrawerTab, LogEntry, LogFilter, LogLevel, ToastTone};
 use crate::state::LauncherState;
 use crate::widgets::{LapisIcon, format_relative, status_pill};
 use chrono::Utc;
 use gpui::{
-    Context, Entity, InteractiveElement, IntoElement, ParentElement, Styled, Window, div, px,
+    App, Context, Entity, InteractiveElement, IntoElement, ParentElement, Styled, Window, div, px,
 };
 use gpui_kit::component::{
-    ActiveTheme, Icon, Sizable, Size,
+    ActiveTheme, Icon, IndexPath, Sizable, Size,
     button::{Button, ButtonVariants, Toggle, ToggleGroup},
+    list::{List, ListDelegate, ListItem, ListState},
     scroll::ScrollableElement,
     tab::{Tab, TabBar},
 };
@@ -18,6 +19,7 @@ use gpui_kit::component::{
 /// Renders the collapsible right contextual drawer (`320px` wide).
 pub fn render_drawer(
     state_entity: &Entity<LauncherState>,
+    logs_list: &Entity<ListState<LogsDelegate>>,
     _window: &mut Window,
     cx: &mut Context<super::shell::ShellView>,
 ) -> impl IntoElement {
@@ -47,7 +49,7 @@ pub fn render_drawer(
             let state = state_entity.read(cx);
             render_saves_tab(state, &theme, now)
         }
-        DrawerTab::Logs => render_logs_tab(state_entity, &theme, now, cx),
+        DrawerTab::Logs => render_logs_tab(state_entity, &theme, now, logs_list, cx),
     };
 
     let close_entity = state_entity.clone();
@@ -110,15 +112,23 @@ pub fn render_drawer(
                         }),
                 ),
         )
-        .child(
+        .child(if active_tab == DrawerTab::Logs {
+            div()
+                .flex_1()
+                .min_h_0()
+                .p(px(12.0))
+                .child(body)
+                .into_any_element()
+        } else {
             div()
                 .id("drawer-scroll")
                 .flex_1()
                 .min_h_0()
                 .overflow_y_scrollbar()
                 .p(px(12.0))
-                .child(body),
-        )
+                .child(body)
+                .into_any_element()
+        })
 }
 
 fn render_saves_tab(
@@ -204,7 +214,8 @@ fn log_badge_color(level: LogLevel, theme: &gpui_kit::component::theme::Theme) -
 fn render_logs_tab(
     state_entity: &Entity<LauncherState>,
     theme: &gpui_kit::component::theme::Theme,
-    now: chrono::DateTime<Utc>,
+    _now: chrono::DateTime<Utc>,
+    logs_list: &Entity<ListState<LogsDelegate>>,
     cx: &mut Context<super::shell::ShellView>,
 ) -> gpui::AnyElement {
     let (filter, filtered, note, mock) = {
@@ -342,7 +353,12 @@ fn render_logs_tab(
                 ),
         );
 
-    let mut col = div().flex().flex_col().gap(px(8.0)).child(controls);
+    let mut col = div()
+        .flex()
+        .flex_col()
+        .gap(px(8.0))
+        .size_full()
+        .child(controls);
     if state_entity.read(cx).logs.is_empty() {
         col = col.child(empty_drawer_note("No events recorded yet.", theme));
     } else if filtered.is_empty() {
@@ -351,49 +367,104 @@ fn render_logs_tab(
             theme,
         ));
     } else {
-        for entry in &filtered {
-            let color = log_badge_color(entry.level, theme);
-            col = col.child(
-                div()
-                    .flex()
-                    .items_start()
-                    .justify_between()
-                    .gap(px(8.0))
-                    .py(px(6.0))
-                    .border_b_1()
-                    .border_color(theme.colors.border.opacity(0.6))
-                    .text_xs()
-                    .child(
-                        div()
-                            .flex()
-                            .items_start()
-                            .gap(px(6.0))
-                            .flex_1()
-                            .min_w_0()
-                            .child(
-                                div()
-                                    .flex_shrink_0()
-                                    .text_color(color)
-                                    .child(entry.level.label().to_uppercase()),
-                            )
-                            .child(
-                                div()
-                                    .flex_1()
-                                    .min_w_0()
-                                    .text_color(theme.colors.foreground)
-                                    .child(entry.message.clone()),
-                            ),
-                    )
-                    .child(
-                        div()
-                            .flex_shrink_0()
-                            .text_color(theme.colors.muted_foreground)
-                            .child(format_relative(entry.at, now)),
-                    ),
-            );
-        }
+        col = col.child(
+            div()
+                .flex_1()
+                .min_h_0()
+                .child(List::new(logs_list).size_full()),
+        );
     }
     gpui::IntoElement::into_any_element(col)
+}
+
+/// Virtualized list delegate backing the Activity drawer Logs tab.
+#[derive(Default)]
+pub struct LogsDelegate {
+    entries: Vec<LogEntry>,
+    selected: Option<IndexPath>,
+}
+
+impl LogsDelegate {
+    /// Replaces the filtered log rows rendered by the list.
+    pub fn set_entries(&mut self, entries: Vec<LogEntry>) {
+        self.entries = entries;
+    }
+}
+
+impl ListDelegate for LogsDelegate {
+    type Item = ListItem;
+
+    fn items_count(&self, _section: usize, _cx: &App) -> usize {
+        self.entries.len()
+    }
+
+    fn render_item(
+        &mut self,
+        ix: IndexPath,
+        _window: &mut Window,
+        cx: &mut Context<ListState<Self>>,
+    ) -> Option<Self::Item> {
+        let entry = self.entries.get(ix.row)?;
+        let theme = cx.theme();
+        let color = log_badge_color(entry.level, theme);
+        let selected = self.selected.is_some_and(|sel| sel.row == ix.row);
+        Some(
+            ListItem::new(("drawer-log", ix.row))
+                .selected(selected)
+                .h(px(40.0))
+                .w_full()
+                .px(px(4.0))
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .justify_between()
+                        .gap(px(8.0))
+                        .w_full()
+                        .min_w_0()
+                        .child(
+                            div()
+                                .flex()
+                                .items_center()
+                                .gap(px(6.0))
+                                .flex_1()
+                                .min_w_0()
+                                .child(
+                                    div()
+                                        .flex_shrink_0()
+                                        .text_xs()
+                                        .text_color(color)
+                                        .child(entry.level.label().to_uppercase()),
+                                )
+                                .child(
+                                    div()
+                                        .flex_1()
+                                        .min_w_0()
+                                        .truncate()
+                                        .text_xs()
+                                        .text_color(theme.colors.foreground)
+                                        .child(entry.message.clone()),
+                                ),
+                        )
+                        .child(
+                            div()
+                                .flex_shrink_0()
+                                .text_xs()
+                                .text_color(theme.colors.muted_foreground)
+                                .child(format_relative(entry.at, Utc::now())),
+                        ),
+                ),
+        )
+    }
+
+    fn set_selected_index(
+        &mut self,
+        ix: Option<IndexPath>,
+        _window: &mut Window,
+        _cx: &mut Context<ListState<Self>>,
+    ) {
+        self.selected = ix;
+    }
 }
 
 fn empty_drawer_note(

@@ -87,7 +87,7 @@ pub fn render_command_palette(
         command = command.group(group);
     }
     command = command
-        .on_confirm(move |index, _, cx| {
+        .on_confirm(move |index, window, cx| {
             let Some(command) = commands
                 .get(index.section)
                 .and_then(|group| group.get(index.row))
@@ -103,7 +103,7 @@ pub fn render_command_palette(
                     .unwrap_or_default(),
                 _ => String::new(),
             };
-            handle_command(&confirm_entity, command, &launch_title, cx);
+            handle_command(&confirm_entity, command, &launch_title, window, cx);
         })
         .on_cancel(move |_, cx| {
             cancel_entity.update(cx, |s, cx| s.close_command_palette(cx));
@@ -144,6 +144,7 @@ fn handle_command(
     entity: &Entity<LauncherState>,
     command: PaletteCommand,
     launch_title: &str,
+    window: &mut gpui::Window,
     cx: &mut gpui::App,
 ) {
     match command {
@@ -153,7 +154,7 @@ fn handle_command(
         PaletteCommand::LaunchGame(id, running) => {
             let title = launch_title.to_owned();
             entity.update(cx, |s, cx| s.close_command_palette(cx));
-            launch_or_stop_game(entity.clone(), id, title, running, cx);
+            launch_or_stop_game(entity.clone(), id, title, running, window, cx);
         }
         PaletteCommand::InstallGame(id) => {
             entity.update(cx, |s, cx| {

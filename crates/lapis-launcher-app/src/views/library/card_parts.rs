@@ -288,11 +288,19 @@ pub(crate) fn perform_game_action(
     game_id: Uuid,
     title: String,
     action: GameAction,
+    window: &mut gpui::Window,
     cx: &mut App,
 ) {
     match action {
         GameAction::Stop | GameAction::Play => {
-            launch_or_stop_game(entity, game_id, title, action == GameAction::Stop, cx);
+            launch_or_stop_game(
+                entity,
+                game_id,
+                title,
+                action == GameAction::Stop,
+                window,
+                cx,
+            );
         }
         GameAction::Install => {
             entity.update(cx, |s, cx| s.open_install_wizard(game_id, false, cx));
@@ -336,8 +344,15 @@ pub(crate) fn action_button(
                 .style(Button::new((tag, key)).with_size(size))
                 .icon(action.icon())
                 .label(action.label())
-                .on_click(move |_, _, cx: &mut App| {
-                    perform_game_action(entity.clone(), game_id, owned_title.clone(), action, cx);
+                .on_click(move |_, window, cx: &mut App| {
+                    perform_game_action(
+                        entity.clone(),
+                        game_id,
+                        owned_title.clone(),
+                        action,
+                        window,
+                        cx,
+                    );
                 }),
         )
 }
@@ -370,8 +385,15 @@ pub(crate) fn action_icon_button(
                 .icon(action.icon())
                 .tooltip(action.label())
                 .accessibility_label(action.label())
-                .on_click(move |_, _, cx: &mut App| {
-                    perform_game_action(entity.clone(), game_id, owned_title.clone(), action, cx);
+                .on_click(move |_, window, cx: &mut App| {
+                    perform_game_action(
+                        entity.clone(),
+                        game_id,
+                        owned_title.clone(),
+                        action,
+                        window,
+                        cx,
+                    );
                 }),
         )
 }

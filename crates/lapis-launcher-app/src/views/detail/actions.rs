@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use gpui::{Context, PathPromptOptions};
+use gpui::{Context, PathPromptOptions, Window};
 use lapis_engine::LaunchRequestDto;
 
 use crate::runtime::spawn_with_result;
@@ -318,15 +318,46 @@ impl GameDetailView {
         }
     }
 
-    pub fn launch_with_action(&mut self, action: Option<String>, cx: &mut Context<Self>) {
+    pub fn launch_with_action(
+        &mut self,
+        action: Option<String>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if self.action_busy {
             return;
         }
-        self.action_busy = true;
         let mut attributes = BTreeMap::new();
         if self.play_privately {
             attributes.insert("private".to_string(), "true".to_string());
         }
+        if action.is_none()
+            && self
+                .state
+                .read(cx)
+                .ask_launch_games
+                .contains(&self.game_id.to_string())
+        {
+            let title = self
+                .game(cx)
+                .map(|game| game.title)
+                .unwrap_or_else(|| "Game".to_owned());
+            let options = self
+                .game(cx)
+                .map(|game| crate::views::launch_picker::launch_options(&game))
+                .unwrap_or_default();
+            crate::views::launch_picker::open_launch_picker(
+                self.state.clone(),
+                self.game_id,
+                title,
+                options,
+                attributes,
+                window,
+                cx,
+            );
+            return;
+        }
+        self.action_busy = true;
         let req = LaunchRequestDto {
             game_id: self.game_id,
             action,

@@ -151,7 +151,7 @@ pub fn render_hero(
             .text_color(gpui::rgb(0x050811))
             .cursor_pointer()
             .hover(|s| s.opacity(0.90))
-            .on_click(cx.listener(|this, _, _, cx| this.launch_with_action(None, cx)))
+            .on_click(cx.listener(|this, _, window, cx| this.launch_with_action(None, window, cx)))
             .child(lucide_icon("icons/play.svg", 14.0 * scale).text_color(gpui::rgb(0x050811)))
             .child("Play")
             .into_any_element()

@@ -6,7 +6,7 @@ use gpui::{
     AppContext, Context, Div, ParentElement, Styled, Window, div, prelude::FluentBuilder, px,
 };
 use gpui_kit::component::{
-    ActiveTheme, Disableable, Sizable,
+    ActiveTheme, Disableable, Sizable, WindowExt,
     button::{Button, ButtonVariants},
     theme::Theme,
 };
@@ -241,13 +241,12 @@ impl SettingsView {
         let base = self.scripts_settings.clone().unwrap_or_default();
         let initial = base.global.hook(kind).cloned();
         let weak = cx.entity().downgrade();
-        let close_weak = cx.entity().downgrade();
         let save_state = self.state.clone();
         let base_for_save = base.clone();
+        let title = format!("Edit Global {} Script Hook", hook_kind_label(kind));
         let dlg = cx.new(|cx| {
             ScriptHookDialog::new(
                 None,
-                kind,
                 initial,
                 Rc::new(move |hook: Option<ScriptHook>, _window, cx| {
                     let Some(hook) = hook else {
@@ -275,7 +274,6 @@ impl SettingsView {
                                 ),
                             });
                             let _ = weak_after.update(cx, |this, cx| {
-                                this.script_dialog = None;
                                 if res.is_ok() {
                                     let mut settings =
                                         this.scripts_settings.clone().unwrap_or_default();
@@ -288,17 +286,16 @@ impl SettingsView {
                         },
                     );
                 }),
-                Rc::new(move |_, cx| {
-                    let _ = close_weak.update(cx, |this, cx| {
-                        this.script_dialog = None;
-                        cx.notify();
-                    });
-                }),
                 window,
                 cx,
             )
         });
-        self.script_dialog = Some((kind, dlg));
+        window.open_dialog(cx, move |dialog, _, _| {
+            dialog
+                .title(gpui::SharedString::from(title.clone()))
+                .w(px(620.0))
+                .child(dlg.clone())
+        });
         cx.notify();
     }
 

@@ -25,7 +25,7 @@ use std::collections::{HashMap, HashSet};
 
 use gpui::prelude::FluentBuilder;
 use gpui::{
-    App, AppContext, Context, Entity, FocusHandle, InteractiveElement, IntoElement, ParentElement,
+    AppContext, Context, Entity, FocusHandle, InteractiveElement, IntoElement, ParentElement,
     Render, Styled, Subscription, Window, div, px,
 };
 use gpui_kit::component::{
@@ -35,13 +35,11 @@ use gpui_kit::component::{
     slider::{SliderEvent, SliderState},
     status_bar::StatusBar,
 };
-use lapis_engine::LaunchRequestDto;
 use uuid::Uuid;
 
 use crate::anim;
 use crate::i18n;
 use crate::routes::ToastTone;
-use crate::runtime::{BackendGlobal, spawn_with_result};
 use crate::state::LauncherState;
 pub use filter::{LibraryFilter, LibrarySort, LibraryViewMode};
 
@@ -337,45 +335,7 @@ impl LibraryView {
     }
 }
 
-/// Launches or stops a game through the global backend and reports the result as a toast.
-pub(crate) fn launch_or_stop_game(
-    state_entity: Entity<LauncherState>,
-    game_id: Uuid,
-    title: String,
-    is_running: bool,
-    cx: &mut App,
-) {
-    let Some(backend) = cx.try_global::<BackendGlobal>().map(|g| g.0.clone()) else {
-        return;
-    };
-    spawn_with_result(
-        cx,
-        async move {
-            if is_running {
-                backend.stop_game(game_id).await.map(|()| "Stopped")
-            } else {
-                let req = LaunchRequestDto {
-                    game_id,
-                    ..LaunchRequestDto::default()
-                };
-                backend.launch_game(req).await.map(|_| "Launched")
-            }
-        },
-        move |res, cx| {
-            state_entity.update(cx, |s, cx| match res {
-                Ok(verb) => {
-                    s.log_event(format!("{verb} {title}"));
-                    s.push_toast(format!("{verb} {title}"), ToastTone::Success, cx);
-                    s.refresh_games(cx);
-                }
-                Err(err) => {
-                    s.log_event(format!("Action failed for {title}: {}", err.message));
-                    s.push_toast(format!("{title}: {}", err.message), ToastTone::Error, cx);
-                }
-            });
-        },
-    );
-}
+pub(crate) use crate::views::launch_picker::launch_or_stop_game;
 
 impl Render for LibraryView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {

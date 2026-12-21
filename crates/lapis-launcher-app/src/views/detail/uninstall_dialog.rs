@@ -2,13 +2,15 @@
 //! with itemized files, kept reasons, and reclaimed disk-space preview.
 
 use gpui::{
-    Context, Div, Entity, FontWeight, Hsla, IntoElement, ParentElement, Render, Styled, Window,
-    div, prelude::FluentBuilder, px,
+    Context, Div, Entity, FontWeight, Hsla, InteractiveElement, IntoElement, ParentElement, Render,
+    Styled, Window, div, prelude::FluentBuilder, px,
 };
 use gpui_kit::component::{
     ActiveTheme, Disableable, Sizable, Size,
+    alert::Alert,
     button::{Button, ButtonVariants},
     checkbox::Checkbox,
+    scroll::ScrollableElement,
     theme::Theme,
 };
 use lapis_domain::{KeptItem, KeptReason, UninstallCategory, UninstallItem};
@@ -16,10 +18,10 @@ use lapis_engine::UninstallPlan;
 use lapis_launcher_core::uninstall_options::UninstallChoice;
 use uuid::Uuid;
 
-use super::dialogs::{ModalCtx, modal_footer, modal_shell};
+use super::dialogs::{ModalCtx, modal_footer};
 use crate::runtime::spawn_with_result;
 use crate::state::LauncherState;
-use crate::widgets::{LapisIcon, format_bytes, status_pill};
+use crate::widgets::{format_bytes, status_pill};
 
 type ToggleItem = (
     &'static str,
@@ -614,16 +616,15 @@ impl Render for UninstallDialog {
             self.ctx.on_close.clone(),
             cx.listener(|this, _, w, cx| this.confirm_uninstall(w, cx)),
         );
-        modal_shell(
-            "uninstall-game",
-            560.0,
-            "Uninstall Game",
-            LapisIcon::Cartridge,
-            theme.colors.danger,
-            &self.ctx,
-            body,
-            footer,
-            &theme,
-        )
+        div()
+            .id("uninstall-game")
+            .flex()
+            .flex_col()
+            .gap(px(12.0))
+            .child(div().max_h(px(440.0)).overflow_y_scrollbar().child(body))
+            .when_some(self.ctx.error.as_deref(), |d, msg| {
+                d.child(Alert::error("uninstall-error", msg.to_string()).with_size(Size::Small))
+            })
+            .child(footer)
     }
 }

@@ -115,6 +115,7 @@ pub struct LauncherState {
     pub onboarding_step: usize,
     pub toast_history: Vec<ToastItem>,
     pub toast_center_open: bool,
+    pub unread_toasts: usize,
     pub log_filter: LogFilter,
     pub is_syncing: bool,
     pub available_update: Option<UpdateInfo>,
@@ -231,6 +232,7 @@ impl LauncherState {
             onboarding_step: 0,
             toast_history: Vec::new(),
             toast_center_open: false,
+            unread_toasts: 0,
             log_filter: LogFilter::All,
             is_syncing: false,
             available_update: None,
@@ -1065,6 +1067,9 @@ impl LauncherState {
             let overflow = self.toast_history.len() - 40;
             self.toast_history.drain(0..overflow);
         }
+        if !self.toast_center_open {
+            self.unread_toasts = self.unread_toasts.saturating_add(1);
+        }
         cx.notify();
         let entity: Entity<Self> = cx.entity();
         cx.spawn(async move |_, cx| {
@@ -1112,6 +1117,9 @@ impl LauncherState {
 
     pub fn toggle_toast_center(&mut self, cx: &mut Context<Self>) {
         self.toast_center_open = !self.toast_center_open;
+        if self.toast_center_open {
+            self.unread_toasts = 0;
+        }
         cx.notify();
     }
 
@@ -1124,6 +1132,7 @@ impl LauncherState {
 
     pub fn clear_toast_history(&mut self, cx: &mut Context<Self>) {
         self.toast_history.clear();
+        self.unread_toasts = 0;
         cx.notify();
     }
 

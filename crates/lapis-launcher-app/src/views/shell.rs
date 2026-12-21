@@ -9,9 +9,12 @@ use gpui::{
 use gpui_kit::component::{
     ActiveTheme, Disableable, Icon, IconName, Sizable, Size, WindowExt,
     alert::Alert,
+    badge::Badge,
     button::{Button, ButtonVariants},
     command::CommandState,
+    hover_card::HoverCard,
     kbd::Kbd,
+    list::ListState,
     notification::{Notification, NotificationType},
     skeleton::Skeleton,
 };
@@ -20,12 +23,13 @@ use uuid::Uuid;
 
 use crate::anim;
 use crate::i18n;
+use crate::routes::LogEntry;
 use crate::sidebar::SidebarKey;
 use crate::state::{DrawerTab, LauncherState, Route, SettingsSection, ToastTone};
 use crate::views::add_game::AddGameView;
 use crate::views::command_palette::render_command_palette;
 use crate::views::detail::GameDetailView;
-use crate::views::drawer::render_drawer;
+use crate::views::drawer::{LogsDelegate, render_drawer};
 use crate::views::home::HomeView;
 use crate::views::install_wizard::{InstallWizardRequest, InstallWizardView};
 use crate::views::library::LibraryView;
@@ -82,6 +86,8 @@ pub struct ShellView {
     last_focused_route: Option<Route>,
     /// Toast ids already forwarded to the gpui-kit notification layer.
     notified_toasts: std::collections::HashSet<u64>,
+    logs_list: Entity<ListState<LogsDelegate>>,
+    logs_list_sig: u64,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -89,6 +95,7 @@ impl ShellView {
     /// Builds the shell view, wires state observation and command palette input events.
     pub fn new(state: Entity<LauncherState>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let palette_state = cx.new(|cx| CommandState::new(window, cx));
+        let logs_list = cx.new(|cx| ListState::new(LogsDelegate::default(), window, cx));
         let state_sub = cx.observe(&state, |_, _, cx| cx.notify());
         let visibility_sub =
             cx.observe_window_visibility(window, |this, visibility, _window, cx| {
@@ -133,6 +140,8 @@ impl ShellView {
             focus_handle: cx.focus_handle(),
             last_focused_route: None,
             notified_toasts: std::collections::HashSet::new(),
+            logs_list,
+            logs_list_sig: u64::MAX,
             _subscriptions: vec![state_sub, visibility_sub],
         }
     }
@@ -294,7 +303,10 @@ impl ShellView {
         }
     }
 
-    fn on_close_overlay(&mut self, _: &CloseOverlay, _: &mut Window, cx: &mut Context<Self>) {
+    fn on_close_overlay(&mut self, _: &CloseOverlay, window: &mut Window, cx: &mut Context<Self>) {
+        if window.has_active_dialog(cx) {
+            window.close_dialog(cx);
+        }
         let detail = self.detail_view.as_ref().map(|(_, view)| view.clone());
         if let Some(view) = detail {
             view.update(cx, |view, cx| {
@@ -720,6 +732,7 @@ impl ShellView {
         let available_update = state.available_update.clone();
         let drawer_open = state.drawer_open;
         let toast_center_open = state.toast_center_open;
+        let unread_toasts = state.unread_toasts;
         let ambient = state.ambient_background;
         let title = state.route.title();
 
@@ -915,37 +928,95 @@ impl ShellView {
                     )
                     .when_some(available_update, |r, info| {
                         let label = format!("Update v{}", info.version);
+                        let update_info = info.clone();
+                        let trigger = div()
+                            .id("topbar-update-pill")
+                            .flex()
+                            .items_center()
+                            .gap(px(5.0))
+                            .px(px(9.0))
+                            .py(px(3.0))
+                            .rounded_full()
+                            .border_1()
+                            .border_color(theme.colors.primary.opacity(0.5))
+                            .bg(theme.colors.primary.opacity(0.16))
+                            .text_xs()
+                            .text_color(theme.colors.primary)
+                            .cursor_pointer()
+                            .hover(|s| s.bg(theme.colors.primary.opacity(0.24)))
+                            .on_click(move |_, _, cx| {
+                                update_e.update(cx, |s, cx| {
+                                    if s.available_update.is_some() {
+                                        s.open_update_modal(cx);
+                                    } else {
+                                        s.navigate(Route::Settings(SettingsSection::About), cx);
+                                    }
+                                });
+                            })
+                            .child(
+                                Icon::new(LapisIcon::DownloadBolt)
+                                    .with_size(px(12.0))
+                                    .text_color(theme.colors.primary),
+                            )
+                            .child(label);
                         r.child(
-                            div()
-                                .id("topbar-update-pill")
-                                .flex()
-                                .items_center()
-                                .gap(px(5.0))
-                                .px(px(9.0))
-                                .py(px(3.0))
-                                .rounded_full()
-                                .border_1()
-                                .border_color(theme.colors.primary.opacity(0.5))
-                                .bg(theme.colors.primary.opacity(0.16))
-                                .text_xs()
-                                .text_color(theme.colors.primary)
-                                .cursor_pointer()
-                                .hover(|s| s.bg(theme.colors.primary.opacity(0.24)))
-                                .on_click(move |_, _, cx| {
-                                    update_e.update(cx, |s, cx| {
-                                        if s.available_update.is_some() {
-                                            s.open_update_modal(cx);
+                            HoverCard::new("topbar-update-hover")
+                                .anchor(gpui::Anchor::TopRight)
+                                .open_delay(std::time::Duration::from_millis(150))
+                                .trigger(trigger)
+                                .content(move |_, _, cx| {
+                                    let theme = cx.theme();
+                                    let notes = update_info.notes.as_deref().map(|raw| {
+                                        let cleaned = raw.trim();
+                                        if cleaned.chars().count() > 260 {
+                                            format!(
+                                                "{}\u{2026}",
+                                                cleaned.chars().take(260).collect::<String>()
+                                            )
                                         } else {
-                                            s.navigate(Route::Settings(SettingsSection::About), cx);
+                                            cleaned.to_owned()
                                         }
                                     });
-                                })
-                                .child(
-                                    Icon::new(LapisIcon::DownloadBolt)
-                                        .with_size(px(12.0))
-                                        .text_color(theme.colors.primary),
-                                )
-                                .child(label),
+                                    div()
+                                        .w(px(320.0))
+                                        .flex()
+                                        .flex_col()
+                                        .gap(px(6.0))
+                                        .child(
+                                            div()
+                                                .text_sm()
+                                                .font_weight(gpui::FontWeight::SEMIBOLD)
+                                                .text_color(theme.colors.foreground)
+                                                .child(format!(
+                                                    "Update v{} available",
+                                                    update_info.version
+                                                )),
+                                        )
+                                        .when_some(update_info.date.clone(), |d, date| {
+                                            d.child(
+                                                div()
+                                                    .text_xs()
+                                                    .text_color(theme.colors.muted_foreground)
+                                                    .child(format!("Released {date}")),
+                                            )
+                                        })
+                                        .when_some(notes, |d, notes| {
+                                            d.child(
+                                                div()
+                                                    .text_xs()
+                                                    .text_color(theme.colors.muted_foreground)
+                                                    .child(notes),
+                                            )
+                                        })
+                                        .child(
+                                            div()
+                                                .text_xs()
+                                                .text_color(theme.colors.primary)
+                                                .child(
+                                                    "Click the pill to open update details and install.",
+                                                ),
+                                        )
+                                }),
                         )
                     })
                     .child(
@@ -965,16 +1036,23 @@ impl ShellView {
                             }),
                     )
                     .child(
-                        Button::new("topbar-toast-center")
+                        Badge::new()
+                            .count(unread_toasts)
+                            .max(9)
+                            .color(theme.colors.primary)
                             .with_size(Size::XSmall)
-                            .when(toast_center_open, |b| b.primary())
-                            .when(!toast_center_open, |b| b.ghost())
-                            .tooltip(i18n::tr("topbar.activity"))
-                            .accessibility_label(i18n::tr("topbar.activity"))
-                            .icon(Icon::new(IconName::Bell))
-                            .on_click(move |_, _, cx| {
-                                bell_e.update(cx, |s, cx| s.toggle_toast_center(cx));
-                            }),
+                            .child(
+                                Button::new("topbar-toast-center")
+                                    .with_size(Size::XSmall)
+                                    .when(toast_center_open, |b| b.primary())
+                                    .when(!toast_center_open, |b| b.ghost())
+                                    .tooltip(i18n::tr("topbar.activity"))
+                                    .accessibility_label(i18n::tr("topbar.activity"))
+                                    .icon(Icon::new(IconName::Bell))
+                                    .on_click(move |_, _, cx| {
+                                        bell_e.update(cx, |s, cx| s.toggle_toast_center(cx));
+                                    }),
+                            ),
                     )
                     .child(
                         Button::new("topbar-drawer")
@@ -1104,9 +1182,40 @@ impl ShellView {
     }
 }
 
+impl ShellView {
+    /// Keeps the virtualized drawer log delegate in sync with state logs and the active filter.
+    fn sync_logs_list(&mut self, cx: &mut Context<Self>) {
+        let (filter, logs) = {
+            let state = self.state.read(cx);
+            (state.log_filter, state.logs.clone())
+        };
+        let mut sig = (filter as u64).wrapping_mul(31);
+        sig = sig.wrapping_mul(31).wrapping_add(logs.len() as u64);
+        if let Some(last) = logs.last() {
+            sig = sig
+                .wrapping_mul(31)
+                .wrapping_add(last.at.timestamp_millis() as u64);
+            sig = sig.wrapping_mul(31).wrapping_add(last.message.len() as u64);
+        }
+        if sig == self.logs_list_sig {
+            return;
+        }
+        self.logs_list_sig = sig;
+        let filtered: Vec<LogEntry> = logs
+            .into_iter()
+            .filter(|entry| filter.matches(entry.level))
+            .collect();
+        self.logs_list.update(cx, |list, cx| {
+            list.delegate_mut().set_entries(filtered);
+            cx.notify();
+        });
+    }
+}
+
 impl Render for ShellView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.sync_toast_notifications(window, cx);
+        self.sync_logs_list(cx);
         let theme = cx.theme().clone();
         let route = self.state.read(cx).route;
         let drawer_open = self.state.read(cx).drawer_open;
@@ -1303,7 +1412,12 @@ impl Render for ShellView {
                             .when(drawer_open, |this| {
                                 this.child(anim::enter_right(
                                     ("drawer-view", drawer_key),
-                                    div().h_full().child(render_drawer(&self.state, window, cx)),
+                                    div().h_full().child(render_drawer(
+                                        &self.state,
+                                        &self.logs_list,
+                                        window,
+                                        cx,
+                                    )),
                                 ))
                             }),
                     ),

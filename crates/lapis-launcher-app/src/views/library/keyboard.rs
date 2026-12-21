@@ -93,7 +93,7 @@ impl LibraryView {
         }
     }
 
-    pub(super) fn toggle_play_cursor(&mut self, window: &Window, cx: &mut Context<Self>) {
+    pub(super) fn toggle_play_cursor(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if !self.shortcuts_allowed(window, cx) {
             return;
         }
@@ -131,7 +131,7 @@ impl LibraryView {
             return;
         }
         let entity = self.state.clone();
-        launch_or_stop_game(entity.clone(), id, game.title.clone(), running, cx);
+        launch_or_stop_game(entity, id, game.title.clone(), running, window, cx);
     }
 
     pub(super) fn toggle_favorite_cursor(&mut self, window: &Window, cx: &mut Context<Self>) {

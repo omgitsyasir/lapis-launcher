@@ -84,10 +84,6 @@ pub struct SettingsView {
     pub(super) proc_timeout_input: Entity<InputState>,
     pub(super) preset_name_input: Entity<InputState>,
     pub(super) profile_name_input: Entity<InputState>,
-    pub(super) script_dialog: Option<(
-        ScriptHookKind,
-        Entity<crate::views::scripts::ScriptHookDialog>,
-    )>,
     pub(super) script_reports: HashMap<ScriptHookKind, Result<ScriptReport, String>>,
     pub(super) script_testing: Option<ScriptHookKind>,
     pub(super) device_name_input: Entity<InputState>,
@@ -250,7 +246,6 @@ impl SettingsView {
             proc_timeout_input,
             preset_name_input,
             profile_name_input,
-            script_dialog: None,
             script_reports: HashMap::new(),
             script_testing: None,
             device_name_input,
@@ -635,9 +630,6 @@ impl Render for SettingsView {
                     ),
             );
         if let Some(dlg) = self.add_remote_dialog.clone() {
-            root = root.child(dlg);
-        }
-        if let Some((_, dlg)) = self.script_dialog.clone() {
             root = root.child(dlg);
         }
         root

@@ -61,8 +61,8 @@ fn build_menu(mut menu: PopupMenu, ctx: &GameMenu) -> PopupMenu {
     menu = menu.item(
         PopupMenuItem::new(primary_label)
             .icon(primary_icon)
-            .on_click(move |_, _, cx| {
-                ops::primary_action(&state, id, &title, is_installed, is_running, cx);
+            .on_click(move |_, window, cx| {
+                ops::primary_action(&state, id, &title, is_installed, is_running, window, cx);
             }),
     );
 

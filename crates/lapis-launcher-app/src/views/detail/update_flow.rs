@@ -5,11 +5,11 @@
 use gpui::{Context, Div, ParentElement, Styled, div, px};
 use gpui_kit::component::theme::Theme;
 use lapis_domain::{GameSourceKind, TransferKind};
-use lapis_engine::{EngineError, TransferRequestDto};
+use lapis_engine::TransferRequestDto;
 
 use super::GameDetailView;
-use crate::runtime::spawn_with_result;
 use crate::state::ToastTone;
+use crate::views::transfer_enqueue::enqueue_transfer;
 
 /// Visible state of the last update attempt for a detail view.
 #[derive(Debug, Clone, Default)]
@@ -110,7 +110,6 @@ impl GameDetailView {
             driver_state: Some(driver_state),
             metadata: game.metadata.clone(),
         };
-        let title = game.title.clone();
         let game_id = self.game_id;
         let state = self.state.clone();
         let entity = cx.entity();
@@ -130,37 +129,15 @@ impl GameDetailView {
             error: None,
         });
         cx.notify();
-        spawn_with_result(
+        enqueue_transfer(
+            state.clone(),
+            true,
+            game_id,
+            req,
             cx,
-            async move {
-                let snapshot = backend
-                    .snapshot_before_update(game_id, "preUpdate".to_owned())
-                    .await?;
-                let enqueued = backend.enqueue_transfer(req).await?;
-                Ok::<_, EngineError>((snapshot, enqueued))
-            },
             move |res, cx| match res {
-                Ok((snapshot, enqueued)) => {
-                    let save_id = snapshot.save_id;
-                    let already = enqueued.already_active;
-                    let title_for_state = title.clone();
-                    state.update(cx, |s, cx| {
-                        s.apply_transfer_job(enqueued.job, cx);
-                        s.set_drawer_tab(crate::state::DrawerTab::Transfers, cx);
-                        s.refresh_games(cx);
-                        s.refresh_saves(cx);
-                        let snap = save_id
-                            .as_deref()
-                            .map(|id| format!(" · pre-update snapshot {id}"))
-                            .unwrap_or_else(|| " · no save files found to snapshot".to_owned());
-                        let msg = if already {
-                            format!("Update already queued for {title_for_state}{snap}")
-                        } else {
-                            format!("Update queued: {title_for_state}{snap}")
-                        };
-                        s.log_event(msg.clone());
-                        s.push_toast(msg, ToastTone::Success, cx);
-                    });
+                Ok(outcome) => {
+                    let save_id = outcome.save_id;
                     entity.update(cx, |this, cx| {
                         if let Some(flow) = this.update_flow.as_mut() {
                             flow.running = false;
@@ -183,8 +160,7 @@ impl GameDetailView {
                         this.reload_all(cx);
                     });
                 }
-                Err(err) => {
-                    let msg = err.message;
+                Err(msg) => {
                     state.update(cx, |s, cx| {
                         s.push_toast(
                             format!("Update failed before queueing: {msg}"),

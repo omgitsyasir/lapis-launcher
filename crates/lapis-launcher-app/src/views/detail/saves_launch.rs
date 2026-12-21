@@ -697,8 +697,8 @@ pub fn render_saves_launch(
                         .small()
                         .icon(lucide_icon("icons/play.svg", 12.0).text_color(fg))
                         .label("Play")
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            this.launch_with_action(Some(id.clone()), cx)
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            this.launch_with_action(Some(id.clone()), window, cx)
                         })),
                 )
         }));

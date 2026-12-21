@@ -8,7 +8,7 @@ use gpui::{
     prelude::FluentBuilder, px,
 };
 use gpui_kit::component::{
-    ActiveTheme, Disableable, Sizable,
+    ActiveTheme, Disableable, Sizable, WindowExt,
     button::{Button, ButtonVariants},
 };
 use lapis_domain::{GameEntity, GameScripts, ScriptHook, ScriptHookKind};
@@ -330,12 +330,11 @@ impl GameDetailView {
         let initial = game.scripts.hook(kind).cloned();
         let game_id = self.game_id;
         let weak = cx.entity().downgrade();
-        let close_weak = cx.entity().downgrade();
         let save_state = self.state.clone();
+        let title = format!("Edit {} Script Hook", hook_kind_label(kind));
         let dlg = cx.new(|cx| {
             ScriptHookDialog::new(
                 Some(game_id),
-                kind,
                 initial,
                 Rc::new(move |hook: Option<ScriptHook>, _window, cx| {
                     let Some(hook) = hook else {
@@ -366,7 +365,6 @@ impl GameDetailView {
                                 ),
                             });
                             let _ = weak_after.update(cx, |this, cx| {
-                                this.script_dialog = None;
                                 if res.is_ok() {
                                     this.script_reports.remove(&kind);
                                     this.reload_all(cx);
@@ -376,17 +374,16 @@ impl GameDetailView {
                         },
                     );
                 }),
-                Rc::new(move |_, cx| {
-                    let _ = close_weak.update(cx, |this, cx| {
-                        this.script_dialog = None;
-                        cx.notify();
-                    });
-                }),
                 window,
                 cx,
             )
         });
-        self.script_dialog = Some((kind, dlg));
+        window.open_dialog(cx, move |dialog, _, _| {
+            dialog
+                .title(gpui::SharedString::from(title.clone()))
+                .w(px(620.0))
+                .child(dlg.clone())
+        });
         cx.notify();
     }
 

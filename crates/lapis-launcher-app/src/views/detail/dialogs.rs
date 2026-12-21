@@ -8,7 +8,8 @@ use gpui::{
     Window, div, prelude::FluentBuilder, px,
 };
 use gpui_kit::component::{
-    ActiveTheme, Disableable, Icon, IconName, Sizable,
+    ActiveTheme, Disableable, Icon, IconName, Sizable, Size,
+    alert::Alert,
     button::{Button, ButtonVariants},
     input::{Input, InputState},
     scroll::ScrollableElement,
@@ -429,17 +430,16 @@ impl Render for EmulatorBindDialog {
             self.ctx.on_close.clone(),
             cx.listener(|this, _, w, cx| this.bind(w, cx)),
         );
-        modal_shell(
-            "emu-bind",
-            520.0,
-            "Bind Steam Emulator",
-            LapisIcon::EmulatorShield,
-            theme.colors.primary,
-            &self.ctx,
-            body,
-            footer,
-            &theme,
-        )
+        div()
+            .id("emu-bind")
+            .flex()
+            .flex_col()
+            .gap(px(12.0))
+            .child(div().max_h(px(420.0)).overflow_y_scrollbar().child(body))
+            .when_some(self.ctx.error.as_deref(), |d, msg| {
+                d.child(Alert::error("emu-bind-error", msg.to_string()).with_size(Size::Small))
+            })
+            .child(footer)
     }
 }
 

@@ -426,10 +426,18 @@ pub(super) fn primary_action(
     title: &str,
     is_installed: bool,
     is_running: bool,
+    window: &mut gpui::Window,
     cx: &mut App,
 ) {
     if is_installed {
-        launch_or_stop_game(state.clone(), game_id, title.to_string(), is_running, cx);
+        launch_or_stop_game(
+            state.clone(),
+            game_id,
+            title.to_string(),
+            is_running,
+            window,
+            cx,
+        );
     } else {
         state.update(cx, |s, cx| s.navigate(Route::GameDetail(game_id), cx));
     }

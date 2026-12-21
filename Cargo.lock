@@ -4100,7 +4100,7 @@ dependencies = [
 
 [[package]]
 name = "lapis-launcher"
-version = "0.1.7-pre.12"
+version = "0.1.8-pre.1"
 dependencies = [
  "async-channel",
  "chrono",
@@ -4123,7 +4123,7 @@ dependencies = [
 
 [[package]]
 name = "lapis-launcher-core"
-version = "0.1.7-pre.12"
+version = "0.1.8-pre.1"
 dependencies = [
  "async-channel",
  "chrono",
@@ -9068,7 +9068,7 @@ checksum = "ec7a2a501ed189703dba8b08142f057e887dfc4b2cc4db2d343ac6376ba3e0b9"
 
 [[package]]
 name = "xtask"
-version = "0.1.7-pre.12"
+version = "0.1.8-pre.1"
 dependencies = [
  "rustls",
  "serde",

@@ -3,11 +3,12 @@
 use std::rc::Rc;
 
 use gpui::{
-    App, AppContext, Context, Entity, FontWeight, InteractiveElement, IntoElement, ParentElement,
-    Render, StatefulInteractiveElement, Styled, Window, div, prelude::FluentBuilder, px,
+    App, AppContext, Context, Entity, InteractiveElement, IntoElement, ParentElement, Render,
+    Styled, Window, div, prelude::FluentBuilder, px,
 };
 use gpui_kit::component::{
-    ActiveTheme, Disableable, Icon, Sizable, Size,
+    ActiveTheme, Disableable, Icon, Sizable, Size, WindowExt,
+    alert::Alert,
     button::{Button, ButtonVariants, Toggle, ToggleGroup},
     checkbox::Checkbox,
     input::{Editor, EditorState, Input, InputState},
@@ -20,7 +21,6 @@ use uuid::Uuid;
 use crate::widgets::LapisIcon;
 
 pub type ScriptSaveCb = Rc<dyn Fn(Option<ScriptHook>, &mut Window, &mut App)>;
-pub type ScriptCloseCb = Rc<dyn Fn(&mut Window, &mut App)>;
 
 /// Replaces (or clears) one hook slot of `GameScripts`.
 pub fn set_script_hook(
@@ -84,9 +84,7 @@ fn make_input(
 /// Modal editor for one script hook (`preLaunch`, `postLaunch`, or `postExit`).
 pub struct ScriptHookDialog {
     pub game_id: Option<Uuid>,
-    kind: ScriptHookKind,
     on_save: ScriptSaveCb,
-    on_close: ScriptCloseCb,
     inline_mode: bool,
     shell: ScriptShell,
     path_input: Entity<InputState>,
@@ -102,10 +100,8 @@ impl ScriptHookDialog {
     #[allow(clippy::too_many_arguments)]
     pub fn new(
         game_id: Option<Uuid>,
-        kind: ScriptHookKind,
         initial: Option<ScriptHook>,
         on_save: ScriptSaveCb,
-        on_close: ScriptCloseCb,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
@@ -121,9 +117,7 @@ impl ScriptHookDialog {
             .unwrap_or_default();
         Self {
             game_id,
-            kind,
             on_save,
-            on_close,
             inline_mode,
             shell,
             path_input: make_input(window, cx, "C:\\scripts\\hook.ps1", &hook.path),
@@ -194,7 +188,10 @@ impl ScriptHookDialog {
 
     fn save(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         match self.build_hook(cx) {
-            Ok(hook) => (self.on_save)(Some(hook), window, cx),
+            Ok(hook) => {
+                (self.on_save)(Some(hook), window, cx);
+                window.close_dialog(cx);
+            }
             Err(err) => {
                 self.error = Some(err);
                 cx.notify();
@@ -206,28 +203,6 @@ impl ScriptHookDialog {
 impl Render for ScriptHookDialog {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme().clone();
-        let kind = self.kind;
-        let title = match &self.game_id {
-            Some(_) => format!("{} Script Hook", hook_kind_label(kind)),
-            None => format!("Global {} Script Hook", hook_kind_label(kind)),
-        };
-        let heading = div()
-            .flex()
-            .items_center()
-            .gap(px(8.0))
-            .child(
-                Icon::new(LapisIcon::ModChip)
-                    .with_size(px(17.0))
-                    .text_color(theme.colors.primary),
-            )
-            .child(
-                div()
-                    .text_base()
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(theme.colors.foreground)
-                    .child(title),
-            );
-
         let mode_chips = ToggleGroup::new("script-mode")
             .segmented()
             .single()
@@ -250,12 +225,7 @@ impl Render for ScriptHookDialog {
                 }
             }));
 
-        let mut body = div()
-            .flex()
-            .flex_col()
-            .gap(px(12.0))
-            .child(heading)
-            .child(mode_chips);
+        let mut body = div().flex().flex_col().gap(px(12.0)).child(mode_chips);
         if self.inline_mode {
             body = body
                 .child(
@@ -385,42 +355,14 @@ impl Render for ScriptHookDialog {
                 .child("Hook environment: LAPIS_GAME_ID, LAPIS_HOOK, LAPIS_INSTALL_DIR (when installed), LAPIS_PHASE. Scripts run only when global scripts are enabled; Test now works while disabled."),
         );
 
-        let modal = div()
+        div()
             .id("script-hook-dialog")
-            .w(px(580.0))
-            .max_h(px(640.0))
             .flex()
             .flex_col()
-            .rounded(px(14.0))
-            .bg(theme.colors.popover)
-            .border_1()
-            .border_color(theme.colors.border)
-            .shadow_lg()
-            .overflow_hidden()
-            .on_click(|_, _, cx| cx.stop_propagation())
-            .child(
-                div()
-                    .flex_1()
-                    .min_h_0()
-                    .overflow_y_scrollbar()
-                    .p(px(20.0))
-                    .child(body),
-            )
+            .gap(px(12.0))
+            .child(div().max_h(px(460.0)).overflow_y_scrollbar().child(body))
             .when_some(self.error.clone(), |d, err| {
-                d.child(
-                    div()
-                        .mx(px(20.0))
-                        .mb(px(8.0))
-                        .px(px(12.0))
-                        .py(px(8.0))
-                        .rounded(px(8.0))
-                        .bg(theme.colors.danger.opacity(0.14))
-                        .border_1()
-                        .border_color(theme.colors.danger.opacity(0.4))
-                        .text_xs()
-                        .text_color(theme.colors.danger)
-                        .child(err),
-                )
+                d.child(Alert::error("script-hook-error", err).with_size(Size::Small))
             })
             .child(
                 div()
@@ -428,18 +370,11 @@ impl Render for ScriptHookDialog {
                     .items_center()
                     .justify_end()
                     .gap(px(8.0))
-                    .px(px(20.0))
-                    .py(px(14.0))
-                    .border_t_1()
-                    .border_color(theme.colors.border)
                     .child(
                         Button::new("script-dialog-cancel")
                             .ghost()
                             .label("Cancel")
-                            .on_click({
-                                let close = self.on_close.clone();
-                                move |_, w, cx| (close)(w, cx)
-                            }),
+                            .on_click(|_, window, cx| window.close_dialog(cx)),
                     )
                     .child(
                         Button::new("script-dialog-save")
@@ -448,18 +383,6 @@ impl Render for ScriptHookDialog {
                             .label("Save hook")
                             .on_click(cx.listener(|this, _, w, cx| this.save(w, cx))),
                     ),
-            );
-        let close = self.on_close.clone();
-        div()
-            .id("script-dialog-backdrop")
-            .absolute()
-            .inset_0()
-            .flex()
-            .items_center()
-            .justify_center()
-            .bg(theme.colors.overlay.opacity(0.72))
-            .on_click(move |_, w, cx| (close)(w, cx))
-            .child(modal)
-            .into_any_element()
+            )
     }
 }

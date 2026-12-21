@@ -36,7 +36,7 @@ use gpui::{
     prelude::FluentBuilder, px,
 };
 use gpui_kit::component::{
-    ActiveTheme, Icon, Sizable, Size,
+    ActiveTheme, Icon, Sizable, Size, WindowExt,
     alert::Alert,
     button::{Button, ButtonVariants},
     input::InputState,
@@ -148,14 +148,8 @@ pub struct GameDetailView {
     pub scripts_settings: Option<ScriptsSettings>,
     pub script_reports: HashMap<ScriptHookKind, Result<ScriptReport, String>>,
     pub script_testing: Option<ScriptHookKind>,
-    pub(super) script_dialog: Option<(
-        ScriptHookKind,
-        Entity<crate::views::scripts::ScriptHookDialog>,
-    )>,
     pub save_tester: save_tester::SaveTesterState,
     edit_dialog: Option<Entity<dialogs::EditGameDialog>>,
-    uninstall_dialog: Option<Entity<uninstall_dialog::UninstallDialog>>,
-    emu_dialog: Option<Entity<dialogs::EmulatorBindDialog>>,
     artwork_dialog: Option<Entity<artwork_picker::ArtworkPickerDialog>>,
     actions_dialog: Option<Entity<launch_actions::ActionDialog>>,
     media_manager_dialog: Option<Entity<media_manager::MediaManagerDialog>>,
@@ -221,11 +215,8 @@ impl GameDetailView {
             scripts_settings: None,
             script_reports: HashMap::new(),
             script_testing: None,
-            script_dialog: None,
             save_tester: save_tester::SaveTesterState::new(window, cx),
             edit_dialog: None,
-            uninstall_dialog: None,
-            emu_dialog: None,
             artwork_dialog: None,
             actions_dialog: None,
             media_manager_dialog: None,
@@ -272,18 +263,20 @@ impl GameDetailView {
                 state,
                 game.id,
                 game.title,
-                move |_, cx| {
-                    let _ = weak.update(cx, |this, cx| {
-                        this.uninstall_dialog = None;
-                        cx.notify();
-                    });
+                move |window, cx| {
+                    window.close_dialog(cx);
+                    let _ = weak.update(cx, |_this, cx| cx.notify());
                 },
                 window,
                 cx,
             )
         });
-        self.uninstall_dialog = Some(dlg);
-        cx.notify();
+        window.open_dialog(cx, move |dialog, _, _| {
+            dialog
+                .title("Uninstall Game")
+                .w(px(620.0))
+                .child(dlg.clone())
+        });
     }
 
     pub(super) fn open_emu_dialog(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -298,9 +291,9 @@ impl GameDetailView {
                 state,
                 game_id,
                 status,
-                move |_, cx| {
+                move |window, cx| {
+                    window.close_dialog(cx);
                     let _ = weak.update(cx, |this, cx| {
-                        this.emu_dialog = None;
                         this.reload_all(cx);
                         cx.notify();
                     });
@@ -309,8 +302,12 @@ impl GameDetailView {
                 cx,
             )
         });
-        self.emu_dialog = Some(dlg);
-        cx.notify();
+        window.open_dialog(cx, move |dialog, _, _| {
+            dialog
+                .title("Bind Steam Emulator")
+                .w(px(560.0))
+                .child(dlg.clone())
+        });
     }
 
     pub fn open_lightbox(&mut self, idx: usize, cx: &mut Context<Self>) {
@@ -423,12 +420,6 @@ impl GameDetailView {
         if self.edit_dialog.take().is_some() {
             closed = true;
         }
-        if self.uninstall_dialog.take().is_some() {
-            closed = true;
-        }
-        if self.emu_dialog.take().is_some() {
-            closed = true;
-        }
         if self.artwork_dialog.take().is_some() {
             closed = true;
         }
@@ -439,9 +430,6 @@ impl GameDetailView {
             closed = true;
         }
         if self.discord_dialog.take().is_some() {
-            closed = true;
-        }
-        if self.script_dialog.take().is_some() {
             closed = true;
         }
         if !closed && self.edit_open {
@@ -615,12 +603,6 @@ impl Render for GameDetailView {
         if let Some(dlg) = self.edit_dialog.clone() {
             root = root.child(dlg);
         }
-        if let Some(dlg) = self.uninstall_dialog.clone() {
-            root = root.child(dlg);
-        }
-        if let Some(dlg) = self.emu_dialog.clone() {
-            root = root.child(dlg);
-        }
         if let Some(dlg) = self.artwork_dialog.clone() {
             root = root.child(dlg);
         }
@@ -631,9 +613,6 @@ impl Render for GameDetailView {
             root = root.child(dlg);
         }
         if let Some(dlg) = self.discord_dialog.clone() {
-            root = root.child(dlg);
-        }
-        if let Some((_, dlg)) = self.script_dialog.clone() {
             root = root.child(dlg);
         }
         if let Some(src) = self.ach_zoom.clone() {

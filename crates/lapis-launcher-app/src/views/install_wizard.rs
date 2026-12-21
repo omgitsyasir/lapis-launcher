@@ -21,10 +21,11 @@ use gpui_kit::component::{
     theme::Theme,
 };
 use lapis_domain::{DepotRef, GameEntity, GameSource, GameSourceKind, TransferKind};
-use lapis_engine::{EngineError, TransferRequestDto};
+use lapis_engine::TransferRequestDto;
 
 use crate::runtime::spawn_with_result;
 use crate::state::{LauncherState, ToastTone};
+use crate::views::transfer_enqueue::enqueue_transfer;
 use crate::widgets::{LapisIcon, format_bytes, status_pill};
 
 /// Request stored in launcher state to open the install/update wizard.
@@ -491,8 +492,8 @@ impl InstallWizardView {
             driver_state: Some(driver_state),
             metadata: game.metadata.clone(),
         };
-        let backend = self.state.read(cx).backend.clone();
         let state = self.state.clone();
+        let state_err = self.state.clone();
         let game_id = self.game_id;
         let update = self.update;
         let win = window.window_handle();
@@ -500,77 +501,22 @@ impl InstallWizardView {
         self.busy = true;
         self.error = None;
         cx.notify();
-        spawn_with_result(
-            cx,
-            async move {
-                let snapshot = if update {
-                    Some(
-                        backend
-                            .snapshot_before_update(game_id, "preUpdate".to_owned())
-                            .await?,
+        enqueue_transfer(state, update, game_id, req, cx, move |res, cx| {
+            if let Err(msg) = res {
+                state_err.update(cx, |s, cx| {
+                    s.push_toast(
+                        format!(
+                            "{} failed: {msg}",
+                            if update { "Update" } else { "Install" }
+                        ),
+                        ToastTone::Error,
+                        cx,
                     )
-                } else {
-                    None
-                };
-                let enqueued = backend.enqueue_transfer(req).await?;
-                Ok::<_, EngineError>((snapshot, enqueued))
-            },
-            move |res, cx| match res {
-                Ok((snapshot, enqueued)) => {
-                    let title = enqueued.job.title.clone();
-                    let already = enqueued.already_active;
-                    let save_id = snapshot.and_then(|s| s.save_id);
-                    state.update(cx, |s, cx| {
-                        s.apply_transfer_job(enqueued.job, cx);
-                        s.set_drawer_tab(crate::state::DrawerTab::Transfers, cx);
-                        s.refresh_games(cx);
-                        if update {
-                            let snap = save_id
-                                .as_deref()
-                                .map(|id| format!(" · pre-update save snapshot {id}"))
-                                .unwrap_or_else(|| {
-                                    " · no save files found for pre-update snapshot".into()
-                                });
-                            s.log_event(format!("Update queued: {title}{snap}"));
-                            s.push_toast(
-                                format!("Update queued: {title}{snap}"),
-                                ToastTone::Success,
-                                cx,
-                            );
-                        } else if already {
-                            s.push_toast(
-                                format!("{title} is already downloading"),
-                                ToastTone::Info,
-                                cx,
-                            );
-                        } else {
-                            s.log_event(format!("Download queued: {title}"));
-                            s.push_toast(
-                                format!("Download queued: {title}"),
-                                ToastTone::Success,
-                                cx,
-                            );
-                        }
-                    });
-                    let _ = cx.update_window(win, |_, w, cx| (on_close)(w, cx));
-                }
-                Err(err) => {
-                    let msg = err.message;
-                    state.update(cx, |s, cx| {
-                        s.push_toast(
-                            format!(
-                                "{} failed: {msg}",
-                                if update { "Update" } else { "Install" }
-                            ),
-                            ToastTone::Error,
-                            cx,
-                        )
-                    });
-                    // Closing on failure keeps the wizard simple: the toast carries the error.
-                    let _ = cx.update_window(win, |_, w, cx| (on_close)(w, cx));
-                }
-            },
-        );
+                });
+            }
+            // Closing keeps the wizard simple: the toast carries the outcome.
+            let _ = cx.update_window(win, |_, w, cx| (on_close)(w, cx));
+        });
     }
 }
 
