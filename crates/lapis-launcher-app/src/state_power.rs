@@ -46,9 +46,16 @@ impl LauncherState {
     pub fn open_update_modal(&mut self, cx: &mut Context<Self>) {
         if self.available_update.is_some() {
             self.update_modal_open = true;
+            self.update_advanced_open = false;
             self.update_install_error = None;
             cx.notify();
         }
+    }
+
+    /// Expands or collapses the secondary (advanced) update options.
+    pub fn toggle_update_advanced(&mut self, cx: &mut Context<Self>) {
+        self.update_advanced_open = !self.update_advanced_open;
+        cx.notify();
     }
 
     /// Closes the update modal.
@@ -68,9 +75,30 @@ impl LauncherState {
         cx.notify();
     }
 
+    /// One-click update: installs an already verified installer for `info`, or downloads,
+    /// verifies and immediately launches the installer.
+    pub fn update_now(&mut self, info: UpdateInfo, cx: &mut Context<Self>) {
+        if self.installing_update {
+            return;
+        }
+        let staged_matches = self
+            .staged_update
+            .as_ref()
+            .is_some_and(|s| s.version == info.version && s.path.is_file());
+        if staged_matches {
+            self.install_staged_update(cx);
+        } else {
+            self.stage_update_inner(info, true, cx);
+        }
+    }
+
     /// Validates a candidate update, downloads it, verifies its SHA-256, and stages it without
     /// launching the installer.
     pub fn stage_update(&mut self, info: UpdateInfo, cx: &mut Context<Self>) {
+        self.stage_update_inner(info, false, cx);
+    }
+
+    fn stage_update_inner(&mut self, info: UpdateInfo, auto_install: bool, cx: &mut Context<Self>) {
         if self.installing_update {
             return;
         }
@@ -126,6 +154,9 @@ impl LauncherState {
                                 ToastTone::Success,
                                 cx,
                             );
+                            if auto_install {
+                                this.install_staged_update(cx);
+                            }
                         }
                         Err(err) => {
                             this.log_event(format!("Update staging failed: {}", err.message));
@@ -226,12 +257,10 @@ impl LauncherState {
                     this.installing_update = false;
                     match res {
                         Ok(true) => {
-                            this.log_event("Launched previous installer (rollback)");
-                            this.push_toast(
-                                "Previous installer launched for rollback.",
-                                ToastTone::Success,
-                                cx,
+                            this.log_event(
+                                "Launched previous installer (rollback) - closing launcher",
                             );
+                            cx.quit();
                         }
                         Ok(false) => {
                             this.push_toast(

@@ -7,13 +7,14 @@ use gpui::{
 use gpui_kit::component::{
     ActiveTheme, Disableable, Sizable, Size, StyledExt,
     button::{Button, ButtonVariants},
+    collapsible::Collapsible,
     scroll::ScrollableElement,
 };
 
 use crate::runtime::spawn_with_result;
 use crate::state::{LauncherState, ToastTone};
 use crate::views::shell::ShellView;
-use crate::widgets::format_bytes;
+use crate::widgets::{format_bytes, lucide};
 
 fn clean_notes(notes: &str) -> String {
     notes
@@ -63,6 +64,7 @@ pub fn render_update_modal(
     let has_rollback = st.has_rollback_installer();
     let snoozed = st.snoozed_update_version.as_deref() == Some(info.version.as_str());
     let channel = st.update_channel;
+    let advanced = st.update_advanced_open;
 
     let close_e = state_entity.clone();
     let backdrop_e = state_entity.clone();
@@ -291,97 +293,167 @@ pub fn render_update_modal(
     }
 
     let can_stage = info.installer_url.is_some() && info.checksum.is_some();
+    let staged_matches = staged
+        .as_ref()
+        .is_some_and(|s| s.version == info.version && s.path.is_file());
     let stage_label = if staged.is_some() {
         "Re-download & verify"
     } else {
         "Download & verify"
     };
+    let primary_label = if installing {
+        "Updating…"
+    } else if staged_matches {
+        "Install update"
+    } else {
+        "Update now"
+    };
+    let now_info = info.clone();
+    let start_e = state_entity.clone();
+    let advanced_e = state_entity.clone();
     panel = panel.child(
         div()
             .flex()
-            .flex_wrap()
-            .items_center()
+            .flex_col()
             .gap(px(8.0))
             .px(px(18.0))
             .py(px(14.0))
             .border_t_1()
             .border_color(theme.colors.border)
             .child(
-                Button::new("update-modal-stage")
-                    .primary()
-                    .with_size(Size::Small)
-                    .loading(installing)
-                    .disabled(installing || !can_stage)
-                    .label(stage_label)
-                    .on_click(move |_, _, cx| {
-                        let info = stage_info.clone();
-                        stage_e.update(cx, |s, cx| s.stage_update(info, cx));
-                    }),
-            )
-            .when(staged.is_some(), |row| {
-                row.child(
-                    Button::new("update-modal-install")
-                        .primary()
-                        .with_size(Size::Small)
-                        .disabled(installing)
-                        .label("Install verified installer")
-                        .on_click(move |_, _, cx| {
-                            install_e.update(cx, |s, cx| s.install_staged_update(cx));
-                        }),
-                )
-                .child(
-                    Button::new("update-modal-discard")
-                        .ghost()
-                        .with_size(Size::Small)
-                        .disabled(installing)
-                        .label("Discard staged")
-                        .on_click(move |_, _, cx| {
-                            discard_e.update(cx, |s, cx| s.discard_staged_update(cx));
-                        }),
-                )
-            })
-            .when(has_rollback, |row| {
-                row.child(
-                    Button::new("update-modal-rollback")
-                        .outline()
-                        .with_size(Size::Small)
-                        .disabled(installing)
-                        .label("Rollback previous installer")
-                        .on_click(move |_, _, cx| {
-                            rollback_e.update(cx, |s, cx| s.rollback_update(cx));
-                        }),
-                )
-            })
-            .child(
-                Button::new("update-modal-release")
-                    .outline()
-                    .with_size(Size::Small)
-                    .label("Open release page")
-                    .on_click(move |_, _, cx| {
-                        let state = github_e.clone();
-                        let url = html_url.clone();
-                        let backend = state.read(cx).backend.clone();
-                        spawn_with_result(
-                            cx,
-                            async move { backend.open_external_url(url).await },
-                            move |res, cx| {
-                                if let Err(err) = res {
-                                    state.update(cx, |s, cx| {
-                                        s.push_toast(err.message, ToastTone::Error, cx)
-                                    });
-                                }
-                            },
-                        );
-                    }),
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .items_center()
+                    .gap(px(8.0))
+                    .child(
+                        Button::new("update-modal-update-now")
+                            .primary()
+                            .with_size(Size::Small)
+                            .loading(installing)
+                            .disabled(installing || !can_stage)
+                            .label(primary_label)
+                            .on_click(move |_, _, cx| {
+                                let info = now_info.clone();
+                                start_e.update(cx, |s, cx| s.update_now(info, cx));
+                            }),
+                    )
+                    .child(
+                        Button::new("update-modal-later")
+                            .ghost()
+                            .with_size(Size::Small)
+                            .disabled(installing)
+                            .label("Remind me later")
+                            .on_click(move |_, _, cx| {
+                                later_e.update(cx, |s, cx| s.remind_update_later(cx));
+                            }),
+                    )
+                    .child(
+                        Button::new("update-modal-advanced-toggle")
+                            .ghost()
+                            .with_size(Size::XSmall)
+                            .icon(
+                                lucide(if advanced {
+                                    "icons/chevron-up.svg"
+                                } else {
+                                    "icons/chevron-down.svg"
+                                })
+                                .with_size(px(12.0)),
+                            )
+                            .label(if advanced {
+                                "Hide advanced options"
+                            } else {
+                                "Advanced options"
+                            })
+                            .on_click(move |_, _, cx| {
+                                advanced_e.update(cx, |s, cx| s.toggle_update_advanced(cx));
+                            }),
+                    ),
             )
             .child(
-                Button::new("update-modal-later")
-                    .ghost()
-                    .with_size(Size::Small)
-                    .label("Remind me later")
-                    .on_click(move |_, _, cx| {
-                        later_e.update(cx, |s, cx| s.remind_update_later(cx));
-                    }),
+                Collapsible::new()
+                    .open(advanced)
+                    .motion_id("update-modal-advanced")
+                    .content(
+                        div()
+                            .flex()
+                            .flex_wrap()
+                            .items_center()
+                            .gap(px(8.0))
+                            .child(
+                                Button::new("update-modal-stage")
+                                    .outline()
+                                    .with_size(Size::XSmall)
+                                    .disabled(installing || !can_stage)
+                                    .label(stage_label)
+                                    .on_click(move |_, _, cx| {
+                                        let info = stage_info.clone();
+                                        stage_e.update(cx, |s, cx| s.stage_update(info, cx));
+                                    }),
+                            )
+                            .when(staged.is_some(), |row| {
+                                row.child(
+                                    Button::new("update-modal-install")
+                                        .outline()
+                                        .with_size(Size::XSmall)
+                                        .disabled(installing)
+                                        .label("Install verified installer")
+                                        .on_click(move |_, _, cx| {
+                                            install_e
+                                                .update(cx, |s, cx| s.install_staged_update(cx));
+                                        }),
+                                )
+                                .child(
+                                    Button::new("update-modal-discard")
+                                        .ghost()
+                                        .with_size(Size::XSmall)
+                                        .disabled(installing)
+                                        .label("Discard staged")
+                                        .on_click(move |_, _, cx| {
+                                            discard_e
+                                                .update(cx, |s, cx| s.discard_staged_update(cx));
+                                        }),
+                                )
+                            })
+                            .when(has_rollback, |row| {
+                                row.child(
+                                    Button::new("update-modal-rollback")
+                                        .outline()
+                                        .with_size(Size::XSmall)
+                                        .disabled(installing)
+                                        .label("Rollback previous installer")
+                                        .on_click(move |_, _, cx| {
+                                            rollback_e.update(cx, |s, cx| s.rollback_update(cx));
+                                        }),
+                                )
+                            })
+                            .child(
+                                Button::new("update-modal-release")
+                                    .outline()
+                                    .with_size(Size::XSmall)
+                                    .label("Open release page")
+                                    .on_click(move |_, _, cx| {
+                                        let state = github_e.clone();
+                                        let url = html_url.clone();
+                                        let backend = state.read(cx).backend.clone();
+                                        spawn_with_result(
+                                            cx,
+                                            async move { backend.open_external_url(url).await },
+                                            move |res, cx| {
+                                                if let Err(err) = res {
+                                                    state.update(cx, |s, cx| {
+                                                        s.push_toast(
+                                                            err.message,
+                                                            ToastTone::Error,
+                                                            cx,
+                                                        )
+                                                    });
+                                                }
+                                            },
+                                        );
+                                    }),
+                            ),
+                    ),
             ),
     );
 

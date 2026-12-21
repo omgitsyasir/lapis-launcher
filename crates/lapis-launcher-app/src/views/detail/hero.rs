@@ -19,6 +19,42 @@ use crate::widgets::{
     sync_indicator,
 };
 
+/// Translucent game-accent button for controls laid over the hero artwork.
+fn glass_button(
+    id: impl Into<gpui::ElementId>,
+    label: impl Into<SharedString>,
+    icon: Option<gpui::AnyElement>,
+    accent: Hsla,
+    fg: Hsla,
+    on_click: impl Fn(&gpui::ClickEvent, &mut gpui::Window, &mut gpui::App) + 'static,
+) -> gpui::Stateful<gpui::Div> {
+    let mut button = div()
+        .id(id)
+        .flex()
+        .items_center()
+        .gap(px(6.0))
+        .px(px(10.0))
+        .py(px(5.0))
+        .rounded(px(8.0))
+        .border_1()
+        .border_color(accent.opacity(0.42))
+        .bg(accent.opacity(0.16))
+        .text_xs()
+        .font_weight(gpui::FontWeight::MEDIUM)
+        .text_color(fg)
+        .cursor_pointer()
+        .hover(move |s| {
+            s.bg(accent.opacity(0.30))
+                .border_color(accent.opacity(0.80))
+        })
+        .active(|s| s.opacity(0.85))
+        .on_click(on_click);
+    if let Some(icon) = icon {
+        button = button.child(icon);
+    }
+    button.child(label.into())
+}
+
 pub fn render_hero(
     view: &GameDetailView,
     game: &GameEntity,
@@ -35,6 +71,7 @@ pub fn render_hero(
     );
     let (success, warning) = (theme.colors.success, theme.colors.warning);
     let game_accent = crate::theme::game_accent_color(&game.title, game.id.as_u64_pair().1);
+    let is_preview = view.is_preview;
 
     let hero_path = game
         .artwork
@@ -121,12 +158,12 @@ pub fn render_hero(
         (false, false) if devs != pubs => format!("{devs} · {pubs}"),
         (false, _) => devs,
         (_, false) => pubs,
+        _ if is_preview => "Store preview · not added to your library".to_owned(),
         _ => game.canonical_id.to_string(),
     };
 
     let scale = view.state.read(cx).ui_scale;
     let is_running = game.state.is_running();
-    let is_preview = view.is_preview;
     let has_source = crate::views::library::card_parts::has_deliverable_source(game);
     let primary_btn: gpui::AnyElement = if is_running {
         Button::new("hero-stop-btn")
@@ -332,16 +369,25 @@ pub fn render_hero(
                         .flex()
                         .items_center()
                         .justify_between()
-                        .child(
-                            Button::new("hero-back-btn")
-                                .ghost()
-                                .small()
-                                .icon(lucide_icon("icons/arrow-left.svg", 14.0).text_color(fg))
-                                .label("Library")
-                                .on_click(move |_, _, cx| {
-                                    state_back.update(cx, |s, cx| s.navigate(Route::Library, cx))
-                                }),
-                        )
+                        .child(glass_button(
+                            "hero-back-btn",
+                            if is_preview { "Back to Discover" } else { "Library" },
+                            Some(
+                                lucide_icon("icons/arrow-left.svg", 14.0)
+                                    .text_color(fg)
+                                    .into_any_element(),
+                            ),
+                            game_accent,
+                            fg,
+                            move |_, _, cx| {
+                                state_back.update(cx, |s, cx| {
+                                    s.navigate(
+                                        if is_preview { Route::Search } else { Route::Library },
+                                        cx,
+                                    )
+                                });
+                            },
+                        ))
                         .child(
                             div()
                                 .flex()
@@ -354,55 +400,70 @@ pub fn render_hero(
                                     let is_fav = EffectiveDetails::of(game).favorite;
                                     let is_pinned =
                                         view.state.read(cx).pinned_games.contains(&game_id);
-                                    row.child(
-                                        Button::new("hero-fav-btn")
-                                            .ghost()
-                                            .small()
-                                            .label(if is_fav {
-                                                "\u{2605} Favorite"
-                                            } else {
-                                                "\u{2606} Favorite"
-                                            })
-                                            .on_click(move |_, _, cx| {
-                                                fav_state.update(cx, |s, cx| {
-                                                    s.toggle_favorite(game_id, cx)
-                                                });
-                                            }),
-                                    )
-                                    .child(
-                                        Button::new("hero-pin-btn")
-                                            .ghost()
-                                            .small()
-                                            .label(if is_pinned { "Unpin" } else { "Pin" })
-                                            .on_click(move |_, _, cx| {
-                                                pin_state
-                                                    .update(cx, |s, cx| s.toggle_pin(game_id, cx));
-                                            }),
-                                    )
-                                    .child(
-                                        Button::new("hero-uninstall-btn")
-                                            .ghost()
-                                            .small()
-                                            .label("Uninstall")
-                                            .on_click(cx.listener(|this, _, window, cx| {
-                                                this.open_uninstall_dialog(window, cx)
-                                            })),
-                                    )
-                                })
-                                .child(
-                                    Button::new("hero-refresh-btn")
-                                        .ghost()
-                                        .small()
-                                        .loading(view.loading)
-                                        .icon(
-                                            lucide_icon("icons/refresh-cw.svg", 13.0)
-                                                .text_color(muted),
-                                        )
-                                        .label("Refresh")
-                                        .on_click(
-                                            cx.listener(|this, _, _, cx| this.refresh_metadata(cx)),
+                                    let refresh_click = {
+                                        let view_entity = cx.entity();
+                                        move |_: &gpui::ClickEvent, _: &mut gpui::Window, cx: &mut gpui::App| {
+                                            view_entity.update(cx, |this, cx| {
+                                                this.refresh_metadata(cx)
+                                            });
+                                        }
+                                    };
+                                    row.child(glass_button(
+                                        "hero-fav-btn",
+                                        if is_fav { "\u{2605} Favorite" } else { "\u{2606} Favorite" },
+                                        None,
+                                        game_accent,
+                                        fg,
+                                        move |_, _, cx| {
+                                            fav_state.update(cx, |s, cx| {
+                                                s.toggle_favorite(game_id, cx)
+                                            });
+                                        },
+                                    ))
+                                    .child(glass_button(
+                                        "hero-pin-btn",
+                                        if is_pinned { "Unpin" } else { "Pin" },
+                                        Some(
+                                            lucide_icon(
+                                                if is_pinned {
+                                                    "icons/pin.svg"
+                                                } else {
+                                                    "icons/pin-off.svg"
+                                                },
+                                                13.0,
+                                            )
+                                            .text_color(fg)
+                                            .into_any_element(),
                                         ),
-                                ),
+                                        game_accent,
+                                        fg,
+                                        move |_, _, cx| {
+                                            pin_state.update(cx, |s, cx| s.toggle_pin(game_id, cx));
+                                        },
+                                    ))
+                                    .child(glass_button(
+                                        "hero-uninstall-btn",
+                                        "Uninstall",
+                                        None,
+                                        game_accent,
+                                        fg,
+                                        cx.listener(|this, _, window, cx| {
+                                            this.open_uninstall_dialog(window, cx)
+                                        }),
+                                    ))
+                                    .child(glass_button(
+                                        "hero-refresh-btn",
+                                        if view.loading { "Refreshing…" } else { "Refresh" },
+                                        Some(
+                                            lucide_icon("icons/refresh-cw.svg", 13.0)
+                                                .text_color(fg)
+                                                .into_any_element(),
+                                        ),
+                                        game_accent,
+                                        fg,
+                                        refresh_click,
+                                    ))
+                                }),
                         ),
                 )
                 .child(
@@ -463,28 +524,29 @@ pub fn render_hero(
                                         .gap(px(8.0))
                                         .when(!is_preview, |row| row.child(primary_btn))
                                         .when(!is_running && !is_preview, |row| {
-                                            row.child(
-                                                Button::new("hero-private-toggle")
-                                                    .ghost()
-                                                    .small()
-                                                    .icon(
-                                                        lucide_icon("icons/eye-off.svg", 13.0)
-                                                            .text_color(if play_privately {
-                                                                primary
-                                                            } else {
-                                                                muted
-                                                            }),
-                                                    )
-                                                    .label(if play_privately {
-                                                        "Private: On"
-                                                    } else {
-                                                        "Play privately"
-                                                    })
-                                                    .on_click(cx.listener(|this, _, _, cx| {
-                                                        this.play_privately = !this.play_privately;
-                                                        cx.notify();
-                                                    })),
-                                            )
+                                            row.child(glass_button(
+                                                "hero-private-toggle",
+                                                if play_privately {
+                                                    "Private: On"
+                                                } else {
+                                                    "Play privately"
+                                                },
+                                                Some(
+                                                    lucide_icon("icons/eye-off.svg", 13.0)
+                                                        .text_color(if play_privately {
+                                                            game_accent
+                                                        } else {
+                                                            fg
+                                                        })
+                                                        .into_any_element(),
+                                                ),
+                                                game_accent,
+                                                if play_privately { game_accent } else { fg },
+                                                cx.listener(|this, _, _, cx| {
+                                                    this.play_privately = !this.play_privately;
+                                                    cx.notify();
+                                                }),
+                                            ))
                                         })
                                         .child(state_pill)
                                         .when(!is_preview, |row| {

@@ -19,7 +19,7 @@ use gpui_kit::component::{
     spinner::Spinner,
     theme::Theme,
 };
-use lapis_domain::{ArtworkImage, ArtworkKind, GameEntity, GameState};
+use lapis_domain::{ArtworkImage, ArtworkKind, EffectiveDetails, GameEntity, GameState};
 use lapis_engine::{EngineError, SearchCandidate, SearchResult, TagCatalog};
 
 use crate::runtime::spawn_with_result;
@@ -245,6 +245,25 @@ impl SearchView {
     pub(super) fn view_candidate(&mut self, candidate: SearchCandidate, cx: &mut Context<Self>) {
         let mut game = GameEntity::new(candidate.canonical_id.clone(), candidate.title.clone());
         game.state = GameState::Available;
+        // Enrich the preview with everything the catalog search already returned so the page
+        // shows a real description, genres, tags, release year and store link.
+        game.metadata.short_description = candidate.short_description.clone();
+        game.metadata.description = candidate.short_description.clone();
+        game.metadata.tags = candidate.tags.clone();
+        game.metadata.genres = candidate.tags.iter().take(4).cloned().collect();
+        if let Some(year) = candidate.release_year
+            && let Some(date) = chrono::NaiveDate::from_ymd_opt(i32::from(year), 1, 1)
+                .and_then(|d| d.and_hms_opt(0, 0, 0))
+        {
+            game.metadata.released_on = Some(chrono::DateTime::from_naive_utc_and_offset(
+                date,
+                chrono::Utc,
+            ));
+        }
+        let canonical = candidate.canonical_id.to_string();
+        if let Some(app_id) = canonical.strip_prefix("steam:") {
+            game.metadata.store_url = Some(format!("https://store.steampowered.com/app/{app_id}"));
+        }
         let art = &candidate.artwork;
         let image = |kind: ArtworkKind, url: Option<&String>| {
             url.map(String::as_str)
@@ -254,12 +273,21 @@ impl SearchView {
                     ..ArtworkImage::new(kind)
                 })
         };
-        game.effective.cover = image(ArtworkKind::Poster, art.cover_url.as_ref());
-        game.effective.header = image(
+        let mut images = Vec::new();
+        if let Some(img) = image(ArtworkKind::Poster, art.cover_url.as_ref()) {
+            images.push(img);
+        }
+        if let Some(img) = image(
             ArtworkKind::Header,
             art.header_url.as_ref().or(art.capsule_url.as_ref()),
-        );
-        game.effective.background = image(ArtworkKind::Hero, art.hero_url.as_ref());
+        ) {
+            images.push(img);
+        }
+        if let Some(img) = image(ArtworkKind::Hero, art.hero_url.as_ref()) {
+            images.push(img);
+        }
+        game.artwork.images = images;
+        game.effective = EffectiveDetails::of(&game);
         self.state.update(cx, |s, cx| s.open_preview_game(game, cx));
     }
 

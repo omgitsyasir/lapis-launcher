@@ -148,6 +148,8 @@ pub struct LauncherState {
     pub snoozed_update_version: Option<String>,
     pub last_update_check: Option<chrono::DateTime<Utc>>,
     pub update_modal_open: bool,
+    /// Whether the secondary update actions (advanced section) are expanded.
+    pub update_advanced_open: bool,
     pub staged_update: Option<lapis_launcher_core::updates::StagedInstaller>,
     pub last_update_record: Option<lapis_launcher_core::updates::StagedInstaller>,
     pub update_install_error: Option<String>,
@@ -267,6 +269,7 @@ impl LauncherState {
             snoozed_update_version: None,
             last_update_check: None,
             update_modal_open: false,
+            update_advanced_open: false,
             staged_update: None,
             last_update_record: None,
             update_install_error: None,
@@ -2067,12 +2070,6 @@ impl LauncherState {
                 });
             },
         );
-    }
-
-    /// Downloads and launches the installer for the available update directly (legacy path;
-    /// new installs route through the verified staging flow in [`state_power`]).
-    pub fn install_update(&mut self, info: UpdateInfo, cx: &mut Context<Self>) {
-        self.stage_update(info, cx);
     }
 
     fn start_clock_ticker(&self, cx: &mut Context<Self>) {

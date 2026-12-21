@@ -5,6 +5,7 @@ use gpui::{Context, Div, Hsla, ParentElement, Styled, div, prelude::FluentBuilde
 use gpui_kit::component::{
     ActiveTheme, Disableable, Icon, IconName, Sizable, Size, StyledExt,
     button::{Button, ButtonVariants},
+    collapsible::Collapsible,
     link::Link,
     scroll::ScrollableElement,
     switch::Switch,
@@ -15,7 +16,7 @@ use lapis_engine::{EngineError, StorageUsage};
 use super::{SettingsView, card_title, divided_row, section_header, setting_row, settings_card};
 use crate::runtime::spawn_with_result;
 use crate::state::{Route, ToastTone};
-use crate::widgets::{LapisIcon, brand_gem, format_bytes, format_relative, status_pill};
+use crate::widgets::{LapisIcon, brand_gem, format_bytes, format_relative, lucide, status_pill};
 
 enum CleanupKind {
     Media,
@@ -732,7 +733,6 @@ pub(super) fn render_about(view: &SettingsView, cx: &mut Context<SettingsView>) 
                 .or_else(|| view.state.read(cx).available_update.clone()),
             |c, info| {
                 let url = info.html_url.clone();
-                let install_info = info.clone();
                 let installing = view.state.read(cx).installing_update;
                 let has_installer = info.installer_url.is_some();
                 let notes = info.notes.clone();
@@ -742,6 +742,19 @@ pub(super) fn render_about(view: &SettingsView, cx: &mut Context<SettingsView>) 
                 let checksum_source = info.checksum_source.clone();
                 let install_error = view.state.read(cx).update_install_error.clone();
                 let has_checksum = checksum.is_some();
+                let advanced = view.state.read(cx).update_advanced_open;
+                let staged_matches = staged
+                    .as_ref()
+                    .is_some_and(|s| s.version == info.version && s.path.is_file());
+                let update_now_info = info.clone();
+                let redo_info = info.clone();
+                let primary_label = if installing {
+                    "Updating…".to_owned()
+                } else if staged_matches {
+                    format!("Install v{}", info.version)
+                } else {
+                    format!("Update to v{}", info.version)
+                };
                 c.child(
                     div()
                         .p(px(12.0))
@@ -812,7 +825,7 @@ pub(super) fn render_about(view: &SettingsView, cx: &mut Context<SettingsView>) 
                                             .map(|s| format!(" · {}", s))
                                             .unwrap_or_default()
                                     ),
-                                    (None, _) => "Checksum verification unavailable: no published SHA-256 for this installer. Automatic download/install is disabled (fail-safe) — open the release page to download manually.".to_owned(),
+                                    (None, _) => "Checksum verification unavailable: no published SHA-256 for this installer. Automatic download/install is disabled (fail-safe) - open the release page to download manually.".to_owned(),
                                 }),
                         )
                         .when_some(staged.clone(), |d, staged| {
@@ -852,75 +865,119 @@ pub(super) fn render_about(view: &SettingsView, cx: &mut Context<SettingsView>) 
                                 .flex_wrap()
                                 .items_center()
                                 .gap(px(8.0))
-                                .when(has_installer, |r| {
-                                    r.child(
-                                        Button::new("about-install-update")
-                                            .primary()
-                                            .with_size(Size::XSmall)
-                                            .loading(installing)
-                                            .disabled(installing || !has_checksum)
-                                            .icon(Icon::new(LapisIcon::DownloadBolt))
-                                            .label(if installing {
-                                                "Downloading & verifying…"
-                                            } else if staged.is_some() {
-                                                "Re-download & verify"
-                                            } else {
-                                                "Download & verify"
-                                            })
-                                            .on_click(cx.listener(move |this, _, _, cx| {
-                                                let info = install_info.clone();
-                                                this.state.update(cx, |s, cx| {
-                                                    s.install_update(info, cx);
-                                                });
-                                            })),
-                                    )
-                                })
-                                .when(staged.is_some(), |r| {
-                                    r.child(
-                                        Button::new("about-install-staged")
-                                            .primary()
-                                            .with_size(Size::XSmall)
-                                            .disabled(installing)
-                                            .label("Install verified installer")
-                                            .on_click(cx.listener(|this, _, _, cx| {
-                                                this.state.update(cx, |s, cx| {
-                                                    s.install_staged_update(cx);
-                                                });
-                                            })),
-                                    )
-                                })
-                                .when(has_rollback, |r| {
-                                    r.child(
-                                        Button::new("about-rollback-update")
-                                            .outline()
-                                            .with_size(Size::XSmall)
-                                            .disabled(installing)
-                                            .label("Rollback previous installer")
-                                            .on_click(cx.listener(|this, _, _, cx| {
-                                                this.state.update(cx, |s, cx| {
-                                                    s.rollback_update(cx);
-                                                });
-                                            })),
-                                    )
-                                })
                                 .child(
-                                    Button::new("about-open-update-modal")
-                                        .outline()
-                                        .with_size(Size::XSmall)
-                                        .label("Changelog modal")
-                                        .on_click(cx.listener(|this, _, _, cx| {
-                                            this.state.update(cx, |s, cx| s.open_update_modal(cx));
+                                    Button::new("about-update-now")
+                                        .primary()
+                                        .with_size(Size::Small)
+                                        .loading(installing)
+                                        .disabled(installing || !has_installer || !has_checksum)
+                                        .icon(Icon::new(LapisIcon::DownloadBolt))
+                                        .label(primary_label)
+                                        .on_click(cx.listener(move |this, _, _, cx| {
+                                            let info = update_now_info.clone();
+                                            this.state.update(cx, |s, cx| {
+                                                s.update_now(info, cx);
+                                            });
                                         })),
                                 )
                                 .child(
-                                    Button::new("about-open-release")
-                                        .outline()
+                                    Button::new("about-update-advanced-toggle")
+                                        .ghost()
                                         .with_size(Size::XSmall)
-                                        .icon(Icon::new(IconName::ExternalLink))
-                                        .label("Open release page")
-                                        .on_click(cx.listener(move |this, _, _, cx| {
-                                            this.open_external(url.clone(), cx)
+                                        .icon(
+                                            lucide(if advanced {
+                                                "icons/chevron-up.svg"
+                                            } else {
+                                                "icons/chevron-down.svg"
+                                            })
+                                            .with_size(px(12.0)),
+                                        )
+                                        .label(if advanced {
+                                            "Hide advanced options"
+                                        } else {
+                                            "Advanced options"
+                                        })
+                                        .on_click(cx.listener(|this, _, _, cx| {
+                                            this.state.update(cx, |s, cx| {
+                                                s.toggle_update_advanced(cx)
+                                            });
                                         })),
+                                ),
+                        )
+                        .child(
+                            Collapsible::new()
+                                .open(advanced)
+                                .motion_id("about-update-advanced")
+                                .content(
+                                    div()
+                                        .flex()
+                                        .flex_wrap()
+                                        .items_center()
+                                        .gap(px(8.0))
+                                        .when(has_installer, |r| {
+                                            r.child(
+                                                Button::new("about-install-update")
+                                                    .outline()
+                                                    .with_size(Size::XSmall)
+                                                    .disabled(installing || !has_checksum)
+                                                    .label("Re-download & verify")
+                                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                                        let info = redo_info.clone();
+                                                        this.state.update(cx, |s, cx| {
+                                                            s.stage_update(info, cx);
+                                                        });
+                                                    })),
+                                            )
+                                        })
+                                        .when(staged.is_some(), |r| {
+                                            r.child(
+                                                Button::new("about-install-staged")
+                                                    .outline()
+                                                    .with_size(Size::XSmall)
+                                                    .disabled(installing)
+                                                    .label("Install verified installer")
+                                                    .on_click(cx.listener(|this, _, _, cx| {
+                                                        this.state.update(cx, |s, cx| {
+                                                            s.install_staged_update(cx);
+                                                        });
+                                                    })),
+                                            )
+                                        })
+                                        .when(has_rollback, |r| {
+                                            r.child(
+                                                Button::new("about-rollback-update")
+                                                    .outline()
+                                                    .with_size(Size::XSmall)
+                                                    .disabled(installing)
+                                                    .label("Rollback previous installer")
+                                                    .on_click(cx.listener(|this, _, _, cx| {
+                                                        this.state.update(cx, |s, cx| {
+                                                            s.rollback_update(cx);
+                                                        });
+                                                    })),
+                                            )
+                                        })
+                                        .child(
+                                            Button::new("about-open-update-modal")
+                                                .outline()
+                                                .with_size(Size::XSmall)
+                                                .label("Changelog modal")
+                                                .on_click(cx.listener(|this, _, _, cx| {
+                                                    this.state.update(cx, |s, cx| {
+                                                        s.open_update_modal(cx)
+                                                    });
+                                                })),
+                                        )
+                                        .child(
+                                            Button::new("about-open-release")
+                                                .outline()
+                                                .with_size(Size::XSmall)
+                                                .icon(Icon::new(IconName::ExternalLink))
+                                                .label("Open release page")
+                                                .on_click(cx.listener(move |this, _, _, cx| {
+                                                    this.open_external(url.clone(), cx)
+                                                })),
+                                        ),
                                 ),
                         ),
                 )
