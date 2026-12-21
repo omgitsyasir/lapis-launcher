@@ -9,7 +9,9 @@ use gpui::{
 };
 use gpui_kit::component::{
     ActiveTheme, Disableable, Icon, Sizable, Size, StyledExt,
+    alert::Alert,
     button::{Button, ButtonVariants},
+    empty::{Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyMediaVariant, EmptyTitle},
     scroll::ScrollableElement,
     theme::Theme,
 };
@@ -208,51 +210,24 @@ fn render_header(
 fn render_conflicts_banner(
     state: &Entity<LauncherState>,
     conflict_count: usize,
-    theme: &Theme,
+    _theme: &Theme,
 ) -> Div {
     let nav_state = state.clone();
     div()
-        .p(px(14.0))
-        .rounded(px(10.0))
-        .border_1()
-        .border_color(theme.colors.warning.opacity(0.45))
-        .bg(theme.colors.warning.opacity(0.10))
         .flex()
         .flex_wrap()
         .items_center()
-        .justify_between()
-        .gap(px(12.0))
+        .gap(px(10.0))
         .child(
-            div()
-                .flex()
-                .items_center()
-                .gap(px(10.0))
-                .child(
-                    Icon::new(LapisIcon::CloudAlert)
-                        .with_size(px(18.0))
-                        .text_color(theme.colors.warning),
+            div().flex_1().min_w(px(240.0)).child(
+                Alert::warning(
+                    "saves-conflicts-banner",
+                    format!(
+                        "{conflict_count} unresolved save conflict(s) detected. Choose which device snapshot to keep in Server & Sync."
+                    ),
                 )
-                .child(
-                    div()
-                        .flex()
-                        .flex_col()
-                        .gap(px(2.0))
-                        .child(
-                            div()
-                                .text_sm()
-                                .font_semibold()
-                                .text_color(theme.colors.foreground)
-                                .child(format!(
-                                    "{conflict_count} unresolved save conflict(s) detected"
-                                )),
-                        )
-                        .child(
-                            div()
-                                .text_xs()
-                                .text_color(theme.colors.muted_foreground)
-                                .child("Choose which device snapshot to keep in Server & Sync."),
-                        ),
-                ),
+                .banner(),
+            ),
         )
         .child(
             Button::new("saves-resolve-sync-btn")
@@ -427,32 +402,22 @@ fn render_snapshot_row(entry: &SaveLineageEntry, now: DateTime<Utc>, theme: &The
 }
 
 fn render_empty_saves(theme: &Theme) -> Div {
-    div()
-        .p(px(28.0))
-        .rounded(px(12.0))
-        .border_1()
-        .border_color(theme.colors.border)
-        .bg(theme.colors.muted)
-        .flex()
-        .flex_col()
-        .items_center()
-        .gap(px(8.0))
-        .child(
-            Icon::new(LapisIcon::MemoryCard)
-                .with_size(px(28.0))
-                .text_color(theme.colors.primary),
-        )
-        .child(
-            div()
-                .text_base()
-                .font_semibold()
-                .text_color(theme.colors.foreground)
-                .child("No save snapshots recorded yet"),
-        )
-        .child(
-            div()
-                .text_sm()
-                .text_color(theme.colors.muted_foreground)
-                .child("Launch a game or trigger a cloud sync to view snapshots and lineage here."),
-        )
+    div().child(
+        Empty::new().border_color(theme.colors.border).child(
+            EmptyHeader::new()
+                .media(
+                    EmptyMedia::new()
+                        .with_variant(EmptyMediaVariant::Icon)
+                        .child(
+                            Icon::new(LapisIcon::MemoryCard)
+                                .with_size(px(18.0))
+                                .text_color(theme.colors.primary),
+                        ),
+                )
+                .title(EmptyTitle::new().child("No save snapshots recorded yet"))
+                .description(EmptyDescription::new().child(
+                    "Launch a game or trigger a cloud sync to view snapshots and lineage here.",
+                )),
+        ),
+    )
 }

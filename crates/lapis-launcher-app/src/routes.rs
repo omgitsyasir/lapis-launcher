@@ -91,6 +91,9 @@ pub enum DrawerTab {
 }
 
 impl DrawerTab {
+    /// All drawer tabs in display order.
+    pub const ALL: &'static [Self] = &[Self::Transfers, Self::Saves, Self::Logs];
+
     /// Display label for tab buttons.
     pub fn label(self) -> &'static str {
         match self {

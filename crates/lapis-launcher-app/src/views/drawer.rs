@@ -6,13 +6,13 @@ use crate::state::LauncherState;
 use crate::widgets::{LapisIcon, format_relative, status_pill};
 use chrono::Utc;
 use gpui::{
-    Context, Entity, InteractiveElement, IntoElement, ParentElement, StatefulInteractiveElement,
-    Styled, Window, div, px,
+    Context, Entity, InteractiveElement, IntoElement, ParentElement, Styled, Window, div, px,
 };
 use gpui_kit::component::{
     ActiveTheme, Icon, Sizable, Size,
-    button::{Button, ButtonVariants},
+    button::{Button, ButtonVariants, Toggle, ToggleGroup},
     scroll::ScrollableElement,
+    tab::{Tab, TabBar},
 };
 
 /// Renders the collapsible right contextual drawer (`320px` wide).
@@ -23,43 +23,17 @@ pub fn render_drawer(
 ) -> impl IntoElement {
     let theme = cx.theme().clone();
     let active_tab = state_entity.read(cx).drawer_tab;
+    let active_idx = DrawerTab::ALL
+        .iter()
+        .position(|tab| *tab == active_tab)
+        .unwrap_or(0);
     let now = Utc::now();
 
-    let tab_btn =
-        |tab: DrawerTab, id: &'static str, icon: LapisIcon, entity: Entity<LauncherState>| {
-            let selected = active_tab == tab;
-            let bg = if selected {
-                theme.colors.accent
-            } else {
-                gpui::transparent_black()
-            };
-            let fg = if selected {
-                theme.colors.foreground
-            } else {
-                theme.colors.muted_foreground
-            };
-            div()
-                .id(id)
-                .flex_1()
-                .min_w_0()
-                .flex()
-                .items_center()
-                .justify_center()
-                .gap(px(6.0))
-                .py(px(6.0))
-                .px(px(8.0))
-                .rounded(px(6.0))
-                .bg(bg)
-                .text_xs()
-                .text_color(fg)
-                .cursor_pointer()
-                .hover(|s| s.bg(theme.colors.accent.opacity(0.7)))
-                .child(Icon::new(icon).with_size(px(13.0)).text_color(fg))
-                .child(tab.label())
-                .on_click(move |_, _, cx| {
-                    entity.update(cx, |s, cx| s.set_drawer_tab(tab, cx));
-                })
-        };
+    let icon_for = |tab: DrawerTab| match tab {
+        DrawerTab::Transfers => LapisIcon::DownloadBolt,
+        DrawerTab::Saves => LapisIcon::MemoryCard,
+        DrawerTab::Logs => LapisIcon::ServerNode,
+    };
 
     let body = match active_tab {
         DrawerTab::Transfers => {
@@ -114,29 +88,27 @@ pub fn render_drawer(
         )
         .child(
             div()
-                .flex()
-                .gap(px(4.0))
                 .p(px(8.0))
                 .border_b_1()
                 .border_color(theme.colors.border)
-                .child(tab_btn(
-                    DrawerTab::Transfers,
-                    "drawer-tab-transfers",
-                    LapisIcon::DownloadBolt,
-                    state_entity.clone(),
-                ))
-                .child(tab_btn(
-                    DrawerTab::Saves,
-                    "drawer-tab-saves",
-                    LapisIcon::MemoryCard,
-                    state_entity.clone(),
-                ))
-                .child(tab_btn(
-                    DrawerTab::Logs,
-                    "drawer-tab-logs",
-                    LapisIcon::ServerNode,
-                    state_entity.clone(),
-                )),
+                .child(
+                    TabBar::new("drawer-tabs")
+                        .segmented()
+                        .selected_index(active_idx)
+                        .children(DrawerTab::ALL.iter().copied().map(|tab| {
+                            Tab::new()
+                                .label(tab.label())
+                                .icon(Icon::new(icon_for(tab)).with_size(px(13.0)))
+                        }))
+                        .on_click({
+                            let state_entity = state_entity.clone();
+                            move |ix: &usize, _, cx| {
+                                if let Some(tab) = DrawerTab::ALL.get(*ix).copied() {
+                                    state_entity.update(cx, |s, cx| s.set_drawer_tab(tab, cx));
+                                }
+                            }
+                        }),
+                ),
         )
         .child(
             div()
@@ -269,42 +241,23 @@ fn render_logs_tab(
         (state.log_filter, filtered, note, state.backend.is_mock())
     };
 
-    let mut chips = div().flex().items_center().flex_wrap().gap(px(4.0));
-    for choice in LogFilter::ALL.iter().copied() {
-        let active = filter == choice;
-        let entity = state_entity.clone();
-        chips = chips.child(
-            div()
-                .id(("log-filter", choice as usize))
-                .px(px(8.0))
-                .py(px(3.0))
-                .rounded_full()
-                .border_1()
-                .border_color(if active {
-                    theme.colors.primary.opacity(0.7)
-                } else {
-                    theme.colors.border
-                })
-                .bg(if active {
-                    theme.colors.primary.opacity(0.16)
-                } else {
-                    theme.colors.muted
-                })
-                .text_xs()
-                .text_color(if active {
-                    theme.colors.primary
-                } else {
-                    theme.colors.muted_foreground
-                })
-                .cursor_pointer()
-                .hover(|s| s.border_color(theme.colors.primary.opacity(0.6)))
-                .active(|s| s.opacity(0.82))
-                .child(choice.label())
-                .on_click(move |_, _, cx| {
-                    entity.update(cx, |s, cx| s.set_log_filter(choice, cx));
-                }),
-        );
-    }
+    let filter_entity = state_entity.clone();
+    let chips = ToggleGroup::new("log-filter-group")
+        .segmented()
+        .single()
+        .with_size(Size::XSmall)
+        .children(LogFilter::ALL.iter().copied().map(|choice| {
+            Toggle::new(("log-filter", choice as usize))
+                .label(choice.label())
+                .checked(filter == choice)
+        }))
+        .on_click(move |states: &Vec<bool>, _, cx| {
+            if let Some(idx) = states.iter().position(|checked| *checked)
+                && let Some(choice) = LogFilter::ALL.get(idx).copied()
+            {
+                filter_entity.update(cx, |s, cx| s.set_log_filter(choice, cx));
+            }
+        });
 
     let copy_entity = state_entity.clone();
     let export_entity = state_entity.clone();
