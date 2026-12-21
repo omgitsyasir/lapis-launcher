@@ -76,20 +76,6 @@ pub fn enter_right(
         .apply(div().relative().child(child), key)
 }
 
-/// Fades/slides a block out to the right (toast exit). Mount under a fresh key to trigger.
-pub fn exit_right(
-    key: impl Into<ElementId>,
-    child: impl IntoElement + 'static,
-) -> impl IntoElement {
-    let (duration, reduced) = motion(200);
-    let distance = if reduced { 0.0 } else { 48.0 };
-    EffectTransition::new(duration)
-        .ease(ease_out_cubic)
-        .fade(1.0, 0.0)
-        .slide_x(px(0.0), px(distance))
-        .apply(div().relative().child(child), key)
-}
-
 /// Smoothly interpolates a scalar toward `target` (used for sliding underlines/indicators).
 pub fn slide_to(
     id: impl Into<TransitionId>,

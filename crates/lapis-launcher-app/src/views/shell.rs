@@ -7,11 +7,12 @@ use gpui::{
     prelude::FluentBuilder, px,
 };
 use gpui_kit::component::{
-    ActiveTheme, Disableable, Icon, IconName, Sizable, Size,
+    ActiveTheme, Disableable, Icon, IconName, Sizable, Size, WindowExt,
     alert::Alert,
     button::{Button, ButtonVariants},
     command::CommandState,
     kbd::Kbd,
+    notification::{Notification, NotificationType},
     skeleton::Skeleton,
 };
 
@@ -31,7 +32,7 @@ use crate::views::library::LibraryView;
 use crate::views::onboarding::render_onboarding;
 use crate::views::search::SearchView;
 use crate::views::settings::SettingsView;
-use crate::views::toast_center::{render_toast_center, render_toasts};
+use crate::views::toast_center::render_toast_center;
 use crate::views::tools::{ExtensionsView, SavesView, StatsView};
 use crate::views::update_modal::render_update_modal;
 use crate::widgets::{LapisIcon, SyncBadgeTone, brand_gem, count_pill, format_relative};
@@ -79,6 +80,8 @@ pub struct ShellView {
     install_wizard_view: Option<(InstallWizardRequest, Entity<InstallWizardView>)>,
     focus_handle: FocusHandle,
     last_focused_route: Option<Route>,
+    /// Toast ids already forwarded to the gpui-kit notification layer.
+    notified_toasts: std::collections::HashSet<u64>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -129,6 +132,7 @@ impl ShellView {
             install_wizard_view: None,
             focus_handle: cx.focus_handle(),
             last_focused_route: None,
+            notified_toasts: std::collections::HashSet::new(),
             _subscriptions: vec![state_sub, visibility_sub],
         }
     }
@@ -1072,8 +1076,37 @@ fn route_anim_key(route: Route) -> u64 {
     (kind << 56) | detail
 }
 
+impl ShellView {
+    /// Forwards newly queued toasts to gpui-kit's notification layer.
+    fn sync_toast_notifications(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let toasts = self.state.read(cx).toasts.clone();
+        self.notified_toasts
+            .retain(|id| toasts.iter().any(|t| t.id == *id && !t.exiting));
+        for item in toasts {
+            if item.exiting || !self.notified_toasts.insert(item.id) {
+                continue;
+            }
+            let kind = match item.tone {
+                ToastTone::Info => NotificationType::Info,
+                ToastTone::Success => NotificationType::Success,
+                ToastTone::Warning => NotificationType::Warning,
+                ToastTone::Error => NotificationType::Error,
+            };
+            window.push_notification(
+                Notification::new()
+                    .message(item.message)
+                    .with_type(kind)
+                    .autohide(true)
+                    .closable(true),
+                cx,
+            );
+        }
+    }
+}
+
 impl Render for ShellView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.sync_toast_notifications(window, cx);
         let theme = cx.theme().clone();
         let route = self.state.read(cx).route;
         let drawer_open = self.state.read(cx).drawer_open;
@@ -1295,7 +1328,6 @@ impl Render for ShellView {
                         ),
                 )
             })
-            .child(render_toasts(&self.state, cx))
             .when(toast_center_open, |this| {
                 this.child(render_toast_center(&self.state, cx))
             })

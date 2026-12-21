@@ -6,8 +6,8 @@ use gpui::{
     StatefulInteractiveElement, Styled, StyledImage, div, img, prelude::FluentBuilder, px,
 };
 use gpui_kit::component::{
-    ActiveTheme, Icon, Sizable,
-    button::{Button, ButtonVariants},
+    ActiveTheme, Icon, Sizable, Size,
+    button::{Button, Toggle, ToggleGroup},
     input::Input,
     progress::Progress,
 };
@@ -128,19 +128,25 @@ pub fn render_achievements(
                 .items_center()
                 .justify_between()
                 .gap(px(8.0))
-                .child(div().flex().items_center().gap(px(8.0)).children(
-                    AchFilter::ALL.iter().copied().map(|filter| {
-                        let active = filter == view.ach_filter;
-                        let btn = Button::new(("ach-filter", filter as usize))
-                            .small()
-                            .label(filter.label())
-                            .on_click(cx.listener(move |this, _, _, cx| {
+                .child(
+                    ToggleGroup::new("ach-filter-group")
+                        .segmented()
+                        .single()
+                        .with_size(Size::Small)
+                        .children(AchFilter::ALL.iter().copied().map(|filter| {
+                            Toggle::new(("ach-filter", filter as usize))
+                                .label(filter.label())
+                                .checked(filter == view.ach_filter)
+                        }))
+                        .on_click(cx.listener(|this, states: &Vec<bool>, _, cx| {
+                            if let Some(idx) = states.iter().position(|checked| *checked)
+                                && let Some(filter) = AchFilter::ALL.get(idx).copied()
+                            {
                                 this.ach_filter = filter;
                                 cx.notify();
-                            }));
-                        if active { btn.primary() } else { btn.ghost() }
-                    }),
-                ))
+                            }
+                        })),
+                )
                 .child(
                     div()
                         .w(px(230.0))

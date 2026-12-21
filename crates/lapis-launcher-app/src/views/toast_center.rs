@@ -1,4 +1,4 @@
-//! Toast stack with exit transitions plus a notification history center overlay.
+//! Notification history center overlay; transient toasts are rendered by gpui-kit Notification.
 
 use gpui::{
     Context, Entity, InteractiveElement, IntoElement, ParentElement, StatefulInteractiveElement,
@@ -10,7 +10,6 @@ use gpui_kit::component::{
     scroll::ScrollableElement,
 };
 
-use crate::anim;
 use crate::i18n;
 use crate::state::{LauncherState, ToastItem, ToastTone};
 use crate::views::shell::ShellView;
@@ -22,54 +21,6 @@ fn tone_color(tone: ToastTone, theme: &gpui_kit::component::theme::Theme) -> gpu
         ToastTone::Warning => theme.colors.warning,
         ToastTone::Error => theme.colors.danger,
     }
-}
-
-/// Renders the transient toast stack with enter and exit transitions.
-pub fn render_toasts(
-    state_entity: &Entity<LauncherState>,
-    cx: &mut Context<ShellView>,
-) -> impl IntoElement {
-    let theme = cx.theme().clone();
-    let toasts = state_entity.read(cx).toasts.clone();
-    let mut stack = div()
-        .absolute()
-        .bottom(px(16.0))
-        .right(px(16.0))
-        .flex()
-        .flex_col()
-        .gap(px(8.0));
-    for item in toasts {
-        let color = tone_color(item.tone, &theme);
-        let entity = state_entity.clone();
-        let id = item.id;
-        let exiting = item.exiting;
-        let toast = div()
-            .id(("toast", id))
-            .flex()
-            .items_center()
-            .gap(px(10.0))
-            .px(px(12.0))
-            .py(px(8.0))
-            .rounded(px(8.0))
-            .border_1()
-            .border_color(color.opacity(0.45))
-            .bg(theme.colors.popover)
-            .shadow_md()
-            .text_xs()
-            .text_color(theme.colors.foreground)
-            .cursor_pointer()
-            .child(div().w(px(6.0)).h(px(6.0)).rounded_full().bg(color))
-            .child(item.message)
-            .on_click(move |_, _, cx| {
-                entity.update(cx, |s, cx| s.dismiss_toast(id, cx));
-            });
-        stack = stack.child(if exiting {
-            anim::exit_right(("toast-exit", id), toast).into_any_element()
-        } else {
-            anim::enter_right(("toast-enter", id), toast).into_any_element()
-        });
-    }
-    stack
 }
 
 /// Renders the expandable notification history panel when open.

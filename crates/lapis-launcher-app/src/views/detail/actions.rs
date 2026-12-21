@@ -634,7 +634,6 @@ impl GameDetailView {
     }
 
     pub fn restore_save(&mut self, save_id: String, cx: &mut Context<Self>) {
-        self.confirm_restore = None;
         let backend = self.state.read(cx).backend.clone();
         let state = self.state.clone();
         let entity = cx.entity();

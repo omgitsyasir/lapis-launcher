@@ -6,8 +6,8 @@ use gpui::{
     div, prelude::FluentBuilder, px,
 };
 use gpui_kit::component::{
-    ActiveTheme, Icon, IconName, Sizable,
-    button::{Button, ButtonVariants},
+    ActiveTheme, Icon, IconName, Sizable, WindowExt,
+    button::{Button, ButtonVariant, ButtonVariants},
     list::ListItem,
     tree::{Tree, TreeItem},
 };
@@ -301,31 +301,16 @@ pub fn render_saves_launch(
                                     ),
                             )
                             .child({
-                                let confirming =
-                                    view.confirm_restore.as_deref() == Some(save_id.as_str());
-                                if confirming {
-                                    let id = save_id.clone();
-                                    Button::new(("sl-restore-confirm", i))
-                                        .danger()
-                                        .small()
-                                        .label("Confirm restore")
-                                        .on_click(cx.listener(move |this, _, _, cx| {
-                                            cx.stop_propagation();
-                                            this.restore_save(id.clone(), cx)
-                                        }))
-                                } else {
-                                    let id = save_id.clone();
-                                    Button::new(("sl-restore", i))
-                                        .outline()
-                                        .small()
-                                        .icon(Icon::new(IconName::Undo).with_size(px(12.0)))
-                                        .label("Restore")
-                                        .on_click(cx.listener(move |this, _, _, cx| {
-                                            cx.stop_propagation();
-                                            this.confirm_restore = Some(id.clone());
-                                            cx.notify();
-                                        }))
-                                }
+                                let id = save_id.clone();
+                                Button::new(("sl-restore", i))
+                                    .outline()
+                                    .small()
+                                    .icon(Icon::new(IconName::Undo).with_size(px(12.0)))
+                                    .label("Restore")
+                                    .on_click(cx.listener(move |this, _, window, cx| {
+                                        cx.stop_propagation();
+                                        this.open_restore_confirm(id.clone(), window, cx);
+                                    }))
                             }),
                     )
                     .when(expanded, |col| {
@@ -1020,6 +1005,34 @@ pub fn render_saves_launch(
 }
 
 impl GameDetailView {
+    /// Opens the gpui-kit alert dialog that confirms restoring a save snapshot.
+    fn open_restore_confirm(
+        &mut self,
+        save_id: String,
+        window: &mut gpui::Window,
+        cx: &mut Context<Self>,
+    ) {
+        let weak = cx.entity().downgrade();
+        window.open_alert_dialog(cx, move |alert, _, _| {
+            let weak = weak.clone();
+            let id = save_id.clone();
+            alert
+                .title("Restore save snapshot?")
+                .description(
+                    "This replaces your current local save files with the selected cloud snapshot.",
+                )
+                .show_cancel(true)
+                .ok_text("Restore")
+                .ok_variant(ButtonVariant::Danger)
+                .cancel_text("Cancel")
+                .on_ok(move |_, _, cx| {
+                    let id = id.clone();
+                    let _ = weak.update(cx, |this, cx| this.restore_save(id, cx));
+                    true
+                })
+        });
+    }
+
     /// Rebuilds the saved-file browser tree from the latest host scan.
     pub(super) fn rebuild_save_tree(&mut self, cx: &mut Context<Self>) {
         let roots: Vec<std::path::PathBuf> = self
