@@ -177,7 +177,22 @@ impl GameDetailView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let sub = cx.observe(&state, |_, _, cx| cx.notify());
+        let sub = cx.observe(&state, move |this, state, cx| {
+            // A snapshot created elsewhere (auto-import on add, sync, etc.) refreshes the list.
+            let latest = state
+                .read(cx)
+                .saves
+                .iter()
+                .find(|entry| entry.game_id == game_id)
+                .map(|entry| entry.save_id.clone());
+            if let Some(latest) = latest {
+                let head = this.save_history.first().map(|entry| entry.save_id.clone());
+                if Some(&latest) != head.as_ref() {
+                    this.reload_all(cx);
+                }
+            }
+            cx.notify();
+        });
         let ach_search = cx.new(|cx| {
             let mut input = InputState::new(window, cx);
             input.set_placeholder("Search achievements…", window, cx);

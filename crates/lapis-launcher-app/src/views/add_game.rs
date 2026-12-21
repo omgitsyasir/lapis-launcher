@@ -431,6 +431,7 @@ impl AddGameView {
                     state.update(cx, |s, cx| {
                         s.refresh_games(cx);
                         s.push_toast(format!("Added {name}"), ToastTone::Success, cx);
+                        s.import_existing_saves(id, false, cx);
                     });
                     let _ = weak.update(cx, |this, cx| {
                         this.submitting = false;

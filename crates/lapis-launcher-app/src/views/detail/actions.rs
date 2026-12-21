@@ -651,6 +651,7 @@ impl GameDetailView {
                     Ok(_) => {
                         s.push_toast("Metadata refreshed", ToastTone::Success, cx);
                         s.refresh_games(cx);
+                        s.import_existing_saves(game_id, false, cx);
                     }
                     Err(err) => s.push_toast(
                         format!("Refresh failed: {}", err.message),
@@ -667,18 +668,88 @@ impl GameDetailView {
         let backend = self.state.read(cx).backend.clone();
         let state = self.state.clone();
         let entity = cx.entity();
+        let is_mock = backend.is_mock();
+        let data_dir = backend.data_dir();
+        let game = self.game(cx);
+        let install_dir = game.as_ref().and_then(|g| g.install_dir.clone());
+        let steam_app_id = game
+            .as_ref()
+            .map(|g| g.canonical_id.to_string())
+            .and_then(|cid| cid.strip_prefix("steam:").map(str::to_owned));
+        let rules = self
+            .snapshot
+            .as_ref()
+            .map(|s| s.save_rules.clone())
+            .unwrap_or_default();
         let req = LaunchRequestDto {
             game_id: self.game_id,
             ..Default::default()
         };
         spawn_with_result(
             cx,
-            async move { backend.snapshot_saves(req).await },
+            async move {
+                // Steam Auto-Cloud keeps a local cache of saves under userdata/<id>/<app>/ac;
+                // copy any missing matching files into the real save folder before snapshotting.
+                if !is_mock && let Some(app_id) = steam_app_id {
+                    let rules_for_recover = rules.clone();
+                    let data_dir = data_dir.clone();
+                    let install_dir = install_dir.clone();
+                    let app_for_recover = app_id.clone();
+                    let _ = tokio::task::spawn_blocking(move || {
+                        let rules = if rules_for_recover.is_empty() {
+                            lapis_launcher_core::steam_snapshot::load_or_fetch(
+                                data_dir.as_deref(),
+                                &app_for_recover,
+                                false,
+                            )
+                            .map(|s| s.save_rules)
+                            .unwrap_or_default()
+                        } else {
+                            rules_for_recover
+                        };
+                        if !rules.is_empty() {
+                            let _ = lapis_launcher_core::steam_autocloud::recover_missing_saves(
+                                &app_for_recover,
+                                &rules,
+                                install_dir.as_deref(),
+                            );
+                        }
+                    })
+                    .await;
+                }
+                backend.snapshot_saves(req).await
+            },
             move |res, cx| {
                 state.update(cx, |s, cx| match res {
-                    Ok(_) => {
-                        s.push_toast("Save snapshot created", ToastTone::Success, cx);
+                    Ok(snap) => {
                         s.refresh_saves(cx);
+                        s.refresh_games(cx);
+                        match snap.change {
+                            lapis_engine::SaveChange::NoSaves => {
+                                s.log_event(
+                                    "Snapshot skipped: no save files matched this game's save rules",
+                                );
+                                s.push_toast(
+                                    "No save files matched this game's save rules. Check the save path or add save files first.",
+                                    ToastTone::Warning,
+                                    cx,
+                                );
+                            }
+                            lapis_engine::SaveChange::Unchanged => {
+                                s.push_toast(
+                                    "Saves unchanged - your snapshot is already up to date",
+                                    ToastTone::Info,
+                                    cx,
+                                );
+                            }
+                            lapis_engine::SaveChange::FirstSeen
+                            | lapis_engine::SaveChange::ChangedOutside => {
+                                s.push_toast("Save snapshot created", ToastTone::Success, cx);
+                            }
+                        }
+                        if snap.fingerprint.is_some() && !s.remotes.is_empty() {
+                            s.trigger_sync_now(cx);
+                        }
                     }
                     Err(err) => s.push_toast(
                         format!("Snapshot failed: {}", err.message),

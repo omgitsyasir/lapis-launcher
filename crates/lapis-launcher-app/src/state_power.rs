@@ -174,6 +174,85 @@ impl LauncherState {
         );
     }
 
+    /// After adding a game (or refreshing its metadata), recovers any Steam Auto-Cloud saves
+    /// cached locally, snapshots existing local saves, and uploads them via cloud sync when a
+    /// snapshot was recorded.
+    pub fn import_existing_saves(
+        &mut self,
+        game_id: uuid::Uuid,
+        refresh_meta: bool,
+        cx: &mut Context<Self>,
+    ) {
+        let backend = self.backend.clone();
+        let is_mock = backend.is_mock();
+        let entity = cx.entity();
+        spawn_with_result(
+            cx,
+            async move {
+                if refresh_meta {
+                    let _ = backend.refresh_metadata(game_id, false).await;
+                }
+                let game = backend.get_game(game_id).await.ok().flatten();
+                let installed = game
+                    .as_ref()
+                    .is_some_and(|g| g.state.has_files() || g.install_dir.is_some());
+                if !installed {
+                    return Ok(None);
+                }
+                if !is_mock && let Some(g) = game.as_ref() {
+                    let cid = g.canonical_id.to_string();
+                    if let Some(app_id) = cid.strip_prefix("steam:").map(str::to_owned) {
+                        let data_dir = backend.data_dir();
+                        let install_dir = g.install_dir.clone();
+                        let _ = tokio::task::spawn_blocking(move || {
+                            if let Some(snap) = lapis_launcher_core::steam_snapshot::load_or_fetch(
+                                data_dir.as_deref(),
+                                &app_id,
+                                false,
+                            ) {
+                                let _ = lapis_launcher_core::steam_autocloud::recover_missing_saves(
+                                    &app_id,
+                                    &snap.save_rules,
+                                    install_dir.as_deref(),
+                                );
+                            }
+                        })
+                        .await;
+                    }
+                }
+                let req = lapis_engine::LaunchRequestDto {
+                    game_id,
+                    ..Default::default()
+                };
+                Ok::<_, lapis_engine::EngineError>(Some(backend.snapshot_saves(req).await?))
+            },
+            move |res, cx| {
+                entity.update(cx, |this, cx| {
+                    this.refresh_games(cx);
+                    match res {
+                        Ok(Some(snap)) => {
+                            if snap.fingerprint.is_some() {
+                                this.log_event("Existing local saves snapshotted");
+                                this.refresh_saves(cx);
+                                if !this.remotes.is_empty() {
+                                    this.trigger_sync_now(cx);
+                                }
+                            }
+                        }
+                        Ok(None) => {}
+                        Err(err) => {
+                            this.log_event(format!(
+                                "Automatic save snapshot skipped: {}",
+                                err.message
+                            ));
+                        }
+                    }
+                    cx.notify();
+                });
+            },
+        );
+    }
+
     /// Launches the verified, staged installer (Windows). On other platforms the file is kept
     /// for manual installation and the user is told where it is.
     pub fn install_staged_update(&mut self, cx: &mut Context<Self>) {

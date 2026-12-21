@@ -36,6 +36,7 @@ pub mod processor_bootstrap;
 pub mod remote_schema;
 pub mod run_attributes;
 pub mod secret_scope;
+pub mod steam_autocloud;
 pub mod steam_language;
 pub mod steam_snapshot;
 pub mod sync_remotes;

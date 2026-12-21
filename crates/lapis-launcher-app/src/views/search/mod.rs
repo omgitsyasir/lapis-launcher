@@ -336,6 +336,7 @@ impl SearchView {
                                 if mode == AddMode::Acquire {
                                     s.open_install_wizard(game_id, false, cx);
                                 }
+                                s.import_existing_saves(game_id, true, cx);
                             });
                         }
                         Err(err) => {

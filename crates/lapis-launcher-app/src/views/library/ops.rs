@@ -178,6 +178,7 @@ pub(super) fn refresh_metadata_many(state: &Entity<LauncherState>, ids: Vec<Uuid
     }
     let backend = state.read(cx).backend.clone();
     let state = state.clone();
+    let done_ids = ids.clone();
     spawn_with_result(
         cx,
         async move {
@@ -194,6 +195,9 @@ pub(super) fn refresh_metadata_many(state: &Entity<LauncherState>, ids: Vec<Uuid
         move |(ok, failed), cx| {
             state.update(cx, |s, cx| {
                 s.refresh_games(cx);
+                for id in done_ids {
+                    s.import_existing_saves(id, false, cx);
+                }
                 let tone = if ok == 0 && failed > 0 {
                     ToastTone::Error
                 } else {
