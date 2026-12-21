@@ -1,6 +1,7 @@
 //! Shell layout, contextual drawer, command palette, and application route views.
 
 pub mod add_game;
+pub mod artwork;
 pub mod command_palette;
 pub mod detail;
 pub mod drawer;

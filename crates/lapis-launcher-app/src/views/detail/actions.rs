@@ -327,6 +327,7 @@ impl GameDetailView {
             &game.effective.background,
             &game.effective.logo,
             &game.effective.icon,
+            &game.effective.header,
         ]
         .into_iter()
         .flatten()

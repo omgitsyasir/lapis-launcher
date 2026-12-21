@@ -3,13 +3,13 @@
 use gpui::prelude::FluentBuilder;
 use gpui::{
     Div, InteractiveElement, IntoElement, ObjectFit, ParentElement, StatefulInteractiveElement,
-    Styled, StyledImage, div, hsla, img, linear_color_stop, linear_gradient, px,
+    Styled, StyledImage, div, hsla, linear_color_stop, linear_gradient, px,
 };
 use gpui_kit::component::{Sizable, Size, StyledExt, theme::Theme};
 use lapis_domain::{EffectiveDetails, GameEntity};
 
 use super::activity::{played_indicator, render_sparkline, sparkline_buckets, window_total};
-use super::banner::{BannerArt, BannerHover, resolve_banner_art};
+use super::banner::{BannerArt, BannerHover};
 use super::card_parts::{
     LibraryRenderCtx, action_button, fav_button, game_flags, game_key, game_menu_for,
     has_deliverable_source, pin_button, render_cloud_badge, select_toggle, state_label, title_runs,
@@ -17,6 +17,7 @@ use super::card_parts::{
 };
 use super::filter::{cover_hue, game_has_conflict, game_monogram};
 use crate::routes::Route;
+use crate::views::artwork;
 use crate::widgets::{format_bytes, format_playtime, lucide};
 
 /// Renders the Steam-style landscape rows for `games`, scaled by `scale` (`0.65..=1.60`).
@@ -34,8 +35,8 @@ pub(super) fn render_steam_grid(
 
     for game in games {
         let has_conflict = game_has_conflict(game, ctx.conflict_ids);
-        let cover_path = resolve_banner_art(game, ctx.media_root, ctx.banner.art);
-        list = list.child(render_banner(game, has_conflict, cover_path, scale, ctx));
+        let cover_source = artwork::resolve(game, ctx.media_root, ctx.banner.art.kinds());
+        list = list.child(render_banner(game, has_conflict, cover_source, scale, ctx));
     }
     list
 }
@@ -43,7 +44,7 @@ pub(super) fn render_steam_grid(
 fn render_banner(
     game: &GameEntity,
     has_conflict: bool,
-    cover_path: Option<std::path::PathBuf>,
+    cover_source: Option<artwork::ArtworkSource>,
     scale: f32,
     ctx: &LibraryRenderCtx<'_>,
 ) -> impl IntoElement {
@@ -64,8 +65,11 @@ fn render_banner(
     let highlight = ctx.highlight_for(game_id);
     let accent = super::card_parts::game_accent(&game.title, game_id);
 
-    let art: gpui::AnyElement = if let Some(path) = cover_path {
-        img(path)
+    let art: gpui::AnyElement = if let Some(image) = cover_source
+        .as_ref()
+        .and_then(|source| artwork::image(source, ctx.art_cache))
+    {
+        image
             .size_full()
             .object_fit(ObjectFit::Cover)
             .into_any_element()

@@ -3,18 +3,19 @@
 use gpui::prelude::FluentBuilder;
 use gpui::{
     Div, InteractiveElement, IntoElement, ObjectFit, ParentElement, StatefulInteractiveElement,
-    Styled, StyledImage, div, hsla, img, linear_color_stop, linear_gradient, px,
+    Styled, StyledImage, div, hsla, linear_color_stop, linear_gradient, px,
 };
 use gpui_kit::component::{Icon, Sizable, Size, StyledExt, theme::Theme};
-use lapis_domain::{EffectiveDetails, GameEntity};
+use lapis_domain::{ArtworkKind, EffectiveDetails, GameEntity};
 
 use super::card_parts::{
     LibraryRenderCtx, action_icon_button, fav_button, game_flags, game_key, game_menu_for,
     has_deliverable_source, pin_button, render_cloud_badge, select_toggle, state_label, title_runs,
     with_game_menu,
 };
-use super::filter::{cover_hue, game_has_conflict, game_monogram, resolve_cover_path};
+use super::filter::{cover_hue, game_has_conflict, game_monogram};
 use crate::routes::Route;
+use crate::views::artwork;
 use crate::widgets::{LapisIcon, format_bytes, format_playtime};
 
 const CARD_WIDTH: f32 = 178.0;
@@ -31,8 +32,12 @@ pub fn render_grid(games: &[&GameEntity], ctx: &LibraryRenderCtx<'_>, scale: f32
 
     for game in games {
         let has_conflict = game_has_conflict(game, ctx.conflict_ids);
-        let cover_path = resolve_cover_path(game, ctx.media_root);
-        grid = grid.child(render_card(game, has_conflict, cover_path, scale, ctx));
+        let cover_source = artwork::resolve(
+            game,
+            ctx.media_root,
+            &[ArtworkKind::Poster, ArtworkKind::Header],
+        );
+        grid = grid.child(render_card(game, has_conflict, cover_source, scale, ctx));
     }
     grid
 }
@@ -40,7 +45,7 @@ pub fn render_grid(games: &[&GameEntity], ctx: &LibraryRenderCtx<'_>, scale: f32
 fn render_card(
     game: &GameEntity,
     has_conflict: bool,
-    cover_path: Option<std::path::PathBuf>,
+    cover_source: Option<artwork::ArtworkSource>,
     scale: f32,
     ctx: &LibraryRenderCtx<'_>,
 ) -> impl IntoElement {
@@ -64,8 +69,11 @@ fn render_card(
         .map(format_bytes)
         .unwrap_or_else(|| state_label(game.state).to_string());
 
-    let poster_visual: gpui::AnyElement = if let Some(path) = cover_path {
-        img(path)
+    let poster_visual: gpui::AnyElement = if let Some(image) = cover_source
+        .as_ref()
+        .and_then(|source| artwork::image(source, ctx.art_cache))
+    {
+        image
             .size_full()
             .object_fit(ObjectFit::Cover)
             .into_any_element()

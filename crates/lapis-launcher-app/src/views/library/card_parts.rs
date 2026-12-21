@@ -25,6 +25,7 @@ use super::context_menu::{GameMenu, attach_game_menu};
 use super::filter::is_installed_state;
 use super::launch_or_stop_game;
 use super::search::highlight_runs;
+use crate::image_cache::CachedImage;
 use crate::routes::Route;
 use crate::state::LauncherState;
 use crate::widgets::LapisIcon;
@@ -33,6 +34,8 @@ use crate::widgets::LapisIcon;
 pub struct LibraryRenderCtx<'a> {
     pub conflict_ids: &'a HashSet<Uuid>,
     pub media_root: Option<&'a Path>,
+    /// Decoded artwork for remote artwork URLs (user overrides and store addresses).
+    pub art_cache: &'a HashMap<String, CachedImage>,
     pub state: &'a Entity<LauncherState>,
     pub theme: &'a Theme,
     pub highlights: &'a HashMap<Uuid, Vec<usize>>,

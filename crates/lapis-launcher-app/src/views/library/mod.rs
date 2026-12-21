@@ -39,7 +39,9 @@ use uuid::Uuid;
 
 use crate::anim;
 use crate::i18n;
+use crate::image_cache::CachedImage;
 use crate::routes::ToastTone;
+use crate::runtime::spawn_with_result;
 use crate::state::LauncherState;
 pub use filter::{LibraryFilter, LibrarySort, LibraryViewMode};
 
@@ -79,6 +81,8 @@ pub struct LibraryView {
     pub(super) columns: usize,
     /// Set by chip/search handlers to return focus to the library root after render.
     pub(super) refocus: bool,
+    /// Decoded artwork for remote artwork URLs (user overrides and store addresses).
+    pub(super) art_cache: HashMap<String, CachedImage>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -125,7 +129,10 @@ impl LibraryView {
                 this.apply_bulk_tag(cx);
             }
         });
-        let state_sub = cx.observe(&state, |_, _, cx| cx.notify());
+        let state_sub = cx.observe(&state, |this, _, cx| {
+            this.sync_art(cx);
+            cx.notify();
+        });
         let initial_poster_scale = state.read(cx).poster_scale;
         let poster_slider = cx.new(|_| {
             SliderState::new()
@@ -170,9 +177,10 @@ impl LibraryView {
             )
         };
 
-        Self {
+        let mut view = Self {
             state,
             installed_only,
+            art_cache: HashMap::new(),
             filter,
             sort,
             sort_asc,
@@ -196,6 +204,64 @@ impl LibraryView {
             columns: 1,
             refocus: false,
             _subscriptions: vec![input_sub, save_sub, tag_sub, state_sub, slider_sub],
+        };
+        view.sync_art(cx);
+        view
+    }
+
+    /// Loads the remote artwork of the library's games, so custom URL overrides show on
+    /// poster, capsule and row art once they decode.
+    fn sync_art(&mut self, cx: &mut Context<Self>) {
+        let (data_dir, wanted) = {
+            let state = self.state.read(cx);
+            let data_dir = state.backend.data_dir();
+            let media_root = state.backend.media_root();
+            let wanted: Vec<String> = state
+                .games
+                .iter()
+                .flat_map(|game| {
+                    crate::views::artwork::remote_urls(
+                        game,
+                        media_root.as_deref(),
+                        &crate::views::artwork::CARD_KINDS,
+                    )
+                })
+                .collect();
+            (data_dir, wanted)
+        };
+        for url in wanted {
+            if self.art_cache.contains_key(&url) {
+                continue;
+            }
+            self.art_cache.insert(url.clone(), CachedImage::Loading);
+            let fetch_url = url.clone();
+            let cache_dir = data_dir.clone();
+            let weak = cx.entity().downgrade();
+            spawn_with_result(
+                cx,
+                async move {
+                    tokio::task::spawn_blocking(move || {
+                        crate::image_cache::load_render_image_cached(
+                            &fetch_url,
+                            cache_dir.as_deref(),
+                        )
+                    })
+                    .await
+                    .ok()
+                    .flatten()
+                },
+                move |maybe_image, cx| {
+                    let _ = weak.update(cx, |this, cx| {
+                        if matches!(this.art_cache.get(&url), Some(CachedImage::Loading)) {
+                            this.art_cache.insert(
+                                url,
+                                maybe_image.map_or(CachedImage::Failed, CachedImage::Ready),
+                            );
+                            cx.notify();
+                        }
+                    });
+                },
+            );
         }
     }
 
@@ -411,6 +477,7 @@ impl Render for LibraryView {
             let ctx = LibraryRenderCtx {
                 conflict_ids: &conflict_ids,
                 media_root: media_root.as_deref(),
+                art_cache: &self.art_cache,
                 state: &self.state,
                 theme: &theme,
                 highlights: &highlights,

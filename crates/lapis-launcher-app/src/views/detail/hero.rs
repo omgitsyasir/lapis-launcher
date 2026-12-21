@@ -163,6 +163,43 @@ pub fn render_hero(
     };
 
     let scale = view.state.read(cx).ui_scale;
+    // The game's logo over the hero art: a local override/provider copy, else a cached
+    // remote URL override.
+    let logo_art = game.effective.logo.as_ref();
+    let logo_el: Option<gpui::AnyElement> = logo_art.and_then(|art| {
+        let render = |source: gpui::AnyElement| {
+            Some(
+                div()
+                    .flex()
+                    .items_center()
+                    .h(px(84.0 * scale))
+                    .max_w(px(520.0 * scale))
+                    .child(source)
+                    .into_any_element(),
+            )
+        };
+        if let Some(path) = local_path_if_exists(art.local_path.as_deref()) {
+            return render(
+                img(path)
+                    .h(px(84.0 * scale))
+                    .max_w(px(520.0 * scale))
+                    .object_fit(ObjectFit::Contain)
+                    .into_any_element(),
+            );
+        }
+        let url = art.remote_url.as_deref().filter(|url| !url.is_empty())?;
+        match view.image_cache.get(url) {
+            Some(crate::image_cache::CachedImage::Ready(image)) => render(
+                img(image.clone())
+                    .h(px(84.0 * scale))
+                    .max_w(px(520.0 * scale))
+                    .object_fit(ObjectFit::Contain)
+                    .into_any_element(),
+            ),
+            _ => None,
+        }
+    });
+    let has_logo = logo_el.is_some();
     let is_running = game.state.is_running();
     let has_source = crate::views::library::card_parts::has_deliverable_source(game);
     let primary_btn: gpui::AnyElement = if is_running {
@@ -508,13 +545,16 @@ pub fn render_hero(
                                 .gap(px(10.0))
                                 .min_w_0()
                                 .flex_1()
-                                .child(
-                                    div()
-                                        .text_3xl()
-                                        .text_color(fg)
-                                        .truncate()
-                                        .child(game.title.clone()),
-                                )
+                                .when_some(logo_el, |col, logo| col.child(logo))
+                                .when(!has_logo, |col| {
+                                    col.child(
+                                        div()
+                                            .text_3xl()
+                                            .text_color(fg)
+                                            .truncate()
+                                            .child(game.title.clone()),
+                                    )
+                                })
                                 .child(div().text_sm().text_color(muted).truncate().child(subtitle))
                                 .child(
                                     div()

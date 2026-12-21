@@ -183,6 +183,7 @@ impl Render for ArtworkPickerDialog {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme().clone();
         let busy = self.ctx.busy;
+        let row_border = theme.colors.border;
         let mut body = div().flex().flex_col().gap(px(12.0));
         for (i, row) in self.rows.iter().enumerate() {
             let mode = self.modes[i];
@@ -229,7 +230,8 @@ impl Render for ArtworkPickerDialog {
                     .p(px(12.0))
                     .rounded(px(10.0))
                     .border_1()
-                    .border_color(theme.colors.border)
+                    .border_color(row_border.opacity(0.0))
+                    .hover(move |s| s.border_color(row_border))
                     .bg(theme.colors.secondary.opacity(0.45))
                     .child(preview)
                     .child(

@@ -1,15 +1,62 @@
 //! Local-only "Now playing" / recent activity feed built from `state.games` (no network/P2P).
 
+use std::collections::HashMap;
+use std::path::Path;
+
 use chrono::{DateTime, Utc};
+use gpui::prelude::FluentBuilder;
 use gpui::{
-    Div, Entity, InteractiveElement, ParentElement, StatefulInteractiveElement, Styled, div, px,
+    AnyElement, Div, Entity, InteractiveElement, IntoElement, ObjectFit, ParentElement,
+    StatefulInteractiveElement, Styled, StyledImage, div, hsla, px,
 };
 use gpui_kit::component::{StyledExt, theme::Theme};
-use lapis_domain::{EffectiveDetails, GameEntity};
+use lapis_domain::{ArtworkKind, EffectiveDetails, GameEntity};
 
+use crate::image_cache::CachedImage;
 use crate::routes::Route;
 use crate::state::LauncherState;
+use crate::views::artwork;
+use crate::views::library::filter::{cover_hue, game_monogram};
 use crate::widgets::format::{format_playtime, format_relative};
+
+/// A game's small square icon for a feed row: its artwork when there is one, else a
+/// monogram tile in the game's hue.
+fn row_icon(
+    game: Option<&GameEntity>,
+    game_id: uuid::Uuid,
+    theme: &Theme,
+    media_root: Option<&Path>,
+    art_cache: &HashMap<String, CachedImage>,
+) -> AnyElement {
+    let source = game.and_then(|game| {
+        artwork::resolve(game, media_root, &[ArtworkKind::Icon, ArtworkKind::Poster])
+    });
+    if let Some(image) = source
+        .as_ref()
+        .and_then(|source| artwork::image(source, art_cache))
+    {
+        return image
+            .w(px(36.0))
+            .h(px(36.0))
+            .rounded(px(8.0))
+            .object_fit(ObjectFit::Cover)
+            .into_any_element();
+    }
+    let monogram = game.map_or_else(|| "?".to_owned(), |game| game_monogram(&game.title));
+    div()
+        .w(px(36.0))
+        .h(px(36.0))
+        .rounded(px(8.0))
+        .flex()
+        .items_center()
+        .justify_center()
+        .bg(hsla(cover_hue(game_id), 0.45, 0.24, 1.0))
+        .text_xs()
+        .font_bold()
+        .text_color(theme.colors.foreground.opacity(0.9))
+        .child(monogram)
+        .into_any_element()
+}
 
 /// One row of the local activity feed.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -62,6 +109,8 @@ pub fn render_local_activity_feed(
     now: DateTime<Utc>,
     limit: usize,
     state: &Entity<LauncherState>,
+    media_root: Option<&Path>,
+    art_cache: &HashMap<String, CachedImage>,
 ) -> Div {
     let rows = recent_activity(games, limit);
     if rows.is_empty() {
@@ -77,11 +126,27 @@ pub fn render_local_activity_feed(
     for (index, row) in rows.into_iter().enumerate() {
         let state_entity = state.clone();
         let game_id = row.game_id;
-        let dot_color = if row.running {
-            theme.colors.success
-        } else {
-            theme.colors.muted_foreground.opacity(0.55)
-        };
+        let game = games.iter().find(|game| game.id == row.game_id);
+        let icon = div()
+            .relative()
+            .w(px(36.0))
+            .h(px(36.0))
+            .flex_shrink_0()
+            .child(row_icon(game, game_id, theme, media_root, art_cache))
+            .when(row.running, |frame| {
+                frame.child(
+                    div()
+                        .absolute()
+                        .right(px(-2.0))
+                        .bottom(px(-2.0))
+                        .w(px(10.0))
+                        .h(px(10.0))
+                        .rounded_full()
+                        .border_2()
+                        .border_color(theme.colors.muted)
+                        .bg(theme.colors.success),
+                )
+            });
         let when = match (row.running, row.last_played) {
             (true, _) => "Now playing".to_owned(),
             (false, Some(ts)) => format!("Last played {}", format_relative(ts, now)),
@@ -124,14 +189,7 @@ pub fn render_local_activity_feed(
                 .on_click(move |_, _, cx| {
                     state_entity.update(cx, |s, cx| s.navigate(Route::GameDetail(game_id), cx));
                 })
-                .child(
-                    div()
-                        .w(px(8.0))
-                        .h(px(8.0))
-                        .rounded_full()
-                        .bg(dot_color)
-                        .flex_shrink_0(),
-                )
+                .child(icon)
                 .child(
                     div()
                         .flex_1()

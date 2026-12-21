@@ -346,15 +346,6 @@ pub(super) fn resolve_artwork_path(
     None
 }
 
-/// Resolves a local poster image path on disk, falling back to `Header` if no poster exists.
-pub fn resolve_cover_path(game: &GameEntity, media_root: Option<&Path>) -> Option<PathBuf> {
-    resolve_artwork_path(
-        game,
-        media_root,
-        &[ArtworkKind::Poster, ArtworkKind::Header],
-    )
-}
-
 /// Resolves a game's small square icon artwork on disk (falls back to the poster).
 pub fn resolve_game_icon_path(game: &GameEntity, media_root: Option<&Path>) -> Option<PathBuf> {
     resolve_artwork_path(game, media_root, &[ArtworkKind::Icon, ArtworkKind::Poster])

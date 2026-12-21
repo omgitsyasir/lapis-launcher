@@ -4,18 +4,19 @@ use chrono::Utc;
 use gpui::prelude::FluentBuilder;
 use gpui::{
     Div, InteractiveElement, IntoElement, ObjectFit, ParentElement, StatefulInteractiveElement,
-    Styled, StyledImage, div, hsla, img, linear_color_stop, linear_gradient, px,
+    Styled, StyledImage, div, hsla, linear_color_stop, linear_gradient, px,
 };
 use gpui_kit::component::{Icon, Sizable, Size, StyledExt, theme::Theme};
 use lapis_domain::{EffectiveDetails, GameEntity, GameState, GameSyncKind};
 
-use super::banner::{BannerArt, resolve_banner_art};
+use super::banner::BannerArt;
 use super::card_parts::{
     LibraryRenderCtx, action_button, fav_button, game_flags, game_key, game_menu_for,
     has_deliverable_source, pin_button, select_toggle, title_runs, with_game_menu,
 };
 use super::filter::{cover_hue, game_has_conflict, game_monogram};
 use crate::routes::Route;
+use crate::views::artwork;
 use crate::widgets::{LapisIcon, format_bytes, format_playtime, format_relative, status_pill};
 
 const ROW_GAP: f32 = 8.0;
@@ -62,12 +63,12 @@ pub fn render_list(games: &[&GameEntity], ctx: &LibraryRenderCtx<'_>) -> Div {
 
     for (idx, game) in games.iter().enumerate() {
         let has_conflict = game_has_conflict(game, ctx.conflict_ids);
-        let cover_path = resolve_banner_art(game, ctx.media_root, BannerArt::Header);
+        let cover_source = artwork::resolve(game, ctx.media_root, BannerArt::Header.kinds());
         let is_last = idx + 1 == games.len();
         table = table.child(render_row(
             game,
             has_conflict,
-            cover_path,
+            cover_source,
             now,
             is_last,
             ctx,
@@ -79,7 +80,7 @@ pub fn render_list(games: &[&GameEntity], ctx: &LibraryRenderCtx<'_>) -> Div {
 fn render_row(
     game: &GameEntity,
     has_conflict: bool,
-    cover_path: Option<std::path::PathBuf>,
+    cover_source: Option<artwork::ArtworkSource>,
     now: chrono::DateTime<Utc>,
     is_last: bool,
     ctx: &LibraryRenderCtx<'_>,
@@ -129,8 +130,11 @@ fn render_row(
         }
     };
 
-    let thumb: gpui::AnyElement = if let Some(path) = cover_path {
-        img(path)
+    let thumb: gpui::AnyElement = if let Some(image) = cover_source
+        .as_ref()
+        .and_then(|source| artwork::image(source, ctx.art_cache))
+    {
+        image
             .size_full()
             .object_fit(ObjectFit::Cover)
             .into_any_element()

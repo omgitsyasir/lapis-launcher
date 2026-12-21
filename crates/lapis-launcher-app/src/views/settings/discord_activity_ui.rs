@@ -13,8 +13,19 @@ pub(super) fn render_activity_card(
     theme: &Theme,
     cx: &mut Context<SettingsView>,
 ) -> Div {
-    let games = view.state.read(cx).games.clone();
-    let feed = render_local_activity_feed(&games, theme, Utc::now(), 6, &view.state);
+    let (games, media_root) = {
+        let state = view.state.read(cx);
+        (state.games.clone(), state.backend.media_root())
+    };
+    let feed = render_local_activity_feed(
+        &games,
+        theme,
+        Utc::now(),
+        6,
+        &view.state,
+        media_root.as_deref(),
+        &std::collections::HashMap::new(),
+    );
     settings_card(theme)
         .child(card_title(
             "Local “Now playing” Activity Feed",

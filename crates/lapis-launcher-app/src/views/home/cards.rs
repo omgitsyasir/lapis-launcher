@@ -1,13 +1,13 @@
 //! Hero and row cards for the unified Home landing.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
 use chrono::{DateTime, Utc};
 use gpui::prelude::FluentBuilder;
 use gpui::{
     AnyElement, Div, Entity, InteractiveElement, IntoElement, ObjectFit, ParentElement,
-    StatefulInteractiveElement, Styled, StyledImage, WeakEntity, div, hsla, img, linear_color_stop,
+    StatefulInteractiveElement, Styled, StyledImage, WeakEntity, div, hsla, linear_color_stop,
     linear_gradient, px,
 };
 use gpui_kit::component::{Sizable, Size, StyledExt, button::Button, theme::Theme};
@@ -15,10 +15,12 @@ use lapis_domain::{EffectiveDetails, GameEntity};
 use uuid::Uuid;
 
 use super::HomeView;
+use crate::image_cache::CachedImage;
 use crate::routes::Route;
 use crate::state::LauncherState;
+use crate::views::artwork;
 use crate::views::library::activity::played_indicator;
-use crate::views::library::banner::{BannerArt, resolve_banner_art, resolve_logo_path};
+use crate::views::library::banner::BannerArt;
 use crate::views::library::card_parts::{
     action_button, action_icon_button, fav_button, game_flags, game_key, game_menu_for,
     has_deliverable_source, pin_button, render_cloud_badge, state_label, title_runs,
@@ -31,6 +33,7 @@ use crate::widgets::{fitting_tags, format_playtime, lucide, tag_pills};
 pub struct HomeCtx<'a> {
     pub conflict_ids: &'a HashSet<Uuid>,
     pub media_root: Option<&'a Path>,
+    pub art_cache: &'a HashMap<String, CachedImage>,
     pub state: &'a Entity<LauncherState>,
     pub theme: &'a Theme,
     pub pinned: &'a HashSet<Uuid>,
@@ -71,11 +74,12 @@ fn fallback_art(game: &GameEntity, theme: &Theme) -> AnyElement {
 
 fn art_element(
     game: &GameEntity,
-    cover_path: Option<std::path::PathBuf>,
+    source: Option<&artwork::ArtworkSource>,
+    ctx: &HomeCtx<'_>,
     theme: &Theme,
 ) -> AnyElement {
-    if let Some(path) = cover_path {
-        img(path)
+    if let Some(image) = source.and_then(|source| artwork::image(source, ctx.art_cache)) {
+        image
             .size_full()
             .object_fit(ObjectFit::Cover)
             .into_any_element()
@@ -140,8 +144,8 @@ pub fn render_hero(
     let (is_installed, is_running) = game_flags(game);
     let pinned = ctx.pinned.contains(&game_id);
     let has_conflict = game_has_conflict(game, ctx.conflict_ids);
-    let cover_path = resolve_banner_art(game, ctx.media_root, BannerArt::Hero);
-    let art = art_element(game, cover_path, theme);
+    let art_source = artwork::resolve(game, ctx.media_root, BannerArt::Hero.kinds());
+    let art = art_element(game, art_source.as_ref(), ctx, theme);
     let nav_entity = state_entity.clone();
     let accent = crate::theme::game_accent_color(&game.title, game_id.as_u64_pair().1);
 
@@ -166,8 +170,11 @@ pub fn render_hero(
         played_indicator(details.last_played, ctx.now),
     );
 
-    let logo_path = resolve_logo_path(game, ctx.media_root);
-    let title_el: AnyElement = if let Some(path) = logo_path {
+    let logo_source = artwork::resolve_logo(game, ctx.media_root);
+    let logo = logo_source
+        .as_ref()
+        .and_then(|source| artwork::image(source, ctx.art_cache));
+    let title_el: AnyElement = if let Some(logo) = logo {
         div()
             .flex()
             .items_center()
@@ -175,8 +182,7 @@ pub fn render_hero(
             .h(px(96.0))
             .max_w(px(560.0))
             .child(
-                img(path)
-                    .h(px(96.0))
+                logo.h(px(96.0))
                     .max_w(px(560.0))
                     .object_fit(ObjectFit::Contain),
             )
@@ -196,7 +202,7 @@ pub fn render_hero(
         .group("home-hero")
         .relative()
         .w_full()
-        .h(px(320.0))
+        .aspect_ratio(16.0 / 9.0)
         .overflow_hidden()
         .rounded(px(14.0))
         .border_1()
@@ -356,8 +362,26 @@ pub fn render_hero(
             );
         }
         card = card
-            .child(div().absolute().left(px(12.0)).top(px(142.0)).child(prev))
-            .child(div().absolute().right(px(12.0)).top(px(142.0)).child(next))
+            .child(
+                div()
+                    .absolute()
+                    .left(px(12.0))
+                    .top_0()
+                    .bottom_0()
+                    .flex()
+                    .items_center()
+                    .child(prev),
+            )
+            .child(
+                div()
+                    .absolute()
+                    .right(px(12.0))
+                    .top_0()
+                    .bottom_0()
+                    .flex()
+                    .items_center()
+                    .child(next),
+            )
             .child(
                 div()
                     .absolute()
@@ -388,8 +412,8 @@ pub fn render_home_card(
     let id_key = game_key(game_id) ^ slot_hash.rotate_left(29);
     let (is_installed, is_running) = game_flags(game);
     let pinned = ctx.pinned.contains(&game_id);
-    let cover_path = resolve_banner_art(game, ctx.media_root, BannerArt::Header);
-    let art = art_element(game, cover_path, theme);
+    let art_source = artwork::resolve(game, ctx.media_root, BannerArt::Header.kinds());
+    let art = art_element(game, art_source.as_ref(), ctx, theme);
     let nav_entity = state_entity.clone();
     let accent = crate::theme::game_accent_color(&game.title, game_id.as_u64_pair().1);
     let tags = fitting_tags(game, 170.0, 3);
@@ -410,7 +434,7 @@ pub fn render_home_card(
         .group("home-card")
         .relative()
         .w(px(264.0))
-        .h(px(148.0))
+        .aspect_ratio(460.0 / 215.0)
         .overflow_hidden()
         .rounded(px(10.0))
         .border_1()

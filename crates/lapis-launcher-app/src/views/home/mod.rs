@@ -2,7 +2,7 @@
 
 pub mod cards;
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::time::Duration;
 
 use chrono::{DateTime, Utc};
@@ -17,7 +17,9 @@ use lapis_domain::{EffectiveDetails, GameEntity};
 use uuid::Uuid;
 
 use crate::anim;
+use crate::image_cache::CachedImage;
 use crate::routes::Route;
+use crate::runtime::spawn_with_result;
 use crate::state::LauncherState;
 use cards::{HomeCtx, render_hero, render_home_card, section_title};
 
@@ -29,23 +31,86 @@ pub struct HomeView {
     hero_total: usize,
     /// Auto-advance ticks to skip after a manual carousel interaction.
     hero_pause_ticks: u8,
+    /// Decoded artwork for the remote URLs the library's cards and hero use.
+    art_cache: HashMap<String, CachedImage>,
     _subscription: Subscription,
 }
 
 impl HomeView {
     /// Creates a new Home view observing `state`.
     pub fn new(state: Entity<LauncherState>, cx: &mut Context<Self>) -> Self {
-        let subscription = cx.observe(&state, |_, _, cx| cx.notify());
-        let view = Self {
+        let subscription = cx.observe(&state, |this, _, cx| {
+            this.sync_art(cx);
+            cx.notify();
+        });
+        let mut view = Self {
             state,
             hero_index: 0,
             hero_dir: 1,
             hero_total: 0,
             hero_pause_ticks: 0,
+            art_cache: HashMap::new(),
             _subscription: subscription,
         };
+        view.sync_art(cx);
         view.start_auto_advance(cx);
         view
+    }
+
+    /// Loads the remote artwork of the library's games, so custom URL overrides show on the
+    /// hero (art and logo) and shelf cards as soon as they decode.
+    fn sync_art(&mut self, cx: &mut Context<Self>) {
+        let (data_dir, wanted) = {
+            let state = self.state.read(cx);
+            let data_dir = state.backend.data_dir();
+            let media_root = state.backend.media_root();
+            let wanted: Vec<String> = state
+                .games
+                .iter()
+                .flat_map(|game| {
+                    crate::views::artwork::remote_urls(
+                        game,
+                        media_root.as_deref(),
+                        &crate::views::artwork::CARD_KINDS,
+                    )
+                })
+                .collect();
+            (data_dir, wanted)
+        };
+        for url in wanted {
+            if self.art_cache.contains_key(&url) {
+                continue;
+            }
+            self.art_cache.insert(url.clone(), CachedImage::Loading);
+            let fetch_url = url.clone();
+            let cache_dir = data_dir.clone();
+            let weak = cx.entity().downgrade();
+            spawn_with_result(
+                cx,
+                async move {
+                    tokio::task::spawn_blocking(move || {
+                        crate::image_cache::load_render_image_cached(
+                            &fetch_url,
+                            cache_dir.as_deref(),
+                        )
+                    })
+                    .await
+                    .ok()
+                    .flatten()
+                },
+                move |maybe_image, cx| {
+                    let _ = weak.update(cx, |this, cx| {
+                        if matches!(this.art_cache.get(&url), Some(CachedImage::Loading)) {
+                            this.art_cache.insert(
+                                url,
+                                maybe_image.map_or(CachedImage::Failed, CachedImage::Ready),
+                            );
+                            cx.notify();
+                        }
+                    });
+                },
+            );
+        }
     }
 
     fn start_auto_advance(&self, cx: &mut Context<Self>) {
@@ -312,6 +377,7 @@ impl Render for HomeView {
         let ctx = HomeCtx {
             conflict_ids: &conflict_ids,
             media_root: media_root.as_deref(),
+            art_cache: &self.art_cache,
             state: &self.state,
             theme: &theme,
             pinned: &pinned,
@@ -341,6 +407,8 @@ impl Render for HomeView {
             now,
             5,
             &self.state,
+            media_root.as_deref(),
+            &self.art_cache,
         );
         body = body.child(
             div()

@@ -217,15 +217,14 @@ pub(super) fn render_edit_page(
         .bg(theme.colors.sidebar.opacity(0.7))
         .child(nav);
 
-    let content =
-        div()
-            .flex_1()
-            .min_w_0()
-            .p(px(28.0))
-            .child(div().w_full().max_w(px(880.0)).child(crate::anim::fade_in(
-                ("detail-edit-body", active as u64),
-                body,
-            )));
+    let content = div()
+        .flex_1()
+        .min_w_0()
+        .p(px(28.0))
+        .child(div().w_full().child(crate::anim::fade_in(
+            ("detail-edit-body", active as u64),
+            body,
+        )));
 
     div()
         .w_full()

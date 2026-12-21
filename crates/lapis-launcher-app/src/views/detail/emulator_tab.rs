@@ -2,7 +2,8 @@
 //! the emulated save folder.
 
 use gpui::{
-    Context, Div, Hsla, IntoElement, ParentElement, Styled, div, prelude::FluentBuilder, px,
+    Context, Div, Hsla, InteractiveElement, IntoElement, ParentElement, Styled, div,
+    prelude::FluentBuilder, px,
 };
 use gpui_kit::component::{
     ActiveTheme, Sizable, Size,
@@ -256,6 +257,7 @@ pub fn render_emulator_tab(
                         };
                         let is_bound =
                             binding.is_some_and(|b| b.extension_id.eq_ignore_ascii_case(&c.id));
+                        let hover_border = if is_bound { accent } else { border };
                         div()
                             .flex()
                             .flex_col()
@@ -263,11 +265,8 @@ pub fn render_emulator_tab(
                             .p(px(10.0))
                             .rounded(px(8.0))
                             .border_1()
-                            .border_color(if is_bound {
-                                accent.opacity(0.5)
-                            } else {
-                                border
-                            })
+                            .border_color(border.opacity(0.0))
+                            .hover(move |s| s.border_color(hover_border))
                             .bg(theme.colors.background)
                             .child(
                                 div()
