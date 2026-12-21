@@ -6,7 +6,6 @@ mod results;
 use std::collections::HashMap;
 use std::future::Future;
 use std::sync::Arc;
-use std::time::Duration;
 
 use gpui::{
     AnyElement, AppContext, Context, Entity, InteractiveElement, IntoElement, ParentElement,
@@ -19,7 +18,6 @@ use gpui_kit::component::{
     spinner::Spinner,
     theme::Theme,
 };
-use image::Frame;
 use lapis_engine::{EngineError, SearchResult, TagCatalog};
 
 use crate::runtime::spawn_with_result;
@@ -292,14 +290,20 @@ impl SearchView {
             let url_owned = url.to_string();
             self.art_cache.insert(url_owned.clone(), ArtState::Loading);
             let fetch_url = url_owned.clone();
+            let data_dir = self.state.read(cx).backend.data_dir();
             let weak = cx.entity().downgrade();
             spawn_with_result(
                 cx,
                 async move {
-                    tokio::task::spawn_blocking(move || fetch_render_image(&fetch_url))
-                        .await
-                        .ok()
-                        .flatten()
+                    tokio::task::spawn_blocking(move || {
+                        crate::image_cache::load_render_image_cached(
+                            &fetch_url,
+                            data_dir.as_deref(),
+                        )
+                    })
+                    .await
+                    .ok()
+                    .flatten()
                 },
                 move |maybe_img, cx| {
                     let _ = weak.update(cx, |this, cx| {
@@ -412,27 +416,4 @@ fn has_active_metadata_provider(state: &LauncherState) -> bool {
                 && ext.provides.iter().any(|cap| cap.starts_with("metadata:"))
         })
     })
-}
-
-fn fetch_render_image(url: &str) -> Option<Arc<RenderImage>> {
-    #[allow(deprecated)]
-    let _ = rustls::crypto::ring::default_provider().install_default();
-    let config = ureq::Agent::config_builder()
-        .timeout_global(Some(Duration::from_secs(12)))
-        .build();
-    let agent = ureq::Agent::new_with_config(config);
-    let bytes = agent
-        .get(url)
-        .call()
-        .ok()?
-        .into_body()
-        .with_config()
-        .limit(4 * 1024 * 1024)
-        .read_to_vec()
-        .ok()?;
-    let mut rgba = image::load_from_memory(&bytes).ok()?.to_rgba8();
-    for pixel in rgba.as_chunks_mut::<4>().0 {
-        pixel.swap(0, 2);
-    }
-    Some(Arc::new(RenderImage::new(vec![Frame::new(rgba)])))
 }

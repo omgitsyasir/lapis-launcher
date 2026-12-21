@@ -32,7 +32,8 @@ use std::path::PathBuf;
 
 use gpui::{
     App, AppContext, Context, Div, Entity, Hsla, InteractiveElement, IntoElement, ParentElement,
-    Render, StatefulInteractiveElement, Styled, StyledImage, Subscription, Window, div, px,
+    Render, StatefulInteractiveElement, Styled, StyledImage, Subscription, Window, div,
+    prelude::FluentBuilder, px,
 };
 use gpui_kit::component::{
     ActiveTheme, Icon, Sizable, Size,
@@ -120,6 +121,7 @@ pub struct GameDetailView {
     pub confirm_restore: Option<String>,
     pub reload_gen: u64,
     pub loading: bool,
+    pub load_error: Option<String>,
     pub action_busy: bool,
     pub image_cache: HashMap<String, CachedImage>,
     pub lightbox_idx: Option<usize>,
@@ -190,6 +192,7 @@ impl GameDetailView {
             confirm_restore: None,
             reload_gen: 0,
             loading: true,
+            load_error: None,
             action_busy: false,
             image_cache: HashMap::new(),
             lightbox_idx: None,
@@ -617,7 +620,22 @@ impl Render for GameDetailView {
             }
         };
 
-        let content: gpui::AnyElement = if self.edit_open {
+        let load_error_banner = self.load_error.as_ref().map(|err| {
+            let theme = cx.theme();
+            div()
+                .mx(px(28.0))
+                .mt(px(14.0))
+                .px(px(12.0))
+                .py(px(8.0))
+                .rounded(px(8.0))
+                .border_1()
+                .border_color(theme.colors.warning.opacity(0.45))
+                .bg(theme.colors.warning.opacity(0.10))
+                .text_xs()
+                .text_color(theme.colors.warning)
+                .child(format!("Some game details could not be loaded: {err}"))
+        });
+        let page: gpui::AnyElement = if self.edit_open {
             edit_page::render_edit_page(self, &game, game_accent, window, cx)
         } else {
             div()
@@ -628,6 +646,13 @@ impl Render for GameDetailView {
                 .child(div().w_full().p(px(28.0)).child(body))
                 .into_any_element()
         };
+        let content: gpui::AnyElement = div()
+            .flex()
+            .flex_col()
+            .w_full()
+            .when_some(load_error_banner, |col, banner| col.child(banner))
+            .child(page)
+            .into_any_element();
 
         let mut root = div().relative().size_full().overflow_hidden().bg(bg).child(
             div()

@@ -31,17 +31,66 @@ impl GameDetailView {
         spawn_with_result(
             cx,
             async move {
-                let processor_settings = backend.processor_settings().await.ok();
-                let scripts_settings = backend.scripts_settings().await.ok();
+                let mut load_error: Option<String> = None;
+                let processor_settings = match backend.processor_settings().await {
+                    Ok(value) => Some(value),
+                    Err(err) => {
+                        note_load_error(&mut load_error, err);
+                        None
+                    }
+                };
+                let scripts_settings = match backend.scripts_settings().await {
+                    Ok(value) => Some(value),
+                    Err(err) => {
+                        note_load_error(&mut load_error, err);
+                        None
+                    }
+                };
                 let details = match canonical_id {
-                    Some(cid) => backend.game_details(cid).await.ok().flatten(),
+                    Some(cid) => match backend.game_details(cid).await {
+                        Ok(value) => value,
+                        Err(err) => {
+                            note_load_error(&mut load_error, err);
+                            None
+                        }
+                    },
                     None => None,
                 };
-                let play_info = backend.play_info(game_id).await.ok();
-                let save_history = backend.save_history(game_id, 25).await.unwrap_or_default();
-                let save_nodes = backend.save_nodes(game_id).await.unwrap_or_default();
-                let emulator_status = backend.emulator_status(game_id).await.ok();
-                let emulator_save_dir = backend.emulator_save_dir(game_id).await.ok();
+                let play_info = match backend.play_info(game_id).await {
+                    Ok(value) => Some(value),
+                    Err(err) => {
+                        note_load_error(&mut load_error, err);
+                        None
+                    }
+                };
+                let save_history = match backend.save_history(game_id, 25).await {
+                    Ok(value) => value,
+                    Err(err) => {
+                        note_load_error(&mut load_error, err);
+                        Vec::new()
+                    }
+                };
+                let save_nodes = match backend.save_nodes(game_id).await {
+                    Ok(value) => value,
+                    Err(err) => {
+                        note_load_error(&mut load_error, err);
+                        Vec::new()
+                    }
+                };
+                let emulator_status = match backend.emulator_status(game_id).await {
+                    Ok(value) => Some(value),
+                    Err(err) => {
+                        note_load_error(&mut load_error, err);
+                        None
+                    }
+                };
+                let emulator_save_dir = match backend.emulator_save_dir(game_id).await {
+                    Ok(value) => Some(value),
+                    Err(err) => {
+                        note_load_error(&mut load_error, err);
+                        None
+                    }
+                };
                 let snapshot = match (is_mock, steam_app_id) {
                     (false, Some(app_id)) => tokio::task::spawn_blocking(move || {
                         lapis_launcher_core::steam_snapshot::load_or_fetch(
@@ -78,6 +127,7 @@ impl GameDetailView {
                     emulator_save_dir,
                     processor_settings,
                     scripts_settings,
+                    load_error,
                 )
             },
             move |(
@@ -91,6 +141,7 @@ impl GameDetailView {
                 emulator_save_dir,
                 processor_settings,
                 scripts_settings,
+                load_error,
             ),
                   cx| {
                 entity.update(cx, |this, cx| {
@@ -115,6 +166,7 @@ impl GameDetailView {
                     if scripts_settings.is_some() {
                         this.scripts_settings = scripts_settings;
                     }
+                    this.load_error = load_error;
                     this.loading = false;
                     this.load_discord_settings(cx);
                     cx.notify();
@@ -698,17 +750,47 @@ impl GameDetailView {
         args: Option<String>,
         cx: &mut Context<Self>,
     ) {
+        let parsed_args = match args.filter(|s| !s.trim().is_empty()) {
+            Some(raw) => match lapis_domain::split_args(&raw) {
+                Ok(values) => values,
+                Err(err) => {
+                    self.state.update(cx, |s, cx| {
+                        s.push_toast(
+                            format!("Invalid launch arguments: {err}"),
+                            ToastTone::Error,
+                            cx,
+                        )
+                    });
+                    return;
+                }
+            },
+            None => Vec::new(),
+        };
+        let mut action = lapis_domain::LaunchAction::primary(label, executable);
+        action.arguments = parsed_args;
+        // "Set Primary" promotes/updates one action and preserves every other configured action.
+        let existing = self.game(cx).map(|game| game.actions).unwrap_or_default();
+        let mut next_actions = existing;
+        for item in &mut next_actions {
+            item.is_primary = false;
+        }
+        let matched = next_actions.iter_mut().find(|item| {
+            item.executable.eq_ignore_ascii_case(&action.executable)
+                && item.arguments == action.arguments
+        });
+        if let Some(found) = matched {
+            found.is_primary = true;
+        } else {
+            action.is_primary = true;
+            next_actions.push(action);
+        }
         let backend = self.state.read(cx).backend.clone();
         let state = self.state.clone();
         let entity = cx.entity();
         let game_id = self.game_id;
-        let mut action = lapis_domain::LaunchAction::primary(label, executable);
-        if let Some(a) = args.filter(|s| !s.trim().is_empty()) {
-            action.arguments = a.split_whitespace().map(str::to_owned).collect();
-        }
         spawn_with_result(
             cx,
-            async move { backend.set_game_actions(game_id, vec![action]).await },
+            async move { backend.set_game_actions(game_id, next_actions).await },
             move |res, cx| {
                 state.update(cx, |s, cx| match res {
                     Ok(_) => {
@@ -916,5 +998,11 @@ impl GameDetailView {
             });
         })
         .detach();
+    }
+}
+
+fn note_load_error(slot: &mut Option<String>, err: lapis_engine::EngineError) {
+    if slot.is_none() {
+        *slot = Some(err.message);
     }
 }

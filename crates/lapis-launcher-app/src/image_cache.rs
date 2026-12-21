@@ -4,8 +4,8 @@
 //! instant and repeat detail visits stay offline-friendly; decoding stays lazy and bounded.
 
 use std::path::Path;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
 use gpui::RenderImage;
@@ -17,6 +17,20 @@ use crate::maintenance::evict_lru;
 pub const DEFAULT_IMAGE_CACHE_CAP_BYTES: u64 = 256 * 1024 * 1024;
 
 static CACHE_CAP_BYTES: AtomicU64 = AtomicU64::new(DEFAULT_IMAGE_CACHE_CAP_BYTES);
+
+/// Shared HTTP client so remote cover/detail images reuse TLS sessions and connection pools.
+static HTTP_AGENT: OnceLock<ureq::Agent> = OnceLock::new();
+
+fn http_agent() -> &'static ureq::Agent {
+    HTTP_AGENT.get_or_init(|| {
+        #[allow(deprecated)]
+        let _ = rustls::crypto::ring::default_provider().install_default();
+        let config = ureq::Agent::config_builder()
+            .timeout_global(Some(Duration::from_secs(12)))
+            .build();
+        ureq::Agent::new_with_config(config)
+    })
+}
 
 /// Updates the active disk image cache cap (bytes; 0 = unlimited).
 pub fn set_image_cache_cap_bytes(cap_bytes: u64) {
@@ -87,13 +101,7 @@ pub fn load_render_image_cached(
         {
             return Some(img);
         }
-        #[allow(deprecated)]
-        let _ = rustls::crypto::ring::default_provider().install_default();
-        let config = ureq::Agent::config_builder()
-            .timeout_global(Some(Duration::from_secs(12)))
-            .build();
-        let agent = ureq::Agent::new_with_config(config);
-        let bytes = agent
+        let bytes = http_agent()
             .get(source)
             .call()
             .ok()?

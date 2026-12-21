@@ -132,11 +132,15 @@ pub fn expand_ufs_root(root: &str, install_dir: Option<&Path>) -> Option<PathBuf
 }
 
 fn clean_ufs_subpath(raw: &str) -> String {
-    // Stop before any `{Steam3AccountID}` / `{64BitSteamID}` segment so we scan the parent folder.
+    // Stop before any `{Steam3AccountID}` / `{64BitSteamID}` segment so we scan the parent
+    // folder, and drop traversal/absolute prefixes so a rule can never escape its UFS root.
     let mut parts = Vec::new();
     for seg in raw.split(['/', '\\']) {
-        if seg.is_empty() {
+        if seg.is_empty() || seg == "." {
             continue;
+        }
+        if seg == ".." || seg.contains(':') {
+            break;
         }
         if seg.contains('{') && seg.contains('}') {
             break;
@@ -210,5 +214,16 @@ mod tests {
             )
         );
         assert_eq!(clean_ufs_subpath("EldenRing/{64BitSteamID}"), "EldenRing");
+    }
+
+    #[test]
+    fn subpath_cannot_escape_the_ufs_root() {
+        assert_eq!(clean_ufs_subpath("../../Windows/System32"), "");
+        assert_eq!(clean_ufs_subpath("Game/../../Secrets"), "Game");
+        assert_eq!(clean_ufs_subpath("C:\\Windows\\System32"), "");
+        assert_eq!(
+            clean_ufs_subpath("./Game/./Saves"),
+            format!("Game{}Saves", std::path::MAIN_SEPARATOR)
+        );
     }
 }

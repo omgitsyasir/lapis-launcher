@@ -146,7 +146,7 @@ pub fn build_groups(
         entries: Vec::new(),
     };
     let routes: &[(&str, Route, LapisIcon)] = &[
-        ("Go to Home", Route::Home, LapisIcon::ArcadeCompass),
+        ("Go to Home", Route::Home, LapisIcon::Home),
         ("Go to Library", Route::Library, LapisIcon::Cartridge),
         ("Go to Installed", Route::Installed, LapisIcon::Gamepad),
         ("Go to Discover", Route::Search, LapisIcon::ArcadeCompass),

@@ -9,7 +9,6 @@ pub mod install_wizard;
 pub mod library;
 pub mod onboarding;
 mod palette_model;
-pub mod placeholders;
 pub mod scripts;
 pub mod search;
 pub mod settings;

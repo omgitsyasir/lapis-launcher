@@ -302,7 +302,9 @@ pub fn genre_icon_path(genre: &str) -> &'static str {
     }
 }
 
-/// Combined asset source serving Lapis SVGs first, then `gpui-kit` component icons.
+/// Combined asset source serving Lapis SVGs first, then the full Lucide catalog bundled by
+/// `gpui-kit` (`AllAssets`). Using the full catalog keeps every `lucide("icons/…")` path
+/// resolvable instead of silently dropping icons outside the small default subset.
 pub struct LapisAssets;
 
 impl AssetSource for LapisAssets {
@@ -313,7 +315,7 @@ impl AssetSource for LapisAssets {
         if let Some((_, bytes)) = EMBEDDED_ASSETS.iter().find(|(name, _)| *name == path) {
             return Ok(Some(Cow::Borrowed(bytes)));
         }
-        gpui_kit::assets::Assets.load(path)
+        gpui_kit::assets::AllAssets.load(path)
     }
 
     fn list(&self, path: &str) -> Result<Vec<SharedString>> {
@@ -322,7 +324,7 @@ impl AssetSource for LapisAssets {
             .filter(|(name, _)| name.starts_with(path))
             .map(|(name, _)| (*name).into())
             .collect();
-        if let Ok(base) = gpui_kit::assets::Assets.list(path) {
+        if let Ok(base) = gpui_kit::assets::AllAssets.list(path) {
             out.extend(base);
         }
         Ok(out)
@@ -342,6 +344,25 @@ mod tests {
             assert!(loaded.is_ok(), "failed loading {path}");
             let bytes = loaded.unwrap_or(None);
             assert!(bytes.is_some_and(|b| !b.is_empty()), "empty asset {path}");
+        }
+    }
+
+    #[test]
+    fn full_lucide_catalog_fallback_loads_ui_icons() {
+        let source = LapisAssets;
+        for path in [
+            "icons/download.svg",
+            "icons/info.svg",
+            "icons/pin.svg",
+            "icons/image.svg",
+            "icons/trash.svg",
+        ] {
+            let loaded = source.load(path);
+            assert!(loaded.is_ok(), "failed loading {path}");
+            assert!(
+                loaded.unwrap_or(None).is_some_and(|b| !b.is_empty()),
+                "missing fallback icon {path}"
+            );
         }
     }
 

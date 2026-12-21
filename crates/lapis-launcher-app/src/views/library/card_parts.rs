@@ -221,25 +221,6 @@ pub(crate) fn select_toggle(
         })
 }
 
-/// Compact pin marker pill for pinned cards.
-pub(crate) fn pin_badge(theme: &Theme) -> impl IntoElement {
-    div()
-        .flex()
-        .items_center()
-        .justify_center()
-        .w(px(20.0))
-        .h(px(20.0))
-        .rounded_full()
-        .bg(theme.colors.background.opacity(0.74))
-        .border_1()
-        .border_color(theme.colors.primary.opacity(0.5))
-        .child(
-            lucide("icons/pin.svg")
-                .with_size(px(11.0))
-                .text_color(theme.colors.primary),
-        )
-}
-
 /// Resolves the installed/running flags used by card action buttons.
 pub(crate) fn game_flags(game: &GameEntity) -> (bool, bool) {
     (is_installed_state(game.state), game.state.is_running())
@@ -252,8 +233,84 @@ pub(crate) fn has_deliverable_source(game: &GameEntity) -> bool {
         .any(|s| matches!(s.kind, GameSourceKind::Depot | GameSourceKind::Server))
 }
 
-/// Renders a Play/Stop/Install/Open button: launches installed games, opens the Smart Install
-/// wizard when a deliverable source exists, or opens details otherwise.
+/// Primary action a game card offers for the game's current state.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum GameAction {
+    Stop,
+    Play,
+    Install,
+    Open,
+}
+
+impl GameAction {
+    pub(crate) fn resolve(is_installed: bool, is_running: bool, has_source: bool) -> Self {
+        if is_running {
+            Self::Stop
+        } else if is_installed {
+            Self::Play
+        } else if has_source {
+            Self::Install
+        } else {
+            Self::Open
+        }
+    }
+
+    pub(crate) fn label(self) -> &'static str {
+        match self {
+            Self::Stop => "Stop",
+            Self::Play => "Play",
+            Self::Install => "Install",
+            Self::Open => "Open details",
+        }
+    }
+
+    pub(crate) fn icon(self) -> gpui_kit::component::Icon {
+        match self {
+            Self::Stop => IconName::Square.into(),
+            Self::Play => IconName::Play.into(),
+            Self::Install => lucide("icons/download.svg"),
+            Self::Open => IconName::Info.into(),
+        }
+    }
+
+    fn style(self, button: Button) -> Button {
+        match self {
+            Self::Stop => button.danger(),
+            Self::Play | Self::Install => button.primary(),
+            Self::Open => button.outline(),
+        }
+    }
+}
+
+/// Runs a card's primary action: launch/stop, open the Smart Install wizard, or open details.
+pub(crate) fn perform_game_action(
+    entity: Entity<LauncherState>,
+    game_id: Uuid,
+    title: String,
+    action: GameAction,
+    cx: &mut App,
+) {
+    match action {
+        GameAction::Stop | GameAction::Play => {
+            launch_or_stop_game(entity, game_id, title, action == GameAction::Stop, cx);
+        }
+        GameAction::Install => {
+            entity.update(cx, |s, cx| s.open_install_wizard(game_id, false, cx));
+        }
+        GameAction::Open => {
+            entity.update(cx, |s, cx| s.navigate(Route::GameDetail(game_id), cx));
+        }
+    }
+}
+
+fn action_wrap_key(tag: &'static str, key: u64) -> u64 {
+    let tag_hash = tag.bytes().fold(0u64, |acc, b| {
+        acc.wrapping_mul(31).wrapping_add(u64::from(b))
+    });
+    key ^ tag_hash.rotate_left(23)
+}
+
+/// Renders a labelled Play/Stop/Install/Open button for rows and card footers.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn action_button(
     tag: &'static str,
@@ -268,58 +325,53 @@ pub(crate) fn action_button(
 ) -> gpui::Stateful<Div> {
     let entity = state_entity.clone();
     let owned_title = title.to_string();
-    let can_install = !is_installed && !is_running && has_source;
-    let tag_hash = tag.bytes().fold(0u64, |acc, b| {
-        acc.wrapping_mul(31).wrapping_add(u64::from(b))
-    });
-    let wrap_key = key ^ tag_hash.rotate_left(23);
-    let icon: gpui_kit::component::Icon = if is_running {
-        IconName::Square.into()
-    } else if can_install {
-        lucide("icons/download.svg")
-    } else {
-        IconName::Play.into()
-    };
+    let action = GameAction::resolve(is_installed, is_running, has_source);
+    let wrap_key = action_wrap_key(tag, key);
     div()
         .id(("lib-act", wrap_key))
         .flex_shrink_0()
         .on_click(|_, _, cx| cx.stop_propagation())
         .child(
-            Button::new((tag, key))
-                .with_size(size)
-                .map(|btn| {
-                    if is_running {
-                        btn.danger()
-                    } else if is_installed || can_install {
-                        btn.primary()
-                    } else {
-                        btn.outline()
-                    }
-                })
-                .icon(icon)
-                .label(if is_running {
-                    "Stop"
-                } else if is_installed {
-                    "Play"
-                } else if can_install {
-                    "Install"
-                } else {
-                    "Open"
-                })
+            action
+                .style(Button::new((tag, key)).with_size(size))
+                .icon(action.icon())
+                .label(action.label())
                 .on_click(move |_, _, cx: &mut App| {
-                    if is_installed {
-                        launch_or_stop_game(
-                            entity.clone(),
-                            game_id,
-                            owned_title.clone(),
-                            is_running,
-                            cx,
-                        );
-                    } else if can_install {
-                        entity.update(cx, |s, cx| s.open_install_wizard(game_id, false, cx));
-                    } else {
-                        entity.update(cx, |s, cx| s.navigate(Route::GameDetail(game_id), cx));
-                    }
+                    perform_game_action(entity.clone(), game_id, owned_title.clone(), action, cx);
+                }),
+        )
+}
+
+/// Renders the same Play/Stop/Install/Open action as an icon-only button with a tooltip, for
+/// compact capsule/poster cards where the label is hidden.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn action_icon_button(
+    tag: &'static str,
+    key: u64,
+    game_id: Uuid,
+    title: &str,
+    is_installed: bool,
+    is_running: bool,
+    has_source: bool,
+    size: Size,
+    state_entity: &Entity<LauncherState>,
+) -> gpui::Stateful<Div> {
+    let entity = state_entity.clone();
+    let owned_title = title.to_string();
+    let action = GameAction::resolve(is_installed, is_running, has_source);
+    let wrap_key = action_wrap_key(tag, key);
+    div()
+        .id(("lib-act-icon", wrap_key))
+        .flex_shrink_0()
+        .on_click(|_, _, cx| cx.stop_propagation())
+        .child(
+            action
+                .style(Button::new((tag, key)).with_size(size))
+                .icon(action.icon())
+                .tooltip(action.label())
+                .accessibility_label(action.label())
+                .on_click(move |_, _, cx: &mut App| {
+                    perform_game_action(entity.clone(), game_id, owned_title.clone(), action, cx);
                 }),
         )
 }
@@ -339,10 +391,7 @@ pub(crate) fn game_menu_for(
         is_hidden: details.hidden,
         pinned,
         install_dir: game.install_dir.clone(),
-        has_source: game
-            .sources
-            .iter()
-            .any(|s| matches!(s.kind, GameSourceKind::Depot | GameSourceKind::Server)),
+        has_source: has_deliverable_source(game),
         state_entity: state_entity.clone(),
     }
 }

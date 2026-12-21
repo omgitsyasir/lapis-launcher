@@ -488,6 +488,14 @@ impl LauncherState {
             host.stop();
         }
         self.apply_loaded_prefs(prefs);
+        gpui_kit::base::set_reduce_motion_preference(
+            if prefs.reduce_motion {
+                gpui_kit::base::ReduceMotionPreference::Reduce
+            } else {
+                gpui_kit::base::ReduceMotionPreference::Allow
+            },
+            cx,
+        );
         self.api_server = None;
         self.reapply_theme(cx);
         self.persist_prefs();

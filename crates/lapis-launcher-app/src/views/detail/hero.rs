@@ -126,6 +126,7 @@ pub fn render_hero(
 
     let scale = view.state.read(cx).ui_scale;
     let is_running = game.state.is_running();
+    let has_source = crate::views::library::card_parts::has_deliverable_source(game);
     let primary_btn: gpui::AnyElement = if is_running {
         Button::new("hero-stop-btn")
             .danger()
@@ -154,7 +155,7 @@ pub fn render_hero(
             .child(lucide_icon("icons/play.svg", 14.0 * scale).text_color(gpui::rgb(0x050811)))
             .child("Play")
             .into_any_element()
-    } else {
+    } else if has_source {
         div()
             .id("hero-install-btn")
             .flex()
@@ -179,6 +180,42 @@ pub fn render_hero(
                     .text_color(gpui::rgb(0x050811)),
             )
             .child("Install")
+            .into_any_element()
+    } else {
+        div()
+            .id("hero-no-source-btn")
+            .flex()
+            .items_center()
+            .gap(px(7.0 * scale))
+            .px(px(14.0 * scale))
+            .py(px(7.0 * scale))
+            .rounded(px(8.0))
+            .border_1()
+            .border_color(border)
+            .bg(surface.opacity(0.75))
+            .text_sm()
+            .text_color(muted)
+            .tooltip(|window, cx| {
+                gpui_kit::component::tooltip::Tooltip::new(
+                    "Enable and configure an acquisition extension or server source to install.",
+                )
+                .build(window, cx)
+            })
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.state.update(cx, |s, cx| {
+                    s.push_toast(
+                        "No download source configured. Enable an acquisition extension or add a server source.",
+                        crate::state::ToastTone::Info,
+                        cx,
+                    );
+                });
+            }))
+            .child(
+                Icon::new(LapisIcon::DownloadBolt)
+                    .with_size(px(14.0 * scale))
+                    .text_color(muted),
+            )
+            .child("No download source")
             .into_any_element()
     };
 

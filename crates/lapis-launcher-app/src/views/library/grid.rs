@@ -9,9 +9,9 @@ use gpui_kit::component::{Icon, Sizable, Size, StyledExt, theme::Theme};
 use lapis_domain::{EffectiveDetails, GameEntity};
 
 use super::card_parts::{
-    LibraryRenderCtx, action_button, fav_button, game_flags, game_key, game_menu_for,
-    has_deliverable_source, pin_badge, pin_button, render_cloud_badge, select_toggle, state_label,
-    title_runs, with_game_menu,
+    LibraryRenderCtx, action_icon_button, fav_button, game_flags, game_key, game_menu_for,
+    has_deliverable_source, pin_button, render_cloud_badge, select_toggle, state_label, title_runs,
+    with_game_menu,
 };
 use super::filter::{cover_hue, game_has_conflict, game_monogram, resolve_cover_path};
 use crate::routes::Route;
@@ -83,59 +83,59 @@ fn render_card(
         -3.0
     };
 
+    let overlay_visible = selected || cursor;
+    let overlay_opacity = if overlay_visible { 1.0 } else { 0.0 };
+
     let card = div()
         .id(("lib-card", id_key))
         .group("lib-card")
         .relative()
         .w(px(CARD_WIDTH * scale))
-        .flex()
-        .flex_col()
+        .h(px(POSTER_HEIGHT * scale))
         .overflow_hidden()
         .rounded(px(10.0))
         .border_1()
         .border_color(border_color)
-        .when(cursor || selected, |c| c.border_2())
-        .bg(if cursor || selected {
+        .when(overlay_visible, |c| c.border_2())
+        .bg(if overlay_visible {
             theme.colors.primary.opacity(0.10)
         } else {
             theme.colors.secondary
         })
         .cursor_pointer()
-        .hover(move |s| {
-            s.border_color(theme.colors.primary)
-                .bg(theme.colors.accent.opacity(0.65))
-                .top(px(lift))
-        })
+        .hover(move |s| s.border_color(theme.colors.primary).top(px(lift)))
         .on_click(move |_, _, cx| {
             nav_entity.update(cx, |s, cx| s.navigate(Route::GameDetail(game_id), cx));
         })
         .child(
             div()
-                .relative()
-                .w_full()
-                .h(px(POSTER_HEIGHT * scale))
-                .overflow_hidden()
+                .absolute()
+                .inset_0()
                 .bg(theme.colors.muted)
-                .child(poster_visual)
+                .child(poster_visual),
+        )
+        .child(
+            div()
+                .absolute()
+                .top(px(8.0))
+                .left(px(8.0))
+                .right(px(8.0))
+                .flex()
+                .items_center()
+                .justify_between()
+                .opacity(overlay_opacity)
+                .when(overlay_visible, |row| row.opacity(1.0))
+                .group_hover("lib-card", |s| s.opacity(1.0))
+                .child(select_toggle(
+                    "lib-grid-sel",
+                    id_key,
+                    game_id,
+                    selected,
+                    state_entity,
+                    theme,
+                ))
                 .child(
                     div()
-                        .absolute()
-                        .top(px(8.0))
-                        .left(px(8.0))
-                        .child(select_toggle(
-                            "lib-grid-sel",
-                            id_key,
-                            game_id,
-                            selected,
-                            state_entity,
-                            theme,
-                        )),
-                )
-                .child(
-                    div()
-                        .absolute()
-                        .top(px(8.0))
-                        .right(px(8.0))
                         .flex()
                         .items_center()
                         .gap(px(4.0))
@@ -155,24 +155,37 @@ fn render_card(
                             state_entity,
                             theme,
                         )),
-                )
+                ),
+        )
+        .child(
+            div()
+                .absolute()
+                .left_0()
+                .right_0()
+                .bottom_0()
+                .min_h(px(124.0))
+                .flex()
+                .flex_col()
+                .justify_end()
+                .gap(px(6.0))
+                .pl(px(10.0))
+                .pr(px(52.0))
+                .pt(px(30.0))
+                .pb(px(10.0))
+                .bg(linear_gradient(
+                    180.0,
+                    linear_color_stop(theme.colors.overlay.opacity(0.0), 0.0),
+                    linear_color_stop(theme.colors.overlay.opacity(0.94), 1.0),
+                ))
+                .opacity(overlay_opacity)
+                .when(overlay_visible, |col| col.opacity(1.0))
+                .group_hover("lib-card", |s| s.opacity(1.0))
+                .child(title_runs(&game.title, highlight, theme, false))
                 .child(
                     div()
-                        .absolute()
-                        .left_0()
-                        .right_0()
-                        .bottom_0()
-                        .px(px(8.0))
-                        .py(px(8.0))
                         .flex()
-                        .items_center()
-                        .justify_between()
-                        .gap(px(6.0))
-                        .bg(linear_gradient(
-                            180.0,
-                            linear_color_stop(theme.colors.overlay.opacity(0.0), 0.0),
-                            linear_color_stop(theme.colors.overlay.opacity(0.82), 1.0),
-                        ))
+                        .flex_col()
+                        .gap(px(3.0))
                         .child(
                             div()
                                 .flex()
@@ -191,51 +204,35 @@ fn render_card(
                                         .child(state_label(game.state)),
                                 ),
                         )
-                        .child(action_button(
-                            "lib-grid-play",
-                            id_key,
-                            game_id,
-                            &game.title,
-                            is_installed,
-                            is_running,
-                            has_deliverable_source(game),
-                            Size::XSmall,
-                            state_entity,
-                        )),
+                        .child(
+                            div()
+                                .flex()
+                                .flex_wrap()
+                                .items_center()
+                                .gap(px(6.0))
+                                .text_xs()
+                                .text_color(theme.colors.muted_foreground)
+                                .child(playtime_text)
+                                .child(size_text),
+                        ),
                 ),
         )
         .child(
             div()
-                .flex()
-                .flex_col()
-                .gap(px(4.0))
-                .px(px(10.0))
-                .py(px(9.0))
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap(px(5.0))
-                        .min_w_0()
-                        .when(pinned, |row| row.child(pin_badge(theme)))
-                        .child(div().flex_1().min_w_0().child(title_runs(
-                            &game.title,
-                            highlight,
-                            theme,
-                            false,
-                        ))),
-                )
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .justify_between()
-                        .gap(px(6.0))
-                        .text_xs()
-                        .text_color(theme.colors.muted_foreground)
-                        .child(div().truncate().child(playtime_text))
-                        .child(div().flex_shrink_0().child(size_text)),
-                ),
+                .absolute()
+                .bottom(px(8.0))
+                .right(px(8.0))
+                .child(action_icon_button(
+                    "lib-grid-play",
+                    id_key,
+                    game_id,
+                    &game.title,
+                    is_installed,
+                    is_running,
+                    has_deliverable_source(game),
+                    Size::Small,
+                    state_entity,
+                )),
         );
 
     with_game_menu(card, game_menu_for(game, state_entity, pinned))

@@ -950,15 +950,23 @@ impl SettingsView {
     }
 
     fn toggle_scripts(&mut self, enabled: bool, cx: &mut Context<Self>) {
-        let mut next = self.scripts_settings.clone().unwrap_or_default();
+        let previous = self.scripts_settings.clone();
+        let mut next = previous.clone().unwrap_or_default();
         next.enabled = enabled;
         self.scripts_settings = Some(next.clone());
         cx.notify();
         let (backend, state) = (self.state.read(cx).backend.clone(), self.state.clone());
+        let weak = cx.entity().downgrade();
         spawn_with_result(
             cx,
             async move { backend.set_scripts_settings(next).await },
             move |res, cx| {
+                if res.is_err() {
+                    let _ = weak.update(cx, |this, cx| {
+                        this.scripts_settings = previous;
+                        cx.notify();
+                    });
+                }
                 state.update(cx, |s, cx| match res {
                     Ok(()) => s.push_toast(
                         if enabled {
@@ -976,13 +984,21 @@ impl SettingsView {
     }
 
     fn set_emu_saves(&mut self, mode: EmulatorSaves, cx: &mut Context<Self>) {
+        let previous = self.emulator_saves;
         self.emulator_saves = mode;
         cx.notify();
         let (backend, state) = (self.state.read(cx).backend.clone(), self.state.clone());
+        let weak = cx.entity().downgrade();
         spawn_with_result(
             cx,
             async move { backend.set_emulator_saves_mode(mode).await },
             move |res, cx| {
+                if res.is_err() {
+                    let _ = weak.update(cx, |this, cx| {
+                        this.emulator_saves = previous;
+                        cx.notify();
+                    });
+                }
                 state.update(cx, |s, cx| match res {
                     Ok(()) => s.push_toast("Emulator saves mode updated", ToastTone::Success, cx),
                     Err(err) => s.push_toast(err.message, ToastTone::Error, cx),

@@ -26,7 +26,6 @@ use crate::views::home::HomeView;
 use crate::views::install_wizard::{InstallWizardRequest, InstallWizardView};
 use crate::views::library::LibraryView;
 use crate::views::onboarding::render_onboarding;
-use crate::views::placeholders::render_route;
 use crate::views::search::SearchView;
 use crate::views::settings::SettingsView;
 use crate::views::toast_center::{render_toast_center, render_toasts};
@@ -71,6 +70,8 @@ pub struct ShellView {
     extensions_view: Option<Entity<ExtensionsView>>,
     settings_view: Option<Entity<SettingsView>>,
     detail_view: Option<(Uuid, Entity<GameDetailView>)>,
+    /// Last game whose detail view was on screen, so re-entering the same game refreshes data.
+    last_detail_game: Option<Uuid>,
     add_game_view: Option<Entity<AddGameView>>,
     install_wizard_view: Option<(InstallWizardRequest, Entity<InstallWizardView>)>,
     focus_handle: FocusHandle,
@@ -134,6 +135,7 @@ impl ShellView {
             extensions_view: None,
             settings_view: None,
             detail_view: None,
+            last_detail_game: None,
             add_game_view: None,
             install_wizard_view: None,
             focus_handle: cx.focus_handle(),
@@ -1178,7 +1180,15 @@ impl Render for ShellView {
                 let state = self.state.clone();
                 let view = cx.new(|cx| GameDetailView::new(state, game_id, window, cx));
                 self.detail_view = Some((game_id, view));
+            } else if self.last_detail_game != Some(game_id)
+                && let Some((_, view)) = &self.detail_view
+            {
+                let view = view.clone();
+                view.update(cx, |detail, cx| detail.reload_all(cx));
             }
+            self.last_detail_game = Some(game_id);
+        } else {
+            self.last_detail_game = None;
         }
 
         let (kiosk, games_loaded, update_modal_open, offline_banner) = {
@@ -1232,7 +1242,7 @@ impl Render for ShellView {
                     .detail_view
                     .as_ref()
                     .map(|(_, view)| view.clone().into_any_element())
-                    .unwrap_or_else(|| render_route(&self.state, cx).into_any_element()),
+                    .unwrap_or_else(|| render_loading_skeleton(&theme).into_any_element()),
             }
         };
 

@@ -45,8 +45,6 @@ impl LibraryView {
                     )
                 })
         });
-        let _ = state;
-
         let fav_ids = ids.clone();
         let hide_ids = ids.clone();
         let pin_ids = ids.clone();

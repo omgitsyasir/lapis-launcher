@@ -149,6 +149,8 @@ pub struct LauncherState {
     pub network_error: Option<String>,
     pub games_loaded: bool,
     pub games_loaded_at: Option<chrono::DateTime<Utc>>,
+    /// Monotonic request id so older `list_games` responses cannot overwrite newer ones.
+    games_req_seq: u64,
 }
 
 impl LauncherState {
@@ -263,6 +265,7 @@ impl LauncherState {
             network_error: None,
             games_loaded: false,
             games_loaded_at: None,
+            games_req_seq: 0,
         }
     }
 
@@ -442,7 +445,6 @@ impl LauncherState {
             .as_deref()
             .and_then(|raw| chrono::DateTime::parse_from_rfc3339(raw).ok())
             .map(|dt| dt.with_timezone(&Utc));
-        crate::anim::set_reduce_motion(self.reduce_motion);
     }
 
     /// Builds the persisted preferences snapshot from current state.
@@ -525,8 +527,9 @@ impl LauncherState {
         }
     }
 
-    /// Saves current UI preferences to disk (no-op in mock mode).
-    pub fn persist_prefs(&self) {
+    /// Saves current UI preferences to disk (no-op in mock mode). Write failures are recorded
+    /// in the in-app event log instead of being dropped silently.
+    pub fn persist_prefs(&mut self) {
         if self.backend.is_mock() {
             return;
         }
@@ -534,7 +537,9 @@ impl LauncherState {
             return;
         };
         let prefs = self.current_prefs();
-        let _ = crate::prefs::save_prefs(&path, &prefs);
+        if let Err(err) = crate::prefs::save_prefs(&path, &prefs) {
+            self.log_event(format!("Could not save preferences: {err}"));
+        }
     }
 
     /// Mirrors the lapis-discord `browsing` option into the local preferences.
@@ -1359,11 +1364,16 @@ impl LauncherState {
     pub fn refresh_games(&mut self, cx: &mut Context<Self>) {
         let backend = self.backend.clone();
         let entity = cx.entity();
+        let seq = self.games_req_seq.wrapping_add(1);
+        self.games_req_seq = seq;
         spawn_with_result(
             cx,
             async move { backend.list_games().await },
             move |res, cx| {
                 entity.update(cx, |this, cx| {
+                    if this.games_req_seq != seq {
+                        return;
+                    }
                     match res {
                     Ok(games) => {
                         this.games = games;
@@ -1757,9 +1767,27 @@ impl LauncherState {
             move |res, cx| {
                 if let Ok(ext) = res {
                     entity.update(cx, |this, cx| {
+                        // Only reload games when the usable extension set changed: enabled
+                        // acquisition extensions contribute Depot sources to games.
+                        let mut new_sig: Vec<(String, bool, bool)> = ext
+                            .extensions
+                            .iter()
+                            .map(|e| (e.id.clone(), e.enabled, e.problem.is_none()))
+                            .collect();
+                        new_sig.sort();
+                        let changed = this.extensions.as_ref().is_some_and(|old| {
+                            let mut old_sig: Vec<(String, bool, bool)> = old
+                                .extensions
+                                .iter()
+                                .map(|e| (e.id.clone(), e.enabled, e.problem.is_none()))
+                                .collect();
+                            old_sig.sort();
+                            old_sig != new_sig
+                        });
                         this.extensions = Some(ext);
-                        // Enabled acquisition extensions contribute Depot sources to games.
-                        this.refresh_games(cx);
+                        if changed {
+                            this.refresh_games(cx);
+                        }
                         cx.notify();
                     });
                 }

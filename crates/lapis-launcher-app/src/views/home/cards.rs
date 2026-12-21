@@ -10,11 +10,7 @@ use gpui::{
     StatefulInteractiveElement, Styled, StyledImage, WeakEntity, div, hsla, img, linear_color_stop,
     linear_gradient, px,
 };
-use gpui_kit::component::{
-    IconName, Sizable, Size, StyledExt,
-    button::{Button, ButtonVariants},
-    theme::Theme,
-};
+use gpui_kit::component::{Sizable, Size, StyledExt, button::Button, theme::Theme};
 use lapis_domain::{EffectiveDetails, GameEntity};
 use uuid::Uuid;
 
@@ -24,11 +20,11 @@ use crate::state::LauncherState;
 use crate::views::library::activity::played_indicator;
 use crate::views::library::banner::{BannerArt, resolve_banner_art, resolve_logo_path};
 use crate::views::library::card_parts::{
-    action_button, fav_button, game_flags, game_key, game_menu_for, has_deliverable_source,
-    pin_button, render_cloud_badge, state_label, title_runs, with_game_menu,
+    action_button, action_icon_button, fav_button, game_flags, game_key, game_menu_for,
+    has_deliverable_source, pin_button, render_cloud_badge, state_label, title_runs,
+    with_game_menu,
 };
 use crate::views::library::filter::{cover_hue, game_has_conflict, game_monogram};
-use crate::views::library::launch_or_stop_game;
 use crate::widgets::{fitting_tags, format_playtime, lucide, tag_pills};
 
 /// Shared rendering context for Home cards.
@@ -107,6 +103,8 @@ fn hero_arrow(id_key: u64, prev: bool, total: usize, ctx: &HomeCtx<'_>) -> AnyEl
         .border_1()
         .border_color(theme.colors.border.opacity(0.55))
         .bg(theme.colors.background.opacity(0.64))
+        .opacity(0.0)
+        .group_hover("home-hero", |s| s.opacity(1.0))
         .cursor_pointer()
         .hover(|s| {
             s.bg(theme.colors.background.opacity(0.92))
@@ -124,78 +122,6 @@ fn hero_arrow(id_key: u64, prev: bool, total: usize, ctx: &HomeCtx<'_>) -> AnyEl
                 this.step_hero(if prev { -1 } else { 1 }, total, cx);
             });
         })
-        .into_any_element()
-}
-
-/// Play/Stop/Install/Open icon-only action button for hover-overlay cards.
-#[allow(clippy::too_many_arguments)]
-fn action_icon_button(
-    tag: &'static str,
-    key: u64,
-    game_id: Uuid,
-    title: &str,
-    is_installed: bool,
-    is_running: bool,
-    has_source: bool,
-    state_entity: &Entity<LauncherState>,
-) -> AnyElement {
-    let entity = state_entity.clone();
-    let owned_title = title.to_string();
-    let can_install = !is_installed && !is_running && has_source;
-    let tag_hash = tag.bytes().fold(0u64, |acc, b| {
-        acc.wrapping_mul(31).wrapping_add(u64::from(b))
-    });
-    let wrap_key = key ^ tag_hash.rotate_left(23);
-    let icon: gpui_kit::component::Icon = if is_running {
-        IconName::Square.into()
-    } else if can_install {
-        lucide("icons/download.svg")
-    } else {
-        IconName::Play.into()
-    };
-    let tip = if is_running {
-        "Stop"
-    } else if is_installed {
-        "Play"
-    } else if can_install {
-        "Install"
-    } else {
-        "Open"
-    };
-    div()
-        .id(("home-act", wrap_key))
-        .flex_shrink_0()
-        .on_click(|_, _, cx| cx.stop_propagation())
-        .child(
-            Button::new((tag, key))
-                .with_size(Size::Small)
-                .map(|btn| {
-                    if is_running {
-                        btn.danger()
-                    } else if is_installed || can_install {
-                        btn.primary()
-                    } else {
-                        btn.outline()
-                    }
-                })
-                .icon(icon)
-                .tooltip(tip)
-                .on_click(move |_, _, cx| {
-                    if is_installed {
-                        launch_or_stop_game(
-                            entity.clone(),
-                            game_id,
-                            owned_title.clone(),
-                            is_running,
-                            cx,
-                        );
-                    } else if can_install {
-                        entity.update(cx, |s, cx| s.open_install_wizard(game_id, false, cx));
-                    } else {
-                        entity.update(cx, |s, cx| s.navigate(Route::GameDetail(game_id), cx));
-                    }
-                }),
-        )
         .into_any_element()
 }
 
@@ -320,19 +246,6 @@ pub fn render_hero(
                 .justify_end()
                 .gap(px(8.0))
                 .max_w(px(700.0))
-                .child(
-                    div()
-                        .px(px(7.0))
-                        .py(px(2.0))
-                        .rounded(px(5.0))
-                        .border_1()
-                        .border_color(theme.colors.primary.opacity(0.4))
-                        .bg(theme.colors.background.opacity(0.45))
-                        .text_xs()
-                        .font_semibold()
-                        .text_color(theme.colors.primary)
-                        .child("FEATURED"),
-                )
                 .child(title_el)
                 .when(!subtitle.is_empty(), |col| {
                     col.child(
@@ -376,7 +289,9 @@ pub fn render_hero(
                             Button::new(("home-hero-details", id_key))
                                 .outline()
                                 .with_size(Size::Medium)
-                                .label("Details")
+                                .icon(lucide("icons/info.svg"))
+                                .tooltip("Details")
+                                .accessibility_label("Details")
                                 .on_click(move |_, _, cx| {
                                     cx.stop_propagation();
                                     details_entity.update(cx, |s, cx| {
@@ -490,6 +405,7 @@ pub fn render_home_card(
         is_installed,
         is_running,
         has_deliverable_source(game),
+        Size::Small,
         state_entity,
     );
 
