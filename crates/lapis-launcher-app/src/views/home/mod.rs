@@ -155,7 +155,7 @@ fn row_section(
 impl Render for HomeView {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme().clone();
-        let (games, conflict_ids, media_root, pinned, playtime_days) = {
+        let (games, conflict_ids, media_root, pinned) = {
             let state = self.state.read(cx);
             let conflict_ids: HashSet<Uuid> = state.conflicts.iter().map(|c| c.game_id).collect();
             (
@@ -163,7 +163,6 @@ impl Render for HomeView {
                 conflict_ids,
                 state.backend.media_root(),
                 state.pinned_games.clone(),
-                state.playtime_days.clone(),
             )
         };
         let now: DateTime<Utc> = Utc::now();
@@ -318,7 +317,6 @@ impl Render for HomeView {
             state: &self.state,
             theme: &theme,
             pinned: &pinned,
-            playtime_days: &playtime_days,
             now,
         };
 

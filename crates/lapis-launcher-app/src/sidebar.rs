@@ -74,7 +74,8 @@ impl SidebarKey {
     /// Icon used in the sidebar.
     pub fn icon(self) -> LapisIcon {
         match self {
-            Self::Home | Self::Discover => LapisIcon::ArcadeCompass,
+            Self::Home => LapisIcon::Home,
+            Self::Discover => LapisIcon::ArcadeCompass,
             Self::Library => LapisIcon::Cartridge,
             Self::Installed => LapisIcon::Gamepad,
             Self::Saves => LapisIcon::MemoryCard,

@@ -460,13 +460,15 @@ impl GameDetailView {
         let fg = theme.colors.foreground;
         let muted = theme.colors.muted_foreground;
         let active = self.active_tab;
-        let widths = tab_widths();
+        let ui = self.state.read(cx).ui_scale;
+        let gap = 4.0 * ui;
+        let widths = tab_widths(ui);
         let active_idx = DetailTab::ALL
             .iter()
             .position(|t| *t == active)
             .unwrap_or(0);
-        let target_x: f32 = widths.iter().take(active_idx).sum();
-        let target_w = widths.get(active_idx).copied().unwrap_or(80.0);
+        let target_x: f32 = widths.iter().take(active_idx).sum::<f32>() + gap * active_idx as f32;
+        let target_w = widths.get(active_idx).copied().unwrap_or(80.0 * ui);
         let marker_x = crate::anim::slide_to("detail-tab-marker-x", target_x, 240, window, cx);
         let marker_w = crate::anim::slide_to("detail-tab-marker-w", target_w, 240, window, cx);
 
@@ -479,6 +481,7 @@ impl GameDetailView {
             .border_b_1()
             .border_color(border)
             .px(px(28.0))
+            .gap(px(gap))
             .flex_shrink_0()
             .child(
                 div()
@@ -502,7 +505,9 @@ impl GameDetailView {
                             .id(("detail-tab", tab as usize))
                             .cursor_pointer()
                             .w(px(w))
+                            .flex_shrink_0()
                             .flex()
+                            .items_center()
                             .justify_center()
                             .py(px(11.0))
                             .text_sm()
@@ -524,10 +529,10 @@ impl GameDetailView {
     }
 }
 
-fn tab_widths() -> Vec<f32> {
+fn tab_widths(ui: f32) -> Vec<f32> {
     DetailTab::ALL
         .iter()
-        .map(|tab| (tab.label().chars().count() as f32 * 7.4 + 28.0).max(64.0))
+        .map(|tab| ((tab.label().chars().count() as f32 * 7.4 + 28.0) * ui).max(64.0 * ui))
         .collect()
 }
 

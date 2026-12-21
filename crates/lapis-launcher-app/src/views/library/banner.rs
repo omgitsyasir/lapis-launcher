@@ -2,7 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-use lapis_domain::{ArtworkKind, GameEntity};
+use lapis_domain::{ArtworkKind, EffectiveDetails, GameEntity};
 
 use super::filter::resolve_artwork_path;
 
@@ -188,6 +188,24 @@ pub fn resolve_banner_art(
     art: BannerArt,
 ) -> Option<PathBuf> {
     resolve_artwork_path(game, media_root, art.kinds())
+}
+
+/// Resolves a game's title logo asset (transparent logo artwork) when present locally.
+pub fn resolve_logo_path(game: &GameEntity, media_root: Option<&Path>) -> Option<PathBuf> {
+    let logo = EffectiveDetails::of(game).logo?;
+    let rel = logo.local_path?;
+    if rel.trim().is_empty() {
+        return None;
+    }
+    let candidate = Path::new(&rel);
+    let full = if candidate.is_absolute() {
+        candidate.to_path_buf()
+    } else if let Some(root) = media_root {
+        root.join(candidate)
+    } else {
+        candidate.to_path_buf()
+    };
+    full.is_file().then_some(full)
 }
 
 #[cfg(test)]

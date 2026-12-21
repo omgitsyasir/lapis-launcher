@@ -16,10 +16,8 @@ use uuid::Uuid;
 
 use crate::routes::Route;
 use crate::state::LauncherState;
-use crate::views::library::activity::{
-    played_indicator, render_sparkline, sparkline_buckets, window_total,
-};
-use crate::views::library::banner::{BannerArt, resolve_banner_art};
+use crate::views::library::activity::played_indicator;
+use crate::views::library::banner::{BannerArt, resolve_banner_art, resolve_logo_path};
 use crate::views::library::card_parts::{
     action_button, fav_button, game_flags, game_key, game_menu_for, has_deliverable_source,
     pin_badge, pin_button, render_cloud_badge, state_label, title_runs, with_game_menu,
@@ -34,7 +32,6 @@ pub struct HomeCtx<'a> {
     pub state: &'a Entity<LauncherState>,
     pub theme: &'a Theme,
     pub pinned: &'a HashSet<Uuid>,
-    pub playtime_days: &'a [lapis_domain::PlaytimeDay],
     pub now: DateTime<Utc>,
 }
 
@@ -121,8 +118,6 @@ pub fn render_hero(game: &GameEntity, ctx: &HomeCtx<'_>) -> impl IntoElement {
         .or(game.metadata.short_description.as_deref())
         .map(short_description)
         .unwrap_or_default();
-    let buckets = sparkline_buckets(game_id, ctx.playtime_days, ctx.now);
-    let recent_total = window_total(&buckets);
     let meta = format!(
         "{}  \u{2022}  {}  \u{2022}  {}",
         state_label(game.state),
@@ -134,6 +129,29 @@ pub fn render_hero(game: &GameEntity, ctx: &HomeCtx<'_>) -> impl IntoElement {
         played_indicator(details.last_played, ctx.now),
     );
 
+    let logo_path = resolve_logo_path(game, ctx.media_root);
+    let title_el: AnyElement = if let Some(path) = logo_path {
+        div()
+            .flex()
+            .items_center()
+            .justify_start()
+            .h(px(72.0))
+            .max_w(px(460.0))
+            .child(
+                img(path)
+                    .h(px(72.0))
+                    .max_w(px(460.0))
+                    .object_fit(ObjectFit::Contain),
+            )
+            .into_any_element()
+    } else {
+        div()
+            .text_3xl()
+            .font_bold()
+            .text_color(theme.colors.foreground)
+            .child(game.title.clone())
+            .into_any_element()
+    };
     let details_entity = state_entity.clone();
     let card = div()
         .id(("home-hero", id_key))
@@ -181,25 +199,28 @@ pub fn render_hero(game: &GameEntity, ctx: &HomeCtx<'_>) -> impl IntoElement {
                 .left_0()
                 .bottom_0()
                 .right_0()
-                .p(px(24.0))
+                .px(px(24.0))
+                .py(px(22.0))
                 .flex()
                 .flex_col()
-                .gap(px(8.0))
-                .max_w(px(680.0))
+                .items_start()
+                .justify_end()
+                .gap(px(9.0))
+                .max_w(px(700.0))
                 .child(
                     div()
+                        .px(px(7.0))
+                        .py(px(2.0))
+                        .rounded(px(5.0))
+                        .border_1()
+                        .border_color(theme.colors.primary.opacity(0.4))
+                        .bg(theme.colors.background.opacity(0.45))
                         .text_xs()
                         .font_semibold()
                         .text_color(theme.colors.primary)
                         .child("FEATURED"),
                 )
-                .child(
-                    div()
-                        .text_3xl()
-                        .font_bold()
-                        .text_color(theme.colors.foreground)
-                        .child(game.title.clone()),
-                )
+                .child(title_el)
                 .when(!subtitle.is_empty(), |col| {
                     col.child(
                         div()
@@ -224,10 +245,7 @@ pub fn render_hero(game: &GameEntity, ctx: &HomeCtx<'_>) -> impl IntoElement {
                         .gap(px(10.0))
                         .text_xs()
                         .text_color(theme.colors.muted_foreground)
-                        .child(meta)
-                        .when(recent_total > 0, |row| {
-                            row.child(render_sparkline(&buckets, theme))
-                        }),
+                        .child(meta),
                 )
                 .child(
                     div()

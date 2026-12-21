@@ -53,6 +53,7 @@ const EMBEDDED_ASSETS: &[(&str, &[u8])] = &[
         "icons/gamepad.svg",
         include_bytes!("../assets/icons/gamepad.svg"),
     ),
+    ("icons/home.svg", include_bytes!("../assets/icons/home.svg")),
     (
         "icons/lapis-mono.svg",
         include_bytes!("../assets/icons/lapis-mono.svg"),
@@ -334,7 +335,7 @@ mod tests {
 
     #[test]
     fn loads_brand_and_all_16_icons() {
-        assert_eq!(EMBEDDED_ASSETS.len(), 62);
+        assert_eq!(EMBEDDED_ASSETS.len(), 63);
         let source = LapisAssets;
         for (path, _) in EMBEDDED_ASSETS {
             let loaded = source.load(path);
