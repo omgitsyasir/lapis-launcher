@@ -8,6 +8,7 @@ use gpui::{
 use gpui_kit::component::{
     ActiveTheme, Icon, IconName, Sizable, Size, StyledExt,
     button::{Button, ButtonVariants},
+    stepper::{Stepper, StepperItem},
 };
 
 use crate::i18n;
@@ -59,7 +60,7 @@ pub fn render_onboarding(
 ) -> impl IntoElement {
     let theme = cx.theme().clone();
     let step = state_entity.read(cx).onboarding_step.min(STEP_COUNT - 1);
-    let (title_key, desc_key, tag) = step_meta(step);
+    let (title_key, desc_key, _) = step_meta(step);
 
     let state_read = state_entity.read(cx);
     let data_dir_text = state_read
@@ -174,21 +175,6 @@ pub fn render_onboarding(
     let next_e = state_entity.clone();
     let finish_e = state_entity.clone();
 
-    let mut dots = div().flex().items_center().gap(px(6.0));
-    for idx in 0..STEP_COUNT {
-        dots = dots.child(
-            div()
-                .w(px(if idx == step { 18.0 } else { 7.0 }))
-                .h(px(7.0))
-                .rounded_full()
-                .bg(if idx == step {
-                    theme.colors.primary
-                } else {
-                    theme.colors.border
-                }),
-        );
-    }
-
     let mut card = div()
         .id("onboarding-card")
         .relative()
@@ -239,17 +225,22 @@ pub fn render_onboarding(
                         }),
                 ),
         )
-        .child(
-            div()
-                .text_xs()
-                .text_color(theme.colors.primary)
-                .child(format!(
-                    "STEP {} OF {} · {}",
-                    step + 1,
-                    STEP_COUNT,
-                    tag.to_uppercase()
-                )),
-        )
+        .child({
+            let step_entity = state_entity.clone();
+            Stepper::new("onboarding-steps")
+                .with_size(Size::Small)
+                .selected_index(step)
+                .items((0..STEP_COUNT).map(|idx| {
+                    StepperItem::new()
+                        .disabled(idx > step)
+                        .child(step_meta(idx).2)
+                }))
+                .on_click(move |ix: &usize, _, cx| {
+                    if *ix <= step {
+                        step_entity.update(cx, |s, cx| s.set_onboarding_step(*ix, cx));
+                    }
+                })
+        })
         .child(
             div()
                 .text_sm()
@@ -278,10 +269,9 @@ pub fn render_onboarding(
         div()
             .flex()
             .items_center()
-            .justify_between()
+            .justify_end()
             .gap(px(10.0))
             .pt(px(6.0))
-            .child(dots)
             .child(
                 div()
                     .flex()

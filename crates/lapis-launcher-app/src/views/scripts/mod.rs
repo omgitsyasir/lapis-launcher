@@ -7,12 +7,11 @@ use gpui::{
     Render, StatefulInteractiveElement, Styled, Window, div, prelude::FluentBuilder, px,
 };
 use gpui_kit::component::{
-    ActiveTheme, Icon, Sizable,
-    button::{Button, ButtonVariants},
+    ActiveTheme, Disableable, Icon, Sizable, Size,
+    button::{Button, ButtonVariants, Toggle, ToggleGroup},
     checkbox::Checkbox,
     input::{Editor, EditorState, Input, InputState},
     scroll::ScrollableElement,
-    theme::Theme,
 };
 use lapis_domain::{Os, ScriptHook, ScriptHookKind, ScriptShell};
 use lapis_engine::Hook;
@@ -202,53 +201,6 @@ impl ScriptHookDialog {
             }
         }
     }
-
-    fn render_shell_chip(
-        &self,
-        shell: ScriptShell,
-        theme: &Theme,
-        cx: &mut Context<Self>,
-    ) -> impl IntoElement {
-        let active = self.shell == shell;
-        let supported = shell.supported_on(current_os());
-        let label = match shell {
-            ScriptShell::Powershell => "PowerShell",
-            ScriptShell::Cmd => "cmd (Windows)",
-            ScriptShell::Sh => "sh (Linux/macOS)",
-        };
-        div()
-            .id(("script-shell", shell as usize))
-            .px(px(9.0))
-            .py(px(4.0))
-            .rounded(px(7.0))
-            .border_1()
-            .border_color(if active {
-                theme.colors.primary.opacity(0.7)
-            } else {
-                theme.colors.border
-            })
-            .bg(if active {
-                theme.colors.primary.opacity(0.16)
-            } else {
-                theme.colors.muted
-            })
-            .text_xs()
-            .text_color(if !supported {
-                theme.colors.muted_foreground.opacity(0.5)
-            } else if active {
-                theme.colors.primary
-            } else {
-                theme.colors.muted_foreground
-            })
-            .when(supported, |d| {
-                d.cursor_pointer()
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.shell = shell;
-                        cx.notify();
-                    }))
-            })
-            .child(label)
-    }
 }
 
 impl Render for ScriptHookDialog {
@@ -276,34 +228,27 @@ impl Render for ScriptHookDialog {
                     .child(title),
             );
 
-        let mode_chips = div()
-            .flex()
-            .items_center()
-            .gap(px(6.0))
+        let mode_chips = ToggleGroup::new("script-mode")
+            .segmented()
+            .single()
+            .with_size(Size::Small)
             .child(
-                Button::new("script-mode-inline")
-                    .when(self.inline_mode, |b| b.primary())
-                    .when(!self.inline_mode, |b| b.outline())
-                    .small()
+                Toggle::new("script-mode-inline")
                     .label("Inline text")
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.inline_mode = true;
-                        this.error = None;
-                        cx.notify();
-                    })),
+                    .checked(self.inline_mode),
             )
             .child(
-                Button::new("script-mode-file")
-                    .when(!self.inline_mode, |b| b.primary())
-                    .when(self.inline_mode, |b| b.outline())
-                    .small()
+                Toggle::new("script-mode-file")
                     .label("Script file")
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.inline_mode = false;
-                        this.error = None;
-                        cx.notify();
-                    })),
-            );
+                    .checked(!self.inline_mode),
+            )
+            .on_click(cx.listener(|this, states: &Vec<bool>, _, cx| {
+                if let Some(idx) = states.iter().position(|checked| *checked) {
+                    this.inline_mode = idx == 0;
+                    this.error = None;
+                    cx.notify();
+                }
+            }));
 
         let mut body = div()
             .flex()
@@ -341,16 +286,34 @@ impl Render for ScriptHookDialog {
                                 .text_color(theme.colors.muted_foreground)
                                 .child("Interpreter"),
                         )
-                        .child(
-                            div()
-                                .flex()
-                                .items_center()
-                                .flex_wrap()
-                                .gap(px(6.0))
-                                .child(self.render_shell_chip(ScriptShell::Powershell, &theme, cx))
-                                .child(self.render_shell_chip(ScriptShell::Cmd, &theme, cx))
-                                .child(self.render_shell_chip(ScriptShell::Sh, &theme, cx)),
-                        ),
+                        .child({
+                            let shells =
+                                [ScriptShell::Powershell, ScriptShell::Cmd, ScriptShell::Sh];
+                            ToggleGroup::new("script-shell")
+                                .segmented()
+                                .single()
+                                .with_size(Size::XSmall)
+                                .children(shells.into_iter().map(|shell| {
+                                    let label = match shell {
+                                        ScriptShell::Powershell => "PowerShell",
+                                        ScriptShell::Cmd => "cmd (Windows)",
+                                        ScriptShell::Sh => "sh (Linux/macOS)",
+                                    };
+                                    Toggle::new(("script-shell", shell as usize))
+                                        .label(label)
+                                        .checked(self.shell == shell)
+                                        .disabled(!shell.supported_on(current_os()))
+                                }))
+                                .on_click(cx.listener(move |this, states: &Vec<bool>, _, cx| {
+                                    if let Some(idx) = states.iter().position(|checked| *checked)
+                                        && let Some(shell) = shells.get(idx).copied()
+                                        && shell.supported_on(current_os())
+                                    {
+                                        this.shell = shell;
+                                        cx.notify();
+                                    }
+                                }))
+                        }),
                 );
         } else {
             body = body.child(
