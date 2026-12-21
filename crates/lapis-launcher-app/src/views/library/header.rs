@@ -7,8 +7,9 @@ use gpui::{
 };
 use gpui_kit::component::{
     IconName, Sizable, Size, StyledExt,
-    button::{Button, ButtonVariants},
+    button::{Button, ButtonVariants, Toggle, ToggleGroup},
     input::Input,
+    menu::{DropdownMenu, PopupMenuItem},
     slider::{Slider, SliderValue},
     theme::Theme,
 };
@@ -16,7 +17,7 @@ use uuid::Uuid;
 
 use super::LibraryView;
 use super::banner_bar;
-use super::filter::{LibraryFilter, LibraryViewMode};
+use super::filter::{LibraryFilter, LibrarySort, LibraryViewMode};
 use super::shelves::{SmartShelf, collect_tag_shelves};
 use crate::anim;
 use crate::widgets::{count_pill, lucide};
@@ -90,27 +91,43 @@ impl LibraryView {
             !visible_ids.is_empty() && visible_ids.iter().all(|id| selection.contains(id));
         let visible_owned = visible_ids.to_vec();
 
-        let mode_button =
-            |id: &'static str,
-             mode: LibraryViewMode,
-             icon: IconName,
-             tip: &'static str,
-             entity: gpui::Entity<crate::state::LauncherState>| {
-                Button::new(id)
-                    .with_size(Size::Small)
-                    .map(|b| {
-                        if view_mode == mode {
-                            b.primary()
-                        } else {
-                            b.outline()
-                        }
-                    })
-                    .icon(icon)
-                    .tooltip(tip)
-                    .on_click(move |_, _, cx| {
-                        entity.update(cx, |s, cx| s.set_library_view_mode(mode, cx));
-                    })
-            };
+        let mode_group = {
+            let view_state = self.state.clone();
+            let modes = [
+                LibraryViewMode::Grid,
+                LibraryViewMode::Steam,
+                LibraryViewMode::List,
+            ];
+            ToggleGroup::new("lib-view-mode")
+                .segmented()
+                .single()
+                .with_size(Size::Small)
+                .child(
+                    Toggle::new("lib-view-grid")
+                        .icon(IconName::LayoutDashboard)
+                        .tooltip("Poster cards")
+                        .checked(view_mode == LibraryViewMode::Grid),
+                )
+                .child(
+                    Toggle::new("lib-view-steam")
+                        .icon(IconName::GalleryVerticalEnd)
+                        .tooltip("Steam-style landscape banners")
+                        .checked(view_mode == LibraryViewMode::Steam),
+                )
+                .child(
+                    Toggle::new("lib-view-list")
+                        .icon(IconName::Menu)
+                        .tooltip("Compact list")
+                        .checked(view_mode == LibraryViewMode::List),
+                )
+                .on_click(move |states: &Vec<bool>, _, cx| {
+                    if let Some(idx) = states.iter().position(|checked| *checked)
+                        && let Some(mode) = modes.get(idx).copied()
+                    {
+                        view_state.update(cx, |s, cx| s.set_library_view_mode(mode, cx));
+                    }
+                })
+        };
 
         div()
             .flex()
@@ -146,18 +163,32 @@ impl LibraryView {
                     .flex_wrap()
                     .justify_end()
                     .gap(px(8.0))
-                    .child(
+                    .child({
+                        let weak = cx.entity().downgrade();
+                        let current = self.sort;
                         Button::new("lib-sort")
                             .outline()
                             .with_size(Size::Small)
                             .icon(IconName::ChevronsUpDown)
-                            .label(format!("Sort: {}", self.sort.label()))
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.sort = this.sort.next();
-                                this.persist_view_prefs(cx);
-                                cx.notify();
-                            })),
-                    )
+                            .label(format!("Sort: {}", current.label()))
+                            .dropdown_menu(move |mut menu, _, _| {
+                                for sort in LibrarySort::ALL.iter().copied() {
+                                    let weak = weak.clone();
+                                    menu = menu.item(
+                                        PopupMenuItem::new(sort.label())
+                                            .checked(current == sort)
+                                            .on_click(move |_, _, cx| {
+                                                let _ = weak.update(cx, |this, cx| {
+                                                    this.sort = sort;
+                                                    this.persist_view_prefs(cx);
+                                                    cx.notify();
+                                                });
+                                            }),
+                                    );
+                                }
+                                menu
+                            })
+                    })
                     .child(
                         Button::new("lib-sort-dir")
                             .outline()
@@ -199,33 +230,7 @@ impl LibraryView {
                                 })),
                         )
                     })
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .gap(px(4.0))
-                            .child(mode_button(
-                                "lib-view-grid",
-                                LibraryViewMode::Grid,
-                                IconName::LayoutDashboard,
-                                "Poster cards",
-                                self.state.clone(),
-                            ))
-                            .child(mode_button(
-                                "lib-view-steam",
-                                LibraryViewMode::Steam,
-                                IconName::GalleryVerticalEnd,
-                                "Steam-style landscape banners",
-                                self.state.clone(),
-                            ))
-                            .child(mode_button(
-                                "lib-view-list",
-                                LibraryViewMode::List,
-                                IconName::Menu,
-                                "Compact list",
-                                self.state.clone(),
-                            )),
-                    )
+                    .child(mode_group)
                     .when(view_mode != LibraryViewMode::List, |row| {
                         let open = self.banner_controls_open;
                         let icon_color = if open {
@@ -372,18 +377,32 @@ impl LibraryView {
                                 .cleanable(true),
                         ),
                     )
-                    .child(
+                    .child({
+                        let weak = cx.entity().downgrade();
+                        let current = self.scope;
                         Button::new("lib-search-scope")
                             .outline()
                             .with_size(Size::Small)
-                            .tooltip("Search fields (click to change scope)")
-                            .label(self.scope.label())
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.scope = this.scope.next();
-                                this.persist_view_prefs(cx);
-                                cx.notify();
-                            })),
-                    ),
+                            .tooltip("Search fields")
+                            .label(current.label())
+                            .dropdown_menu(move |mut menu, _, _| {
+                                for scope in super::search::SearchScope::ALL.iter().copied() {
+                                    let weak = weak.clone();
+                                    menu = menu.item(
+                                        PopupMenuItem::new(scope.label())
+                                            .checked(current == scope)
+                                            .on_click(move |_, _, cx| {
+                                                let _ = weak.update(cx, |this, cx| {
+                                                    this.scope = scope;
+                                                    this.persist_view_prefs(cx);
+                                                    cx.notify();
+                                                });
+                                            }),
+                                    );
+                                }
+                                menu
+                            })
+                    }),
             )
     }
 

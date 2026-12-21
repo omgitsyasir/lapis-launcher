@@ -1,7 +1,8 @@
-//! Crisp gaming status pills, sync indicators, and sidebar count badges.
+//! Crisp gaming status pills, sync indicators, and sidebar count badges built on gpui-kit
+//! `Tag`/`Badge` components.
 
 use gpui::{Div, Hsla, IntoElement, ParentElement, SharedString, Styled, div, px};
-use gpui_kit::component::{Icon, Sizable, theme::Theme};
+use gpui_kit::component::{Icon, Sizable, Size, tag::Tag, theme::Theme};
 
 use crate::widgets::icons::LapisIcon;
 
@@ -40,35 +41,23 @@ pub fn status_dot(color: Hsla, size: f32) -> Div {
 
 /// Subtle tinted pill with optional dot and crisp label.
 pub fn status_pill(label: impl Into<SharedString>, color: Hsla) -> impl IntoElement {
-    div()
-        .flex()
-        .items_center()
-        .gap(px(6.0))
-        .px(px(8.0))
-        .py(px(3.0))
+    Tag::custom(color.opacity(0.12), color, color.opacity(0.32))
         .rounded_full()
-        .border_1()
-        .border_color(color.opacity(0.32))
-        .bg(color.opacity(0.12))
-        .text_xs()
-        .text_color(color)
-        .flex_shrink_0()
+        .with_size(Size::XSmall)
         .child(status_dot(color, 6.0))
         .child(label.into())
 }
 
 /// Compact numeric counter pill used in sidebar navigation items.
 pub fn count_pill(count: usize, color: Hsla, active: bool) -> impl IntoElement {
-    let fg = if active { color } else { color.opacity(0.95) };
-    div()
-        .px(px(6.0))
-        .py(px(1.0))
-        .rounded_full()
-        .bg(color.opacity(if active { 0.20 } else { 0.14 }))
-        .text_xs()
-        .text_color(fg)
-        .flex_shrink_0()
-        .child(count.to_string())
+    Tag::custom(
+        color.opacity(if active { 0.20 } else { 0.14 }),
+        if active { color } else { color.opacity(0.95) },
+        color.opacity(0.0),
+    )
+    .rounded_full()
+    .with_size(Size::XSmall)
+    .child(count.to_string())
 }
 
 /// Gaming cloud-sync indicator chip with custom Lapis icon.
@@ -84,19 +73,9 @@ pub fn sync_indicator(
         SyncBadgeTone::Warning | SyncBadgeTone::Danger => LapisIcon::CloudAlert,
         SyncBadgeTone::Offline => LapisIcon::ServerNode,
     };
-    div()
-        .flex()
-        .items_center()
-        .gap(px(6.0))
-        .px(px(8.0))
-        .py(px(4.0))
+    Tag::custom(color.opacity(0.10), color, color.opacity(0.28))
         .rounded(px(6.0))
-        .border_1()
-        .border_color(color.opacity(0.28))
-        .bg(color.opacity(0.10))
-        .text_xs()
-        .text_color(color)
-        .flex_shrink_0()
+        .with_size(Size::Small)
         .child(Icon::new(icon).with_size(px(13.0)).text_color(color))
         .child(label.into())
 }

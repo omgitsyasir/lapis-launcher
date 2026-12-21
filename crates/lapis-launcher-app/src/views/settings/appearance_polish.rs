@@ -2,8 +2,9 @@
 
 use gpui::{Context, Div, ParentElement, StatefulInteractiveElement, Styled, div, px};
 use gpui_kit::component::{
-    ActiveTheme, Disableable, Sizable, Size, StyledExt,
+    ActiveTheme, Disableable, Sizable, Size,
     button::{Button, ButtonVariants},
+    kbd::Kbd,
     switch::Switch,
     theme::Theme,
 };
@@ -269,15 +270,7 @@ pub(super) fn render_shortcuts_card(theme: &Theme) -> Div {
                 .flex()
                 .items_center()
                 .gap(px(10.0))
-                .child(
-                    div()
-                        .w(px(120.0))
-                        .flex_shrink_0()
-                        .text_xs()
-                        .font_semibold()
-                        .text_color(theme.colors.primary)
-                        .child(*keys),
-                )
+                .child(div().w(px(120.0)).flex_shrink_0().child(Kbd::label(*keys)))
                 .child(
                     div()
                         .text_xs()

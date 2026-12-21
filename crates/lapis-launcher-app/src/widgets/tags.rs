@@ -1,7 +1,7 @@
 //! Metadata tag pills shared by Home cards, the featured hero, and library surfaces.
 
 use gpui::{Div, Hsla, ParentElement, SharedString, Styled, div, px};
-use gpui_kit::component::theme::Theme;
+use gpui_kit::component::{Sizable, Size, tag::Tag, theme::Theme};
 use lapis_domain::{EffectiveDetails, GameEntity};
 
 const TAG_WIDTH_PER_CHAR: f32 = 6.4;
@@ -60,17 +60,11 @@ pub fn fitting_tags(game: &GameEntity, max_width: f32, max_count: usize) -> Vec<
 }
 
 /// Small rounded tag pill tinted with the active accent.
-pub fn tag_pill(label: impl Into<SharedString>, accent: Hsla, _theme: &Theme) -> Div {
-    div()
-        .flex_shrink_0()
-        .px(px(8.0))
-        .py(px(2.0))
+pub fn tag_pill(label: impl Into<SharedString>, accent: Hsla, _theme: &Theme) -> Tag {
+    Tag::custom(accent.opacity(0.16), accent, accent.opacity(0.38))
         .rounded_full()
-        .border_1()
-        .border_color(accent.opacity(0.38))
-        .bg(accent.opacity(0.16))
-        .text_xs()
-        .text_color(accent)
+        .with_size(Size::XSmall)
+        .flex_shrink_0()
         .child(label.into())
 }
 

@@ -37,9 +37,11 @@ use gpui::{
 };
 use gpui_kit::component::{
     ActiveTheme, Icon, Sizable, Size,
+    alert::Alert,
     button::{Button, ButtonVariants},
     input::InputState,
     spinner::Spinner,
+    tab::{Tab, TabBar},
 };
 use lapis_domain::{
     GameEntity, ProcessorSettings, SaveLineageEntry, ScriptHookKind, ScriptsSettings,
@@ -450,91 +452,35 @@ impl GameDetailView {
         closed
     }
 
-    fn render_tabs(
-        &self,
-        game_accent: Hsla,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> impl IntoElement {
+    fn render_tabs(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme().clone();
-        let border = theme.colors.border;
-        let fg = theme.colors.foreground;
-        let muted = theme.colors.muted_foreground;
-        let active = self.active_tab;
-        let ui = self.state.read(cx).ui_scale;
-        let gap = 4.0 * ui;
-        let widths = tab_widths(ui);
         let active_idx = DetailTab::ALL
             .iter()
-            .position(|t| *t == active)
+            .position(|t| *t == self.active_tab)
             .unwrap_or(0);
-        let target_x: f32 = widths.iter().take(active_idx).sum::<f32>() + gap * active_idx as f32;
-        let target_w = widths.get(active_idx).copied().unwrap_or(80.0 * ui);
-        let marker_x = crate::anim::slide_to("detail-tab-marker-x", target_x, 240, window, cx);
-        let marker_w = crate::anim::slide_to("detail-tab-marker-w", target_w, 240, window, cx);
-
         div()
-            .relative()
-            .flex()
-            .flex_row()
-            .items_center()
             .w_full()
-            .border_b_1()
-            .border_color(border)
-            .px(px(28.0))
-            .gap(px(gap))
             .flex_shrink_0()
+            .border_b_1()
+            .border_color(theme.colors.border)
+            .px(px(28.0))
             .child(
-                div()
-                    .absolute()
-                    .bottom(px(-1.0))
-                    .left(px(28.0 + marker_x))
-                    .w(px(marker_w))
-                    .h(px(2.0))
-                    .rounded_full()
-                    .bg(game_accent),
-            )
-            .children(
-                DetailTab::ALL
-                    .iter()
-                    .copied()
-                    .enumerate()
-                    .map(|(idx, tab)| {
-                        let is_active = tab == active;
-                        let w = widths.get(idx).copied().unwrap_or(80.0);
-                        div()
-                            .id(("detail-tab", tab as usize))
-                            .cursor_pointer()
-                            .w(px(w))
-                            .flex_shrink_0()
-                            .flex()
-                            .items_center()
-                            .justify_center()
-                            .py(px(11.0))
-                            .text_sm()
-                            .font_weight(if is_active {
-                                gpui::FontWeight::SEMIBOLD
-                            } else {
-                                gpui::FontWeight::NORMAL
-                            })
-                            .text_color(if is_active { fg } else { muted })
-                            .hover(|s| s.text_color(fg))
-                            .active(|s| s.opacity(0.8))
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                this.active_tab = tab;
-                                cx.notify();
-                            }))
-                            .child(tab.label())
-                    }),
+                TabBar::new("detail-tabs")
+                    .underline()
+                    .selected_index(active_idx)
+                    .children(
+                        DetailTab::ALL
+                            .iter()
+                            .map(|tab| Tab::new().label(tab.label())),
+                    )
+                    .on_click(cx.listener(|this, ix: &usize, _, cx| {
+                        if let Some(tab) = DetailTab::ALL.get(*ix) {
+                            this.active_tab = *tab;
+                            cx.notify();
+                        }
+                    })),
             )
     }
-}
-
-fn tab_widths(ui: f32) -> Vec<f32> {
-    DetailTab::ALL
-        .iter()
-        .map(|tab| ((tab.label().chars().count() as f32 * 7.4 + 28.0) * ui).max(64.0 * ui))
-        .collect()
 }
 
 impl Render for GameDetailView {
@@ -627,19 +573,13 @@ impl Render for GameDetailView {
         };
 
         let load_error_banner = self.load_error.as_ref().map(|err| {
-            let theme = cx.theme();
-            div()
-                .mx(px(28.0))
-                .mt(px(14.0))
-                .px(px(12.0))
-                .py(px(8.0))
-                .rounded(px(8.0))
-                .border_1()
-                .border_color(theme.colors.warning.opacity(0.45))
-                .bg(theme.colors.warning.opacity(0.10))
-                .text_xs()
-                .text_color(theme.colors.warning)
-                .child(format!("Some game details could not be loaded: {err}"))
+            div().mx(px(28.0)).mt(px(14.0)).child(
+                Alert::warning(
+                    "detail-load-error",
+                    format!("Some game details could not be loaded: {err}"),
+                )
+                .with_size(Size::Small),
+            )
         });
         let page: gpui::AnyElement = if self.edit_open {
             edit_page::render_edit_page(self, &game, game_accent, window, cx)
@@ -648,7 +588,7 @@ impl Render for GameDetailView {
                 .flex()
                 .flex_col()
                 .w_full()
-                .child(self.render_tabs(game_accent, window, cx))
+                .child(self.render_tabs(cx))
                 .child(div().w_full().p(px(28.0)).child(body))
                 .into_any_element()
         };
@@ -742,16 +682,15 @@ pub(super) fn detail_card(bg: Hsla, border: Hsla) -> Div {
 }
 
 /// Small rounded status/label pill tinted with `color`.
-pub(super) fn status_badge(label: &'static str, color: Hsla, _border: Hsla) -> Div {
-    div()
-        .px(px(8.0))
-        .py(px(2.0))
+pub(super) fn status_badge(
+    label: &'static str,
+    color: Hsla,
+    _border: Hsla,
+) -> gpui_kit::component::tag::Tag {
+    use gpui_kit::component::{Sizable, Size, tag::Tag};
+    Tag::custom(color.opacity(0.12), color, color.opacity(0.45))
         .rounded(px(6.0))
-        .border_1()
-        .border_color(color.opacity(0.45))
-        .bg(color.opacity(0.12))
-        .text_xs()
-        .text_color(color)
+        .with_size(Size::XSmall)
         .child(label)
 }
 

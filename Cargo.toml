@@ -7,7 +7,7 @@ members = [
 ]
 
 [workspace.package]
-version = "0.1.7-pre.6"
+version = "0.1.7-pre.7"
 edition = "2024"
 rust-version = "1.90"
 license = "MPL-2.0"
@@ -24,7 +24,7 @@ lapis-fs = { git = "https://github.com/omgitsyasir/lapis-core", tag = "gpui-v0.1
 
 async-channel = "2"
 chrono = { version = "0.4", default-features = false, features = ["std", "serde", "clock"] }
-gpui-kit = "1.0.0"
+gpui-kit = "1.1.0"
 image = { version = "0.25", default-features = false, features = ["gif", "ico", "jpeg", "png", "webp"] }
 rusqlite = { version = "0.44", features = ["bundled"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }

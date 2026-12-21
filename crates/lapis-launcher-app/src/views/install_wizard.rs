@@ -11,11 +11,13 @@ use gpui::{
     prelude::FluentBuilder, px,
 };
 use gpui_kit::component::{
-    ActiveTheme, Disableable, Icon, Sizable,
+    ActiveTheme, Disableable, Icon, Sizable, Size,
+    alert::Alert,
     button::{Button, ButtonVariants},
     checkbox::Checkbox,
     input::{Input, InputState},
     scroll::ScrollableElement,
+    stepper::{Stepper, StepperItem},
     theme::Theme,
 };
 use lapis_domain::{DepotRef, GameEntity, GameSource, GameSourceKind, TransferKind};
@@ -48,12 +50,12 @@ impl WizardStep {
         Self::Confirm,
     ];
 
-    fn title(self) -> &'static str {
+    fn short_title(self) -> &'static str {
         match self {
-            Self::Source => "1 · Source",
-            Self::Destination => "2 · Destination",
-            Self::Options => "3 · Build & Scope",
-            Self::Confirm => "4 · Confirm",
+            Self::Source => "Source",
+            Self::Destination => "Destination",
+            Self::Options => "Build & Scope",
+            Self::Confirm => "Confirm",
         }
     }
 
@@ -583,41 +585,22 @@ impl Render for InstallWizardView {
         let busy = self.busy;
         let current_step = self.step;
 
-        let steps = div()
-            .flex()
-            .items_center()
-            .gap(px(6.0))
-            .flex_wrap()
-            .children(WizardStep::ALL.iter().copied().map(|step| {
-                let active = step == current_step;
+        let steps = Stepper::new("install-steps")
+            .with_size(Size::Small)
+            .selected_index(current_step as usize)
+            .disabled(busy)
+            .items(WizardStep::ALL.iter().copied().map(|step| {
                 let reachable = step as usize <= current_step as usize;
-                div()
-                    .id(("install-step", step as usize))
-                    .px(px(9.0))
-                    .py(px(5.0))
-                    .rounded(px(7.0))
-                    .border_1()
-                    .border_color(if active {
-                        theme.colors.primary.opacity(0.7)
-                    } else {
-                        theme.colors.border
-                    })
-                    .bg(if active {
-                        theme.colors.primary.opacity(0.16)
-                    } else {
-                        theme.colors.muted
-                    })
-                    .text_xs()
-                    .text_color(if active {
-                        theme.colors.primary
-                    } else {
-                        theme.colors.muted_foreground
-                    })
-                    .cursor_pointer()
-                    .child(step.title())
-                    .when(reachable && !busy, |d| {
-                        d.on_click(cx.listener(move |this, _, _, cx| this.set_step(step, cx)))
-                    })
+                StepperItem::new()
+                    .disabled(!reachable)
+                    .child(step.short_title())
+            }))
+            .on_click(cx.listener(|this, ix: &usize, _, cx| {
+                if let Some(step) = WizardStep::ALL.get(*ix).copied()
+                    && *ix <= this.step as usize
+                {
+                    this.set_step(step, cx);
+                }
             }));
 
         let body = match self.step {
@@ -755,18 +738,9 @@ impl Render for InstallWizardView {
             )
             .when_some(self.error.clone(), |d, err| {
                 d.child(
-                    div()
-                        .mx(px(20.0))
-                        .mb(px(8.0))
-                        .px(px(12.0))
-                        .py(px(8.0))
-                        .rounded(px(8.0))
-                        .bg(theme.colors.danger.opacity(0.14))
-                        .border_1()
-                        .border_color(theme.colors.danger.opacity(0.4))
-                        .text_xs()
-                        .text_color(theme.colors.danger)
-                        .child(err),
+                    div().mx(px(20.0)).mb(px(8.0)).child(
+                        Alert::error("install-wizard-error", err).with_size(Size::Small),
+                    ),
                 )
             })
             .child(
@@ -862,15 +836,11 @@ impl InstallWizardView {
         );
         if self.sources.is_empty() {
             col = col.child(
-                div()
-                    .p(px(12.0))
-                    .rounded(px(8.0))
-                    .border_1()
-                    .border_color(theme.colors.warning.opacity(0.45))
-                    .bg(theme.colors.warning.opacity(0.10))
-                    .text_xs()
-                    .text_color(theme.colors.warning)
-                    .child("No deliverable Depot or Server source is configured for this game yet. Add a source via Extensions or Settings → Server & Sync, then retry."),
+                Alert::warning(
+                    "install-wizard-no-source",
+                    "No deliverable Depot or Server source is configured for this game yet. Add a source via Extensions or Settings  Server & Sync, then retry.",
+                )
+                .with_size(Size::Small),
             );
         }
         for (idx, source) in self.sources.iter().enumerate() {

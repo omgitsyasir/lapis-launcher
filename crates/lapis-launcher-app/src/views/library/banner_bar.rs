@@ -1,10 +1,12 @@
-//! Steam banner customization controls (density, art choice, hover mode, badges).
+//! Steam banner customization controls (density, art choice, hover mode, badges) built on
+//! gpui-kit `ToggleGroup`/`Toggle`.
 
-use gpui::{
-    Entity, InteractiveElement, IntoElement, ParentElement, StatefulInteractiveElement, Styled,
-    div, px,
+use gpui::{Div, Entity, IntoElement, ParentElement, Styled, div, px};
+use gpui_kit::component::{
+    Sizable, Size,
+    button::{Toggle, ToggleGroup},
+    theme::Theme,
 };
-use gpui_kit::component::theme::Theme;
 
 use super::banner::{BannerArt, BannerConfig, BannerDensity, BannerHover};
 use crate::state::LauncherState;
@@ -14,69 +16,79 @@ pub(super) fn render_banner_controls(
     banner: BannerConfig,
     theme: &Theme,
 ) -> impl IntoElement + use<> {
-    let density_group = control_group("Density", theme, |group| {
-        let mut group = group;
-        for &density in BannerDensity::ALL {
-            let active = banner.density == density;
-            let entity = entity.clone();
-            group = group.child(
-                pill_button(
-                    ("banner-density", density as usize),
-                    density.label(),
-                    active,
-                    theme,
-                )
-                .on_click(move |_, _, cx| {
-                    entity.update(cx, |s, cx| s.set_banner_density(density, cx));
-                }),
-            );
-        }
-        group
-    });
+    let density_entity = entity.clone();
+    let density_group = control_group(
+        "Density",
+        theme,
+        ToggleGroup::new("banner-density")
+            .segmented()
+            .single()
+            .with_size(Size::XSmall)
+            .children(BannerDensity::ALL.iter().map(|density| {
+                Toggle::new(("banner-density", *density as usize))
+                    .label(density.label())
+                    .checked(banner.density == *density)
+            }))
+            .on_click(move |states: &Vec<bool>, _, cx| {
+                if let Some(idx) = states.iter().position(|checked| *checked)
+                    && let Some(density) = BannerDensity::ALL.get(idx).copied()
+                {
+                    density_entity.update(cx, |s, cx| s.set_banner_density(density, cx));
+                }
+            }),
+    );
 
-    let art_group = control_group("Art", theme, |group| {
-        let mut group = group;
-        for &art in BannerArt::ALL {
-            let active = banner.art == art;
-            let entity = entity.clone();
-            group = group.child(
-                pill_button(("banner-art", art as usize), art.label(), active, theme).on_click(
-                    move |_, _, cx| {
-                        entity.update(cx, |s, cx| s.set_banner_art(art, cx));
-                    },
-                ),
-            );
-        }
-        group
-    });
+    let art_entity = entity.clone();
+    let art_group = control_group(
+        "Art",
+        theme,
+        ToggleGroup::new("banner-art")
+            .segmented()
+            .single()
+            .with_size(Size::XSmall)
+            .children(BannerArt::ALL.iter().map(|art| {
+                Toggle::new(("banner-art", *art as usize))
+                    .label(art.label())
+                    .checked(banner.art == *art)
+            }))
+            .on_click(move |states: &Vec<bool>, _, cx| {
+                if let Some(idx) = states.iter().position(|checked| *checked)
+                    && let Some(art) = BannerArt::ALL.get(idx).copied()
+                {
+                    art_entity.update(cx, |s, cx| s.set_banner_art(art, cx));
+                }
+            }),
+    );
 
-    let hover_group = control_group("Hover", theme, |group| {
-        let mut group = group;
-        for &hover in BannerHover::ALL {
-            let active = banner.hover == hover;
-            let entity = entity.clone();
-            group = group.child(
-                pill_button(
-                    ("banner-hover", hover as usize),
-                    hover.label(),
-                    active,
-                    theme,
-                )
-                .on_click(move |_, _, cx| {
-                    entity.update(cx, |s, cx| s.set_banner_hover(hover, cx));
-                }),
-            );
-        }
-        group
-    });
+    let hover_entity = entity.clone();
+    let hover_group = control_group(
+        "Hover",
+        theme,
+        ToggleGroup::new("banner-hover")
+            .segmented()
+            .single()
+            .with_size(Size::XSmall)
+            .children(BannerHover::ALL.iter().map(|hover| {
+                Toggle::new(("banner-hover", *hover as usize))
+                    .label(hover.label())
+                    .checked(banner.hover == *hover)
+            }))
+            .on_click(move |states: &Vec<bool>, _, cx| {
+                if let Some(idx) = states.iter().position(|checked| *checked)
+                    && let Some(hover) = BannerHover::ALL.get(idx).copied()
+                {
+                    hover_entity.update(cx, |s, cx| s.set_banner_hover(hover, cx));
+                }
+            }),
+    );
 
     let badges_entity = entity.clone();
-    let badges_active = banner.show_badges;
-    let badges = pill_button(("banner-badges", 0), "Badges", badges_active, theme).on_click(
-        move |_, _, cx| {
-            badges_entity.update(cx, |s, cx| s.set_banner_show_badges(!badges_active, cx));
-        },
-    );
+    let badges = Toggle::new("banner-badges")
+        .label("Badges")
+        .checked(banner.show_badges)
+        .on_click(move |checked: &bool, _, cx| {
+            badges_entity.update(cx, |s, cx| s.set_banner_show_badges(*checked, cx));
+        });
 
     div()
         .flex()
@@ -89,12 +101,7 @@ pub(super) fn render_banner_controls(
         .child(badges)
 }
 
-fn control_group(
-    label: &'static str,
-    theme: &Theme,
-    build: impl FnOnce(gpui::Div) -> gpui::Div,
-) -> gpui::Div {
-    let group = div().flex().items_center().gap(px(4.0));
+fn control_group(label: &'static str, theme: &Theme, control: impl IntoElement) -> Div {
     div()
         .flex()
         .items_center()
@@ -105,38 +112,5 @@ fn control_group(
                 .text_color(theme.colors.muted_foreground)
                 .child(label),
         )
-        .child(build(group))
-}
-
-fn pill_button(
-    id: (&'static str, usize),
-    label: &'static str,
-    active: bool,
-    theme: &Theme,
-) -> gpui::Stateful<gpui::Div> {
-    div()
-        .id(id)
-        .px(px(8.0))
-        .py(px(3.0))
-        .rounded(px(6.0))
-        .border_1()
-        .border_color(if active {
-            theme.colors.primary.opacity(0.55)
-        } else {
-            theme.colors.border
-        })
-        .bg(if active {
-            theme.colors.primary.opacity(0.16)
-        } else {
-            theme.colors.secondary
-        })
-        .text_xs()
-        .text_color(if active {
-            theme.colors.primary
-        } else {
-            theme.colors.muted_foreground
-        })
-        .cursor_pointer()
-        .hover(|s| s.border_color(theme.colors.primary.opacity(0.6)))
-        .child(label)
+        .child(control)
 }

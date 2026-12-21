@@ -7,9 +7,12 @@ use gpui::{
     prelude::FluentBuilder, px,
 };
 use gpui_kit::component::{
-    ActiveTheme, Disableable, Icon, IconName, Sizable, Size, StyledExt,
+    ActiveTheme, Disableable, Icon, IconName, Sizable, Size,
+    alert::Alert,
     button::{Button, ButtonVariants},
-    input::{InputEvent, InputState},
+    command::CommandState,
+    kbd::Kbd,
+    skeleton::Skeleton,
 };
 
 use uuid::Uuid;
@@ -59,7 +62,7 @@ gpui_kit::actions!(
 /// Root application view hosting the shell chrome and active route viewport.
 pub struct ShellView {
     pub state: Entity<LauncherState>,
-    palette_input: Entity<InputState>,
+    palette_state: Entity<CommandState>,
     // Views are created lazily on first visit to keep startup light (#61).
     home_view: Option<Entity<HomeView>>,
     library_view: Option<Entity<LibraryView>>,
@@ -82,21 +85,7 @@ pub struct ShellView {
 impl ShellView {
     /// Builds the shell view, wires state observation and command palette input events.
     pub fn new(state: Entity<LauncherState>, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let palette_input = cx.new(|cx| {
-            let mut input = InputState::new(window, cx);
-            input.set_placeholder("Search games, routes, actions…", window, cx);
-            input
-        });
-
-        let _ = window;
-
-        let state_for_input = state.clone();
-        let input_sub = cx.subscribe(&palette_input, move |_, input, event: &InputEvent, cx| {
-            if matches!(event, InputEvent::Change) {
-                let text = input.read(cx).value().to_string();
-                state_for_input.update(cx, |s, cx| s.set_search_query(text, cx));
-            }
-        });
+        let palette_state = cx.new(|cx| CommandState::new(window, cx));
         let state_sub = cx.observe(&state, |_, _, cx| cx.notify());
         let visibility_sub =
             cx.observe_window_visibility(window, |this, visibility, _window, cx| {
@@ -125,7 +114,7 @@ impl ShellView {
 
         Self {
             state,
-            palette_input,
+            palette_state,
             home_view: None,
             library_view: None,
             installed_view: None,
@@ -140,7 +129,7 @@ impl ShellView {
             install_wizard_view: None,
             focus_handle: cx.focus_handle(),
             last_focused_route: None,
-            _subscriptions: vec![input_sub, state_sub, visibility_sub],
+            _subscriptions: vec![state_sub, visibility_sub],
         }
     }
 
@@ -269,9 +258,9 @@ impl ShellView {
         if !self.state.read(cx).onboarding_complete || self.state.read(cx).onboarding_open {
             return;
         }
-        self.palette_input.update(cx, |input, cx| {
-            input.set_value("", window, cx);
-            input.focus(window, cx);
+        self.palette_state.update(cx, |state, cx| {
+            state.set_query("", window, cx);
+            state.focus(window, cx);
         });
         self.state.update(cx, |s, cx| s.open_command_palette(cx));
     }
@@ -345,7 +334,6 @@ impl ShellView {
     }
 
     fn render_offline_banner(&self, cx: &mut Context<Self>) -> Option<Div> {
-        let theme = cx.theme().clone();
         let st = self.state.read(cx);
         let disconnected = st
             .engine_status
@@ -363,37 +351,21 @@ impl ShellView {
             )
         });
         let retry = self.state.clone();
+        let alert_message = match freshness {
+            Some(text) => format!("{message}  \u{2022}  {text}"),
+            None => message,
+        };
         let banner = div()
             .w_full()
             .flex()
             .items_center()
-            .justify_between()
             .gap(px(10.0))
-            .px(px(14.0))
-            .py(px(6.0))
-            .bg(theme.colors.warning.opacity(0.12))
-            .border_b_1()
-            .border_color(theme.colors.warning.opacity(0.4))
+            .pr(px(14.0))
             .child(
                 div()
-                    .flex()
-                    .flex_col()
-                    .gap(px(1.0))
-                    .child(
-                        div()
-                            .text_xs()
-                            .font_medium()
-                            .text_color(theme.colors.foreground)
-                            .child(message),
-                    )
-                    .when_some(freshness, |col, text| {
-                        col.child(
-                            div()
-                                .text_xs()
-                                .text_color(theme.colors.muted_foreground)
-                                .child(text),
-                        )
-                    }),
+                    .flex_1()
+                    .min_w_0()
+                    .child(Alert::warning("offline-banner", alert_message).banner()),
             )
             .child(
                 Button::new("offline-retry")
@@ -404,7 +376,7 @@ impl ShellView {
                         retry.update(cx, |s, cx| {
                             s.network_error = None;
                             s.refresh_all(cx);
-                            s.push_toast("Retrying refresh…", ToastTone::Info, cx);
+                            s.push_toast("Retrying refresh.", ToastTone::Info, cx);
                         });
                     }),
             );
@@ -751,7 +723,7 @@ impl ShellView {
         let back_e = self.state.clone();
         let fwd_e = self.state.clone();
         let pal_e = self.state.clone();
-        let pal_input = self.palette_input.clone();
+        let pal_input = self.palette_state.clone();
         let update_e = self.state.clone();
         let sync_e = self.state.clone();
         let drawer_e = self.state.clone();
@@ -905,7 +877,7 @@ impl ShellView {
                     .hover(|s| s.border_color(theme.colors.primary.opacity(0.65)))
                     .active(|s| s.opacity(0.85))
                     .child(i18n::tr("topbar.search"))
-                    .child("Ctrl+K")
+                    .child(Kbd::label("Ctrl+K"))
                     .on_click(move |_, window, cx| {
                         let blocked = {
                             let s = pal_e.read(cx);
@@ -914,9 +886,9 @@ impl ShellView {
                         if blocked {
                             return;
                         }
-                        pal_input.update(cx, |input, cx| {
-                            input.set_value("", window, cx);
-                            input.focus(window, cx);
+                        pal_input.update(cx, |state, cx| {
+                            state.set_query("", window, cx);
+                            state.focus(window, cx);
                         });
                         pal_e.update(cx, |s, cx| s.open_command_palette(cx));
                     }),
@@ -1328,7 +1300,7 @@ impl Render for ShellView {
                 this.child(render_toast_center(&self.state, cx))
             })
             .when(palette_open, |this| {
-                this.child(render_command_palette(&self.state, &self.palette_input, cx))
+                this.child(render_command_palette(&self.state, &self.palette_state, cx))
             })
             .when_some(self.add_game_view.clone(), |this, view| this.child(view))
             .when_some(
@@ -1347,13 +1319,7 @@ impl Render for ShellView {
 }
 
 fn render_loading_skeleton(theme: &gpui_kit::component::theme::Theme) -> impl IntoElement {
-    let bar = |w: f32, h: f32| {
-        div()
-            .w(px(w))
-            .h(px(h))
-            .rounded(px(8.0))
-            .bg(theme.colors.muted)
-    };
+    let bar = |w: f32, h: f32| Skeleton::new().w(px(w)).h(px(h)).rounded(px(8.0));
     div()
         .id("startup-skeleton")
         .size_full()

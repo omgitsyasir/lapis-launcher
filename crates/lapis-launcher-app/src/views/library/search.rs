@@ -17,6 +17,16 @@ pub enum SearchScope {
 }
 
 impl SearchScope {
+    /// All scopes in menu display order.
+    pub const ALL: &'static [Self] = &[
+        Self::All,
+        Self::Title,
+        Self::Tags,
+        Self::Developer,
+        Self::Genre,
+        Self::Publisher,
+    ];
+
     /// Short label for the scope button.
     pub fn label(self) -> &'static str {
         match self {
@@ -50,18 +60,6 @@ impl SearchScope {
             "genre" => Self::Genre,
             "publisher" => Self::Publisher,
             _ => Self::All,
-        }
-    }
-
-    /// Advances to the next scope for a compact cycling selector.
-    pub fn next(self) -> Self {
-        match self {
-            Self::All => Self::Title,
-            Self::Title => Self::Tags,
-            Self::Tags => Self::Developer,
-            Self::Developer => Self::Genre,
-            Self::Genre => Self::Publisher,
-            Self::Publisher => Self::All,
         }
     }
 }

@@ -88,6 +88,18 @@ pub enum LibrarySort {
 }
 
 impl LibrarySort {
+    /// All sort orders in menu display order.
+    pub const ALL: &'static [LibrarySort] = &[
+        Self::Title,
+        Self::Playtime,
+        Self::LastPlayed,
+        Self::OnDisk,
+        Self::ReleaseDate,
+        Self::RecentlyAdded,
+        Self::Publisher,
+        Self::Rating,
+    ];
+
     /// Display label for the sort button.
     pub fn label(self) -> &'static str {
         match self {
@@ -127,20 +139,6 @@ impl LibrarySort {
             "publisher" => Self::Publisher,
             "rating" => Self::Rating,
             _ => Self::Title,
-        }
-    }
-
-    /// Advances to the next sort mode in cycle order.
-    pub fn next(self) -> Self {
-        match self {
-            Self::Title => Self::Playtime,
-            Self::Playtime => Self::LastPlayed,
-            Self::LastPlayed => Self::OnDisk,
-            Self::OnDisk => Self::ReleaseDate,
-            Self::ReleaseDate => Self::RecentlyAdded,
-            Self::RecentlyAdded => Self::Publisher,
-            Self::Publisher => Self::Rating,
-            Self::Rating => Self::Title,
         }
     }
 }

@@ -33,6 +33,7 @@ use gpui_kit::component::{
     input::{InputEvent, InputState},
     scroll::ScrollableElement,
     slider::{SliderEvent, SliderState},
+    status_bar::StatusBar,
 };
 use lapis_engine::LaunchRequestDto;
 use uuid::Uuid;
@@ -581,19 +582,16 @@ impl Render for LibraryView {
                 div().w_full().child(body),
             ))
             .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .justify_between()
-                    .gap(px(8.0))
-                    .pt(px(4.0))
-                    .text_xs()
-                    .text_color(theme.colors.muted_foreground.opacity(if has_cursor {
-                        0.95
-                    } else {
-                        0.65
-                    }))
-                    .child(i18n::tr("library.cursor_hint")),
+                StatusBar::new().left(
+                    div()
+                        .text_xs()
+                        .text_color(theme.colors.muted_foreground.opacity(if has_cursor {
+                            0.95
+                        } else {
+                            0.65
+                        }))
+                        .child(i18n::tr("library.cursor_hint")),
+                ),
             )
             .when_some(self.batch_patch_dialog.clone(), |root, dlg| root.child(dlg))
     }

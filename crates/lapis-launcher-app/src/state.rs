@@ -57,7 +57,6 @@ pub struct LauncherState {
     pub drawer_open: bool,
     pub drawer_tab: DrawerTab,
     pub command_palette_open: bool,
-    pub search_query: String,
     pub theme_preset: LapisThemePreset,
     pub accent_hex: Option<u32>,
     #[allow(dead_code)]
@@ -177,7 +176,6 @@ impl LauncherState {
             drawer_open: false,
             drawer_tab: DrawerTab::Transfers,
             command_palette_open: false,
-            search_query: String::new(),
             theme_preset: LapisThemePreset::LapisOled,
             accent_hex: None,
             adapt_artwork: true,
@@ -1021,7 +1019,6 @@ impl LauncherState {
 
     pub fn open_command_palette(&mut self, cx: &mut Context<Self>) {
         self.command_palette_open = true;
-        self.search_query.clear();
         cx.notify();
     }
 
@@ -1030,11 +1027,6 @@ impl LauncherState {
             self.command_palette_open = false;
             cx.notify();
         }
-    }
-
-    pub fn set_search_query(&mut self, query: String, cx: &mut Context<Self>) {
-        self.search_query = query;
-        cx.notify();
     }
 
     pub fn apply_theme(&mut self, preset: LapisThemePreset, cx: &mut Context<Self>) {
