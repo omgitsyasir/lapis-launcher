@@ -5,10 +5,11 @@ use serde::Serialize;
 use uuid::Uuid;
 
 use crate::emulator_binding::{
-    EmulatorCandidate, app_id_from_canonical, candidates, emulator_ids, known_game,
-    overview_and_registry, same, targets_of,
+    EmulatorCandidate, app_id_from_canonical, candidates, emulator_ids, is_emulator_binding,
+    known_game, overview_and_registry, same, targets_of,
 };
 use crate::emulator_build::PREPARE_NOTE;
+use crate::emulator_conflicts;
 use crate::emulator_targets::{probe_libraries, target_dirs};
 use crate::error::engine_error;
 use crate::play_info::{PlayInfo, play_info};
@@ -36,6 +37,9 @@ pub struct EmulatorStatus {
     /// not be probed.
     pub targets: Option<Vec<String>>,
     pub scan_error: Option<EngineError>,
+    /// Files of another Steam emulator or crack in the game folder. Binding or launching
+    /// with the Lapis emulator would replace them and can crash a pre-cracked game.
+    pub conflicts: Vec<String>,
 }
 
 /// Computes the emulator binding status for `game_id`.
@@ -47,7 +51,7 @@ pub async fn status(engine: &LapisEngine, game_id: Uuid) -> Result<EmulatorStatu
     let existing = engine.game_overlays(game_id).await?;
     let found = existing
         .iter()
-        .find(|b| ids.iter().any(|id| same(id, &b.extension_id)));
+        .find(|b| is_emulator_binding(&b.extension_id, &ids));
     let binding = found.map(|b| BindingView {
         extension_id: b.extension_id.clone(),
         // Core lists no outputs for a prepare pack; the id is the game's own.
@@ -61,10 +65,17 @@ pub async fn status(engine: &LapisEngine, game_id: Uuid) -> Result<EmulatorStatu
         notes: vec![PREPARE_NOTE.to_owned()],
     });
     let pick = list.iter().find(|c| c.usable).or(list.first());
+    let mut conflicts = Vec::new();
     let scanned = match &game.install_dir {
-        Some(_) => match probe_libraries(engine, &game).await {
-            Ok(libraries) => target_dirs(&libraries, &targets_of(pick)),
-            Err(failure) => Err(failure),
+        Some(dir) => match probe_libraries(engine, &game).await {
+            Ok(libraries) => {
+                conflicts = emulator_conflicts::scan(dir, &libraries);
+                target_dirs(&libraries, &targets_of(pick))
+            }
+            Err(failure) => {
+                conflicts = emulator_conflicts::scan(dir, &[]);
+                Err(failure)
+            }
         },
         None => Err(engine_error(
             "emulator.notInstalled",
@@ -85,5 +96,6 @@ pub async fn status(engine: &LapisEngine, game_id: Uuid) -> Result<EmulatorStatu
         info: play_info(&game),
         targets,
         scan_error,
+        conflicts,
     })
 }

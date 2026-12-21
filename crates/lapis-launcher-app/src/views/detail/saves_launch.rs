@@ -6,7 +6,8 @@ use gpui::{
     div, prelude::FluentBuilder, px,
 };
 use gpui_kit::component::{
-    ActiveTheme, Icon, IconName, Sizable, WindowExt,
+    ActiveTheme, Icon, IconName, Sizable, Size, WindowExt,
+    alert::Alert,
     button::{Button, ButtonVariant, ButtonVariants},
     list::ListItem,
     tree::Tree,
@@ -761,7 +762,7 @@ pub fn render_saves_launch(
                                     Button::new("sl-clear-emu")
                                         .danger()
                                         .small()
-                                        .label("Clear Binding")
+                                        .label("Unbind emulator")
                                         .on_click(
                                             cx.listener(|this, _, _, cx| this.clear_emulator(cx)),
                                         ),
@@ -802,6 +803,28 @@ pub fn render_saves_launch(
                     .text_color(muted)
                     .child("Loading emulator status…"),
             ),
+        })
+        .map(|p| {
+            let Some(status) = view.emulator_status.as_ref() else {
+                return p;
+            };
+            if status.conflicts.is_empty() {
+                return p;
+            }
+            let files = status.conflicts.join(", ");
+            let message = if status.binding.is_some() {
+                format!(
+                    "This game ships its own Steam emulator or crack ({files}). It cannot \
+                     launch while the Lapis emulator is bound — unbind it to play the game as \
+                     it is."
+                )
+            } else {
+                format!(
+                    "This game ships its own Steam emulator or crack ({files}). Binding is \
+                     disabled to avoid crashes."
+                )
+            };
+            p.child(Alert::warning("sl-emu-conflicts", message).with_size(Size::Small))
         });
 
     let accent = crate::theme::game_accent_color(&game.title, game.id.as_u64_pair().1);

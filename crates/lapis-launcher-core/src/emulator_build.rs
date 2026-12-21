@@ -9,6 +9,7 @@ use crate::emulator_binding::{
     EmulatorCandidate, app_id_from_canonical, candidate, is_emulator, known_game, merge,
     not_usable, overview_and_registry, package_too_old, same, targets_of, valid_app_id,
 };
+use crate::emulator_conflicts;
 use crate::emulator_targets::{probe_libraries, target_dirs};
 use crate::error::engine_error;
 use crate::play_info::play_info;
@@ -185,6 +186,13 @@ pub async fn build(
     let libraries = probe_libraries(engine, &game).await?;
     // The pack stages its own files; this only refuses a game with no library to replace.
     target_dirs(&libraries, &targets_of(Some(&chosen)))?;
+    let conflicts = match game.install_dir.as_deref() {
+        Some(dir) => emulator_conflicts::scan(dir, &libraries),
+        None => Vec::new(),
+    };
+    if !conflicts.is_empty() {
+        return Err(existing_crack_error(&conflicts, false));
+    }
     let canonical = game.canonical_id.to_string();
     prepared(
         &extension.id,
@@ -193,6 +201,40 @@ pub async fn build(
         app_id.trim(),
         relink,
     )
+}
+
+/// Foreign emulator or crack files in the game folder, looked for in the root and beside
+/// each library the stored probe names (or only the root when the probe fails).
+pub(crate) async fn conflicts_of(
+    engine: &LapisEngine,
+    game: &lapis_engine::GameEntity,
+) -> Vec<String> {
+    let Some(dir) = game.install_dir.as_deref() else {
+        return Vec::new();
+    };
+    match probe_libraries(engine, game).await {
+        Ok(libraries) => emulator_conflicts::scan(dir, &libraries),
+        Err(_) => emulator_conflicts::scan(dir, &[]),
+    }
+}
+
+/// Refused binding or launch because the game already ships another Steam emulator or crack.
+pub(crate) fn existing_crack_error(conflicts: &[String], bound: bool) -> EngineError {
+    let names = conflicts.join(", ");
+    let message = if bound {
+        format!(
+            "This game already ships its own Steam emulator or crack ({names}). It cannot \
+             launch with the Lapis emulator bound: unbind it under Edit > Emulator (or Saves \
+             & Launch) to play the game as it is."
+        )
+    } else {
+        format!(
+            "This game already ships its own Steam emulator or crack ({names}). Binding the \
+             Lapis emulator would replace those files and can crash the game, so it is \
+             refused; remove them first to bind it."
+        )
+    };
+    engine_error("emulator.existingCrack", message)
 }
 
 /// Looks at the emulator binding a game has before it launches. A prepare pack's stale files
@@ -213,12 +255,17 @@ pub async fn refresh(engine: &LapisEngine, game_id: Uuid) -> Result<(), EngineEr
         .iter()
         .find(|b| ids.iter().any(|id| same(id, &b.extension_id)));
     let Some(bound) = bound else { return Ok(()) };
+    let game = known_game(engine, game_id).await?;
+    let conflicts = conflicts_of(engine, &game).await;
+    if !conflicts.is_empty() {
+        return Err(existing_crack_error(&conflicts, true));
+    }
     let pack = list
         .iter()
         .find(|c: &&EmulatorCandidate| same(&c.id, &bound.extension_id));
     let prepare = pack.is_some_and(|c| c.prepare);
     let emulates = pack.and_then(|c| c.emulates.as_deref());
-    let canonical = known_game(engine, game_id).await?.canonical_id.to_string();
+    let canonical = game.canonical_id.to_string();
     let replacement = match refresh_step(bound, prepare, &canonical, emulates) {
         RefreshStep::Keep => return Ok(()),
         RefreshStep::Strip { binding, relink_to } => {

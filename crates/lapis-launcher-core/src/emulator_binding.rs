@@ -113,6 +113,15 @@ pub(crate) fn same(a: &str, b: &str) -> bool {
     a.eq_ignore_ascii_case(b)
 }
 
+/// Whether `id` names an emulator: a pack the registry lists now, or an older `lapis-emu-*`
+/// pack that is no longer installed. The latter is still shown and can be cleared.
+pub fn is_emulator_binding(id: &str, emulator_ids: &[String]) -> bool {
+    emulator_ids.iter().any(|known| same(known, id))
+        || id
+            .get(..10)
+            .is_some_and(|head| head.eq_ignore_ascii_case("lapis-emu-"))
+}
+
 /// The game's bindings without any emulator's, then `new` last.
 pub fn merge(
     existing: Vec<OverlayBinding>,
@@ -121,7 +130,7 @@ pub fn merge(
 ) -> Vec<OverlayBinding> {
     let mut kept: Vec<OverlayBinding> = existing
         .into_iter()
-        .filter(|b| !emulator_ids.iter().any(|id| same(id, &b.extension_id)))
+        .filter(|b| !is_emulator_binding(&b.extension_id, emulator_ids))
         .collect();
     kept.extend(new);
     kept

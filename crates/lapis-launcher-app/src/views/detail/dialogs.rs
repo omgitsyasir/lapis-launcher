@@ -300,8 +300,33 @@ impl EmulatorBindDialog {
         }
     }
 
+    fn unbind(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.ctx.busy {
+            return;
+        }
+        let (backend, game_id) = (self.ctx.state.read(cx).backend.clone(), self.ctx.game_id);
+        self.ctx.run_op(
+            window,
+            cx,
+            "Emulator unbound",
+            "Unbind failed",
+            false,
+            |d| &mut d.ctx,
+            async move { backend.clear_emulator(game_id).await },
+        );
+    }
+
     fn bind(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.ctx.busy {
+            return;
+        }
+        if !self.status.conflicts.is_empty() {
+            let files = self.status.conflicts.join(", ");
+            self.ctx.error = Some(format!(
+                "This game ships its own Steam emulator or crack ({files}). Remove those files \
+                 to bind the Lapis emulator."
+            ));
+            cx.notify();
             return;
         }
         let Some(ext_id) = self.selected_id.clone() else {
@@ -397,10 +422,25 @@ impl Render for EmulatorBindDialog {
                 }),
             )
         };
+        let blocked = !self.status.conflicts.is_empty();
         let body = div()
             .flex()
             .flex_col()
             .gap(px(14.0))
+            .when(blocked, |d| {
+                let files = self.status.conflicts.join(", ");
+                d.child(
+                    Alert::warning(
+                        "emu-bind-conflicts",
+                        format!(
+                            "This game ships its own Steam emulator or crack ({files}). \
+                             Binding the Lapis emulator would replace those files and can crash \
+                             the game, so it is disabled."
+                        ),
+                    )
+                    .with_size(Size::Small),
+                )
+            })
             .child(labeled("Emulator Package", cand_list, &theme))
             .child(labeled(
                 "Steam App ID",
@@ -415,20 +455,38 @@ impl Render for EmulatorBindDialog {
                         .child(err.message.clone()),
                 )
             });
-        let footer = modal_footer(
-            "emu-bind-cancel",
-            "emu-bind-submit",
-            if self.ctx.busy {
-                "Binding…"
-            } else {
-                "Bind Emulator"
-            },
-            false,
-            self.ctx.busy,
-            self.selected_id.is_none(),
-            self.ctx.on_close.clone(),
-            cx.listener(|this, _, w, cx| this.bind(w, cx)),
-        );
+        let on_close = self.ctx.on_close.clone();
+        let mut footer = div().flex().items_center().gap(px(8.0));
+        if self.status.binding.is_some() {
+            footer = footer.child(
+                Button::new("emu-bind-clear")
+                    .danger()
+                    .disabled(self.ctx.busy)
+                    .label("Unbind emulator")
+                    .on_click(cx.listener(|this, _, w, cx| this.unbind(w, cx))),
+            );
+        }
+        let footer = footer
+            .child(div().flex_1())
+            .child(
+                Button::new("emu-bind-cancel")
+                    .ghost()
+                    .disabled(self.ctx.busy)
+                    .label("Cancel")
+                    .on_click(move |_, w, cx| (on_close)(w, cx)),
+            )
+            .child(
+                Button::new("emu-bind-submit")
+                    .primary()
+                    .loading(self.ctx.busy)
+                    .disabled(self.ctx.busy || self.selected_id.is_none() || blocked)
+                    .label(if self.ctx.busy {
+                        "Binding…"
+                    } else {
+                        "Bind Emulator"
+                    })
+                    .on_click(cx.listener(|this, _, w, cx| this.bind(w, cx))),
+            );
         div()
             .id("emu-bind")
             .flex()

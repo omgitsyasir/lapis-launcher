@@ -120,6 +120,23 @@ fn the_relink_decision_covers_the_four_cases() {
 }
 
 #[test]
+fn a_foreign_crack_refusal_names_the_files_and_how_to_proceed() {
+    let conflicts = vec![
+        "Game/SKIDROW.ini".to_owned(),
+        "Game/steam_api64.rne".to_owned(),
+    ];
+    let bind = existing_crack_error(&conflicts, false);
+    assert_eq!(bind.code, "emulator.existingCrack");
+    assert!(bind.message.contains("SKIDROW.ini"));
+    assert!(bind.message.contains("steam_api64.rne"));
+    assert!(bind.message.contains("refused"));
+    let launch = existing_crack_error(&conflicts, true);
+    assert_eq!(launch.code, "emulator.existingCrack");
+    assert!(launch.message.contains("unbind"));
+    assert!(launch.message.contains("Edit > Emulator"));
+}
+
+#[test]
 fn a_prepare_bind_names_the_conflict_or_the_relink() {
     let refused = prepared("emu", Some("steam"), "steam:220", "480", false);
     let refused = refused.err();

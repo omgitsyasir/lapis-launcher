@@ -5,7 +5,8 @@ use gpui::{
     Context, Div, Hsla, IntoElement, ParentElement, Styled, div, prelude::FluentBuilder, px,
 };
 use gpui_kit::component::{
-    ActiveTheme, Sizable,
+    ActiveTheme, Sizable, Size,
+    alert::Alert,
     button::{Button, ButtonVariants},
 };
 use lapis_domain::{ConfigTarget, EmulatorSaves, GameEntity, GameState};
@@ -156,7 +157,7 @@ pub fn render_emulator_tab(
                             Button::new("emu-tab-clear")
                                 .danger()
                                 .small()
-                                .label("Clear binding")
+                                .label("Unbind emulator")
                                 .on_click(cx.listener(|this, _, _, cx| this.clear_emulator(cx))),
                         )
                     }),
@@ -213,6 +214,24 @@ pub fn render_emulator_tab(
                         .text_color(warning)
                         .child(err.message.clone()),
                 );
+            }
+            if !status.conflicts.is_empty() {
+                let files = status.conflicts.join(", ");
+                let message = if binding.is_some() {
+                    format!(
+                        "This game ships its own Steam emulator or crack ({files}). It cannot \
+                         launch while the Lapis emulator is bound — unbind it to play the game \
+                         as it is."
+                    )
+                } else {
+                    format!(
+                        "This game ships its own Steam emulator or crack ({files}). Binding the \
+                         Lapis emulator would replace those files and can crash the game, so \
+                         binding is disabled."
+                    )
+                };
+                card =
+                    card.child(Alert::warning("emu-tab-conflicts", message).with_size(Size::Small));
             }
             card
         }

@@ -13,6 +13,7 @@ pub mod details_media;
 pub mod discord;
 pub mod emulator_binding;
 pub mod emulator_build;
+pub mod emulator_conflicts;
 pub mod emulator_status;
 pub mod emulator_targets;
 pub mod error;

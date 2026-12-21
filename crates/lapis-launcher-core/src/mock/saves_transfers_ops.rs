@@ -15,7 +15,7 @@ use uuid::Uuid;
 
 use super::{MockBackend, state::MockState};
 use crate::emulator_binding::{
-    EmulatorCandidate, app_id_from_canonical, check_app_id, same, targets_of,
+    EmulatorCandidate, app_id_from_canonical, check_app_id, is_emulator_binding, same, targets_of,
 };
 use crate::emulator_status::{BindingView, EmulatorStatus};
 use crate::error::engine_error;
@@ -53,9 +53,10 @@ fn build_emu_status(s: &MockState, game_id: Uuid) -> Result<EmulatorStatus, Engi
     let game = s.game(game_id)?;
     let candidates = emu_candidates(s);
     let existing = s.overlays.get(&game_id).map(Vec::as_slice).unwrap_or(&[]);
+    let ids: Vec<String> = candidates.iter().map(|c| c.id.clone()).collect();
     let found = existing
         .iter()
-        .find(|b| candidates.iter().any(|c| same(&c.id, &b.extension_id)));
+        .find(|b| is_emulator_binding(&b.extension_id, &ids));
     let binding = found.map(|b| BindingView {
         extension_id: b.extension_id.clone(),
         app_id: candidates
@@ -91,6 +92,7 @@ fn build_emu_status(s: &MockState, game_id: Uuid) -> Result<EmulatorStatus, Engi
         info: play_info(game),
         targets,
         scan_error,
+        conflicts: Vec::new(),
     })
 }
 
@@ -402,7 +404,7 @@ impl MockBackend {
             let _ = s.game(game_id)?;
             let ids: Vec<String> = emu_candidates(&s).into_iter().map(|c| c.id).collect();
             if let Some(list) = s.overlays.get_mut(&game_id) {
-                list.retain(|b| !ids.iter().any(|id| same(id, &b.extension_id)));
+                list.retain(|b| !is_emulator_binding(&b.extension_id, &ids));
             }
             build_emu_status(&s, game_id)?
         };

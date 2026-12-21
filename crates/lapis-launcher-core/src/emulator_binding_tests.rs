@@ -170,6 +170,20 @@ fn merging_replaces_emulators_and_keeps_the_rest_in_order() {
 }
 
 #[test]
+fn an_emulator_binding_is_cleared_even_when_its_pack_is_gone() {
+    let existing = vec![binding("a"), binding("lapis-emu-steam")];
+    let cleared = merge(existing, &[], None);
+    let names: Vec<&str> = cleared.iter().map(|b| b.extension_id.as_str()).collect();
+    assert_eq!(names, vec!["a"]);
+    assert!(is_emulator_binding("LAPIS-EMU-OLD", &[]));
+    assert!(is_emulator_binding("whatever", &["Whatever".to_owned()]));
+    assert!(!is_emulator_binding(
+        "texture-pack",
+        &["lapis-emu-steam".to_owned()]
+    ));
+}
+
+#[test]
 fn a_candidate_takes_prepare_from_the_registry_and_the_manifest_only_without_an_entry()
 -> Result<(), Box<dyn Error>> {
     let silent = Pack::new(r#"{"role":"emulator","emulates":"steam"}"#)?;
