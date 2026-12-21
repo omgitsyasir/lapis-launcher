@@ -36,6 +36,7 @@ use gpui::{
 };
 use gpui_kit::component::{
     ActiveTheme, Icon, IconName, IndexPath, Sizable, StyledExt,
+    color_picker::ColorPickerEvent,
     input::{InputEvent, InputState},
     scroll::ScrollableElement,
     select::{SearchableVec, SelectState},
@@ -190,6 +191,23 @@ impl SettingsView {
         let power = power_ui::PowerUi::new(&state, window, cx);
         let discord_ui = discord_ui::DiscordUi::new(window, cx);
         let mut subs = vec![state_sub];
+        for (picker, input) in [
+            (&power.theme_bg_picker, &power.theme_bg_input),
+            (&power.theme_surface_picker, &power.theme_surface_input),
+            (&power.theme_fg_picker, &power.theme_fg_input),
+        ] {
+            let input = input.clone();
+            subs.push(cx.subscribe_in(
+                picker,
+                window,
+                move |_this, _picker, event: &ColorPickerEvent, window, cx| {
+                    if let ColorPickerEvent::Change(Some(color)) = event {
+                        let hex = crate::theme_profile::hex_from_hsla(*color);
+                        input.update(cx, |state, cx| state.set_value(hex, window, cx));
+                    }
+                },
+            ));
+        }
         for input in [
             &discord_line1_template_input,
             &discord_line2_template_input,

@@ -159,6 +159,18 @@ pub fn format_hex_color(hex: u32) -> String {
     format!("#{:06x}", hex & 0x00ff_ffff)
 }
 
+/// Formats an [Hsla] color as #rrggbb for text inputs.
+pub fn hex_from_hsla(color: gpui::Hsla) -> String {
+    let rgba = gpui::Rgba::from(color);
+    let channel = |value: f32| (value.clamp(0.0, 1.0) * 255.0).round() as u32;
+    format!(
+        "#{:02x}{:02x}{:02x}",
+        channel(rgba.r),
+        channel(rgba.g),
+        channel(rgba.b)
+    )
+}
+
 /// Inserts or replaces a profile by name, returning the stored normalized profile.
 pub fn upsert_profile(list: &mut Vec<ThemeProfile>, profile: ThemeProfile) -> ThemeProfile {
     let profile = profile.normalized();

@@ -6,6 +6,7 @@ use gpui::{Context, Div, ParentElement, Styled, div, prelude::FluentBuilder, px}
 use gpui_kit::component::{
     ActiveTheme, Sizable, Size, StyledExt,
     button::{Button, ButtonVariants},
+    color_picker::{ColorPicker, ColorPickerState},
     input::Input,
 };
 
@@ -18,16 +19,33 @@ use crate::theme_profile::{
 fn color_field(
     label: &str,
     input: &gpui::Entity<gpui_kit::component::input::InputState>,
+    picker: &gpui::Entity<ColorPickerState>,
     color: gpui::Hsla,
 ) -> Div {
     div()
         .flex()
         .flex_col()
         .gap(px(4.0))
-        .min_w(px(180.0))
+        .min_w(px(200.0))
         .flex_1()
         .child(div().text_xs().text_color(color).child(label.to_owned()))
-        .child(Input::new(input).cleanable(true))
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(6.0))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .child(Input::new(input).cleanable(true)),
+                )
+                .child(
+                    ColorPicker::new(picker)
+                        .with_size(Size::Small)
+                        .icon(crate::widgets::lucide("icons/palette.svg").with_size(px(13.0))),
+                ),
+        )
 }
 
 /// Renders the custom theme token/profile editor and community theme pack card.
@@ -63,9 +81,9 @@ pub(super) fn render_theme_editor(view: &SettingsView, cx: &mut Context<Settings
                 .flex()
                 .flex_wrap()
                 .gap(px(10.0))
-                .child(color_field("Background (#rrggbb, blank = preset)", &view.power.theme_bg_input, theme.colors.muted_foreground))
-                .child(color_field("Surface (#rrggbb, blank = preset)", &view.power.theme_surface_input, theme.colors.muted_foreground))
-                .child(color_field("Foreground (#rrggbb, blank = preset)", &view.power.theme_fg_input, theme.colors.muted_foreground)),
+                .child(color_field("Background (#rrggbb, blank = preset)", &view.power.theme_bg_input, &view.power.theme_bg_picker, theme.colors.muted_foreground))
+                .child(color_field("Surface (#rrggbb, blank = preset)", &view.power.theme_surface_input, &view.power.theme_surface_picker, theme.colors.muted_foreground))
+                .child(color_field("Foreground (#rrggbb, blank = preset)", &view.power.theme_fg_input, &view.power.theme_fg_picker, theme.colors.muted_foreground)),
         )
         .child(
             div()
@@ -352,6 +370,16 @@ impl SettingsView {
         self.power
             .theme_fg_input
             .update(cx, |i, cx| i.set_value(fg_text, window, cx));
+        for (picker, hex) in [
+            (&self.power.theme_bg_picker, bg),
+            (&self.power.theme_surface_picker, surface),
+            (&self.power.theme_fg_picker, fg),
+        ] {
+            if let Some(hex) = hex {
+                let color = crate::theme::swatch_hsla(hex);
+                picker.update(cx, |picker, cx| picker.set_value(color, window, cx));
+            }
+        }
     }
 
     pub(super) fn save_theme_profile(&mut self, cx: &mut Context<SettingsView>) {

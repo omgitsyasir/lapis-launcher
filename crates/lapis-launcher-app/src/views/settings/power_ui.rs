@@ -2,7 +2,7 @@
 
 use chrono::Utc;
 use gpui::{AppContext, Context, Entity, Window};
-use gpui_kit::component::input::InputState;
+use gpui_kit::component::{color_picker::ColorPickerState, input::InputState};
 
 use crate::maintenance::AppStorageStats;
 use crate::state::LauncherState;
@@ -17,6 +17,9 @@ pub struct PowerUi {
     pub theme_bg_input: Entity<InputState>,
     pub theme_surface_input: Entity<InputState>,
     pub theme_fg_input: Entity<InputState>,
+    pub theme_bg_picker: Entity<ColorPickerState>,
+    pub theme_surface_picker: Entity<ColorPickerState>,
+    pub theme_fg_picker: Entity<ColorPickerState>,
     pub theme_import_input: Entity<InputState>,
     pub theme_export_input: Entity<InputState>,
     pub app_storage: Option<AppStorageStats>,
@@ -58,21 +61,26 @@ impl PowerUi {
             }
         };
         let api_port = state.read(cx).api_port.to_string();
-        let bg = state
-            .read(cx)
-            .custom_background_hex
+        let (bg_hex, surface_hex, fg_hex) = {
+            let s = state.read(cx);
+            (
+                s.custom_background_hex,
+                s.custom_surface_hex,
+                s.custom_foreground_hex,
+            )
+        };
+        let bg = bg_hex
             .map(crate::theme_profile::format_hex_color)
             .unwrap_or_default();
-        let surface = state
-            .read(cx)
-            .custom_surface_hex
+        let surface = surface_hex
             .map(crate::theme_profile::format_hex_color)
             .unwrap_or_default();
-        let fg = state
-            .read(cx)
-            .custom_foreground_hex
+        let fg = fg_hex
             .map(crate::theme_profile::format_hex_color)
             .unwrap_or_default();
+        let bg_color = crate::theme::swatch_hsla(bg_hex.unwrap_or(0x0b0f17));
+        let surface_color = crate::theme::swatch_hsla(surface_hex.unwrap_or(0x141a24));
+        let fg_color = crate::theme::swatch_hsla(fg_hex.unwrap_or(0xf4f6fb));
         let profile = crate::profile_transfer::default_profile_file_name(Utc::now());
         Self {
             backup_path_input: input(window, cx, "Backup file path…", &join(&profile)),
@@ -88,6 +96,10 @@ impl PowerUi {
             theme_bg_input: input(window, cx, "#rrggbb background", &bg),
             theme_surface_input: input(window, cx, "#rrggbb surface", &surface),
             theme_fg_input: input(window, cx, "#rrggbb foreground", &fg),
+            theme_bg_picker: cx.new(|cx| ColorPickerState::new(window, cx).default_value(bg_color)),
+            theme_surface_picker: cx
+                .new(|cx| ColorPickerState::new(window, cx).default_value(surface_color)),
+            theme_fg_picker: cx.new(|cx| ColorPickerState::new(window, cx).default_value(fg_color)),
             theme_import_input: input(
                 window,
                 cx,

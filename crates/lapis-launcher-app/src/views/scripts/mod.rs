@@ -10,7 +10,7 @@ use gpui_kit::component::{
     ActiveTheme, Icon, Sizable,
     button::{Button, ButtonVariants},
     checkbox::Checkbox,
-    input::{Input, InputState},
+    input::{Editor, EditorState, Input, InputState},
     scroll::ScrollableElement,
     theme::Theme,
 };
@@ -92,7 +92,7 @@ pub struct ScriptHookDialog {
     shell: ScriptShell,
     path_input: Entity<InputState>,
     args_input: Entity<InputState>,
-    script_input: Entity<InputState>,
+    script_input: Entity<EditorState>,
     timeout_input: Entity<InputState>,
     continue_on_error: bool,
     run_global: bool,
@@ -129,12 +129,10 @@ impl ScriptHookDialog {
             shell,
             path_input: make_input(window, cx, "C:\\scripts\\hook.ps1", &hook.path),
             args_input: make_input(window, cx, "Arguments separated by spaces", &args),
-            script_input: make_input(
-                window,
-                cx,
-                "Inline script, e.g. Write-Output 'ready'",
-                hook.script.as_deref().unwrap_or(""),
-            ),
+            script_input: {
+                let initial = hook.script.clone().unwrap_or_default();
+                cx.new(|cx| EditorState::new(window, cx).default_value(initial))
+            },
             timeout_input: make_input(window, cx, "Timeout seconds (1-600)", &timeout),
             continue_on_error: hook.continue_on_error,
             run_global: hook.run_global,
@@ -324,9 +322,13 @@ impl Render for ScriptHookDialog {
                             div()
                                 .text_xs()
                                 .text_color(theme.colors.muted_foreground)
-                                .child("Inline script (single line; use a script file for multi-line hooks)"),
+                                .child("Inline script (multi-line supported; executed in order)"),
                         )
-                        .child(Input::new(&self.script_input).cleanable(false)),
+                        .child(
+                            Editor::new(&self.script_input)
+                                .h(px(140.0))
+                                .aria_label("Inline script"),
+                        ),
                 )
                 .child(
                     div()
