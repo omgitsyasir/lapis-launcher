@@ -21,13 +21,56 @@ use crate::play_info::{PlayInfo, play_info};
 use crate::run_attributes::launch_attributes;
 
 impl LiveBackend {
+    /// Active acquisition drivers offered by enabled extensions (e.g. `depot` from
+    /// `lapis-acquire-depot`), labeled with each extension's display name. Registry lookup
+    /// failures degrade to no synthetic sources instead of breaking the library listing.
+    async fn acquisition_drivers(&self) -> Vec<crate::acquisition_sources::AcquisitionDriver> {
+        let Ok(engine) = self.engine() else {
+            return Vec::new();
+        };
+        let Ok(registry) = engine.registry().await else {
+            return Vec::new();
+        };
+        if registry.acquisition.is_empty() {
+            return Vec::new();
+        }
+        let labels: Vec<(String, String)> = engine
+            .extensions()
+            .await
+            .map(|overview| {
+                overview
+                    .extensions
+                    .iter()
+                    .map(|ext| (ext.id.clone(), ext.display_name.clone()))
+                    .collect()
+            })
+            .unwrap_or_default();
+        let capabilities: Vec<(&str, &str)> = registry
+            .acquisition
+            .iter()
+            .map(|cap| (cap.extension_id.as_str(), cap.key.as_str()))
+            .collect();
+        crate::acquisition_sources::acquisition_drivers(&capabilities, &labels)
+    }
+
     pub async fn list_games(&self) -> Result<Vec<GameEntity>, EngineError> {
         let games = self.engine()?.games().await?;
-        Ok(games.into_iter().map(|game| self.shown(game)).collect())
+        let drivers = self.acquisition_drivers().await;
+        Ok(games
+            .into_iter()
+            .map(|game| {
+                let game = crate::acquisition_sources::with_acquisition_sources(game, &drivers);
+                self.shown(game)
+            })
+            .collect())
     }
 
     pub async fn get_game(&self, id: Uuid) -> Result<Option<GameEntity>, EngineError> {
-        Ok(self.engine()?.game(id).await?.map(|game| self.shown(game)))
+        let drivers = self.acquisition_drivers().await;
+        Ok(self.engine()?.game(id).await?.map(|game| {
+            let game = crate::acquisition_sources::with_acquisition_sources(game, &drivers);
+            self.shown(game)
+        }))
     }
 
     pub async fn game_details(

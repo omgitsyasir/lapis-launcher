@@ -1758,6 +1758,8 @@ impl LauncherState {
                 if let Ok(ext) = res {
                     entity.update(cx, |this, cx| {
                         this.extensions = Some(ext);
+                        // Enabled acquisition extensions contribute Depot sources to games.
+                        this.refresh_games(cx);
                         cx.notify();
                     });
                 }

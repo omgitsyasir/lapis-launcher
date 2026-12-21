@@ -1,5 +1,6 @@
 //! Pure Rust backend for Lapis Launcher (local engine + server/cloud remotes + mock mode).
 
+pub mod acquisition_sources;
 pub mod artwork_paths;
 pub mod automation;
 pub mod backend;
