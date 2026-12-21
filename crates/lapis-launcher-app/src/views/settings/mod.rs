@@ -472,16 +472,27 @@ impl Render for SettingsView {
             .is_some_and(|d| d.detected);
 
         let mut nav_list = div().relative().flex().flex_col().gap(px(NAV_GAP));
-        nav_list = nav_list.child(
-            div()
-                .absolute()
-                .top(px(indicator_y))
-                .left(px(-16.0))
-                .h(px(NAV_ROW_H))
-                .w(px(3.0))
-                .rounded_full()
-                .bg(theme.colors.primary),
-        );
+        nav_list = nav_list
+            .child(
+                div()
+                    .absolute()
+                    .top(px(indicator_y))
+                    .left_0()
+                    .right_0()
+                    .h(px(NAV_ROW_H))
+                    .rounded(px(8.0))
+                    .bg(theme.colors.sidebar_accent),
+            )
+            .child(
+                div()
+                    .absolute()
+                    .top(px(indicator_y))
+                    .left(px(-16.0))
+                    .h(px(NAV_ROW_H))
+                    .w(px(3.0))
+                    .rounded_full()
+                    .bg(theme.colors.primary),
+            );
         for section in SettingsSection::ALL {
             let s = *section;
             let selected = active == s;
@@ -499,6 +510,7 @@ impl Render for SettingsView {
             let (label, icon) = section_meta(s, icon_col);
             let mut row = div()
                 .id(("settings-cat", s as usize))
+                .relative()
                 .flex()
                 .items_center()
                 .gap(px(10.0))
@@ -506,12 +518,7 @@ impl Render for SettingsView {
                 .px(px(10.0))
                 .rounded(px(8.0))
                 .cursor_pointer()
-                .bg(if selected {
-                    theme.colors.sidebar_accent
-                } else {
-                    gpui::transparent_black()
-                })
-                .hover(|st| st.bg(theme.colors.sidebar_accent.opacity(0.7)))
+                .hover(|st| st.bg(theme.colors.sidebar_accent.opacity(0.45)))
                 .active(|st| st.opacity(0.84))
                 .child(icon)
                 .child(
@@ -606,7 +613,7 @@ impl Render for SettingsView {
                             .flex()
                             .flex_col()
                             .gap(px(18.0))
-                            .child(anim::enter_up(("settings-section", section_key), body)),
+                            .child(anim::fade_in(("settings-section", section_key), body)),
                     ),
             );
         if let Some(dlg) = self.add_remote_dialog.clone() {

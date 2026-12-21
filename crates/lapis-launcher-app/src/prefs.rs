@@ -38,7 +38,8 @@ pub fn portable_dir() -> Option<&'static Path> {
 
 pub const UI_SCALE_MIN: f32 = 0.85;
 pub const UI_SCALE_MAX: f32 = 1.40;
-pub const UI_SCALE_DEFAULT: f32 = 1.0;
+/// Default interface scale: 125% (100% felt too small at typical 1440p/4K displays).
+pub const UI_SCALE_DEFAULT: f32 = 1.25;
 
 pub const POSTER_SCALE_MIN: f32 = 0.65;
 pub const POSTER_SCALE_MAX: f32 = 1.60;
@@ -53,6 +54,8 @@ pub struct UiPrefs {
     pub adapt_artwork: bool,
     pub reduce_motion: bool,
     pub ui_scale: f32,
+    /// True once the 125% UI-scale default has been applied (or the user changed the scale).
+    pub ui_scale_defaulted: bool,
     pub poster_scale: f32,
     pub library_view_mode: String,
     pub sidebar_collapsed: bool,
@@ -149,6 +152,7 @@ impl Default for UiPrefs {
             adapt_artwork: true,
             reduce_motion: false,
             ui_scale: UI_SCALE_DEFAULT,
+            ui_scale_defaulted: false,
             poster_scale: POSTER_SCALE_DEFAULT,
             library_view_mode: "grid".to_owned(),
             sidebar_collapsed: false,
@@ -299,6 +303,13 @@ pub fn load_prefs(path: &Path) -> UiPrefs {
     let Ok(mut prefs) = serde_json::from_slice::<UiPrefs>(&bytes) else {
         return UiPrefs::default();
     };
+    // Older builds stored 1.0 as the implicit default; upgrade that untouched value to 125%.
+    if !prefs.ui_scale_defaulted {
+        if (prefs.ui_scale - 1.0).abs() < 0.001 {
+            prefs.ui_scale = UI_SCALE_DEFAULT;
+        }
+        prefs.ui_scale_defaulted = true;
+    }
     prefs.ui_scale = clamp_ui_scale(prefs.ui_scale);
     prefs.poster_scale = clamp_poster_scale(prefs.poster_scale);
     prefs
@@ -335,7 +346,8 @@ mod tests {
         prefs.set_preset(LapisThemePreset::TokyoNight);
         prefs.accent_hex = Some(0x3B82F6);
         prefs.adapt_artwork = false;
-        prefs.ui_scale = 1.25;
+        prefs.ui_scale = 1.15;
+        prefs.ui_scale_defaulted = true;
         prefs.poster_scale = 1.35;
         prefs.library_view_mode = "steam".to_owned();
         prefs.sidebar_collapsed = true;
@@ -449,6 +461,27 @@ mod tests {
         assert_eq!(load_prefs(&poster_path).poster_scale, POSTER_SCALE_MAX);
         assert_eq!(clamp_poster_scale(f32::NAN), POSTER_SCALE_DEFAULT);
 
+        let _ = std::fs::remove_dir_all(&dir);
+        Ok(())
+    }
+
+    #[test]
+    fn legacy_default_ui_scale_migrates_to_125() -> std::io::Result<()> {
+        let dir = test_dir("scale-migrate");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir)?;
+        let legacy = dir.join("legacy.json");
+        std::fs::write(&legacy, r#"{"ui_scale": 1.0}"#)?;
+        let migrated = load_prefs(&legacy);
+        assert_eq!(migrated.ui_scale, UI_SCALE_DEFAULT);
+        assert!(migrated.ui_scale_defaulted);
+        // Explicitly saved 100% after migration is preserved.
+        let explicit = dir.join("explicit.json");
+        std::fs::write(
+            &explicit,
+            r#"{"ui_scale": 1.0, "ui_scale_defaulted": true}"#,
+        )?;
+        assert_eq!(load_prefs(&explicit).ui_scale, 1.0);
         let _ = std::fs::remove_dir_all(&dir);
         Ok(())
     }

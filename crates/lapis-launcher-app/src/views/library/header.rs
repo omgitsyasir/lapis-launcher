@@ -18,6 +18,7 @@ use super::LibraryView;
 use super::banner_bar;
 use super::filter::{LibraryFilter, LibraryViewMode};
 use super::shelves::{SmartShelf, collect_tag_shelves};
+use crate::anim;
 use crate::widgets::{count_pill, lucide};
 
 fn chip_style(active: bool, theme: &Theme) -> (gpui::Hsla, gpui::Hsla, gpui::Hsla) {
@@ -225,6 +226,60 @@ impl LibraryView {
                                 self.state.clone(),
                             )),
                     )
+                    .when(view_mode != LibraryViewMode::List, |row| {
+                        let open = self.banner_controls_open;
+                        let icon_color = if open {
+                            theme.colors.primary
+                        } else {
+                            theme.colors.muted_foreground
+                        };
+                        row.child(
+                            div()
+                                .id("lib-display-toggle")
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .gap(px(3.0))
+                                .h(px(24.0))
+                                .px(px(7.0))
+                                .rounded(px(6.0))
+                                .border_1()
+                                .border_color(if open {
+                                    theme.colors.primary.opacity(0.55)
+                                } else {
+                                    theme.colors.border
+                                })
+                                .bg(if open {
+                                    theme.colors.primary.opacity(0.16)
+                                } else {
+                                    theme.colors.secondary
+                                })
+                                .cursor_pointer()
+                                .hover(|s| s.border_color(theme.colors.primary.opacity(0.7)))
+                                .tooltip(|window, cx| {
+                                    gpui_kit::component::tooltip::Tooltip::new("Display options")
+                                        .build(window, cx)
+                                })
+                                .child(
+                                    lucide("icons/image.svg")
+                                        .with_size(px(13.0))
+                                        .text_color(icon_color),
+                                )
+                                .child(
+                                    lucide(if open {
+                                        "icons/chevron-right.svg"
+                                    } else {
+                                        "icons/chevron-left.svg"
+                                    })
+                                    .with_size(px(12.0))
+                                    .text_color(icon_color),
+                                )
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    this.banner_controls_open = !this.banner_controls_open;
+                                    cx.notify();
+                                })),
+                        )
+                    })
                     .when(total_games > 0, |row| {
                         row.child(
                             Button::new("lib-add-game")
@@ -625,28 +680,16 @@ impl LibraryView {
             let state = self.state.read(cx);
             (state.library_view_mode, state.banner_config())
         };
-        let banner_controls = if view_mode == LibraryViewMode::Steam {
-            Some(banner_bar::render_banner_controls(
-                &self.state,
-                banner,
-                theme,
-            ))
-        } else {
-            None
-        };
-        let has_scale = view_mode != LibraryViewMode::List;
-        if !has_scale && banner_controls.is_none() {
+        if !self.banner_controls_open || view_mode == LibraryViewMode::List {
             return None;
         }
         let mut row = div()
             .flex()
             .items_center()
-            .justify_between()
             .flex_wrap()
-            .gap(px(10.0))
-            .w_full();
-        if has_scale {
-            row = row.child(
+            .gap(px(14.0))
+            .w_full()
+            .child(
                 div()
                     .flex()
                     .items_center()
@@ -664,11 +707,25 @@ impl LibraryView {
                     )
                     .child(self.render_poster_scale(theme, cx)),
             );
+        if view_mode == LibraryViewMode::Steam {
+            row = row.child(banner_bar::render_banner_controls(
+                &self.state,
+                banner,
+                theme,
+            ));
         }
-        if let Some(controls) = banner_controls {
-            row = row.child(controls);
-        }
-        Some(row)
+        let panel = div()
+            .w_full()
+            .p(px(12.0))
+            .rounded(px(10.0))
+            .border_1()
+            .border_color(theme.colors.border)
+            .bg(theme.colors.secondary.opacity(0.45))
+            .child(row);
+        Some(div().w_full().child(anim::enter_right(
+            ("lib-display-panel", view_mode as u64),
+            panel,
+        )))
     }
 
     fn render_poster_scale(&self, theme: &Theme, cx: &mut Context<Self>) -> Div {

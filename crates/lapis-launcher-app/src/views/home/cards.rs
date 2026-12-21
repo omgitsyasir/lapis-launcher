@@ -7,23 +7,29 @@ use chrono::{DateTime, Utc};
 use gpui::prelude::FluentBuilder;
 use gpui::{
     AnyElement, Div, Entity, InteractiveElement, IntoElement, ObjectFit, ParentElement,
-    StatefulInteractiveElement, Styled, StyledImage, div, hsla, img, linear_color_stop,
+    StatefulInteractiveElement, Styled, StyledImage, WeakEntity, div, hsla, img, linear_color_stop,
     linear_gradient, px,
 };
-use gpui_kit::component::{Sizable, Size, StyledExt, button::Button, theme::Theme};
+use gpui_kit::component::{
+    IconName, Sizable, Size, StyledExt,
+    button::{Button, ButtonVariants},
+    theme::Theme,
+};
 use lapis_domain::{EffectiveDetails, GameEntity};
 use uuid::Uuid;
 
+use super::HomeView;
 use crate::routes::Route;
 use crate::state::LauncherState;
 use crate::views::library::activity::played_indicator;
 use crate::views::library::banner::{BannerArt, resolve_banner_art, resolve_logo_path};
 use crate::views::library::card_parts::{
     action_button, fav_button, game_flags, game_key, game_menu_for, has_deliverable_source,
-    pin_badge, pin_button, render_cloud_badge, state_label, title_runs, with_game_menu,
+    pin_button, render_cloud_badge, state_label, title_runs, with_game_menu,
 };
 use crate::views::library::filter::{cover_hue, game_has_conflict, game_monogram};
-use crate::widgets::{format_bytes, format_playtime};
+use crate::views::library::launch_or_stop_game;
+use crate::widgets::{fitting_tags, format_playtime, lucide, tag_pills};
 
 /// Shared rendering context for Home cards.
 pub struct HomeCtx<'a> {
@@ -33,6 +39,8 @@ pub struct HomeCtx<'a> {
     pub theme: &'a Theme,
     pub pinned: &'a HashSet<Uuid>,
     pub now: DateTime<Utc>,
+    /// Weak handle to the Home view driving the hero carousel.
+    pub home: WeakEntity<HomeView>,
 }
 
 fn fallback_art(game: &GameEntity, theme: &Theme) -> AnyElement {
@@ -80,18 +88,124 @@ fn art_element(
     }
 }
 
-fn short_description(text: &str) -> String {
-    let trimmed = text.trim();
-    if trimmed.chars().count() <= 210 {
-        return trimmed.to_string();
-    }
-    let mut out: String = trimmed.chars().take(207).collect();
-    out.push('\u{2026}');
-    out
+fn hero_arrow(id_key: u64, prev: bool, total: usize, ctx: &HomeCtx<'_>) -> AnyElement {
+    let theme = ctx.theme;
+    let home = ctx.home.clone();
+    let icon = if prev {
+        "icons/chevron-left.svg"
+    } else {
+        "icons/chevron-right.svg"
+    };
+    div()
+        .id(("home-hero-arrow", id_key ^ if prev { 0x51 } else { 0xA2 }))
+        .w(px(36.0))
+        .h(px(36.0))
+        .rounded_full()
+        .flex()
+        .items_center()
+        .justify_center()
+        .border_1()
+        .border_color(theme.colors.border.opacity(0.55))
+        .bg(theme.colors.background.opacity(0.64))
+        .cursor_pointer()
+        .hover(|s| {
+            s.bg(theme.colors.background.opacity(0.92))
+                .border_color(theme.colors.primary.opacity(0.75))
+        })
+        .active(|s| s.opacity(0.82))
+        .child(
+            lucide(icon)
+                .with_size(px(17.0))
+                .text_color(theme.colors.foreground),
+        )
+        .on_click(move |_, _, cx| {
+            cx.stop_propagation();
+            let _ = home.update(cx, |this, cx| {
+                this.step_hero(if prev { -1 } else { 1 }, total, cx);
+            });
+        })
+        .into_any_element()
 }
 
-/// Large featured hero shelf card.
-pub fn render_hero(game: &GameEntity, ctx: &HomeCtx<'_>) -> impl IntoElement {
+/// Play/Stop/Install/Open icon-only action button for hover-overlay cards.
+#[allow(clippy::too_many_arguments)]
+fn action_icon_button(
+    tag: &'static str,
+    key: u64,
+    game_id: Uuid,
+    title: &str,
+    is_installed: bool,
+    is_running: bool,
+    has_source: bool,
+    state_entity: &Entity<LauncherState>,
+) -> AnyElement {
+    let entity = state_entity.clone();
+    let owned_title = title.to_string();
+    let can_install = !is_installed && !is_running && has_source;
+    let tag_hash = tag.bytes().fold(0u64, |acc, b| {
+        acc.wrapping_mul(31).wrapping_add(u64::from(b))
+    });
+    let wrap_key = key ^ tag_hash.rotate_left(23);
+    let icon: gpui_kit::component::Icon = if is_running {
+        IconName::Square.into()
+    } else if can_install {
+        lucide("icons/download.svg")
+    } else {
+        IconName::Play.into()
+    };
+    let tip = if is_running {
+        "Stop"
+    } else if is_installed {
+        "Play"
+    } else if can_install {
+        "Install"
+    } else {
+        "Open"
+    };
+    div()
+        .id(("home-act", wrap_key))
+        .flex_shrink_0()
+        .on_click(|_, _, cx| cx.stop_propagation())
+        .child(
+            Button::new((tag, key))
+                .with_size(Size::Small)
+                .map(|btn| {
+                    if is_running {
+                        btn.danger()
+                    } else if is_installed || can_install {
+                        btn.primary()
+                    } else {
+                        btn.outline()
+                    }
+                })
+                .icon(icon)
+                .tooltip(tip)
+                .on_click(move |_, _, cx| {
+                    if is_installed {
+                        launch_or_stop_game(
+                            entity.clone(),
+                            game_id,
+                            owned_title.clone(),
+                            is_running,
+                            cx,
+                        );
+                    } else if can_install {
+                        entity.update(cx, |s, cx| s.open_install_wizard(game_id, false, cx));
+                    } else {
+                        entity.update(cx, |s, cx| s.navigate(Route::GameDetail(game_id), cx));
+                    }
+                }),
+        )
+        .into_any_element()
+}
+
+/// Large featured hero shelf card with carousel controls.
+pub fn render_hero(
+    game: &GameEntity,
+    ctx: &HomeCtx<'_>,
+    index: usize,
+    total: usize,
+) -> impl IntoElement {
     let theme = ctx.theme;
     let state_entity = ctx.state;
     let details = EffectiveDetails::of(game);
@@ -103,21 +217,19 @@ pub fn render_hero(game: &GameEntity, ctx: &HomeCtx<'_>) -> impl IntoElement {
     let cover_path = resolve_banner_art(game, ctx.media_root, BannerArt::Hero);
     let art = art_element(game, cover_path, theme);
     let nav_entity = state_entity.clone();
+    let accent = crate::theme::game_accent_color(&game.title, game_id.as_u64_pair().1);
 
     let subtitle = {
         let mut parts: Vec<String> = Vec::new();
         if let Some(dev) = details.developers.first() {
             parts.push(dev.clone());
         }
-        parts.extend(details.genres.iter().take(3).cloned());
+        if let Some(date) = details.released_on {
+            parts.push(date.format("%Y").to_string());
+        }
         parts.join("  \u{2022}  ")
     };
-    let description = details
-        .description
-        .as_deref()
-        .or(game.metadata.short_description.as_deref())
-        .map(short_description)
-        .unwrap_or_default();
+    let tags = fitting_tags(game, 380.0, 3);
     let meta = format!(
         "{}  \u{2022}  {}  \u{2022}  {}",
         state_label(game.state),
@@ -135,11 +247,11 @@ pub fn render_hero(game: &GameEntity, ctx: &HomeCtx<'_>) -> impl IntoElement {
             .flex()
             .items_center()
             .justify_start()
-            .h(px(72.0))
+            .h(px(68.0))
             .max_w(px(460.0))
             .child(
                 img(path)
-                    .h(px(72.0))
+                    .h(px(68.0))
                     .max_w(px(460.0))
                     .object_fit(ObjectFit::Contain),
             )
@@ -153,7 +265,8 @@ pub fn render_hero(game: &GameEntity, ctx: &HomeCtx<'_>) -> impl IntoElement {
             .into_any_element()
     };
     let details_entity = state_entity.clone();
-    let card = div()
+
+    let mut card = div()
         .id(("home-hero", id_key))
         .group("home-hero")
         .relative()
@@ -189,7 +302,7 @@ pub fn render_hero(game: &GameEntity, ctx: &HomeCtx<'_>) -> impl IntoElement {
                 .size_full()
                 .bg(linear_gradient(
                     90.0,
-                    linear_color_stop(theme.colors.overlay.opacity(0.88), 0.0),
+                    linear_color_stop(theme.colors.overlay.opacity(0.9), 0.0),
                     linear_color_stop(theme.colors.overlay.opacity(0.0), 0.78),
                 )),
         )
@@ -200,12 +313,12 @@ pub fn render_hero(game: &GameEntity, ctx: &HomeCtx<'_>) -> impl IntoElement {
                 .bottom_0()
                 .right_0()
                 .px(px(24.0))
-                .py(px(22.0))
+                .py(px(20.0))
                 .flex()
                 .flex_col()
                 .items_start()
                 .justify_end()
-                .gap(px(9.0))
+                .gap(px(8.0))
                 .max_w(px(700.0))
                 .child(
                     div()
@@ -229,13 +342,8 @@ pub fn render_hero(game: &GameEntity, ctx: &HomeCtx<'_>) -> impl IntoElement {
                             .child(subtitle),
                     )
                 })
-                .when(!description.is_empty(), |col| {
-                    col.child(
-                        div()
-                            .text_sm()
-                            .text_color(theme.colors.muted_foreground)
-                            .child(description),
-                    )
+                .when(!tags.is_empty(), |col| {
+                    col.child(tag_pills(&tags, accent, theme))
                 })
                 .child(
                     div()
@@ -303,21 +411,65 @@ pub fn render_hero(game: &GameEntity, ctx: &HomeCtx<'_>) -> impl IntoElement {
                 ),
         );
 
+    if total > 1 {
+        let prev = hero_arrow(id_key, true, total, ctx);
+        let next = hero_arrow(id_key, false, total, ctx);
+        let mut dots = div()
+            .flex()
+            .items_center()
+            .gap(px(5.0))
+            .rounded_full()
+            .px(px(8.0))
+            .py(px(6.0))
+            .bg(theme.colors.background.opacity(0.5));
+        for i in 0..total {
+            let dot_home = ctx.home.clone();
+            let dot_active = i == index;
+            dots = dots.child(
+                div()
+                    .id(("home-hero-dot", i as u64))
+                    .w(px(if dot_active { 18.0 } else { 6.0 }))
+                    .h(px(6.0))
+                    .rounded_full()
+                    .bg(if dot_active {
+                        theme.colors.primary
+                    } else {
+                        theme.colors.foreground.opacity(0.45)
+                    })
+                    .cursor_pointer()
+                    .hover(|s| s.bg(theme.colors.primary))
+                    .on_click(move |_, _, cx| {
+                        cx.stop_propagation();
+                        let _ = dot_home.update(cx, |this, cx| this.select_hero(i, total, cx));
+                    }),
+            );
+        }
+        card = card
+            .child(div().absolute().left(px(12.0)).top(px(142.0)).child(prev))
+            .child(div().absolute().right(px(12.0)).top(px(142.0)).child(next))
+            .child(
+                div()
+                    .absolute()
+                    .right(px(20.0))
+                    .bottom(px(18.0))
+                    .child(dots),
+            );
+    }
+
     with_game_menu(card, game_menu_for(game, state_entity, pinned))
 }
 
-/// Compact landscape card used in Home shelf rows.
+/// Landscape capsule card used in Home shelf rows. The capsule is clean at rest; hovering
+/// reveals the title, fitting tag pills, and an icon-only play action.
 ///
 /// `slot` keeps element ids unique when the same game appears in more than one row.
 pub fn render_home_card(
     game: &GameEntity,
     ctx: &HomeCtx<'_>,
-    note: Option<String>,
     slot: &'static str,
 ) -> impl IntoElement {
     let theme = ctx.theme;
     let state_entity = ctx.state;
-    let details = EffectiveDetails::of(game);
     let game_id = game.id;
     let slot_hash = slot.bytes().fold(0u64, |acc, b| {
         acc.wrapping_mul(31).wrapping_add(u64::from(b))
@@ -328,33 +480,25 @@ pub fn render_home_card(
     let cover_path = resolve_banner_art(game, ctx.media_root, BannerArt::Header);
     let art = art_element(game, cover_path, theme);
     let nav_entity = state_entity.clone();
-
-    let note_text = note.unwrap_or_else(|| {
-        if is_running {
-            "Running now".to_string()
-        } else if details.playtime_seconds > 0 {
-            format!("{} played", format_playtime(details.playtime_seconds))
-        } else {
-            state_label(game.state).to_string()
-        }
-    });
-    let size_text = game.install_size_bytes.filter(|&b| b > 0).map(format_bytes);
-    let sub_text = match (&size_text, details.released_on) {
-        (Some(size), Some(date)) => format!(
-            "{note_text}  \u{2022}  {size}  \u{2022}  {}",
-            date.format("%Y")
-        ),
-        (Some(size), None) => format!("{note_text}  \u{2022}  {size}"),
-        (None, Some(date)) => format!("{note_text}  \u{2022}  {}", date.format("%Y")),
-        (None, None) => note_text,
-    };
+    let accent = crate::theme::game_accent_color(&game.title, game_id.as_u64_pair().1);
+    let tags = fitting_tags(game, 170.0, 3);
+    let play_btn = action_icon_button(
+        "home-card-play",
+        id_key,
+        game_id,
+        &game.title,
+        is_installed,
+        is_running,
+        has_deliverable_source(game),
+        state_entity,
+    );
 
     let card = div()
         .id(("home-card", id_key))
         .group("home-card")
+        .relative()
         .w(px(264.0))
-        .flex()
-        .flex_col()
+        .h(px(148.0))
         .overflow_hidden()
         .rounded(px(10.0))
         .border_1()
@@ -363,93 +507,60 @@ pub fn render_home_card(
         } else {
             theme.colors.border
         })
-        .bg(theme.colors.secondary)
+        .bg(theme.colors.muted)
         .cursor_pointer()
-        .hover(|s| {
-            s.border_color(theme.colors.primary)
-                .bg(theme.colors.accent.opacity(0.65))
-        })
+        .hover(|s| s.border_color(theme.colors.primary))
         .on_click(move |_, _, cx| {
             nav_entity.update(cx, |s, cx| s.navigate(Route::GameDetail(game_id), cx));
         })
+        .child(div().absolute().inset_0().child(art))
+        .when(is_running, |tile| {
+            tile.child(
+                div()
+                    .absolute()
+                    .top(px(8.0))
+                    .left(px(8.0))
+                    .w(px(8.0))
+                    .h(px(8.0))
+                    .rounded_full()
+                    .bg(theme.colors.success),
+            )
+        })
         .child(
             div()
-                .relative()
-                .w_full()
-                .h(px(108.0))
-                .overflow_hidden()
-                .bg(theme.colors.muted)
-                .child(art)
-                .when(is_running, |tile| {
-                    tile.child(
-                        div()
-                            .absolute()
-                            .top(px(8.0))
-                            .left(px(8.0))
-                            .w(px(8.0))
-                            .h(px(8.0))
-                            .rounded_full()
-                            .bg(theme.colors.success),
-                    )
-                })
-                .when(pinned, |tile| {
-                    tile.child(
-                        div()
-                            .absolute()
-                            .top(px(8.0))
-                            .right(px(8.0))
-                            .child(pin_badge(theme)),
-                    )
-                })
-                .child(
-                    div()
-                        .absolute()
-                        .top(px(8.0))
-                        .right(px(if pinned { 36.0 } else { 8.0 }))
-                        .child(fav_button(
-                            "home-card-fav",
-                            id_key,
-                            game_id,
-                            details.favorite,
-                            state_entity,
-                            theme,
-                        )),
-                ),
-        )
-        .child(
-            div()
+                .absolute()
+                .inset_0()
                 .flex()
                 .flex_col()
-                .gap(px(4.0))
-                .px(px(10.0))
-                .py(px(8.0))
-                .child(title_runs(&game.title, &[], theme, false))
+                .justify_end()
+                .p(px(10.0))
+                .bg(linear_gradient(
+                    180.0,
+                    linear_color_stop(theme.colors.overlay.opacity(0.0), 0.2),
+                    linear_color_stop(theme.colors.overlay.opacity(0.94), 1.0),
+                ))
+                .opacity(0.0)
+                .group_hover("home-card", |s| s.opacity(1.0))
                 .child(
                     div()
                         .flex()
-                        .items_center()
+                        .items_end()
                         .justify_between()
-                        .gap(px(6.0))
+                        .gap(px(8.0))
+                        .w_full()
                         .child(
                             div()
-                                .flex_1()
+                                .flex()
+                                .flex_col()
+                                .gap(px(6.0))
                                 .min_w_0()
-                                .truncate()
-                                .text_xs()
-                                .text_color(theme.colors.muted_foreground)
-                                .child(sub_text),
+                                .flex_1()
+                                .child(title_runs(&game.title, &[], theme, false))
+                                .when(!tags.is_empty(), |col| {
+                                    col.child(tag_pills(&tags, accent, theme))
+                                }),
                         )
-                        .child(action_button(
-                            "home-card-play",
-                            id_key,
-                            game_id,
-                            &game.title,
-                            is_installed,
-                            is_running,
-                            has_deliverable_source(game),
-                            Size::XSmall,
-                            state_entity,
-                        )),
+                        .child(play_btn),
                 ),
         );
 

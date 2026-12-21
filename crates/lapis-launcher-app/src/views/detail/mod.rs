@@ -3,11 +3,13 @@
 mod achievements;
 mod actions;
 mod artwork_picker;
+mod artwork_tab;
 mod dialogs;
 mod discord_dialog;
 mod discord_override;
 mod discord_tab;
 mod dlc_panel;
+mod edit_page;
 mod emulator_tab;
 mod hero;
 mod inline_edit;
@@ -50,39 +52,23 @@ use crate::image_cache::CachedImage;
 use crate::state::{LauncherState, Route};
 use crate::widgets::LapisIcon;
 
-/// Tabs available on the Game Detail page.
+/// Content tabs on the clean Game Detail page (settings live in the Edit page).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum DetailTab {
     #[default]
     Overview,
-    SavesLaunch,
     Achievements,
     MediaDlc,
-    Discord,
-    Emulator,
-    Scripts,
 }
 
 impl DetailTab {
-    pub const ALL: &'static [Self] = &[
-        Self::Overview,
-        Self::SavesLaunch,
-        Self::Achievements,
-        Self::MediaDlc,
-        Self::Discord,
-        Self::Emulator,
-        Self::Scripts,
-    ];
+    pub const ALL: &'static [Self] = &[Self::Overview, Self::Achievements, Self::MediaDlc];
 
     pub fn label(self) -> &'static str {
         match self {
             Self::Overview => "Overview",
-            Self::SavesLaunch => "Saves & Launch",
             Self::Achievements => "Achievements",
             Self::MediaDlc => "Media & DLC",
-            Self::Discord => "Discord",
-            Self::Emulator => "Emulator",
-            Self::Scripts => "Scripts",
         }
     }
 }
@@ -115,6 +101,9 @@ pub struct GameDetailView {
     pub state: Entity<LauncherState>,
     pub game_id: Uuid,
     pub active_tab: DetailTab,
+    /// Whether the Edit page (details, artwork, saves/launch, Discord, emulator, scripts) is open.
+    pub edit_open: bool,
+    pub edit_tab: edit_page::EditTab,
     pub play_privately: bool,
     pub ach_filter: AchFilter,
     pub details: Option<GameDetails>,
@@ -183,6 +172,8 @@ impl GameDetailView {
             state,
             game_id,
             active_tab: DetailTab::Overview,
+            edit_open: false,
+            edit_tab: edit_page::EditTab::Details,
             play_privately: false,
             ach_filter: AchFilter::All,
             details: None,
@@ -416,9 +407,6 @@ impl GameDetailView {
         if self.ach_zoom.take().is_some() {
             closed = true;
         }
-        if self.inline_edit.take().is_some() {
-            closed = true;
-        }
         if self.edit_dialog.take().is_some() {
             closed = true;
         }
@@ -441,6 +429,10 @@ impl GameDetailView {
             closed = true;
         }
         if self.script_dialog.take().is_some() {
+            closed = true;
+        }
+        if !closed && self.edit_open {
+            self.close_edit_page(cx);
             closed = true;
         }
         if closed {
@@ -616,25 +608,25 @@ impl Render for GameDetailView {
                 DetailTab::Overview => {
                     overview::render_overview(self, &game, cx).into_any_element()
                 }
-                DetailTab::SavesLaunch => {
-                    saves_launch::render_saves_launch(self, &game, cx).into_any_element()
-                }
                 DetailTab::Achievements => {
                     achievements::render_achievements(self, cx).into_any_element()
                 }
                 DetailTab::MediaDlc => {
                     media_dlc::render_media_dlc(self, &game, cx).into_any_element()
                 }
-                DetailTab::Discord => {
-                    discord_tab::render_discord_tab(self, &game, cx).into_any_element()
-                }
-                DetailTab::Emulator => {
-                    emulator_tab::render_emulator_tab(self, &game, cx).into_any_element()
-                }
-                DetailTab::Scripts => {
-                    scripts_tab::render_scripts_tab(self, &game, cx).into_any_element()
-                }
             }
+        };
+
+        let content: gpui::AnyElement = if self.edit_open {
+            edit_page::render_edit_page(self, &game, game_accent, window, cx)
+        } else {
+            div()
+                .flex()
+                .flex_col()
+                .w_full()
+                .child(self.render_tabs(game_accent, window, cx))
+                .child(div().w_full().p(px(28.0)).child(body))
+                .into_any_element()
         };
 
         let mut root = div().relative().size_full().overflow_hidden().bg(bg).child(
@@ -645,8 +637,7 @@ impl Render for GameDetailView {
                 .size_full()
                 .overflow_y_scroll()
                 .child(hero::render_hero(self, &game, cx))
-                .child(self.render_tabs(game_accent, window, cx))
-                .child(div().w_full().p(px(28.0)).child(body)),
+                .child(content),
         );
         if let Some(dlg) = self.edit_dialog.clone() {
             root = root.child(dlg);

@@ -74,16 +74,6 @@ pub fn render_media_dlc(
                             .on_click(cx.listener(|this, _, window, cx| {
                                 this.open_media_manager_dialog(window, cx)
                             })),
-                    )
-                    .child(
-                        Button::new("media-tab-artwork")
-                            .outline()
-                            .small()
-                            .icon(lucide_icon("icons/image.svg", 12.0).text_color(fg))
-                            .label("Artwork…")
-                            .on_click(cx.listener(|this, _, window, cx| {
-                                this.open_artwork_dialog(window, cx)
-                            })),
                     ),
             ),
     );

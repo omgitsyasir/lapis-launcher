@@ -9,7 +9,6 @@ use gpui_kit::component::{
 };
 use lapis_domain::{EffectiveDetails, GameEntity};
 
-use crate::views::detail::inline_edit::render_inline_edit;
 use crate::views::detail::media_carousel::{build_media_items, render_media_tile, render_path_bar};
 use crate::views::detail::overview_extra::{
     render_compatibility_card, render_news_card, render_pc_requirements_card, render_ufs_saves_card,
@@ -114,132 +113,88 @@ pub fn render_overview(
         .flex_1()
         .min_w_0()
         .gap(px(16.0))
-        .when(view.inline_edit.is_some(), |col| {
-            col.child(render_inline_edit(view, cx))
-        })
-        .when(view.inline_edit.is_none(), |col| {
-            col.child(
-                detail_card(card_bg, border)
-                    .child(
+        .child(
+            detail_card(card_bg, border)
+                .child(
+                    div()
+                        .flex()
+                        .flex_wrap()
+                        .items_center()
+                        .justify_between()
+                        .gap(px(8.0))
+                        .child(
+                            div()
+                                .flex()
+                                .items_center()
+                                .gap(px(8.0))
+                                .child(
+                                    lucide_icon("icons/brand-steam.svg", 15.0)
+                                        .text_color(game_accent),
+                                )
+                                .child(div().text_base().text_color(fg).child("About")),
+                        )
+                        .when(!about_genres.is_empty(), |r| {
+                            r.child(div().flex().flex_wrap().gap(px(6.0)).children(
+                                about_genres.into_iter().take(4).map(|g| {
+                                    let icon_path = crate::assets::genre_icon_path(&g);
+                                    div()
+                                        .flex()
+                                        .items_center()
+                                        .gap(px(5.0))
+                                        .px(px(9.0))
+                                        .py(px(3.0))
+                                        .rounded_full()
+                                        .border_1()
+                                        .border_color(border)
+                                        .bg(theme.colors.background)
+                                        .text_xs()
+                                        .text_color(muted)
+                                        .child(lucide_icon(icon_path, 12.0).text_color(game_accent))
+                                        .child(g)
+                                }),
+                            ))
+                        }),
+                )
+                .child(
+                    div()
+                        .text_sm()
+                        .text_color(fg.opacity(0.9))
+                        .child(short_about),
+                )
+                .when_some(full_about, |card, full| {
+                    let expanded = view.about_expanded;
+                    card.child(
                         div()
                             .flex()
-                            .flex_wrap()
-                            .items_center()
-                            .justify_between()
-                            .gap(px(8.0))
+                            .flex_col()
+                            .gap(px(10.0))
                             .child(
-                                div()
-                                    .flex()
-                                    .items_center()
-                                    .gap(px(8.0))
-                                    .child(
-                                        lucide_icon("icons/brand-steam.svg", 15.0)
-                                            .text_color(game_accent),
-                                    )
-                                    .child(div().text_base().text_color(fg).child("About")),
+                                Button::new("ov-about-toggle")
+                                    .ghost()
+                                    .xsmall()
+                                    .label(if expanded {
+                                        "▾ Hide full description"
+                                    } else {
+                                        "▸ Show full description"
+                                    })
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        this.about_expanded = !this.about_expanded;
+                                        cx.notify();
+                                    })),
                             )
-                            .child(
-                                div()
-                                    .flex()
-                                    .items_center()
-                                    .gap(px(4.0))
-                                    .child(
-                                        Button::new("ov-artwork-btn")
-                                            .ghost()
-                                            .xsmall()
-                                            .icon(
-                                                lucide_icon("icons/image.svg", 12.0)
-                                                    .text_color(muted),
-                                            )
-                                            .label("Artwork")
-                                            .on_click(cx.listener(|this, _, window, cx| {
-                                                this.open_artwork_dialog(window, cx)
-                                            })),
-                                    )
-                                    .child(
-                                        Button::new("ov-edit-details-btn")
-                                            .ghost()
-                                            .xsmall()
-                                            .icon(
-                                                lucide_icon("icons/pencil.svg", 12.0)
-                                                    .text_color(muted),
-                                            )
-                                            .label("Edit details")
-                                            .on_click(cx.listener(|this, _, window, cx| {
-                                                this.open_inline_edit(window, cx)
-                                            })),
+                            .when(expanded, |c| {
+                                c.child(div().w_full().flex().justify_center().pt(px(4.0)).child(
+                                    div().max_w(px(760.0)).text_sm().text_color(muted).child(
+                                        gpui_kit::component::text::TextView::html(
+                                            "ov-about-html",
+                                            strip_html_imgs(&full),
+                                        ),
                                     ),
-                            )
-                            .when(!about_genres.is_empty(), |r| {
-                                r.child(div().flex().flex_wrap().gap(px(6.0)).children(
-                                    about_genres.into_iter().take(4).map(|g| {
-                                        let icon_path = crate::assets::genre_icon_path(&g);
-                                        div()
-                                            .flex()
-                                            .items_center()
-                                            .gap(px(5.0))
-                                            .px(px(9.0))
-                                            .py(px(3.0))
-                                            .rounded_full()
-                                            .border_1()
-                                            .border_color(border)
-                                            .bg(theme.colors.background)
-                                            .text_xs()
-                                            .text_color(muted)
-                                            .child(
-                                                lucide_icon(icon_path, 12.0)
-                                                    .text_color(game_accent),
-                                            )
-                                            .child(g)
-                                    }),
                                 ))
                             }),
                     )
-                    .child(
-                        div()
-                            .text_sm()
-                            .text_color(fg.opacity(0.9))
-                            .child(short_about),
-                    )
-                    .when_some(full_about, |card, full| {
-                        let expanded = view.about_expanded;
-                        card.child(
-                            div()
-                                .flex()
-                                .flex_col()
-                                .gap(px(10.0))
-                                .child(
-                                    Button::new("ov-about-toggle")
-                                        .ghost()
-                                        .xsmall()
-                                        .label(if expanded {
-                                            "▾ Hide full description"
-                                        } else {
-                                            "▸ Show full description"
-                                        })
-                                        .on_click(cx.listener(|this, _, _, cx| {
-                                            this.about_expanded = !this.about_expanded;
-                                            cx.notify();
-                                        })),
-                                )
-                                .when(expanded, |c| {
-                                    c.child(
-                                        div().w_full().flex().justify_center().pt(px(4.0)).child(
-                                            div()
-                                                .max_w(px(760.0))
-                                                .text_sm()
-                                                .text_color(muted)
-                                                .child(gpui_kit::component::text::TextView::html(
-                                                    "ov-about-html",
-                                                    strip_html_imgs(&full),
-                                                )),
-                                        ),
-                                    )
-                                }),
-                        )
-                    }),
-            )
-        })
+                }),
+        )
         .when(!media_items.is_empty(), |col| {
             col.child(
                 detail_card(card_bg, border)
@@ -385,23 +340,23 @@ pub fn render_overview(
                         .flex()
                         .items_center()
                         .justify_between()
-                        .child(div().text_base().text_color(fg).child("Achievements"))
                         .child(
                             div()
                                 .flex()
                                 .items_center()
-                                .gap(px(6.0))
+                                .gap(px(8.0))
                                 .child(
                                     Icon::new(LapisIcon::Trophy)
                                         .with_size(px(14.0 * scale))
                                         .text_color(game_accent),
                                 )
-                                .child(
-                                    div()
-                                        .text_xs()
-                                        .text_color(muted)
-                                        .child(format!("{unlocked}/{total_ach}")),
-                                ),
+                                .child(div().text_base().text_color(fg).child("Achievements")),
+                        )
+                        .child(
+                            div()
+                                .text_xs()
+                                .text_color(muted)
+                                .child(format!("{unlocked}/{total_ach}")),
                         ),
                 )
                 .child(

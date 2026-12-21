@@ -243,7 +243,9 @@ pub(super) fn render_appearance(view: &SettingsView, cx: &mut Context<SettingsVi
                             .with_size(Size::Small)
                             .label("Reset")
                             .on_click(move |_, _, cx| {
-                                scale_reset.update(cx, |s, cx| s.set_ui_scale(1.0, cx));
+                                scale_reset.update(cx, |s, cx| {
+                                    s.set_ui_scale(crate::prefs::UI_SCALE_DEFAULT, cx)
+                                });
                             }),
                     ),
                 &theme,

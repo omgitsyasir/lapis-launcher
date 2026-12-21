@@ -58,7 +58,11 @@ fn make_textarea(
 }
 
 impl InlineEditState {
-    fn new(game: &GameEntity, window: &mut Window, cx: &mut Context<GameDetailView>) -> Self {
+    pub(super) fn new(
+        game: &GameEntity,
+        window: &mut Window,
+        cx: &mut Context<GameDetailView>,
+    ) -> Self {
         let eff = EffectiveDetails::of(game);
         let title = game.title.clone();
         let description = eff.description.clone().unwrap_or_default();
@@ -103,20 +107,8 @@ impl InlineEditState {
 }
 
 impl GameDetailView {
-    pub(super) fn open_inline_edit(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(game) = self.game(cx) else {
-            return;
-        };
-        self.inline_edit = Some(InlineEditState::new(&game, window, cx));
-        self.inline_error = None;
-        self.active_tab = super::DetailTab::Overview;
-        cx.notify();
-    }
-
     pub(super) fn close_inline_edit(&mut self, cx: &mut Context<Self>) {
-        self.inline_edit = None;
-        self.inline_error = None;
-        cx.notify();
+        self.close_edit_page(cx);
     }
 
     pub(super) fn save_inline_edit(&mut self, cx: &mut Context<Self>) {
@@ -233,6 +225,8 @@ impl GameDetailView {
                     Ok(()) => {
                         this.inline_edit = None;
                         this.inline_error = None;
+                        this.edit_open = false;
+                        this.edit_tab = super::edit_page::EditTab::Details;
                         cx.notify();
                         this.reload_all(cx);
                         state.update(cx, |s, cx| {

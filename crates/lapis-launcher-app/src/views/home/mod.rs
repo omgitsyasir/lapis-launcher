@@ -1,8 +1,9 @@
-//! Unified Steam-style Home landing: hero shelf, continue playing, what's new, top rated.
+//! Unified Steam-style Home landing: hero carousel, continue playing, what's new, top rated.
 
 pub mod cards;
 
 use std::collections::HashSet;
+use std::time::Duration;
 
 use chrono::{DateTime, Utc};
 use gpui::{
@@ -17,14 +18,20 @@ use gpui_kit::component::{
 use lapis_domain::{EffectiveDetails, GameEntity};
 use uuid::Uuid;
 
+use crate::anim;
 use crate::routes::Route;
 use crate::state::LauncherState;
-use crate::widgets::{format_playtime, format_relative, lucide};
+use crate::widgets::lucide;
 use cards::{HomeCtx, render_hero, render_home_card, section_title};
 
 /// Home landing view rendered for [`Route::Home`].
 pub struct HomeView {
     state: Entity<LauncherState>,
+    hero_index: usize,
+    hero_dir: i8,
+    hero_total: usize,
+    /// Auto-advance ticks to skip after a manual carousel interaction.
+    hero_pause_ticks: u8,
     _subscription: Subscription,
 }
 
@@ -32,10 +39,67 @@ impl HomeView {
     /// Creates a new Home view observing `state`.
     pub fn new(state: Entity<LauncherState>, cx: &mut Context<Self>) -> Self {
         let subscription = cx.observe(&state, |_, _, cx| cx.notify());
-        Self {
+        let view = Self {
             state,
+            hero_index: 0,
+            hero_dir: 1,
+            hero_total: 0,
+            hero_pause_ticks: 0,
             _subscription: subscription,
+        };
+        view.start_auto_advance(cx);
+        view
+    }
+
+    fn start_auto_advance(&self, cx: &mut Context<Self>) {
+        let weak = cx.entity().downgrade();
+        cx.spawn(async move |_, cx| {
+            loop {
+                cx.background_executor().timer(Duration::from_secs(7)).await;
+                let alive = weak.update(cx, |this, cx| {
+                    if this.state.read(cx).route != Route::Home || this.hero_total <= 1 {
+                        return;
+                    }
+                    if this.hero_pause_ticks > 0 {
+                        this.hero_pause_ticks -= 1;
+                        return;
+                    }
+                    this.hero_index = (this.hero_index + 1) % this.hero_total;
+                    this.hero_dir = 1;
+                    cx.notify();
+                });
+                if alive.is_err() {
+                    break;
+                }
+            }
+        })
+        .detach();
+    }
+
+    pub(super) fn step_hero(&mut self, delta: isize, total: usize, cx: &mut Context<Self>) {
+        if total == 0 {
+            return;
         }
+        let cur = self.hero_index % total;
+        self.hero_index = (cur as isize + delta).rem_euclid(total as isize) as usize;
+        self.hero_dir = if delta >= 0 { 1 } else { -1 };
+        self.hero_pause_ticks = 3;
+        cx.notify();
+    }
+
+    pub(super) fn select_hero(&mut self, index: usize, total: usize, cx: &mut Context<Self>) {
+        if total == 0 {
+            return;
+        }
+        let next = index % total;
+        let cur = self.hero_index % total;
+        if next == cur {
+            return;
+        }
+        self.hero_dir = if next > cur { 1 } else { -1 };
+        self.hero_index = next;
+        self.hero_pause_ticks = 3;
+        cx.notify();
     }
 }
 
@@ -46,9 +110,18 @@ fn visible_games(games: &[GameEntity]) -> Vec<&GameEntity> {
         .collect()
 }
 
-fn pick_featured<'a>(games: &[&'a GameEntity]) -> Option<&'a GameEntity> {
-    if let Some(running) = games.iter().find(|g| g.state.is_running()) {
-        return Some(*running);
+fn push_unique<'a>(out: &mut Vec<&'a GameEntity>, game: &'a GameEntity) {
+    if !out.iter().any(|g| g.id == game.id) {
+        out.push(game);
+    }
+}
+
+fn featured_games<'a>(games: &[&'a GameEntity]) -> Vec<&'a GameEntity> {
+    let mut out: Vec<&GameEntity> = Vec::new();
+    for game in games.iter().copied() {
+        if game.state.is_running() {
+            push_unique(&mut out, game);
+        }
     }
     let mut installed: Vec<&GameEntity> = games
         .iter()
@@ -64,18 +137,25 @@ fn pick_featured<'a>(games: &[&'a GameEntity]) -> Option<&'a GameEntity> {
                     .playtime_seconds
                     .cmp(&EffectiveDetails::of(a).playtime_seconds)
             })
+            .then_with(|| a.title.to_lowercase().cmp(&b.title.to_lowercase()))
     });
-    if let Some(first) = installed.first() {
-        return Some(*first);
+    for game in installed {
+        push_unique(&mut out, game);
     }
-    if let Some(fav) = games
+    let mut favorites: Vec<&GameEntity> = games
         .iter()
         .copied()
-        .find(|g| EffectiveDetails::of(g).favorite)
-    {
-        return Some(fav);
+        .filter(|g| EffectiveDetails::of(g).favorite)
+        .collect();
+    favorites.sort_by_key(|g| g.title.to_lowercase());
+    for game in favorites {
+        push_unique(&mut out, game);
     }
-    games.first().copied()
+    for game in games.iter().copied() {
+        push_unique(&mut out, game);
+    }
+    out.truncate(10);
+    out
 }
 
 fn continue_playing<'a>(games: &[&'a GameEntity]) -> Vec<&'a GameEntity> {
@@ -135,12 +215,11 @@ fn row_section(
     subtitle: &'static str,
     games: &[&GameEntity],
     ctx: &HomeCtx<'_>,
-    note: impl Fn(&GameEntity) -> Option<String>,
 ) -> AnyElement {
     let theme = ctx.theme;
     let mut row = div().flex().flex_wrap().gap(px(12.0)).w_full();
     for game in games {
-        row = row.child(render_home_card(game, ctx, note(game), slot));
+        row = row.child(render_home_card(game, ctx, slot));
     }
     div()
         .flex()
@@ -173,47 +252,17 @@ impl Render for HomeView {
         let add_entity = self.state.clone();
         let header = div()
             .flex()
-            .items_end()
+            .items_center()
             .justify_between()
             .flex_wrap()
             .gap(px(10.0))
             .w_full()
             .child(
                 div()
-                    .flex()
-                    .flex_col()
-                    .gap(px(4.0))
-                    .child(
-                        div()
-                            .text_2xl()
-                            .font_bold()
-                            .text_color(theme.colors.foreground)
-                            .child("Home"),
-                    )
-                    .child(
-                        div()
-                            .text_sm()
-                            .text_color(theme.colors.muted_foreground)
-                            .child(format!(
-                                "{} games \u{2022} {} installed \u{2022} {} tracked",
-                                games.len(),
-                                games
-                                    .iter()
-                                    .filter(|g| matches!(
-                                        g.state,
-                                        lapis_domain::GameState::Installed
-                                            | lapis_domain::GameState::Running
-                                            | lapis_domain::GameState::Suspended
-                                    ))
-                                    .count(),
-                                format_playtime(
-                                    games
-                                        .iter()
-                                        .map(|g| EffectiveDetails::of(g).playtime_seconds)
-                                        .fold(0u64, u64::saturating_add)
-                                ),
-                            )),
-                    ),
+                    .text_2xl()
+                    .font_bold()
+                    .text_color(theme.colors.foreground)
+                    .child("Home"),
             )
             .child(
                 div()
@@ -318,10 +367,23 @@ impl Render for HomeView {
             theme: &theme,
             pinned: &pinned,
             now,
+            home: cx.entity().downgrade(),
         };
 
-        if let Some(featured) = pick_featured(&visible) {
-            body = body.child(render_hero(featured, &ctx));
+        let hero_list = featured_games(&visible);
+        let hero_total = hero_list.len();
+        self.hero_total = hero_total;
+        if hero_total > 0 {
+            let hero_index = self.hero_index % hero_total;
+            let featured = hero_list[hero_index];
+            let slide_key = ((hero_index as u64) << 8) | u64::from(self.hero_dir >= 0);
+            let from_x = if self.hero_dir >= 0 { 56.0 } else { -56.0 };
+            let hero = render_hero(featured, &ctx, hero_index, hero_total).into_any_element();
+            body = body.child(anim::slide_in_x(
+                ("home-hero-slide", slide_key),
+                from_x,
+                div().w_full().child(hero),
+            ));
         }
 
         let activity_feed = crate::widgets::activity_feed::render_local_activity_feed(
@@ -365,11 +427,6 @@ impl Render for HomeView {
                 "Jump back in",
                 &continue_list,
                 &ctx,
-                |game| {
-                    EffectiveDetails::of(game)
-                        .last_played
-                        .map(|ts| format!("Played {}", format_relative(ts, now)))
-                },
             ));
         }
 
@@ -381,16 +438,6 @@ impl Render for HomeView {
                 "Recently added or released",
                 &new_list,
                 &ctx,
-                |game| {
-                    game.metadata
-                        .fetched_on
-                        .map(|ts| format!("Added {}", format_relative(ts, now)))
-                        .or_else(|| {
-                            game.metadata
-                                .released_on
-                                .map(|d| format!("Released {}", d.format("%Y")))
-                        })
-                },
             ));
         }
 
@@ -402,10 +449,6 @@ impl Render for HomeView {
                 "By review score",
                 &rated,
                 &ctx,
-                |game| {
-                    crate::views::library::filter::game_rating_score(game)
-                        .map(|score| format!("{score}% rated"))
-                },
             ));
         }
 
@@ -421,7 +464,6 @@ impl Render for HomeView {
                 "Kept close at hand",
                 &pinned_games,
                 &ctx,
-                |_| Some("Pinned".to_string()),
             ));
         }
 

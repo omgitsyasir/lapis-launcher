@@ -337,9 +337,13 @@ pub fn render_hero(
                                     Button::new("hero-edit-btn")
                                         .ghost()
                                         .small()
-                                        .label("Edit")
+                                        .label("Edit game")
                                         .on_click(cx.listener(|this, _, window, cx| {
-                                            this.open_edit_dialog(window, cx)
+                                            this.open_edit_page(
+                                                super::edit_page::EditTab::Details,
+                                                window,
+                                                cx,
+                                            )
                                         })),
                                 )
                                 .child(

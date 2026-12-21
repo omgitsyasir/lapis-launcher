@@ -32,9 +32,7 @@ use crate::views::settings::SettingsView;
 use crate::views::toast_center::{render_toast_center, render_toasts};
 use crate::views::tools::{ExtensionsView, SavesView, StatsView};
 use crate::views::update_modal::render_update_modal;
-use crate::widgets::{
-    LapisIcon, SyncBadgeTone, brand_gem, count_pill, format_relative, sync_indicator,
-};
+use crate::widgets::{LapisIcon, SyncBadgeTone, brand_gem, count_pill, format_relative};
 
 gpui_kit::actions!(
     lapis,
@@ -337,7 +335,9 @@ impl ShellView {
     }
 
     fn on_zoom_reset(&mut self, _: &ZoomReset, window: &mut Window, cx: &mut Context<Self>) {
-        self.state.update(cx, |s, cx| s.set_ui_scale(1.0, cx));
+        self.state.update(cx, |s, cx| {
+            s.set_ui_scale(crate::prefs::UI_SCALE_DEFAULT, cx)
+        });
         let rem = self.state.read(cx).rem_size();
         window.set_rem_size(px(rem));
     }
@@ -431,6 +431,14 @@ impl ShellView {
         let scale = state.ui_scale;
         let ambient = state.ambient_background;
         let entries = state.sidebar_entries();
+        // Fixed geometry in both collapsed and expanded states so icons stay put while only
+        // the sidebar border and labels slide in/out.
+        let row_h = 36.0 * scale;
+        let row_gap = 4.0 * scale;
+        let icon_slot = 32.0 * scale;
+        let icon_size = 16.0 * scale;
+        let pad = 8.0 * scale;
+
         let target_width = px(if collapsed {
             48.0 * scale
         } else {
@@ -447,51 +455,83 @@ impl ShellView {
                 cx,
             )
         };
-        let nav_item = |id: ElementId,
-                        icon: LapisIcon,
-                        label: String,
-                        route: Route,
-                        badge: Option<(usize, gpui::Hsla)>,
-                        entity: Entity<LauncherState>| {
+
+        let sync_icon = match tone {
+            SyncBadgeTone::Ok => LapisIcon::CloudSave,
+            SyncBadgeTone::Syncing => LapisIcon::CloudSync,
+            SyncBadgeTone::Warning | SyncBadgeTone::Danger => LapisIcon::CloudAlert,
+            SyncBadgeTone::Offline => LapisIcon::ServerNode,
+        };
+
+        let visible: Vec<_> = entries.into_iter().filter(|e| e.visible).collect();
+        let active_idx = visible.iter().position(|e| e.key.route() == current);
+        let target_y = active_idx.unwrap_or(0) as f32 * (row_h + row_gap);
+        let highlight_y = anim::slide_to("sidebar-nav-highlight-y", target_y, 220, window, cx);
+
+        let mut nav_col = div().relative().flex().flex_col().gap(px(row_gap)).w_full();
+        if active_idx.is_some() {
+            nav_col = nav_col.child(
+                div()
+                    .absolute()
+                    .left_0()
+                    .right_0()
+                    .top(px(highlight_y))
+                    .h(px(row_h))
+                    .rounded(px(8.0 * scale))
+                    .bg(theme.colors.sidebar_accent),
+            );
+        }
+        for entry in &visible {
+            let key = entry.key;
+            let route = key.route();
             let active = current == route;
-            let bg = if active {
-                theme.colors.sidebar_accent
+            let icon_color = if active {
+                theme.colors.primary
             } else {
-                gpui::transparent_black()
+                theme.colors.muted_foreground
             };
             let fg = if active {
                 theme.colors.foreground
             } else {
                 theme.colors.muted_foreground
             };
-            let icon_color = if active {
-                theme.colors.primary
-            } else {
-                theme.colors.muted_foreground
+            let badge = match key {
+                SidebarKey::Library => Some((total_games, theme.colors.muted_foreground)),
+                SidebarKey::Installed => Some((installed, theme.colors.primary)),
+                SidebarKey::Saves => Some((conflicts, theme.colors.warning)),
+                _ => None,
             };
+            let label = i18n::tr(key.label_key()).to_owned();
             let tip = label.clone();
             let mut row = div()
-                .id(id)
+                .id(ElementId::from(("nav", key as usize)))
+                .relative()
+                .w_full()
+                .h(px(row_h))
                 .flex()
                 .items_center()
-                .when(collapsed, |r| r.justify_center().px(px(0.0)))
-                .when(!collapsed, |r| r.px(px(10.0 * scale)))
                 .gap(px(10.0 * scale))
-                .py(px(8.0 * scale))
                 .rounded(px(8.0 * scale))
-                .bg(bg)
                 .cursor_pointer()
-                .hover(|s| s.bg(theme.colors.sidebar_accent.opacity(0.75)))
+                .hover(|s| s.bg(theme.colors.sidebar_accent.opacity(0.45)))
                 .active(|s| s.opacity(0.85))
                 .tooltip(move |window, cx| {
                     gpui_kit::component::tooltip::Tooltip::new(tip.clone()).build(window, cx)
                 })
                 .child(
-                    Icon::new(icon)
-                        .with_size(px(16.0 * scale))
-                        .text_color(icon_color),
+                    div()
+                        .w(px(icon_slot))
+                        .h_full()
+                        .flex_shrink_0()
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .child(
+                            Icon::new(key.icon())
+                                .with_size(px(icon_size))
+                                .text_color(icon_color),
+                        ),
                 );
-
             if !collapsed {
                 row = row
                     .child(
@@ -500,6 +540,7 @@ impl ShellView {
                             .min_w_0()
                             .overflow_hidden()
                             .text_ellipsis()
+                            .whitespace_nowrap()
                             .text_sm()
                             .font_weight(gpui::FontWeight::NORMAL)
                             .text_color(fg)
@@ -511,36 +552,28 @@ impl ShellView {
                             .map(|(c, col)| count_pill(c, col, active)),
                     );
             }
+            let nav_state = self.state.clone();
+            nav_col = nav_col.child(row.on_click(move |_, _, cx| {
+                nav_state.update(cx, |s, cx| s.navigate(route, cx));
+            }));
+        }
 
-            row.on_click(move |_, _, cx| {
-                entity.update(cx, |s, cx| s.navigate(route, cx));
-            })
+        let settings_active = matches!(current, Route::Settings(_));
+        let settings_icon_color = if settings_active {
+            theme.colors.primary
+        } else {
+            theme.colors.muted_foreground
         };
-
+        let settings_fg = if settings_active {
+            theme.colors.foreground
+        } else {
+            theme.colors.muted_foreground
+        };
+        let sync_color = tone.color(&theme);
         let sync_nav_entity = self.state.clone();
         let settings_entity = self.state.clone();
-
-        let mut nav_col = div().flex().flex_col().gap(px(4.0));
-        for entry in entries {
-            if !entry.visible {
-                continue;
-            }
-            let key = entry.key;
-            let badge = match key {
-                SidebarKey::Library => Some((total_games, theme.colors.muted_foreground)),
-                SidebarKey::Installed => Some((installed, theme.colors.primary)),
-                SidebarKey::Saves => Some((conflicts, theme.colors.warning)),
-                _ => None,
-            };
-            nav_col = nav_col.child(nav_item(
-                ElementId::from(("nav", key as usize)),
-                key.icon(),
-                i18n::tr(key.label_key()).to_owned(),
-                key.route(),
-                badge,
-                self.state.clone(),
-            ));
-        }
+        let sync_tip = format!("Sync: {sync_label}");
+        let settings_label = i18n::tr("nav.settings");
 
         div()
             .w(sidebar_width)
@@ -557,102 +590,144 @@ impl ShellView {
             } else {
                 theme.colors.sidebar
             })
-            .p(px(if collapsed { 6.0 * scale } else { 10.0 * scale }))
+            .p(px(pad))
             .child(
-                div().flex().flex_col().gap(px(14.0)).child(nav_col).child(
-                    div()
-                        .h(px(1.0))
-                        .w_full()
-                        .bg(theme.colors.sidebar_border.opacity(0.6)),
-                ),
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(12.0 * scale))
+                    .w_full()
+                    .child(nav_col)
+                    .child(
+                        div()
+                            .h(px(1.0))
+                            .w_full()
+                            .bg(theme.colors.sidebar_border.opacity(0.6)),
+                    ),
             )
             .child(
                 div()
                     .flex()
                     .flex_col()
-                    .gap(px(6.0))
-                    .pt(px(12.0))
+                    .gap(px(row_gap))
+                    .w_full()
+                    .pt(px(10.0 * scale))
                     .border_t_1()
                     .border_color(theme.colors.sidebar_border.opacity(0.6))
                     .child(
                         div()
                             .id("sidebar-sync-btn")
+                            .w_full()
+                            .h(px(row_h))
+                            .flex()
+                            .items_center()
+                            .gap(px(10.0 * scale))
+                            .rounded(px(8.0 * scale))
                             .cursor_pointer()
+                            .hover(|s| s.bg(theme.colors.sidebar_accent.opacity(0.45)))
+                            .active(|s| s.opacity(0.85))
+                            .tooltip(move |window, cx| {
+                                gpui_kit::component::tooltip::Tooltip::new(sync_tip.clone())
+                                    .build(window, cx)
+                            })
                             .on_click(move |_, _, cx| {
                                 sync_nav_entity.update(cx, |s, cx| {
                                     s.navigate(Route::Settings(SettingsSection::ServerSync), cx);
                                 });
                             })
-                            .child(if collapsed {
-                                gpui::IntoElement::into_any_element(
-                                    div().flex().justify_center().py(px(6.0)).child(
-                                        Icon::new(LapisIcon::ServerNode)
-                                            .with_size(px(16.0 * scale))
-                                            .text_color(tone.color(&theme)),
+                            .child(
+                                div()
+                                    .w(px(icon_slot))
+                                    .h_full()
+                                    .flex_shrink_0()
+                                    .flex()
+                                    .items_center()
+                                    .justify_center()
+                                    .child(
+                                        Icon::new(sync_icon)
+                                            .with_size(px(icon_size))
+                                            .text_color(sync_color),
                                     ),
+                            )
+                            .when(!collapsed, |row| {
+                                row.child(
+                                    div()
+                                        .flex_1()
+                                        .min_w_0()
+                                        .overflow_hidden()
+                                        .text_ellipsis()
+                                        .whitespace_nowrap()
+                                        .text_sm()
+                                        .text_color(sync_color)
+                                        .child(sync_label),
                                 )
-                            } else {
-                                gpui::IntoElement::into_any_element(sync_indicator(
-                                    tone, sync_label, &theme,
-                                ))
                             }),
                     )
-                    .child({
-                        let active = matches!(current, Route::Settings(_));
-                        let bg = if active {
-                            theme.colors.sidebar_accent
-                        } else {
-                            gpui::transparent_black()
-                        };
-                        let fg = if active {
-                            theme.colors.foreground
-                        } else {
-                            theme.colors.muted_foreground
-                        };
-                        let icon_color = if active {
-                            theme.colors.primary
-                        } else {
-                            theme.colors.muted_foreground
-                        };
-                        let mut row = div()
+                    .child(
+                        div()
                             .id("nav-settings")
+                            .relative()
+                            .w_full()
+                            .h(px(row_h))
                             .flex()
                             .items_center()
-                            .when(collapsed, |r| r.justify_center().px(px(0.0)))
-                            .when(!collapsed, |r| r.px(px(10.0 * scale)))
                             .gap(px(10.0 * scale))
-                            .py(px(8.0 * scale))
                             .rounded(px(8.0 * scale))
-                            .bg(bg)
                             .cursor_pointer()
-                            .hover(|s| s.bg(theme.colors.sidebar_accent.opacity(0.75)))
+                            .hover(|s| s.bg(theme.colors.sidebar_accent.opacity(0.45)))
                             .active(|s| s.opacity(0.85))
-                            .tooltip(|window, cx| {
-                                gpui_kit::component::tooltip::Tooltip::new(i18n::tr("nav.settings"))
+                            .tooltip(move |window, cx| {
+                                gpui_kit::component::tooltip::Tooltip::new(settings_label)
                                     .build(window, cx)
                             })
+                            .on_click(move |_, _, cx| {
+                                settings_entity.update(cx, |s, cx| {
+                                    s.navigate(Route::Settings(SettingsSection::Appearance), cx)
+                                });
+                            })
+                            .when(settings_active, |row| {
+                                row.child(
+                                    div()
+                                        .absolute()
+                                        .left_0()
+                                        .right_0()
+                                        .top_0()
+                                        .bottom_0()
+                                        .rounded(px(8.0 * scale))
+                                        .bg(theme.colors.sidebar_accent),
+                                )
+                            })
                             .child(
-                                Icon::new(IconName::Settings)
-                                    .with_size(px(16.0 * scale))
-                                    .text_color(icon_color),
-                            );
-                        if !collapsed {
-                            row = row.child(
                                 div()
-                                    .flex_1()
-                                    .min_w_0()
-                                    .text_sm()
-                                    .font_weight(gpui::FontWeight::NORMAL)
-                                    .text_color(fg)
-                                    .child(i18n::tr("nav.settings")),
-                            );
-                        }
-                        row.on_click(move |_, _, cx| {
-                            settings_entity.update(cx, |s, cx| {
-                                s.navigate(Route::Settings(SettingsSection::Appearance), cx)
-                            });
-                        })
-                    }),
+                                    .relative()
+                                    .w(px(icon_slot))
+                                    .h_full()
+                                    .flex_shrink_0()
+                                    .flex()
+                                    .items_center()
+                                    .justify_center()
+                                    .child(
+                                        Icon::new(IconName::Settings)
+                                            .with_size(px(icon_size))
+                                            .text_color(settings_icon_color),
+                                    ),
+                            )
+                            .when(!collapsed, |row| {
+                                row.child(
+                                    div()
+                                        .relative()
+                                        .flex_1()
+                                        .min_w_0()
+                                        .overflow_hidden()
+                                        .text_ellipsis()
+                                        .whitespace_nowrap()
+                                        .text_sm()
+                                        .font_weight(gpui::FontWeight::NORMAL)
+                                        .text_color(settings_fg)
+                                        .child(settings_label),
+                                )
+                            }),
+                    ),
             )
     }
 
@@ -1209,7 +1284,7 @@ impl Render for ShellView {
                             .h_full()
                             .flex()
                             .overflow_hidden()
-                            .child(anim::enter_page(("route-view", route_key), viewport))
+                            .child(anim::fade_in(("route-view", route_key), viewport))
                             .when(drawer_open, |this| {
                                 this.child(anim::enter_right(
                                     ("drawer-view", drawer_key),

@@ -9,11 +9,12 @@ use gpui::{
 use gpui_kit::component::{Icon, Sizable, Size, StyledExt, theme::Theme};
 use lapis_domain::{EffectiveDetails, GameEntity, GameState, GameSyncKind};
 
+use super::banner::{BannerArt, resolve_banner_art};
 use super::card_parts::{
     LibraryRenderCtx, action_button, fav_button, game_flags, game_key, game_menu_for,
     has_deliverable_source, pin_button, select_toggle, title_runs, with_game_menu,
 };
-use super::filter::{cover_hue, game_has_conflict, game_monogram, resolve_cover_path};
+use super::filter::{cover_hue, game_has_conflict, game_monogram};
 use crate::routes::Route;
 use crate::widgets::{LapisIcon, format_bytes, format_playtime, format_relative, status_pill};
 
@@ -48,7 +49,7 @@ pub fn render_list(games: &[&GameEntity], ctx: &LibraryRenderCtx<'_>) -> Div {
             .font_medium()
             .text_color(theme.colors.muted_foreground)
             .child(div().w(px(20.0)).flex_shrink_0())
-            .child(div().w(px(32.0)).flex_shrink_0())
+            .child(div().w(px(80.0)).flex_shrink_0())
             .child(div().flex_1().min_w_0().child("TITLE"))
             .child(header_cell(100.0, "STATUS"))
             .child(header_cell(78.0, "PLAYTIME"))
@@ -61,7 +62,7 @@ pub fn render_list(games: &[&GameEntity], ctx: &LibraryRenderCtx<'_>) -> Div {
 
     for (idx, game) in games.iter().enumerate() {
         let has_conflict = game_has_conflict(game, ctx.conflict_ids);
-        let cover_path = resolve_cover_path(game, ctx.media_root);
+        let cover_path = resolve_banner_art(game, ctx.media_root, BannerArt::Header);
         let is_last = idx + 1 == games.len();
         table = table.child(render_row(
             game,
@@ -189,9 +190,9 @@ fn render_row(
         )))
         .child(
             div()
-                .w(px(32.0))
-                .h(px(46.0))
-                .rounded(px(5.0))
+                .w(px(80.0))
+                .h(px(45.0))
+                .rounded(px(6.0))
                 .overflow_hidden()
                 .border_1()
                 .border_color(theme.colors.border.opacity(0.7))

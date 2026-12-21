@@ -33,33 +33,32 @@ fn motion(duration_ms: u64) -> (Duration, bool) {
     (d, reduced)
 }
 
-/// Fades a block in and lifts it into place whenever `key` changes (300 ms, 18 px).
-pub fn enter_up(key: impl Into<ElementId>, child: impl IntoElement + 'static) -> impl IntoElement {
-    let (duration, reduced) = motion(300);
-    let distance = if reduced { 0.0 } else { 18.0 };
+/// Fades a block in place whenever `key` changes (180 ms). Pages "blink" in while the
+/// navigation highlight slides underneath, keeping view switches calm and quick.
+pub fn fade_in(key: impl Into<ElementId>, child: impl IntoElement + 'static) -> impl IntoElement {
+    let (duration, reduced) = motion(180);
     let from = if reduced { 1.0 } else { 0.0 };
     EffectTransition::new(duration)
         .ease(ease_out_cubic)
         .fade(from, 1.0)
-        .slide_y(px(distance), px(0.0))
-        .apply(div().relative().child(child), key)
+        .apply(div().relative().size_full().child(child), key)
 }
 
-/// Full-page route transition (380 ms, 26 px lift, fade + tiny horizontal settle).
-pub fn enter_page(
+/// Slides a block in from `from_x` pixels (negative = from the left) with a quick fade.
+/// Used by the Home featured carousel when stepping between games.
+pub fn slide_in_x(
     key: impl Into<ElementId>,
+    from_x: f32,
     child: impl IntoElement + 'static,
 ) -> impl IntoElement {
-    let (duration, reduced) = motion(380);
-    let distance = if reduced { 0.0 } else { 26.0 };
-    let drift = if reduced { 0.0 } else { 8.0 };
+    let (duration, reduced) = motion(280);
+    let distance = if reduced { 0.0 } else { from_x };
     let from = if reduced { 1.0 } else { 0.0 };
     EffectTransition::new(duration)
         .ease(ease_out_cubic)
         .fade(from, 1.0)
-        .slide_y(px(distance), px(0.0))
-        .slide_x(px(drift), px(0.0))
-        .apply(div().relative().size_full().child(child), key)
+        .slide_x(px(distance), px(0.0))
+        .apply(div().relative().child(child), key)
 }
 
 /// Slides a block in from the right whenever `key` changes (340 ms, 56 px).

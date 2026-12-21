@@ -344,7 +344,7 @@ impl Render for ArtworkPickerDialog {
     }
 }
 
-fn cached_preview(
+pub(super) fn cached_preview(
     art: Option<&lapis_domain::ArtworkImage>,
     cache: &std::collections::HashMap<String, CachedImage>,
 ) -> Option<Arc<gpui::RenderImage>> {

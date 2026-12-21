@@ -65,6 +65,8 @@ pub struct LibraryView {
     pub(super) saving_filter: bool,
     pub(super) tag_input: Entity<InputState>,
     pub(super) advanced_open: bool,
+    /// Whether the compact display-options drawer (size, density, art, hover, badges) is open.
+    pub(super) banner_controls_open: bool,
     pub(super) clear_save_input: bool,
     pub(super) clear_tag_input: bool,
     pub(super) poster_slider: Entity<SliderState>,
@@ -187,6 +189,7 @@ impl LibraryView {
             saving_filter: false,
             tag_input,
             advanced_open: false,
+            banner_controls_open: false,
             clear_save_input: false,
             clear_tag_input: false,
             poster_slider,
@@ -573,7 +576,7 @@ impl Render for LibraryView {
             .overflow_y_scrollbar()
             .child(header)
             .when_some(bulk, |root, bar| root.child(bar))
-            .child(anim::enter_up(
+            .child(anim::fade_in(
                 ("library-body", body_key),
                 div().w_full().child(body),
             ))
