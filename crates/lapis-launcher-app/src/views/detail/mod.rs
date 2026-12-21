@@ -42,6 +42,7 @@ use gpui_kit::component::{
     input::InputState,
     spinner::Spinner,
     tab::{Tab, TabBar},
+    tree::TreeState,
 };
 use lapis_domain::{
     GameEntity, ProcessorSettings, SaveLineageEntry, ScriptHookKind, ScriptsSettings,
@@ -117,6 +118,8 @@ pub struct GameDetailView {
     pub play_info: Option<PlayInfo>,
     pub save_history: Vec<SaveLineageEntry>,
     pub save_nodes: Vec<SaveNodeDto>,
+    /// Lazily built file tree for the expanded save snapshot.
+    pub save_tree: Entity<TreeState>,
     pub emulator_status: Option<EmulatorStatus>,
     pub emulator_save_dir: Option<lapis_engine::EmulatorSaveDir>,
     pub processor_settings: Option<ProcessorSettings>,
@@ -192,6 +195,7 @@ impl GameDetailView {
             play_info: None,
             save_history: Vec::new(),
             save_nodes: Vec::new(),
+            save_tree: cx.new(|cx| TreeState::new(cx)),
             emulator_status: None,
             emulator_save_dir: None,
             processor_settings: None,

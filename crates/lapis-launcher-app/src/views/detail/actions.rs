@@ -158,6 +158,7 @@ impl GameDetailView {
                     this.play_info = play_info;
                     this.save_history = save_history;
                     this.save_nodes = save_nodes;
+                    this.rebuild_save_tree(cx);
                     this.emulator_status = emulator_status;
                     this.emulator_save_dir = emulator_save_dir;
                     if processor_settings.is_some() {

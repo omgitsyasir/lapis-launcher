@@ -3,8 +3,10 @@
 use chrono::Utc;
 use gpui::{Context, Hsla, IntoElement, ParentElement, Styled, div, prelude::FluentBuilder, px};
 use gpui_kit::component::{
-    ActiveTheme, Icon, Sizable,
+    ActiveTheme, Icon, Sizable, Size,
     button::{Button, ButtonVariants},
+    collapsible::Collapsible,
+    description_list::DescriptionList,
     progress::Progress,
 };
 use lapis_domain::{EffectiveDetails, GameEntity};
@@ -164,34 +166,31 @@ pub fn render_overview(
                 .when_some(full_about, |card, full| {
                     let expanded = view.about_expanded;
                     card.child(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .gap(px(10.0))
+                        Collapsible::new()
+                            .open(expanded)
+                            .motion_id("ov-about-collapsible")
                             .child(
                                 Button::new("ov-about-toggle")
                                     .ghost()
                                     .xsmall()
                                     .label(if expanded {
-                                        "▾ Hide full description"
+                                        "Hide full description"
                                     } else {
-                                        "▸ Show full description"
+                                        "Show full description"
                                     })
                                     .on_click(cx.listener(|this, _, _, cx| {
                                         this.about_expanded = !this.about_expanded;
                                         cx.notify();
                                     })),
                             )
-                            .when(expanded, |c| {
-                                c.child(div().w_full().flex().justify_center().pt(px(4.0)).child(
-                                    div().max_w(px(760.0)).text_sm().text_color(muted).child(
-                                        gpui_kit::component::text::TextView::html(
-                                            "ov-about-html",
-                                            strip_html_imgs(&full),
-                                        ),
+                            .content(div().w_full().flex().justify_center().pt(px(4.0)).child(
+                                div().max_w(px(760.0)).text_sm().text_color(muted).child(
+                                    gpui_kit::component::text::TextView::html(
+                                        "ov-about-html",
+                                        strip_html_imgs(&full),
                                     ),
-                                ))
-                            }),
+                                ),
+                            )),
                     )
                 }),
         )
@@ -327,6 +326,37 @@ pub fn render_overview(
                 }),
         );
 
+    let mut details_list = DescriptionList::new()
+        .bordered(false)
+        .columns(1)
+        .label_width(px(96.0))
+        .with_size(Size::XSmall)
+        .item("Developer", developers, 1)
+        .item("Publisher", publishers, 1)
+        .item("Release", release_date, 1)
+        .item("Genres", genres, 1);
+    if !tags_text.is_empty() {
+        details_list = details_list.item("Tags", tags_text, 1);
+    }
+    if let Some(eng) = game.probe.as_ref().and_then(|p| p.engine.clone()) {
+        details_list = details_list.item("Engine", eng, 1);
+    }
+    if let Some(arch) = game.probe.as_ref().and_then(|p| p.architecture.clone()) {
+        details_list = details_list.item("Architecture", arch, 1);
+    }
+    if let Some(build) = game.probe.as_ref().and_then(|p| p.build_id.clone()) {
+        details_list = details_list.item("Build ID", build, 1);
+    }
+    if let Some(kind) = game
+        .probe
+        .as_ref()
+        .and_then(|p| p.variant.as_ref())
+        .filter(|v| v.kind != "unknown")
+        .map(|v| v.kind.clone())
+    {
+        details_list = details_list.item("Variant", kind, 1);
+    }
+
     let right_col = div()
         .flex()
         .flex_col()
@@ -422,33 +452,7 @@ pub fn render_overview(
         .child(
             detail_card(card_bg, border)
                 .child(div().text_base().text_color(fg).child("Details"))
-                .child(fact_row("Developer", developers, fg, muted))
-                .child(fact_row("Publisher", publishers, fg, muted))
-                .child(fact_row("Release", release_date, fg, muted))
-                .child(fact_row("Genres", genres, fg, muted))
-                .when(!tags_text.is_empty(), |c| {
-                    c.child(fact_row("Tags", tags_text.clone(), fg, muted))
-                })
-                .when_some(
-                    game.probe.as_ref().and_then(|p| p.engine.clone()),
-                    |c, eng| c.child(fact_row("Engine", eng, fg, muted)),
-                )
-                .when_some(
-                    game.probe.as_ref().and_then(|p| p.architecture.clone()),
-                    |c, arch| c.child(fact_row("Architecture", arch, fg, muted)),
-                )
-                .when_some(
-                    game.probe.as_ref().and_then(|p| p.build_id.clone()),
-                    |c, b| c.child(fact_row("Build ID", b, fg, muted)),
-                )
-                .when_some(
-                    game.probe
-                        .as_ref()
-                        .and_then(|p| p.variant.as_ref())
-                        .filter(|v| v.kind != "unknown")
-                        .map(|v| v.kind.clone()),
-                    |c, kind| c.child(fact_row("Variant", kind, fg, muted)),
-                )
+                .child(details_list)
                 .when_some(install_path.clone(), |c, dir| {
                     let sub = dir.to_string_lossy().to_string();
                     let open_dir = dir;

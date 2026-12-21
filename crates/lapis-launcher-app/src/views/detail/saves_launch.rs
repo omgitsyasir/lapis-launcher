@@ -8,6 +8,8 @@ use gpui::{
 use gpui_kit::component::{
     ActiveTheme, Icon, IconName, Sizable,
     button::{Button, ButtonVariants},
+    list::ListItem,
+    tree::{Tree, TreeItem},
 };
 use lapis_domain::GameEntity;
 
@@ -165,16 +167,6 @@ pub fn render_saves_launch(
                 .child("No snapshots recorded yet."),
         );
     } else {
-        let resolved_dirs: Vec<std::path::PathBuf> = view
-            .host_scan
-            .as_ref()
-            .map(|h| {
-                h.discovered_saves
-                    .iter()
-                    .map(|d| std::path::PathBuf::from(&d.resolved_path))
-                    .collect()
-            })
-            .unwrap_or_default();
         cloud_card = cloud_card
             .child(
                 div()
@@ -219,11 +211,6 @@ pub fn render_saves_launch(
                         detail.push_str(" · remote only");
                     }
                 }
-                let tree_lines = if expanded {
-                    build_save_tree(&resolved_dirs)
-                } else {
-                    Vec::new()
-                };
                 let dev_line = entry.device_id.clone();
                 let parent_line = entry.parent_save_id.clone();
                 let node_name = node.and_then(|n| n.device_name.clone());
@@ -273,6 +260,7 @@ pub fn render_saves_launch(
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 if !this.expanded_snapshots.remove(&toggle_id) {
                                     this.expanded_snapshots.insert(toggle_id.clone());
+                                    this.rebuild_save_tree(cx);
                                 }
                                 cx.notify();
                             }))
@@ -473,40 +461,58 @@ pub fn render_saves_launch(
                                         }),
                                 )
                                 .map(|t| {
-                                    if tree_lines.is_empty() {
+                                    if view.save_tree.read(cx).entry(0).is_none() {
                                         t.child(
                                             div().text_xs().text_color(muted).child(
                                                 "No save files found at resolved host path.",
                                             ),
                                         )
                                     } else {
-                                        t.children(tree_lines.into_iter().map(
-                                            |(depth, is_dir, text)| {
-                                                div()
-                                                    .flex()
-                                                    .items_center()
-                                                    .gap(px(6.0))
-                                                    .pl(px((depth as f32) * 14.0))
-                                                    .text_xs()
-                                                    .text_color(if is_dir { fg } else { muted })
-                                                    .child(
-                                                        lucide_icon(
-                                                            if is_dir {
-                                                                "icons/folder.svg"
-                                                            } else {
-                                                                "icons/file-text.svg"
-                                                            },
-                                                            12.0,
+                                        let tree = view.save_tree.clone();
+                                        t.child(
+                                            div()
+                                                .h(px(180.0))
+                                                .w_full()
+                                                .rounded(px(6.0))
+                                                .border_1()
+                                                .border_color(border.opacity(0.6))
+                                                .child(Tree::new(
+                                                    &tree,
+                                                    move |_ix, entry, _, _, _| {
+                                                        let is_dir = entry.is_folder();
+                                                        ListItem::new(entry.item().id.clone())
+                                                        .pl(px((entry.depth() as f32) * 12.0))
+                                                        .child(
+                                                            div()
+                                                                .flex()
+                                                                .items_center()
+                                                                .gap(px(6.0))
+                                                                .text_xs()
+                                                                .text_color(if is_dir {
+                                                                    fg
+                                                                } else {
+                                                                    muted
+                                                                })
+                                                                .child(
+                                                                    lucide_icon(
+                                                                        if is_dir {
+                                                                            "icons/folder.svg"
+                                                                        } else {
+                                                                            "icons/file-text.svg"
+                                                                        },
+                                                                        12.0,
+                                                                    )
+                                                                    .text_color(if is_dir {
+                                                                        primary
+                                                                    } else {
+                                                                        muted
+                                                                    }),
+                                                                )
+                                                                .child(entry.item().label.clone()),
                                                         )
-                                                        .text_color(if is_dir {
-                                                            primary
-                                                        } else {
-                                                            muted
-                                                        }),
-                                                    )
-                                                    .child(text)
-                                            },
-                                        ))
+                                                    },
+                                                )),
+                                        )
                                     }
                                 }),
                         )
@@ -1013,12 +1019,37 @@ pub fn render_saves_launch(
     stack
 }
 
-fn build_save_tree(roots: &[std::path::PathBuf]) -> Vec<(usize, bool, String)> {
-    const MAX_ENTRIES: usize = 40;
+impl GameDetailView {
+    /// Rebuilds the saved-file browser tree from the latest host scan.
+    pub(super) fn rebuild_save_tree(&mut self, cx: &mut Context<Self>) {
+        let roots: Vec<std::path::PathBuf> = self
+            .host_scan
+            .as_ref()
+            .map(|h| {
+                h.discovered_saves
+                    .iter()
+                    .map(|d| std::path::PathBuf::from(&d.resolved_path))
+                    .collect()
+            })
+            .unwrap_or_default();
+        let items = build_save_tree_items(&roots);
+        self.save_tree
+            .update(cx, |tree, cx| tree.set_items(items, cx));
+    }
+}
+
+fn build_save_tree_items(roots: &[std::path::PathBuf]) -> Vec<TreeItem> {
+    const MAX_ENTRIES: usize = 80;
     const MAX_DEPTH: usize = 4;
 
-    fn walk(dir: &std::path::Path, depth: usize, out: &mut Vec<(usize, bool, String)>) {
-        if depth > MAX_DEPTH || out.len() >= MAX_ENTRIES {
+    fn walk(
+        dir: &std::path::Path,
+        depth: usize,
+        remaining: &mut usize,
+        counter: &mut usize,
+        out: &mut Vec<TreeItem>,
+    ) {
+        if depth > MAX_DEPTH || *remaining == 0 {
             return;
         }
         let Ok(read) = std::fs::read_dir(dir) else {
@@ -1040,28 +1071,49 @@ fn build_save_tree(roots: &[std::path::PathBuf]) -> Vec<(usize, bool, String)> {
                 .then_with(|| a.1.to_ascii_lowercase().cmp(&b.1.to_ascii_lowercase()))
         });
         for (is_dir, name, path, size) in entries {
-            if out.len() >= MAX_ENTRIES {
-                out.push((depth, false, "… (truncated)".to_string()));
+            if *remaining == 0 {
                 return;
             }
+            *remaining -= 1;
+            let id = format!("save-tree-{}", *counter);
+            *counter += 1;
             if is_dir {
-                out.push((depth, true, format!("{name}/")));
-                walk(&path, depth + 1, out);
+                let mut children = Vec::new();
+                walk(&path, depth + 1, remaining, counter, &mut children);
+                out.push(
+                    TreeItem::new(id, format!("{name}/"))
+                        .folder(true)
+                        .expanded(true)
+                        .children(children),
+                );
             } else {
-                out.push((depth, false, format!("{name} ({})", format_bytes(size))));
+                out.push(TreeItem::new(
+                    id,
+                    format!("{name} ({})", format_bytes(size)),
+                ));
             }
         }
     }
 
     let mut out = Vec::new();
+    let mut remaining = MAX_ENTRIES;
+    let mut counter = 0usize;
     for root in roots {
-        if root.is_dir() && out.len() < MAX_ENTRIES {
+        if root.is_dir() && remaining > 0 {
+            remaining -= 1;
             let label = root
                 .file_name()
                 .map(|n| format!("{}/", n.to_string_lossy()))
                 .unwrap_or_else(|| root.to_string_lossy().into_owned());
-            out.push((0, true, label));
-            walk(root, 1, &mut out);
+            let mut children = Vec::new();
+            walk(root, 1, &mut remaining, &mut counter, &mut children);
+            out.push(
+                TreeItem::new(format!("save-tree-root-{}", counter), label)
+                    .folder(true)
+                    .expanded(true)
+                    .children(children),
+            );
+            counter += 1;
         }
     }
     out

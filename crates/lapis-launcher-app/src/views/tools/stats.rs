@@ -10,8 +10,8 @@ use gpui::{
     relative,
 };
 use gpui_kit::component::{
-    ActiveTheme, Icon, Sizable, Size, StyledExt, button::Button, scroll::ScrollableElement,
-    spinner::Spinner, theme::Theme,
+    ActiveTheme, Icon, Sizable, Size, StyledExt, button::Button, chart::BarChart,
+    plot::shape::BarAlignment, scroll::ScrollableElement, spinner::Spinner, theme::Theme,
 };
 use lapis_domain::{PlaytimeDay, RemoteState};
 
@@ -493,36 +493,50 @@ fn render_activity_strip(
             .into_any_element();
     }
 
-    let max_bar = peak_secs.max(1);
-    let mut strip = div()
-        .h(px(56.0))
-        .w_full()
-        .px(px(8.0))
-        .py(px(6.0))
-        .rounded(px(8.0))
-        .bg(theme.colors.background)
-        .flex()
-        .items_end()
-        .gap(px(2.0));
+    let max_bar = peak_secs.max(1) as f32;
+    let primary = theme.colors.primary;
+    let idle = theme.colors.border.opacity(0.6);
+    let series_for_chart = series.clone();
+    let chart = BarChart::new(series)
+        .id("stats-activity-chart")
+        .accessibility_label("Playtime per day over the last 90 days")
+        .band(|(date, _)| date.format("%b %d").to_string())
+        .value(|(_, secs)| *secs as f64)
+        .label(|(date, _)| date.format("%b %d").to_string())
+        .label_axis(true)
+        .band_tick_count(7)
+        .tick_margin(7)
+        .value_axis(false)
+        .grid(false)
+        .alignment(BarAlignment::Bottom)
+        .corner_radii(gpui::Corners::all(px(2.0)))
+        .padding_inner(0.2)
+        .padding_outer(0.02)
+        .max_band_width(px(10.0))
+        .min_length(2.0)
+        .appear_key(series_for_chart.len())
+        .tooltip_title(|(date, _)| date.format("%A, %b %d").to_string().into())
+        .tooltip_value(|_, value| format_playtime(value.max(0.0) as u64).into())
+        .fill(move |(_, secs), _, _, _| {
+            if *secs == 0 {
+                idle
+            } else {
+                let ratio = (*secs as f32 / max_bar).clamp(0.18, 1.0);
+                primary.opacity(0.45 + 0.55 * ratio)
+            }
+        });
 
-    for (_, secs) in series {
-        let (bar_h, color) = if secs == 0 {
-            (0.08, theme.colors.border.opacity(0.6))
-        } else {
-            let ratio = (secs as f32 / max_bar as f32).clamp(0.18, 1.0);
-            (ratio, theme.colors.primary.opacity(0.45 + 0.55 * ratio))
-        };
-        strip = strip.child(
-            div()
-                .flex_1()
-                .h_full()
-                .flex()
-                .items_end()
-                .child(div().w_full().h(relative(bar_h)).rounded(px(2.0)).bg(color)),
-        );
-    }
-
-    card.child(strip).into_any_element()
+    card.child(
+        div()
+            .h(px(110.0))
+            .w_full()
+            .rounded(px(8.0))
+            .bg(theme.colors.background)
+            .px(px(8.0))
+            .py(px(6.0))
+            .child(chart),
+    )
+    .into_any_element()
 }
 
 fn tabular_nums() -> FontFeatures {
