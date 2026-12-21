@@ -17,11 +17,14 @@ use super::{GameDetailView, detail_card, lucide_icon};
 const SLOTS: [(&str, &str); 5] = [
     ("Cover", "Poster art shown on cards and the library."),
     ("Hero / Background", "Wide banner behind the game header."),
-    ("Logo", "Transparent game logo shown over the hero."),
+    (
+        "Logo",
+        "Transparent game logo; fallback title when a game has no capsule.",
+    ),
     ("Icon", "Small square icon used in lists and Discord."),
     (
         "Capsule",
-        "Landscape capsule art used in library rows and cards.",
+        "616x353 landscape capsule with the title logo (Home, game headers, library rows).",
     ),
 ];
 

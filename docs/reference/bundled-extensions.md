@@ -84,7 +84,7 @@ folder installs nothing and is not an error.
 | Id | Repo | Tag |
 | :-- | :-- | :-- |
 | `lapis-acquire-depot` | `omgitsyasir/lapis-extensions-official` | `lapis-acquire-depot-v0.1.0-beta.1` |
-| `lapis-meta-steam` | `omgitsyasir/lapis-extensions-official` | `lapis-meta-steam-v0.8.0-beta.3` |
+| `lapis-meta-steam` | `omgitsyasir/lapis-extensions-official` | `lapis-meta-steam-v0.8.0-beta.4` |
 | `lapis-discord` | `omgitsyasir/lapis-extensions-official` | `lapis-discord-v0.1.0-beta.6` |
 | `lapis-remote-store` | `omgitsyasir/lapis-extensions-official` | `lapis-remote-store-v0.1.0-beta.2` |
 | `lapis-emu-steam` | `omgitsyasir/lapis-emu` | `v0.3.0-beta.2` |

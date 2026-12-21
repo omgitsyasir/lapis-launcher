@@ -57,8 +57,8 @@ impl HomeView {
         view
     }
 
-    /// Loads the remote artwork of the library's games, so custom URL overrides show on the
-    /// hero (art and logo) and shelf cards as soon as they decode.
+    /// Loads the remote artwork of the library's games, so the hero capsule (including
+    /// custom overrides) and shelf cards show as soon as they decode.
     fn sync_art(&mut self, cx: &mut Context<Self>) {
         let (data_dir, wanted) = {
             let state = self.state.read(cx);

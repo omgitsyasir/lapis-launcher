@@ -82,15 +82,6 @@ pub fn render_hero(
                 .as_ref()
                 .and_then(|d| local_path_if_exists(d.art.hero.as_deref()))
         });
-    let cover_path = game
-        .artwork
-        .first(ArtworkKind::Poster)
-        .and_then(|a| local_path_if_exists(a.local_path.as_deref()))
-        .or_else(|| {
-            view.details
-                .as_ref()
-                .and_then(|d| local_path_if_exists(d.art.cover.as_deref()))
-        });
     // User artwork overrides win over the provider's files (local copy or cached remote URL).
     let override_image = |art: Option<&lapis_domain::ArtworkImage>| -> Option<gpui::AnyElement> {
         let art = art?;
@@ -118,7 +109,6 @@ pub fn render_hero(
         }
     };
     let custom_hero = override_image(game.effective.background.as_ref());
-    let custom_cover = override_image(game.effective.cover.as_ref());
     let hero_el: Option<gpui::AnyElement> = custom_hero.or_else(|| {
         hero_path.map(|path| {
             img(path)
@@ -129,13 +119,46 @@ pub fn render_hero(
                 .into_any_element()
         })
     });
-    let cover_el: Option<gpui::AnyElement> = custom_cover.or_else(|| {
-        cover_path.map(|path| {
-            img(path)
+    // The landscape capsule (Header) takes the place of the old poster thumbnail and already
+    // carries the game's title logo; the transparent logo is only a fallback when a game has
+    // no capsule at all.
+    let scale = view.state.read(cx).ui_scale;
+    let media_root = view.state.read(cx).backend.media_root();
+    let capsule_source =
+        crate::views::artwork::resolve(game, media_root.as_deref(), &[ArtworkKind::Header]);
+    let has_capsule = capsule_source.is_some();
+    let capsule_card: Option<gpui::AnyElement> = capsule_source.map(|source| {
+        let picture: gpui::AnyElement = match source {
+            crate::views::artwork::ArtworkSource::Local(path) => img(path)
                 .size_full()
                 .object_fit(ObjectFit::Cover)
-                .into_any_element()
-        })
+                .into_any_element(),
+            crate::views::artwork::ArtworkSource::Remote(url) => match view.image_cache.get(&url) {
+                Some(crate::image_cache::CachedImage::Ready(render)) => img(render.clone())
+                    .size_full()
+                    .object_fit(ObjectFit::Cover)
+                    .into_any_element(),
+                _ => div()
+                    .size_full()
+                    .bg(linear_gradient(
+                        145.0,
+                        linear_color_stop(game_accent.opacity(0.32), 0.0),
+                        linear_color_stop(surface, 1.0),
+                    ))
+                    .into_any_element(),
+            },
+        };
+        div()
+            .w(px(320.0 * scale))
+            .aspect_ratio(616.0 / 353.0)
+            .rounded(px(10.0))
+            .overflow_hidden()
+            .flex_shrink_0()
+            .border_1()
+            .border_color(border)
+            .bg(surface)
+            .child(picture)
+            .into_any_element()
     });
 
     let devs = if !game.metadata.developers.is_empty() {
@@ -162,10 +185,13 @@ pub fn render_hero(
         _ => game.canonical_id.to_string(),
     };
 
-    let scale = view.state.read(cx).ui_scale;
-    // The game's logo over the hero art: a local override/provider copy, else a cached
-    // remote URL override.
-    let logo_art = game.effective.logo.as_ref();
+    // Fallback title for games without a capsule: the logo (local file or cached remote URL)
+    // when there is one, else the plain title.
+    let logo_art = if has_capsule {
+        None
+    } else {
+        game.effective.logo.as_ref()
+    };
     let logo_el: Option<gpui::AnyElement> = logo_art.and_then(|art| {
         let render = |source: gpui::AnyElement| {
             Some(
@@ -199,7 +225,7 @@ pub fn render_hero(
             _ => None,
         }
     });
-    let has_logo = logo_el.is_some();
+    let show_title_text = !has_capsule && logo_el.is_none();
     let is_running = game.state.is_running();
     let has_source = crate::views::library::card_parts::has_deliverable_source(game);
     let primary_btn: gpui::AnyElement = if is_running {
@@ -509,35 +535,7 @@ pub fn render_hero(
                         .flex_row()
                         .items_center()
                         .gap(px(22.0 * scale))
-                        .child(
-                            div()
-                                .w(px(136.0 * scale))
-                                .h(px(192.0 * scale))
-                                .rounded(px(10.0))
-                                .overflow_hidden()
-                                .flex_shrink_0()
-                                .border_1()
-                                .border_color(border)
-                                .bg(surface)
-                                .flex()
-                                .items_center()
-                                .justify_center()
-                                .map(|cover| match cover_el {
-                                    Some(el) => cover.child(el),
-                                    None => cover
-                                        .bg(linear_gradient(
-                                            145.0,
-                                            linear_color_stop(game_accent.opacity(0.32), 0.0),
-                                            linear_color_stop(surface, 1.0),
-                                        ))
-                                        .border_color(game_accent.opacity(0.35))
-                                        .child(
-                                            Icon::new(LapisIcon::Cartridge)
-                                                .with_size(px(40.0 * scale))
-                                                .text_color(game_accent),
-                                        ),
-                                }),
-                        )
+                        .when_some(capsule_card, |row, card| row.child(card))
                         .child(
                             div()
                                 .flex()
@@ -546,7 +544,7 @@ pub fn render_hero(
                                 .min_w_0()
                                 .flex_1()
                                 .when_some(logo_el, |col, logo| col.child(logo))
-                                .when(!has_logo, |col| {
+                                .when(show_title_text, |col| {
                                     col.child(
                                         div()
                                             .text_3xl()

@@ -11,7 +11,7 @@ use gpui::{
     linear_gradient, px,
 };
 use gpui_kit::component::{Sizable, Size, StyledExt, button::Button, theme::Theme};
-use lapis_domain::{EffectiveDetails, GameEntity};
+use lapis_domain::{ArtworkKind, EffectiveDetails, GameEntity};
 use uuid::Uuid;
 
 use super::HomeView;
@@ -129,7 +129,8 @@ fn hero_arrow(id_key: u64, prev: bool, total: usize, ctx: &HomeCtx<'_>) -> AnyEl
         .into_any_element()
 }
 
-/// Large featured hero shelf card with carousel controls.
+/// Compact featured hero: the 616x353 landscape capsule (which already carries the title
+/// logo) with carousel controls over it and metadata/actions in a slim footer below.
 pub fn render_hero(
     game: &GameEntity,
     ctx: &HomeCtx<'_>,
@@ -144,7 +145,9 @@ pub fn render_hero(
     let (is_installed, is_running) = game_flags(game);
     let pinned = ctx.pinned.contains(&game_id);
     let has_conflict = game_has_conflict(game, ctx.conflict_ids);
-    let art_source = artwork::resolve(game, ctx.media_root, BannerArt::Hero.kinds());
+    // Header is the landscape capsule; Hero and Poster are fallbacks when a game has none.
+    let art_source = artwork::resolve(game, ctx.media_root, BannerArt::Header.kinds());
+    let has_capsule = artwork::resolve(game, ctx.media_root, &[ArtworkKind::Header]).is_some();
     let art = art_element(game, art_source.as_ref(), ctx, theme);
     let nav_entity = state_entity.clone();
     let accent = crate::theme::game_accent_color(&game.title, game_id.as_u64_pair().1);
@@ -170,39 +173,51 @@ pub fn render_hero(
         played_indicator(details.last_played, ctx.now),
     );
 
-    let logo_source = artwork::resolve_logo(game, ctx.media_root);
-    let logo = logo_source
-        .as_ref()
-        .and_then(|source| artwork::image(source, ctx.art_cache));
-    let title_el: AnyElement = if let Some(logo) = logo {
-        div()
-            .flex()
-            .items_center()
-            .justify_start()
-            .h(px(96.0))
-            .max_w(px(560.0))
-            .child(
-                logo.h(px(96.0))
-                    .max_w(px(560.0))
-                    .object_fit(ObjectFit::Contain),
-            )
-            .into_any_element()
-    } else {
-        div()
-            .text_3xl()
-            .font_bold()
-            .text_color(theme.colors.foreground)
-            .child(game.title.clone())
-            .into_any_element()
-    };
+    // Only games without a capsule fall back to a logo or plain title in the footer; the
+    // capsule's baked-in logo needs no second logo over it.
+    let fallback_title: Option<AnyElement> = (!has_capsule).then(|| {
+        let logo = artwork::resolve_logo(game, ctx.media_root)
+            .as_ref()
+            .and_then(|source| artwork::image(source, ctx.art_cache));
+        if let Some(logo) = logo {
+            div()
+                .flex()
+                .items_center()
+                .h(px(34.0))
+                .max_w(px(260.0))
+                .child(
+                    logo.h(px(34.0))
+                        .max_w(px(260.0))
+                        .object_fit(ObjectFit::Contain),
+                )
+                .into_any_element()
+        } else {
+            div()
+                .text_lg()
+                .font_bold()
+                .text_color(theme.colors.foreground)
+                .child(game.title.clone())
+                .into_any_element()
+        }
+    });
     let details_entity = state_entity.clone();
+
+    let mut art_area = div()
+        .relative()
+        .w_full()
+        .aspect_ratio(616.0 / 353.0)
+        .overflow_hidden()
+        .bg(theme.colors.muted)
+        .child(div().absolute().top_0().left_0().size_full().child(art));
 
     let mut card = div()
         .id(("home-hero", id_key))
         .group("home-hero")
         .relative()
         .w_full()
-        .aspect_ratio(16.0 / 9.0)
+        .max_w(px(616.0))
+        .flex()
+        .flex_col()
         .overflow_hidden()
         .rounded(px(14.0))
         .border_1()
@@ -223,110 +238,7 @@ pub fn render_hero(
         })
         .on_click(move |_, _, cx| {
             nav_entity.update(cx, |s, cx| s.navigate(Route::GameDetail(game_id), cx));
-        })
-        .child(div().absolute().top_0().left_0().size_full().child(art))
-        .child(
-            div()
-                .absolute()
-                .top_0()
-                .left_0()
-                .size_full()
-                .bg(linear_gradient(
-                    90.0,
-                    linear_color_stop(theme.colors.overlay.opacity(0.9), 0.0),
-                    linear_color_stop(theme.colors.overlay.opacity(0.0), 0.78),
-                )),
-        )
-        .child(
-            div()
-                .absolute()
-                .left_0()
-                .bottom_0()
-                .right_0()
-                .px(px(24.0))
-                .py(px(20.0))
-                .flex()
-                .flex_col()
-                .items_start()
-                .justify_end()
-                .gap(px(8.0))
-                .max_w(px(700.0))
-                .child(title_el)
-                .when(!subtitle.is_empty(), |col| {
-                    col.child(
-                        div()
-                            .text_sm()
-                            .text_color(theme.colors.foreground.opacity(0.85))
-                            .child(subtitle),
-                    )
-                })
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .flex_wrap()
-                        .gap(px(10.0))
-                        .text_xs()
-                        .text_color(theme.colors.muted_foreground)
-                        .child(meta),
-                )
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .flex_wrap()
-                        .gap(px(8.0))
-                        .child(action_button(
-                            "home-hero-play",
-                            id_key,
-                            game_id,
-                            &game.title,
-                            is_installed,
-                            is_running,
-                            has_deliverable_source(game),
-                            Size::Large,
-                            state_entity,
-                        ))
-                        .child(
-                            Button::new(("home-hero-details", id_key))
-                                .outline()
-                                .with_size(Size::Medium)
-                                .icon(lucide("icons/info.svg"))
-                                .tooltip("Details")
-                                .accessibility_label("Details")
-                                .on_click(move |_, _, cx| {
-                                    cx.stop_propagation();
-                                    details_entity.update(cx, |s, cx| {
-                                        s.navigate(Route::GameDetail(game_id), cx)
-                                    });
-                                }),
-                        )
-                        .child(fav_button(
-                            "home-hero-fav",
-                            id_key,
-                            game_id,
-                            details.favorite,
-                            state_entity,
-                            theme,
-                        ))
-                        .child(pin_button(
-                            "home-hero-pin",
-                            id_key,
-                            game_id,
-                            pinned,
-                            state_entity,
-                            theme,
-                        ))
-                        .when(has_conflict, |row| {
-                            row.child(render_cloud_badge(
-                                game.sync.state,
-                                has_conflict,
-                                is_running,
-                                theme,
-                            ))
-                        }),
-                ),
-        );
+        });
 
     if total > 1 {
         let prev = hero_arrow(id_key, true, total, ctx);
@@ -361,11 +273,11 @@ pub fn render_hero(
                     }),
             );
         }
-        card = card
+        art_area = art_area
             .child(
                 div()
                     .absolute()
-                    .left(px(12.0))
+                    .left(px(10.0))
                     .top_0()
                     .bottom_0()
                     .flex()
@@ -375,7 +287,7 @@ pub fn render_hero(
             .child(
                 div()
                     .absolute()
-                    .right(px(12.0))
+                    .right(px(10.0))
                     .top_0()
                     .bottom_0()
                     .flex()
@@ -385,11 +297,105 @@ pub fn render_hero(
             .child(
                 div()
                     .absolute()
-                    .right(px(20.0))
-                    .bottom(px(18.0))
+                    .right(px(14.0))
+                    .bottom(px(12.0))
                     .child(dots),
             );
     }
+
+    card = card.child(art_area).child(
+        div()
+            .flex()
+            .items_center()
+            .justify_between()
+            .flex_wrap()
+            .gap(px(12.0))
+            .w_full()
+            .px(px(16.0))
+            .py(px(12.0))
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(4.0))
+                    .min_w(px(180.0))
+                    .flex_1()
+                    .when_some(fallback_title, |col, title| col.child(title))
+                    .when(!subtitle.is_empty(), |col| {
+                        col.child(
+                            div()
+                                .text_sm()
+                                .text_color(theme.colors.foreground.opacity(0.85))
+                                .child(subtitle),
+                        )
+                    })
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .flex_wrap()
+                            .gap(px(8.0))
+                            .text_xs()
+                            .text_color(theme.colors.muted_foreground)
+                            .child(meta),
+                    ),
+            )
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .flex_wrap()
+                    .gap(px(8.0))
+                    .child(action_button(
+                        "home-hero-play",
+                        id_key,
+                        game_id,
+                        &game.title,
+                        is_installed,
+                        is_running,
+                        has_deliverable_source(game),
+                        Size::Medium,
+                        state_entity,
+                    ))
+                    .child(
+                        Button::new(("home-hero-details", id_key))
+                            .outline()
+                            .with_size(Size::Medium)
+                            .icon(lucide("icons/info.svg"))
+                            .tooltip("Details")
+                            .accessibility_label("Details")
+                            .on_click(move |_, _, cx| {
+                                cx.stop_propagation();
+                                details_entity
+                                    .update(cx, |s, cx| s.navigate(Route::GameDetail(game_id), cx));
+                            }),
+                    )
+                    .child(fav_button(
+                        "home-hero-fav",
+                        id_key,
+                        game_id,
+                        details.favorite,
+                        state_entity,
+                        theme,
+                    ))
+                    .child(pin_button(
+                        "home-hero-pin",
+                        id_key,
+                        game_id,
+                        pinned,
+                        state_entity,
+                        theme,
+                    ))
+                    .when(has_conflict, |row| {
+                        row.child(render_cloud_badge(
+                            game.sync.state,
+                            has_conflict,
+                            is_running,
+                            theme,
+                        ))
+                    }),
+            ),
+    );
 
     with_game_menu(card, game_menu_for(game, state_entity, pinned))
 }
