@@ -76,6 +76,22 @@ pub fn enter_right(
         .apply(div().relative().child(child), key)
 }
 
+/// Like [`enter_right`], but the animated wrapper fills its container so it can sit inside a
+/// fixed-size resizable panel (the Activity drawer).
+pub fn enter_right_fill(
+    key: impl Into<ElementId>,
+    child: impl IntoElement + 'static,
+) -> impl IntoElement {
+    let (duration, reduced) = motion(340);
+    let distance = if reduced { 0.0 } else { 56.0 };
+    let from = if reduced { 1.0 } else { 0.0 };
+    EffectTransition::new(duration)
+        .ease(ease_out_cubic)
+        .fade(from, 1.0)
+        .slide_x(px(distance), px(0.0))
+        .apply(div().relative().size_full().child(child), key)
+}
+
 /// Smoothly interpolates a scalar toward `target` (used for sliding underlines/indicators).
 pub fn slide_to(
     id: impl Into<TransitionId>,

@@ -5,6 +5,7 @@ use gpui::{Context, Div, Hsla, ParentElement, Styled, div, prelude::FluentBuilde
 use gpui_kit::component::{
     ActiveTheme, Disableable, Icon, IconName, Sizable, Size, StyledExt,
     button::{Button, ButtonVariants},
+    link::Link,
     scroll::ScrollableElement,
     switch::Switch,
 };
@@ -548,6 +549,36 @@ pub(super) fn render_about(view: &SettingsView, cx: &mut Context<SettingsView>) 
                                                 }
                                             },
                                         ),
+                                )
+                                .child(
+                                    div()
+                                        .flex()
+                                        .items_center()
+                                        .gap(px(10.0))
+                                        .child(
+                                            Link::new("about-github-link")
+                                                .text_xs()
+                                                .child("GitHub repository")
+                                                .on_click(cx.listener(|this, _, _, cx| {
+                                                    this.open_external(
+                                                        "https://github.com/omgitsyasir/lapis-launcher"
+                                                            .into(),
+                                                        cx,
+                                                    )
+                                                })),
+                                        )
+                                        .child(
+                                            Link::new("about-issues-link")
+                                                .text_xs()
+                                                .child("Report an issue")
+                                                .on_click(cx.listener(|this, _, _, cx| {
+                                                    this.open_external(
+                                                        "https://github.com/omgitsyasir/lapis-launcher/issues"
+                                                            .into(),
+                                                        cx,
+                                                    )
+                                                })),
+                                        ),
                                 ),
                         ),
                 )
@@ -564,19 +595,6 @@ pub(super) fn render_about(view: &SettingsView, cx: &mut Context<SettingsView>) 
                                 .icon(Icon::new(IconName::RefreshCw))
                                 .label("Check for updates")
                                 .on_click(cx.listener(|this, _, _, cx| this.check_updates(cx))),
-                        )
-                        .child(
-                            Button::new("about-github")
-                                .outline()
-                                .with_size(Size::Small)
-                                .icon(Icon::new(IconName::ExternalLink))
-                                .label("GitHub")
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    this.open_external(
-                                        "https://github.com/omgitsyasir/lapis-launcher".into(),
-                                        cx,
-                                    )
-                                })),
                         )
                         .child(
                             Button::new("about-export-diagnostics")

@@ -54,9 +54,7 @@ pub fn render_drawer(
 
     let close_entity = state_entity.clone();
     div()
-        .w(px(320.0))
-        .h_full()
-        .flex_shrink_0()
+        .size_full()
         .flex()
         .flex_col()
         .border_l_1()

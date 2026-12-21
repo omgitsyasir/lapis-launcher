@@ -3,22 +3,23 @@
 use std::collections::BTreeMap;
 
 use gpui::{
-    App, AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled, Window, div,
-    prelude::FluentBuilder, px,
+    App, AppContext, Context, Entity, InteractiveElement, IntoElement, ParentElement, Render,
+    Styled, Window, div, prelude::FluentBuilder, px,
 };
 use gpui_kit::component::{
-    ActiveTheme, Disableable, Sizable,
+    ActiveTheme, Disableable, Sizable, Size, WindowExt,
+    alert::Alert,
     button::{Button, ButtonVariants},
     input::{Input, InputState},
+    scroll::ScrollableElement,
 };
 use lapis_domain::{
     ActionKind, Arch, CanonicalId, GameEntity, LaunchAction, Os, Runtime, assign_action_ids,
     split_args,
 };
 
-use super::dialogs::{ModalCtx, make_input, modal_footer, modal_shell};
+use super::dialogs::{ModalCtx, make_input, modal_footer};
 use crate::state::LauncherState;
-use crate::widgets::LapisIcon;
 
 const RUNTIMES: [(Runtime, &str); 3] = [
     (Runtime::Native, "Native"),
@@ -508,17 +509,18 @@ impl Render for ActionDialog {
             self.ctx.on_close.clone(),
             cx.listener(|this, _, w, cx| this.save(w, cx)),
         );
-        modal_shell(
-            "launch-actions",
-            760.0,
-            "Launch Actions",
-            LapisIcon::Cartridge,
-            accent,
-            &self.ctx,
-            body,
-            footer,
-            &theme,
-        )
+        div()
+            .id("launch-actions")
+            .flex()
+            .flex_col()
+            .gap(px(12.0))
+            .child(div().max_h(px(480.0)).overflow_y_scrollbar().child(body))
+            .when_some(self.ctx.error.as_deref(), |d, msg| {
+                d.child(
+                    Alert::error("launch-actions-error", msg.to_string()).with_size(Size::Small),
+                )
+            })
+            .child(footer)
     }
 }
 
@@ -533,9 +535,9 @@ impl super::GameDetailView {
             ActionDialog::new(
                 state,
                 &game,
-                move |_, cx| {
+                move |window, cx| {
+                    window.close_dialog(cx);
                     let _ = weak.update(cx, |this, cx| {
-                        this.actions_dialog = None;
                         this.reload_all(cx);
                         cx.notify();
                     });
@@ -544,7 +546,11 @@ impl super::GameDetailView {
                 cx,
             )
         });
-        self.actions_dialog = Some(dlg);
-        cx.notify();
+        window.open_dialog(cx, move |dialog, _, _| {
+            dialog
+                .title("Launch Actions")
+                .w(px(760.0))
+                .child(dlg.clone())
+        });
     }
 }

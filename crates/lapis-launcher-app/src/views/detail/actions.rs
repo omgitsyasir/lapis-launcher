@@ -332,25 +332,19 @@ impl GameDetailView {
             attributes.insert("private".to_string(), "true".to_string());
         }
         if action.is_none()
-            && self
-                .state
-                .read(cx)
-                .ask_launch_games
-                .contains(&self.game_id.to_string())
+            && crate::views::launch_options::asks_each_time(
+                &self.state.read(cx).ask_launch_games,
+                self.game_id,
+            )
         {
             let title = self
                 .game(cx)
                 .map(|game| game.title)
                 .unwrap_or_else(|| "Game".to_owned());
-            let options = self
-                .game(cx)
-                .map(|game| crate::views::launch_picker::launch_options(&game))
-                .unwrap_or_default();
             crate::views::launch_picker::open_launch_picker(
                 self.state.clone(),
                 self.game_id,
                 title,
-                options,
                 attributes,
                 window,
                 cx,

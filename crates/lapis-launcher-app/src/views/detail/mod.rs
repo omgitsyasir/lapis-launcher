@@ -120,6 +120,9 @@ pub struct GameDetailView {
     pub save_nodes: Vec<SaveNodeDto>,
     /// Lazily built file tree for the expanded save snapshot.
     pub save_tree: Entity<TreeState>,
+    /// Whether the background host-scan walk is still populating `save_tree`.
+    pub save_tree_loading: bool,
+    save_tree_gen: u64,
     pub emulator_status: Option<EmulatorStatus>,
     pub emulator_save_dir: Option<lapis_engine::EmulatorSaveDir>,
     pub processor_settings: Option<ProcessorSettings>,
@@ -149,11 +152,6 @@ pub struct GameDetailView {
     pub script_reports: HashMap<ScriptHookKind, Result<ScriptReport, String>>,
     pub script_testing: Option<ScriptHookKind>,
     pub save_tester: save_tester::SaveTesterState,
-    edit_dialog: Option<Entity<dialogs::EditGameDialog>>,
-    artwork_dialog: Option<Entity<artwork_picker::ArtworkPickerDialog>>,
-    actions_dialog: Option<Entity<launch_actions::ActionDialog>>,
-    media_manager_dialog: Option<Entity<media_manager::MediaManagerDialog>>,
-    discord_dialog: Option<Entity<discord_dialog::DiscordOverrideDialog>>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -189,6 +187,8 @@ impl GameDetailView {
             save_history: Vec::new(),
             save_nodes: Vec::new(),
             save_tree: cx.new(|cx| TreeState::new(cx)),
+            save_tree_loading: false,
+            save_tree_gen: 0,
             emulator_status: None,
             emulator_save_dir: None,
             processor_settings: None,
@@ -216,11 +216,6 @@ impl GameDetailView {
             script_reports: HashMap::new(),
             script_testing: None,
             save_tester: save_tester::SaveTesterState::new(window, cx),
-            edit_dialog: None,
-            artwork_dialog: None,
-            actions_dialog: None,
-            media_manager_dialog: None,
-            discord_dialog: None,
             _subscriptions: vec![sub, search_sub],
         };
         view.reload_all(cx);
@@ -237,9 +232,9 @@ impl GameDetailView {
             dialogs::EditGameDialog::new(
                 state,
                 &game,
-                move |_, cx| {
+                move |window, cx| {
+                    window.close_dialog(cx);
                     let _ = weak.update(cx, |this, cx| {
-                        this.edit_dialog = None;
                         this.reload_all(cx);
                         cx.notify();
                     });
@@ -248,8 +243,12 @@ impl GameDetailView {
                 cx,
             )
         });
-        self.edit_dialog = Some(dlg);
-        cx.notify();
+        window.open_dialog(cx, move |dialog, _, _| {
+            dialog
+                .title("Edit Game Details")
+                .w(px(520.0))
+                .child(dlg.clone())
+        });
     }
 
     pub(super) fn open_uninstall_dialog(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -415,21 +414,6 @@ impl GameDetailView {
             closed = true;
         }
         if self.ach_zoom.take().is_some() {
-            closed = true;
-        }
-        if self.edit_dialog.take().is_some() {
-            closed = true;
-        }
-        if self.artwork_dialog.take().is_some() {
-            closed = true;
-        }
-        if self.actions_dialog.take().is_some() {
-            closed = true;
-        }
-        if self.media_manager_dialog.take().is_some() {
-            closed = true;
-        }
-        if self.discord_dialog.take().is_some() {
             closed = true;
         }
         if !closed && self.edit_open {
@@ -600,21 +584,6 @@ impl Render for GameDetailView {
                 .child(hero::render_hero(self, &game, cx))
                 .child(content),
         );
-        if let Some(dlg) = self.edit_dialog.clone() {
-            root = root.child(dlg);
-        }
-        if let Some(dlg) = self.artwork_dialog.clone() {
-            root = root.child(dlg);
-        }
-        if let Some(dlg) = self.actions_dialog.clone() {
-            root = root.child(dlg);
-        }
-        if let Some(dlg) = self.media_manager_dialog.clone() {
-            root = root.child(dlg);
-        }
-        if let Some(dlg) = self.discord_dialog.clone() {
-            root = root.child(dlg);
-        }
         if let Some(src) = self.ach_zoom.clone() {
             root = root.child(render_ach_zoom(self, &src, game_accent, cx));
         }

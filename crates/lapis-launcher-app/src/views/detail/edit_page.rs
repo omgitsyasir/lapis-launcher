@@ -5,7 +5,11 @@ use gpui::{
     AnyElement, Context, Hsla, InteractiveElement, IntoElement, ParentElement,
     StatefulInteractiveElement, Styled, Window, div, px,
 };
-use gpui_kit::component::{ActiveTheme, Sizable, StyledExt, button::Button};
+use gpui_kit::component::{
+    ActiveTheme, Sizable, StyledExt,
+    breadcrumb::{Breadcrumb, BreadcrumbItem},
+    button::Button,
+};
 use lapis_domain::GameEntity;
 
 use super::inline_edit::InlineEditState;
@@ -13,6 +17,7 @@ use super::{
     GameDetailView, artwork_tab, detail_card, discord_tab, emulator_tab, inline_edit, lucide_icon,
     saves_launch, scripts_tab,
 };
+use crate::state::Route;
 
 /// Tabs shown in the Edit page sidebar.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -266,15 +271,34 @@ pub(super) fn render_edit_page(
         )
         .child(nav);
 
-    let content =
-        div()
-            .flex_1()
-            .min_w_0()
-            .p(px(28.0))
-            .child(div().w_full().max_w(px(880.0)).child(crate::anim::fade_in(
-                ("detail-edit-body", active as u64),
-                body,
-            )));
+    let state_crumb = view.state.clone();
+    let view_crumb = cx.entity();
+    let breadcrumb = Breadcrumb::new()
+        .id("detail-edit-breadcrumb")
+        .child(BreadcrumbItem::new("Library").on_click(move |_, _, cx| {
+            state_crumb.update(cx, |s, cx| s.navigate(Route::Library, cx));
+        }))
+        .child(
+            BreadcrumbItem::new(game.title.clone()).on_click(move |_, _, cx| {
+                view_crumb.update(cx, |this, cx| this.close_edit_page(cx));
+            }),
+        )
+        .child(BreadcrumbItem::new("Edit"));
+
+    let content = div()
+        .flex_1()
+        .min_w_0()
+        .flex()
+        .flex_col()
+        .child(div().px(px(28.0)).pt(px(18.0)).child(breadcrumb))
+        .child(
+            div()
+                .p(px(28.0))
+                .child(div().w_full().max_w(px(880.0)).child(crate::anim::fade_in(
+                    ("detail-edit-body", active as u64),
+                    body,
+                ))),
+        );
 
     div()
         .w_full()

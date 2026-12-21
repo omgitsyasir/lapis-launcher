@@ -4,21 +4,22 @@
 use std::path::{Path, PathBuf};
 
 use gpui::{
-    App, AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled, Window, div,
-    prelude::FluentBuilder, px,
+    App, AppContext, Context, Entity, InteractiveElement, IntoElement, ParentElement, Render,
+    Styled, Window, div, prelude::FluentBuilder, px,
 };
 use gpui_kit::component::{
-    ActiveTheme, Disableable, Sizable,
+    ActiveTheme, Disableable, Sizable, Size, WindowExt,
+    alert::Alert,
     button::{Button, ButtonVariants},
     input::{Input, InputState},
+    scroll::ScrollableElement,
 };
 use lapis_domain::{GameEntity, MediaOverride, ScreenshotOverride, TrailerOverride};
 use lapis_engine::{MediaOverrideInput, ScreenshotInput, TrailerInput};
 use lapis_launcher_core::GameDetails;
 
-use super::dialogs::{ModalCtx, make_input, modal_footer, modal_shell};
+use super::dialogs::{ModalCtx, make_input, modal_footer};
 use crate::state::LauncherState;
-use crate::widgets::LapisIcon;
 
 #[derive(Clone)]
 struct ShotDraft {
@@ -748,17 +749,16 @@ impl Render for MediaManagerDialog {
             self.ctx.on_close.clone(),
             cx.listener(|this, _, w, cx| this.save(w, cx)),
         );
-        modal_shell(
-            "media-manager",
-            720.0,
-            "Media Manager",
-            LapisIcon::Cartridge,
-            theme.colors.primary,
-            &self.ctx,
-            body,
-            footer,
-            &theme,
-        )
+        div()
+            .id("media-manager")
+            .flex()
+            .flex_col()
+            .gap(px(12.0))
+            .child(div().max_h(px(460.0)).overflow_y_scrollbar().child(body))
+            .when_some(self.ctx.error.as_deref(), |d, msg| {
+                d.child(Alert::error("media-manager-error", msg.to_string()).with_size(Size::Small))
+            })
+            .child(footer)
     }
 }
 
@@ -781,9 +781,9 @@ impl super::GameDetailView {
                 &game,
                 details.as_ref(),
                 media_root,
-                move |_, cx| {
+                move |window, cx| {
+                    window.close_dialog(cx);
                     let _ = weak.update(cx, |this, cx| {
-                        this.media_manager_dialog = None;
                         this.reload_all(cx);
                         cx.notify();
                     });
@@ -792,7 +792,11 @@ impl super::GameDetailView {
                 cx,
             )
         });
-        self.media_manager_dialog = Some(dlg);
-        cx.notify();
+        window.open_dialog(cx, move |dialog, _, _| {
+            dialog
+                .title("Media Manager")
+                .w(px(720.0))
+                .child(dlg.clone())
+        });
     }
 }

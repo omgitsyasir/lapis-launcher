@@ -3,65 +3,17 @@
 use std::collections::BTreeMap;
 
 use gpui::{
-    App, Entity, InteractiveElement, ParentElement, SharedString, StatefulInteractiveElement,
-    Styled, Window, div, prelude::FluentBuilder, px,
+    App, AppContext, Context, Entity, InteractiveElement, IntoElement, ParentElement, Render,
+    SharedString, StatefulInteractiveElement, Styled, Subscription, Window, div,
+    prelude::FluentBuilder, px,
 };
-use gpui_kit::component::{ActiveTheme, WindowExt, tag::Tag};
-use lapis_domain::GameEntity;
+use gpui_kit::component::{ActiveTheme, Sizable, Size, WindowExt, alert::Alert, tag::Tag};
 use lapis_engine::LaunchRequestDto;
 use uuid::Uuid;
 
 use crate::runtime::spawn_with_result;
 use crate::state::{LauncherState, ToastTone};
-
-/// One selectable launch action shown in the "Ask each time" picker.
-#[derive(Debug, Clone)]
-pub(crate) struct LaunchOption {
-    pub label: String,
-    pub detail: String,
-    pub action: Option<String>,
-    pub is_primary: bool,
-    pub pending: bool,
-}
-
-/// Builds the list of explicit launch actions available for `game`.
-pub(crate) fn launch_options(game: &GameEntity) -> Vec<LaunchOption> {
-    let mut options: Vec<LaunchOption> = game
-        .actions
-        .iter()
-        .map(|action| {
-            let mut detail = action.executable.clone();
-            if !action.arguments.is_empty() {
-                detail.push(' ');
-                detail.push_str(&action.arguments.join(" "));
-            }
-            LaunchOption {
-                label: action.name.clone(),
-                detail,
-                action: Some(if action.id.is_empty() {
-                    action.name.clone()
-                } else {
-                    action.id.clone()
-                }),
-                is_primary: action.is_primary,
-                pending: action.pending,
-            }
-        })
-        .collect();
-    if options.is_empty() {
-        options.push(LaunchOption {
-            label: "Default launch".to_owned(),
-            detail: "Let Lapis choose the launch action automatically".to_owned(),
-            action: None,
-            is_primary: true,
-            pending: false,
-        });
-    } else {
-        // Primary first, keep the rest in list order.
-        options.sort_by_key(|option| !option.is_primary);
-    }
-    options
-}
+use crate::views::launch_options::{asks_each_time, launch_options_for};
 
 /// Launches a game directly, or stops it when `is_running`, reporting the result as a toast.
 pub(crate) fn launch_or_stop_game(
@@ -154,35 +106,9 @@ pub(crate) fn launch_or_ask(
     window: &mut Window,
     cx: &mut App,
 ) {
-    let (ask, options) = {
-        let state = state_entity.read(cx);
-        let ask = state.ask_launch_games.contains(&game_id.to_string());
-        let options = state
-            .games
-            .iter()
-            .find(|game| game.id == game_id)
-            .map(launch_options)
-            .unwrap_or_else(|| {
-                vec![LaunchOption {
-                    label: "Default launch".to_owned(),
-                    detail: "Let Lapis choose the launch action automatically".to_owned(),
-                    action: None,
-                    is_primary: true,
-                    pending: false,
-                }]
-            });
-        (ask, options)
-    };
+    let ask = asks_each_time(&state_entity.read(cx).ask_launch_games, game_id);
     if ask {
-        open_launch_picker(
-            state_entity,
-            game_id,
-            title,
-            options,
-            attributes,
-            window,
-            cx,
-        );
+        open_launch_picker(state_entity, game_id, title, attributes, window, cx);
     } else {
         launch_game_direct(&state_entity, game_id, title, None, attributes, cx);
     }
@@ -193,26 +119,74 @@ pub(crate) fn open_launch_picker(
     state_entity: Entity<LauncherState>,
     game_id: Uuid,
     title: String,
-    options: Vec<LaunchOption>,
     attributes: BTreeMap<String, String>,
     window: &mut Window,
     cx: &mut App,
 ) {
-    window.open_dialog(cx, move |dialog, _, cx| {
+    let dialog_title = SharedString::from(format!("Launch {title}"));
+    let dlg = cx.new(|cx| LaunchPickerDialog::new(state_entity, game_id, title, attributes, cx));
+    window.open_dialog(cx, move |dialog, _, _| {
+        dialog
+            .title(dialog_title.clone())
+            .w(px(480.0))
+            .child(dlg.clone())
+    });
+}
+
+/// Dialog content that re-derives the game's launch options from live state on every render, so
+/// actions added, accepted, or edited while the picker is open show up immediately.
+struct LaunchPickerDialog {
+    state: Entity<LauncherState>,
+    game_id: Uuid,
+    title: String,
+    attributes: BTreeMap<String, String>,
+    _subscription: Subscription,
+}
+
+impl LaunchPickerDialog {
+    fn new(
+        state: Entity<LauncherState>,
+        game_id: Uuid,
+        title: String,
+        attributes: BTreeMap<String, String>,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let sub = cx.observe(&state, |_, _, cx| cx.notify());
+        Self {
+            state,
+            game_id,
+            title,
+            attributes,
+            _subscription: sub,
+        }
+    }
+}
+
+impl Render for LaunchPickerDialog {
+    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme().clone();
-        let state = state_entity.clone();
-        let title_text = title.clone();
-        let attributes = attributes.clone();
+        let options = launch_options_for(&self.state.read(cx).games, self.game_id);
+        let all_pending = options.iter().all(|option| option.pending);
         let mut list = div().flex().flex_col().gap(px(6.0)).child(
             div()
                 .text_xs()
                 .text_color(theme.colors.muted_foreground)
                 .child("Choose a launch action for this session."),
         );
+        if all_pending {
+            list = list.child(
+                Alert::warning(
+                    "launch-picker-all-pending",
+                    "Every action for this game is pending on this device. Accept or configure actions in the game's Launch tab before launching.",
+                )
+                .with_size(Size::Small),
+            );
+        }
+        let game_id = self.game_id;
         for (idx, option) in options.iter().enumerate() {
-            let state = state.clone();
-            let title_for_click = title_text.clone();
-            let attributes = attributes.clone();
+            let state = self.state.clone();
+            let title_for_click = self.title.clone();
+            let attributes = self.attributes.clone();
             let action = option.action.clone();
             let pending = option.pending;
             let mut row = div()
@@ -299,9 +273,6 @@ pub(crate) fn open_launch_picker(
             }
             list = list.child(row);
         }
-        dialog
-            .title(SharedString::from(format!("Launch {title_text}")))
-            .w(px(480.0))
-            .child(list)
-    });
+        list
+    }
 }

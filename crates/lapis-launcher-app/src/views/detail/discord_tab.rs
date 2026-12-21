@@ -6,7 +6,7 @@ use gpui::{
     prelude::FluentBuilder, px,
 };
 use gpui_kit::component::{
-    ActiveTheme, Disableable, Sizable,
+    ActiveTheme, Disableable, Sizable, WindowExt,
     button::{Button, ButtonVariants},
 };
 use lapis_domain::GameEntity;
@@ -70,9 +70,9 @@ impl GameDetailView {
                 game_id,
                 original,
                 effective,
-                move |_, cx| {
+                move |window, cx| {
+                    window.close_dialog(cx);
                     let _ = weak.update(cx, |this, cx| {
-                        this.discord_dialog = None;
                         this.reload_all(cx);
                         cx.notify();
                     });
@@ -81,8 +81,12 @@ impl GameDetailView {
                 cx,
             )
         });
-        self.discord_dialog = Some(dlg);
-        cx.notify();
+        window.open_dialog(cx, move |dialog, _, _| {
+            dialog
+                .title("Discord Overrides for This Game")
+                .w(px(720.0))
+                .child(dlg.clone())
+        });
     }
 
     pub(super) fn reset_discord_overrides(&mut self, cx: &mut Context<Self>) {

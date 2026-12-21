@@ -3,12 +3,12 @@
 use std::{path::PathBuf, rc::Rc};
 
 use gpui::{
-    AnyElement, App, AppContext, ClickEvent, Context, Entity, FontWeight, Hsla, InteractiveElement,
-    IntoElement, ParentElement, PathPromptOptions, Render, StatefulInteractiveElement, Styled,
-    Window, div, prelude::FluentBuilder, px,
+    AnyElement, App, AppContext, ClickEvent, Context, Entity, InteractiveElement, IntoElement,
+    ParentElement, PathPromptOptions, Render, StatefulInteractiveElement, Styled, Window, div,
+    prelude::FluentBuilder, px,
 };
 use gpui_kit::component::{
-    ActiveTheme, Disableable, Icon, IconName, Sizable, Size,
+    ActiveTheme, Disableable, Sizable, Size,
     alert::Alert,
     button::{Button, ButtonVariants},
     input::{Input, InputState},
@@ -23,7 +23,7 @@ use uuid::Uuid;
 use crate::{
     runtime::spawn_with_result,
     state::{LauncherState, Route, ToastTone},
-    widgets::{LapisIcon, status_pill},
+    widgets::status_pill,
 };
 
 pub(super) type CloseCb = Rc<dyn Fn(&mut Window, &mut App)>;
@@ -242,17 +242,16 @@ impl Render for EditGameDialog {
             self.ctx.on_close.clone(),
             cx.listener(|this, _, w, cx| this.save(w, cx)),
         );
-        modal_shell(
-            "edit-game",
-            520.0,
-            "Edit Game Details",
-            LapisIcon::Cartridge,
-            theme.colors.primary,
-            &self.ctx,
-            body,
-            footer,
-            &theme,
-        )
+        div()
+            .id("edit-game")
+            .flex()
+            .flex_col()
+            .gap(px(12.0))
+            .child(div().max_h(px(420.0)).overflow_y_scrollbar().child(body))
+            .when_some(self.ctx.error.as_deref(), |d, msg| {
+                d.child(Alert::error("edit-game-error", msg.to_string()).with_size(Size::Small))
+            })
+            .child(footer)
     }
 }
 
@@ -507,112 +506,5 @@ pub(super) fn modal_footer(
                 .on_click(move |_, w, cx| (on_close)(w, cx)),
         )
         .child(if danger { ok.danger() } else { ok.primary() })
-        .into_any_element()
-}
-
-#[allow(clippy::too_many_arguments)]
-pub(super) fn modal_shell(
-    id: &'static str,
-    width: f32,
-    title: &'static str,
-    icon: LapisIcon,
-    accent: Hsla,
-    ctx: &ModalCtx,
-    body: impl IntoElement,
-    footer: AnyElement,
-    theme: &Theme,
-) -> AnyElement {
-    let (busy, on_close, close_btn) = (ctx.busy, ctx.on_close.clone(), ctx.on_close.clone());
-    let modal = div()
-        .id((id, 1usize))
-        .w(px(width))
-        .max_h(px(620.0))
-        .flex()
-        .flex_col()
-        .rounded(px(14.0))
-        .bg(theme.colors.popover)
-        .border_1()
-        .border_color(theme.colors.border)
-        .shadow_lg()
-        .overflow_hidden()
-        .on_click(|_, _, cx| cx.stop_propagation())
-        .child(
-            div()
-                .flex()
-                .items_center()
-                .justify_between()
-                .px(px(20.0))
-                .py(px(14.0))
-                .border_b_1()
-                .border_color(theme.colors.border)
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap(px(10.0))
-                        .child(Icon::new(icon).with_size(px(18.0)).text_color(accent))
-                        .child(
-                            div()
-                                .text_base()
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .text_color(theme.colors.foreground)
-                                .child(title),
-                        ),
-                )
-                .child(
-                    Button::new((id, 2usize))
-                        .ghost()
-                        .xsmall()
-                        .disabled(busy)
-                        .icon(Icon::new(IconName::Close))
-                        .on_click(move |_, w, cx| (close_btn)(w, cx)),
-                ),
-        )
-        .child(
-            div()
-                .flex_1()
-                .min_h_0()
-                .overflow_y_scrollbar()
-                .p(px(20.0))
-                .child(body),
-        )
-        .when_some(ctx.error.as_deref(), |d, msg| {
-            d.child(
-                div()
-                    .mx(px(20.0))
-                    .mb(px(8.0))
-                    .px(px(12.0))
-                    .py(px(8.0))
-                    .rounded(px(8.0))
-                    .bg(theme.colors.danger.opacity(0.14))
-                    .border_1()
-                    .border_color(theme.colors.danger.opacity(0.4))
-                    .text_xs()
-                    .text_color(theme.colors.danger)
-                    .child(msg.to_string()),
-            )
-        })
-        .child(
-            div()
-                .px(px(20.0))
-                .py(px(14.0))
-                .border_t_1()
-                .border_color(theme.colors.border)
-                .child(footer),
-        );
-    div()
-        .id((id, 0usize))
-        .absolute()
-        .inset_0()
-        .flex()
-        .items_center()
-        .justify_center()
-        .bg(theme.colors.overlay.opacity(0.72))
-        .on_click(move |_, w, cx| {
-            if !busy {
-                (on_close)(w, cx);
-            }
-        })
-        .child(modal)
         .into_any_element()
 }

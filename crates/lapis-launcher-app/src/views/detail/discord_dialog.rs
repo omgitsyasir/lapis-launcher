@@ -2,24 +2,25 @@
 //! the override map so the game follows the global Discord settings.
 
 use gpui::{
-    App, Context, Div, Entity, IntoElement, ParentElement, Render, Styled, Window, div,
-    prelude::FluentBuilder, px,
+    App, Context, Div, Entity, InteractiveElement, IntoElement, ParentElement, Render, Styled,
+    Window, div, prelude::FluentBuilder, px,
 };
 use gpui_kit::component::{
-    ActiveTheme, Disableable, Sizable,
+    ActiveTheme, Disableable, Sizable, Size,
+    alert::Alert,
     button::{Button, ButtonVariants},
     input::{Input, InputState},
+    scroll::ScrollableElement,
     theme::Theme,
 };
 use serde_json::{Map, Value, json};
 
-use super::dialogs::{ModalCtx, make_input, modal_footer, modal_shell};
+use super::dialogs::{ModalCtx, make_input, modal_footer};
 use super::discord_override::{
     DISCORD_EXT, insert_or_remove, line_preset, line_template, opt_bool, opt_str, opt_str_value,
     str_or,
 };
 use crate::state::LauncherState;
-use crate::widgets::LapisIcon;
 
 type Opt = (&'static str, &'static str);
 
@@ -864,16 +865,17 @@ impl Render for DiscordOverrideDialog {
             self.ctx.on_close.clone(),
             cx.listener(|this, _, w, cx| this.save(w, cx)),
         );
-        modal_shell(
-            "discord-override",
-            720.0,
-            "Discord Overrides for This Game",
-            LapisIcon::Discord,
-            theme.colors.primary,
-            &self.ctx,
-            body,
-            footer,
-            &theme,
-        )
+        div()
+            .id("discord-override")
+            .flex()
+            .flex_col()
+            .gap(px(12.0))
+            .child(div().max_h(px(480.0)).overflow_y_scrollbar().child(body))
+            .when_some(self.ctx.error.as_deref(), |d, msg| {
+                d.child(
+                    Alert::error("discord-override-error", msg.to_string()).with_size(Size::Small),
+                )
+            })
+            .child(footer)
     }
 }

@@ -1393,35 +1393,57 @@ impl Render for ShellView {
             })
             .when(!kiosk, |root| root.child(self.render_topbar(cx)))
             .when_some(offline_banner, |root, banner| root.child(banner))
-            .child(
-                div()
+            .child({
+                let route_panel: gpui::AnyElement = div()
+                    .flex_1()
+                    .min_w_0()
+                    .h_full()
+                    .flex()
+                    .overflow_hidden()
+                    .child(anim::fade_in(("route-view", route_key), viewport))
+                    .into_any_element();
+                let body_row = div()
                     .flex_1()
                     .min_h_0()
                     .w_full()
                     .flex()
                     .overflow_hidden()
-                    .when(!kiosk, |body| body.child(self.render_sidebar(window, cx)))
-                    .child(
+                    .when(!kiosk, |body| body.child(self.render_sidebar(window, cx)));
+                if drawer_open {
+                    let drawer = anim::enter_right_fill(
+                        ("drawer-view", drawer_key),
+                        div().size_full().child(render_drawer(
+                            &self.state,
+                            &self.logs_list,
+                            window,
+                            cx,
+                        )),
+                    );
+                    body_row.child(
                         div()
                             .flex_1()
                             .min_w_0()
                             .h_full()
                             .flex()
                             .overflow_hidden()
-                            .child(anim::fade_in(("route-view", route_key), viewport))
-                            .when(drawer_open, |this| {
-                                this.child(anim::enter_right(
-                                    ("drawer-view", drawer_key),
-                                    div().h_full().child(render_drawer(
-                                        &self.state,
-                                        &self.logs_list,
-                                        window,
-                                        cx,
-                                    )),
-                                ))
-                            }),
-                    ),
-            )
+                            .child(
+                                gpui_kit::component::h_resizable("shell-main-drawer")
+                                    .child(
+                                        gpui_kit::component::resizable_panel().child(route_panel),
+                                    )
+                                    .child(
+                                        gpui_kit::component::resizable_panel()
+                                            .size(px(340.0))
+                                            .size_range(px(280.0)..px(560.0))
+                                            .fixed()
+                                            .child(drawer),
+                                    ),
+                            ),
+                    )
+                } else {
+                    body_row.child(route_panel)
+                }
+            })
             .when(kiosk, |root| {
                 root.child(
                     div()

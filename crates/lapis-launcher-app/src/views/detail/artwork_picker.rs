@@ -5,22 +5,24 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use gpui::{
-    AnyElement, App, AppContext, Context, Entity, IntoElement, ObjectFit, ParentElement,
-    PathPromptOptions, Render, Styled, StyledImage, Window, div, img, px,
+    AnyElement, App, AppContext, Context, Entity, InteractiveElement, IntoElement, ObjectFit,
+    ParentElement, PathPromptOptions, Render, Styled, StyledImage, Window, div, img,
+    prelude::FluentBuilder, px,
 };
 use gpui_kit::component::{
-    ActiveTheme, Disableable, Sizable,
+    ActiveTheme, Disableable, Sizable, Size, WindowExt,
+    alert::Alert,
     button::{Button, ButtonVariants},
     input::{Input, InputState},
+    scroll::ScrollableElement,
 };
 use lapis_domain::GameEntity;
 use lapis_engine::MediaOverrideInput;
 
 use super::GameDetailView;
-use super::dialogs::{ModalCtx, make_input, modal_footer, modal_shell};
+use super::dialogs::{ModalCtx, make_input, modal_footer};
 use crate::image_cache::CachedImage;
 use crate::state::LauncherState;
-use crate::widgets::LapisIcon;
 
 const SLOTS: [(&str, &str); 4] = [
     ("Cover", "Poster art shown on cards and the library."),
@@ -174,7 +176,6 @@ impl ArtworkPickerDialog {
 impl Render for ArtworkPickerDialog {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme().clone();
-        let accent = theme.colors.primary;
         let busy = self.ctx.busy;
         let mut body = div().flex().flex_col().gap(px(12.0));
         for (i, row) in self.rows.iter().enumerate() {
@@ -330,17 +331,16 @@ impl Render for ArtworkPickerDialog {
             self.ctx.on_close.clone(),
             cx.listener(|this, _, w, cx| this.save(w, cx)),
         );
-        modal_shell(
-            "art-picker",
-            680.0,
-            "Artwork Picker",
-            LapisIcon::Cartridge,
-            accent,
-            &self.ctx,
-            body,
-            footer,
-            &theme,
-        )
+        div()
+            .id("art-picker")
+            .flex()
+            .flex_col()
+            .gap(px(12.0))
+            .child(div().max_h(px(460.0)).overflow_y_scrollbar().child(body))
+            .when_some(self.ctx.error.as_deref(), |d, msg| {
+                d.child(Alert::error("art-picker-error", msg.to_string()).with_size(Size::Small))
+            })
+            .child(footer)
     }
 }
 
@@ -378,9 +378,9 @@ impl GameDetailView {
                 state,
                 &game,
                 previews,
-                move |_, cx| {
+                move |window, cx| {
+                    window.close_dialog(cx);
                     let _ = weak.update(cx, |this, cx| {
-                        this.artwork_dialog = None;
                         this.reload_all(cx);
                         cx.notify();
                     });
@@ -389,7 +389,11 @@ impl GameDetailView {
                 cx,
             )
         });
-        self.artwork_dialog = Some(dlg);
-        cx.notify();
+        window.open_dialog(cx, move |dialog, _, _| {
+            dialog
+                .title("Artwork Picker")
+                .w(px(680.0))
+                .child(dlg.clone())
+        });
     }
 }

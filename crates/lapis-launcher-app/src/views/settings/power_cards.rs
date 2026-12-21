@@ -12,11 +12,9 @@ use gpui_kit::component::{
 };
 
 use super::{SettingsView, card_title, divided_row, setting_row, settings_card};
-use crate::maintenance::{AppStorageStats, app_storage_stats, logs_dir};
-use crate::profile_transfer::{
-    default_profile_file_name, export_profile_json, read_profile_file, write_profile_file,
-};
-use crate::state::{LauncherState, ToastTone};
+use crate::maintenance::{app_storage_stats, logs_dir};
+use crate::profile_transfer::{export_profile_json, read_profile_file, write_profile_file};
+use crate::state::ToastTone;
 use crate::widgets::format_bytes;
 
 /// Backup & restore launcher config / import-export profile card.
@@ -714,18 +712,3 @@ impl SettingsView {
         );
     }
 }
-
-/// Shared helper for placeholder stats when data folder is unavailable.
-#[allow(dead_code)]
-pub(super) fn empty_app_stats() -> AppStorageStats {
-    AppStorageStats::default()
-}
-
-/// Default backup path for a fresh export (used by tests / future reset actions).
-#[allow(dead_code)]
-pub(super) fn suggested_backup_path(data_dir: &std::path::Path) -> PathBuf {
-    data_dir.join(default_profile_file_name(Utc::now()))
-}
-
-#[allow(dead_code)]
-fn _keep_setting_imports(_: &LauncherState) {}

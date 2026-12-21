@@ -13,6 +13,7 @@ use gpui_kit::component::{
 };
 use lapis_domain::GameEntity;
 
+use crate::runtime::spawn_with_result;
 use crate::views::detail::{GameDetailView, detail_card, lucide_icon};
 use crate::widgets::{LapisIcon, format_bytes, format_relative, status_pill};
 
@@ -260,7 +261,6 @@ pub fn render_saves_launch(
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 if !this.expanded_snapshots.remove(&toggle_id) {
                                     this.expanded_snapshots.insert(toggle_id.clone());
-                                    this.rebuild_save_tree(cx);
                                 }
                                 cx.notify();
                             }))
@@ -446,7 +446,14 @@ pub fn render_saves_launch(
                                         }),
                                 )
                                 .map(|t| {
-                                    if view.save_tree.read(cx).entry(0).is_none() {
+                                    if view.save_tree_loading {
+                                        t.child(
+                                            div()
+                                                .text_xs()
+                                                .text_color(muted)
+                                                .child("Scanning save files…"),
+                                        )
+                                    } else if view.save_tree.read(cx).entry(0).is_none() {
                                         t.child(
                                             div().text_xs().text_color(muted).child(
                                                 "No save files found at resolved host path.",
@@ -1033,7 +1040,8 @@ impl GameDetailView {
         });
     }
 
-    /// Rebuilds the saved-file browser tree from the latest host scan.
+    /// Rebuilds the saved-file browser tree from the latest host scan, walking directories on
+    /// the blocking pool so `read_dir` never runs on the UI thread.
     pub(super) fn rebuild_save_tree(&mut self, cx: &mut Context<Self>) {
         let roots: Vec<std::path::PathBuf> = self
             .host_scan
@@ -1045,13 +1053,52 @@ impl GameDetailView {
                     .collect()
             })
             .unwrap_or_default();
-        let items = build_save_tree_items(&roots);
+        self.save_tree_gen = self.save_tree_gen.wrapping_add(1);
+        let generation = self.save_tree_gen;
+        self.save_tree_loading = !roots.is_empty();
         self.save_tree
-            .update(cx, |tree, cx| tree.set_items(items, cx));
+            .update(cx, |tree, cx| tree.set_items(Vec::new(), cx));
+        cx.notify();
+        if roots.is_empty() {
+            return;
+        }
+        let entity = cx.entity();
+        spawn_with_result(
+            cx,
+            async move {
+                tokio::task::spawn_blocking(move || scan_save_tree(&roots))
+                    .await
+                    .unwrap_or_default()
+            },
+            move |entries, cx| {
+                entity.update(cx, |this, cx| {
+                    if this.save_tree_gen != generation {
+                        return;
+                    }
+                    this.save_tree_loading = false;
+                    let items = to_tree_items(entries);
+                    this.save_tree
+                        .update(cx, |tree, cx| tree.set_items(items, cx));
+                    cx.notify();
+                });
+            },
+        );
     }
 }
 
-fn build_save_tree_items(roots: &[std::path::PathBuf]) -> Vec<TreeItem> {
+/// Plain, `Send` directory snapshot produced on the blocking pool before building `TreeItem`s.
+enum SaveTreeEntry {
+    Dir {
+        name: String,
+        children: Vec<SaveTreeEntry>,
+    },
+    File {
+        name: String,
+        size: u64,
+    },
+}
+
+fn scan_save_tree(roots: &[std::path::PathBuf]) -> Vec<SaveTreeEntry> {
     const MAX_ENTRIES: usize = 80;
     const MAX_DEPTH: usize = 4;
 
@@ -1059,8 +1106,7 @@ fn build_save_tree_items(roots: &[std::path::PathBuf]) -> Vec<TreeItem> {
         dir: &std::path::Path,
         depth: usize,
         remaining: &mut usize,
-        counter: &mut usize,
-        out: &mut Vec<TreeItem>,
+        out: &mut Vec<SaveTreeEntry>,
     ) {
         if depth > MAX_DEPTH || *remaining == 0 {
             return;
@@ -1088,46 +1134,52 @@ fn build_save_tree_items(roots: &[std::path::PathBuf]) -> Vec<TreeItem> {
                 return;
             }
             *remaining -= 1;
-            let id = format!("save-tree-{}", *counter);
-            *counter += 1;
             if is_dir {
                 let mut children = Vec::new();
-                walk(&path, depth + 1, remaining, counter, &mut children);
-                out.push(
-                    TreeItem::new(id, format!("{name}/"))
-                        .folder(true)
-                        .expanded(true)
-                        .children(children),
-                );
+                walk(&path, depth + 1, remaining, &mut children);
+                out.push(SaveTreeEntry::Dir { name, children });
             } else {
-                out.push(TreeItem::new(
-                    id,
-                    format!("{name} ({})", format_bytes(size)),
-                ));
+                out.push(SaveTreeEntry::File { name, size });
             }
         }
     }
 
     let mut out = Vec::new();
     let mut remaining = MAX_ENTRIES;
-    let mut counter = 0usize;
     for root in roots {
         if root.is_dir() && remaining > 0 {
             remaining -= 1;
-            let label = root
+            let name = root
                 .file_name()
-                .map(|n| format!("{}/", n.to_string_lossy()))
+                .map(|n| n.to_string_lossy().into_owned())
                 .unwrap_or_else(|| root.to_string_lossy().into_owned());
             let mut children = Vec::new();
-            walk(root, 1, &mut remaining, &mut counter, &mut children);
-            out.push(
-                TreeItem::new(format!("save-tree-root-{}", counter), label)
-                    .folder(true)
-                    .expanded(true)
-                    .children(children),
-            );
-            counter += 1;
+            walk(root, 1, &mut remaining, &mut children);
+            out.push(SaveTreeEntry::Dir { name, children });
         }
     }
     out
+}
+
+fn to_tree_items(entries: Vec<SaveTreeEntry>) -> Vec<TreeItem> {
+    fn convert(entries: Vec<SaveTreeEntry>, counter: &mut usize) -> Vec<TreeItem> {
+        entries
+            .into_iter()
+            .map(|entry| {
+                let id = format!("save-tree-{}", *counter);
+                *counter += 1;
+                match entry {
+                    SaveTreeEntry::Dir { name, children } => TreeItem::new(id, format!("{name}/"))
+                        .folder(true)
+                        .expanded(true)
+                        .children(convert(children, counter)),
+                    SaveTreeEntry::File { name, size } => {
+                        TreeItem::new(id, format!("{name} ({})", format_bytes(size)))
+                    }
+                }
+            })
+            .collect()
+    }
+    let mut counter = 0usize;
+    convert(entries, &mut counter)
 }

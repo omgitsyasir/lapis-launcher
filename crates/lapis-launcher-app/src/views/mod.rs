@@ -6,6 +6,7 @@ pub mod detail;
 pub mod drawer;
 pub mod home;
 pub mod install_wizard;
+pub mod launch_options;
 pub mod launch_picker;
 pub mod library;
 pub mod onboarding;
