@@ -262,25 +262,27 @@ fn small_badge(image: Option<&PreviewImage>, theme: &Theme) -> Option<Div> {
     )
 }
 
-fn preview_card(output: &PreviewOutput, account: &str, theme: &Theme) -> Div {
-    let initial = account
-        .trim()
+fn preview_card(output: &PreviewOutput, account: &str, accent: gpui::Hsla, theme: &Theme) -> Div {
+    let name = account.trim();
+    let name = if name.is_empty() { "Player" } else { name };
+    let initial = name
         .chars()
         .next()
         .map(|c| c.to_uppercase().collect::<String>())
-        .filter(|s| !s.is_empty())
-        .unwrap_or_else(|| "L".to_owned());
-    let mut panel = div()
-        .flex()
-        .flex_col()
-        .gap(px(10.0))
-        .p(px(12.0))
-        .rounded(px(10.0))
-        .border_1()
-        .border_color(theme.colors.border.opacity(0.85))
-        .bg(theme.colors.muted.opacity(0.55));
+        .unwrap_or_else(|| "P".to_owned());
+    let username = name.to_lowercase().replace(' ', "_");
+
     if let Some(reason) = output.hidden_reason.as_deref() {
-        panel = panel
+        return div()
+            .w(px(360.0))
+            .flex()
+            .flex_col()
+            .gap(px(8.0))
+            .p(px(14.0))
+            .rounded(px(12.0))
+            .border_1()
+            .border_color(theme.colors.border.opacity(0.85))
+            .bg(theme.colors.muted.opacity(0.55))
             .child(
                 div()
                     .flex()
@@ -310,38 +312,36 @@ fn preview_card(output: &PreviewOutput, account: &str, theme: &Theme) -> Div {
                     .text_color(theme.colors.foreground)
                     .child("Discord would show nothing for this game/run."),
             );
-        return panel;
     }
 
-    let mut info = div().flex().flex_col().gap(px(3.0)).flex_1().min_w_0();
-    info = info.child(
-        div()
-            .text_xs()
-            .font_semibold()
-            .text_color(theme.colors.muted_foreground)
-            .child(format!("PLAYING {}", output.activity_name.to_uppercase())),
-    );
+    let mut info = div()
+        .flex()
+        .flex_col()
+        .gap(px(1.0))
+        .flex_1()
+        .min_w_0()
+        .child(
+            div()
+                .text_sm()
+                .font_semibold()
+                .text_color(theme.colors.foreground)
+                .child(output.activity_name.clone()),
+        );
     if let Some(details) = output.details.as_deref() {
-        let color = if output.clickable.contains(&"title") {
-            theme.colors.info
-        } else {
-            theme.colors.foreground
-        };
         info = info.child(
             div()
-                .text_lg()
-                .font_semibold()
-                .text_color(color)
+                .text_xs()
+                .text_color(theme.colors.foreground.opacity(0.85))
                 .child(details.to_owned()),
         );
     }
     if let Some(state) = output.state.as_deref() {
-        let color = if output.clickable.contains(&"line2") {
-            theme.colors.info
-        } else {
-            theme.colors.muted_foreground
-        };
-        info = info.child(div().text_sm().text_color(color).child(state.to_owned()));
+        info = info.child(
+            div()
+                .text_xs()
+                .text_color(theme.colors.foreground.opacity(0.85))
+                .child(state.to_owned()),
+        );
     }
     if let Some(seconds) = output.timer_seconds {
         info = info.child(
@@ -349,48 +349,25 @@ fn preview_card(output: &PreviewOutput, account: &str, theme: &Theme) -> Div {
                 .flex()
                 .items_center()
                 .gap(px(5.0))
-                .pt(px(2.0))
+                .pt(px(3.0))
                 .text_xs()
-                .text_color(theme.colors.muted_foreground)
-                .child("Elapsed")
+                .font_semibold()
+                .text_color(theme.colors.success)
                 .child(
-                    div()
-                        .font_semibold()
-                        .text_color(theme.colors.foreground)
-                        .child(format_timer(seconds)),
-                ),
+                    gpui_kit::component::Icon::new(LapisIcon::Gamepad)
+                        .with_size(px(12.0))
+                        .text_color(theme.colors.success),
+                )
+                .child(format_timer(seconds)),
         );
     }
     if let Some((size, max)) = output.party {
         info = info.child(
-            div().flex().items_center().gap(px(6.0)).pt(px(2.0)).child(
-                div()
-                    .px(px(6.0))
-                    .py(px(2.0))
-                    .rounded(px(5.0))
-                    .border_1()
-                    .border_color(theme.colors.border)
-                    .text_xs()
-                    .text_color(theme.colors.muted_foreground)
-                    .child(format!("Party {size} of {max}")),
-            ),
-        );
-    }
-    if let Some(image) = output.large_image.text.as_deref() {
-        info = info.child(
             div()
                 .pt(px(2.0))
                 .text_xs()
                 .text_color(theme.colors.muted_foreground)
-                .child(format!("Image hover: {image}")),
-        );
-    }
-    if !output.clickable.is_empty() {
-        info = info.child(
-            div()
-                .text_xs()
-                .text_color(theme.colors.info)
-                .child(format!("Clickable: {}", output.clickable.join(", "))),
+                .child(format!("Party {size} of {max}")),
         );
     }
 
@@ -407,7 +384,25 @@ fn preview_card(output: &PreviewOutput, account: &str, theme: &Theme) -> Div {
         .flex_col()
         .gap(px(8.0))
         .w_full()
-        .child(div().flex().gap(px(12.0)).w_full().child(info).child(art));
+        .p(px(12.0))
+        .rounded(px(10.0))
+        .bg(theme.colors.background.opacity(0.55))
+        .child(
+            div()
+                .text_xs()
+                .font_semibold()
+                .text_color(theme.colors.muted_foreground)
+                .child("Playing"),
+        )
+        .child(
+            div()
+                .flex()
+                .items_start()
+                .gap(px(12.0))
+                .w_full()
+                .child(art)
+                .child(info),
+        );
     if !output.buttons.is_empty() {
         activity = activity.child(
             div()
@@ -439,71 +434,111 @@ fn preview_card(output: &PreviewOutput, account: &str, theme: &Theme) -> Div {
         );
     }
 
-    panel
+    div()
+        .w(px(360.0))
+        .flex()
+        .flex_col()
+        .overflow_hidden()
+        .rounded(px(12.0))
+        .border_1()
+        .border_color(theme.colors.border.opacity(0.85))
+        .bg(theme.colors.popover)
+        .shadow_lg()
+        .child(
+            div().relative().h(px(86.0)).w_full().bg(accent).child(
+                div()
+                    .absolute()
+                    .left_0()
+                    .right_0()
+                    .bottom_0()
+                    .h(px(40.0))
+                    .bg(gpui::linear_gradient(
+                        180.0,
+                        gpui::linear_color_stop(theme.colors.overlay.opacity(0.0), 0.0),
+                        gpui::linear_color_stop(theme.colors.overlay.opacity(0.35), 1.0),
+                    )),
+            ),
+        )
         .child(
             div()
+                .relative()
+                .px(px(16.0))
+                .pb(px(14.0))
                 .flex()
-                .gap(px(12.0))
+                .flex_col()
+                .gap(px(10.0))
                 .child(
                     div()
-                        .w(px(44.0))
-                        .h(px(44.0))
+                        .relative()
+                        .mt(px(-38.0))
+                        .w(px(72.0))
+                        .h(px(72.0))
                         .rounded_full()
-                        .bg(theme.colors.primary.opacity(0.24))
-                        .border_1()
-                        .border_color(theme.colors.primary.opacity(0.45))
+                        .border_2()
+                        .border_color(theme.colors.popover)
+                        .bg(theme.colors.primary.opacity(0.35))
                         .flex()
                         .items_center()
                         .justify_center()
-                        .text_base()
+                        .text_xl()
                         .font_bold()
-                        .text_color(theme.colors.primary)
-                        .child(initial),
+                        .text_color(theme.colors.foreground)
+                        .child(initial)
+                        .child(
+                            div()
+                                .absolute()
+                                .bottom(px(0.0))
+                                .right(px(0.0))
+                                .w(px(16.0))
+                                .h(px(16.0))
+                                .rounded_full()
+                                .border_2()
+                                .border_color(theme.colors.popover)
+                                .bg(theme.colors.success),
+                        ),
                 )
                 .child(
                     div()
                         .flex()
                         .flex_col()
-                        .gap(px(2.0))
-                        .min_w_0()
+                        .gap(px(1.0))
                         .child(
                             div()
-                                .text_sm()
-                                .font_semibold()
+                                .text_lg()
+                                .font_bold()
                                 .text_color(theme.colors.foreground)
-                                .child(account.to_owned()),
+                                .child(name.to_owned()),
                         )
                         .child(
                             div()
-                                .flex()
-                                .items_center()
-                                .gap(px(5.0))
                                 .text_xs()
                                 .text_color(theme.colors.muted_foreground)
-                                .child(
-                                    div()
-                                        .w(px(7.0))
-                                        .h(px(7.0))
-                                        .rounded_full()
-                                        .bg(theme.colors.success),
-                                )
-                                .child(output.member_line.clone()),
+                                .child(username),
                         ),
-                ),
-        )
-        .child(
-            div()
-                .flex()
-                .flex_col()
-                .gap(px(10.0))
-                .w_full()
-                .p(px(12.0))
-                .rounded(px(10.0))
-                .border_1()
-                .border_color(theme.colors.border.opacity(0.7))
-                .bg(theme.colors.background.opacity(0.55))
+                )
                 .child(activity),
         )
+}
+
+/// Renders the same Discord popout-style activity card for a game's effective `lapis-discord`
+/// settings map (used on the game Discord page).
+pub(crate) fn render_game_discord_preview(
+    game: &lapis_domain::GameEntity,
+    effective: &serde_json::Map<String, serde_json::Value>,
+    account: &str,
+    device: Option<&str>,
+    accent: gpui::Hsla,
+    theme: &Theme,
+) -> Div {
+    let loaded = super::discord_config::load(&serde_json::Value::Object(effective.clone()));
+    let facts = facts_from_game(game, device);
+    let (steam_fields, steam_keys) = preview_steam_config(effective);
+    let options = PreviewOptions {
+        steam_fields,
+        steam_keys,
+    };
+    let output = render_presence(&loaded.form, &facts, &options);
+    preview_card(&output, account, accent, theme)
 }
 
 /// Renders the Live Rich Presence Preview card with selector, scenario toggles, and preview.
@@ -686,7 +721,7 @@ pub(super) fn render_preview_card(
         );
     }
 
-    card = card.child(preview_card(&output, &account, theme));
+    card = card.child(preview_card(&output, &account, theme.colors.primary, theme));
 
     let mut notes = div().flex().flex_col().gap(px(3.0)).w_full();
     notes = notes.child(

@@ -13,11 +13,15 @@ use lapis_domain::{GameEntity, MediaOverride};
 use super::artwork_picker::cached_preview;
 use super::{GameDetailView, detail_card, lucide_icon};
 
-const SLOTS: [(&str, &str); 4] = [
+const SLOTS: [(&str, &str); 5] = [
     ("Cover", "Poster art shown on cards and the library."),
     ("Hero / Background", "Wide banner behind the game header."),
     ("Logo", "Transparent game logo shown over the hero."),
     ("Icon", "Small square icon used in lists and Discord."),
+    (
+        "Capsule",
+        "Landscape capsule art used in library rows and cards.",
+    ),
 ];
 
 pub fn render_artwork_tab(
@@ -37,12 +41,14 @@ pub fn render_artwork_tab(
         cached_preview(game.effective.background.as_ref(), &view.image_cache),
         cached_preview(game.effective.logo.as_ref(), &view.image_cache),
         cached_preview(game.effective.icon.as_ref(), &view.image_cache),
+        cached_preview(game.effective.header.as_ref(), &view.image_cache),
     ];
     let overrides = [
         &game.user.cover,
         &game.user.background,
         &game.user.logo,
         &game.user.icon,
+        &game.user.header,
     ];
 
     let mut grid = div().flex().flex_wrap().gap(px(12.0)).w_full();

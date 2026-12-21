@@ -5,20 +5,18 @@ use gpui::{
     AppContext, Context, Div, IntoElement, ParentElement, Styled, Window, div,
     prelude::FluentBuilder, px,
 };
-use gpui_kit::component::{
-    ActiveTheme, Disableable, Sizable, WindowExt,
-    button::{Button, ButtonVariants},
-};
+use gpui_kit::component::{ActiveTheme, Disableable, Sizable, button::Button};
 use lapis_domain::GameEntity;
 use serde_json::{Map, Value};
 
 use super::discord_dialog::DiscordOverrideDialog;
 use super::discord_override::{
-    DISCORD_EXT, bool_or, buttons_summary, json_preview, line_preset, line_template, str_or,
+    DISCORD_EXT, bool_or, buttons_summary, line_preset, line_template, str_or,
 };
 use super::{GameDetailView, detail_card, lucide_icon};
 use crate::runtime::spawn_with_result;
 use crate::state::ToastTone;
+use crate::widgets::status_pill;
 
 impl GameDetailView {
     pub(super) fn load_discord_settings(&mut self, cx: &mut Context<Self>) {
@@ -58,7 +56,10 @@ impl GameDetailView {
         );
     }
 
-    pub(super) fn open_discord_dialog(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn ensure_discord_editor(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.discord_editor.is_some() {
+            return;
+        }
         let state = self.state.clone();
         let game_id = self.game_id;
         let original = self.discord_overrides.clone();
@@ -70,9 +71,9 @@ impl GameDetailView {
                 game_id,
                 original,
                 effective,
-                move |window, cx| {
-                    window.close_dialog(cx);
+                move |_window, cx| {
                     let _ = weak.update(cx, |this, cx| {
+                        this.discord_editor = None;
                         this.reload_all(cx);
                         cx.notify();
                     });
@@ -81,12 +82,7 @@ impl GameDetailView {
                 cx,
             )
         });
-        window.open_dialog(cx, move |dialog, _, _| {
-            dialog
-                .title("Discord Overrides for This Game")
-                .w(px(720.0))
-                .child(dlg.clone())
-        });
+        self.discord_editor = Some(dlg);
     }
 
     pub(super) fn reset_discord_overrides(&mut self, cx: &mut Context<Self>) {
@@ -106,7 +102,10 @@ impl GameDetailView {
                     state.update(cx, |s, cx| {
                         s.push_toast("Discord overrides reset", ToastTone::Info, cx);
                     });
-                    entity.update(cx, |this, cx| this.reload_all(cx));
+                    entity.update(cx, |this, cx| {
+                        this.discord_editor = None;
+                        this.reload_all(cx);
+                    });
                 }
                 Err(err) => {
                     state.update(cx, |s, cx| {
@@ -152,33 +151,6 @@ fn flash_text(map: &Map<String, Value>) -> String {
     }
 }
 
-fn fact(label: &'static str, value: String, fg: gpui::Hsla, muted: gpui::Hsla) -> Div {
-    div()
-        .flex()
-        .items_start()
-        .justify_between()
-        .gap(px(16.0))
-        .py(px(5.0))
-        .border_b_1()
-        .border_color(muted.opacity(0.15))
-        .child(
-            div()
-                .flex_shrink_0()
-                .w(px(150.0))
-                .text_xs()
-                .text_color(muted)
-                .child(label),
-        )
-        .child(
-            div()
-                .flex_1()
-                .min_w_0()
-                .text_xs()
-                .text_color(fg)
-                .child(value),
-        )
-}
-
 pub fn render_discord_tab(
     view: &GameDetailView,
     game: &GameEntity,
@@ -216,36 +188,19 @@ pub fn render_discord_tab(
                         ),
                 )
                 .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap(px(6.0))
-                        .child(
-                            Button::new("discord-tab-reset")
-                                .outline()
-                                .small()
-                                .disabled(overrides.is_empty())
-                                .label("Reset all overrides")
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    this.reset_discord_overrides(cx)
-                                })),
-                        )
-                        .child(
-                            Button::new("discord-tab-edit")
-                                .primary()
-                                .small()
-                                .label("Edit overrides")
-                                .on_click(cx.listener(|this, _, window, cx| {
-                                    this.open_discord_dialog(window, cx)
-                                })),
-                        ),
+                    Button::new("discord-tab-reset")
+                        .outline()
+                        .small()
+                        .disabled(overrides.is_empty())
+                        .label("Reset all overrides")
+                        .on_click(cx.listener(|this, _, _, cx| this.reset_discord_overrides(cx))),
                 ),
         )
         .child(
             div()
                 .text_xs()
                 .text_color(muted)
-                .child("Overrides apply only to this game. Anything left on \"Inherit\" follows the global lapis-discord settings in Settings → Discord."),
+                .child("Overrides apply only to this game. Edit them right here in the Effective settings card; anything left on \"Inherit\" follows the global lapis-discord settings in Settings → Discord."),
         );
 
     let mut stack = div().flex().flex_col().gap(px(16.0)).w_full().child(header);
@@ -259,6 +214,65 @@ pub fn render_discord_tab(
                         .child("Discord settings unavailable"),
                 )
                 .child(div().text_xs().text_color(muted).child(err)),
+        );
+    }
+
+    let account = view
+        .state
+        .read(cx)
+        .identity
+        .as_ref()
+        .map(|id| id.account_name.clone())
+        .filter(|n| !n.trim().is_empty())
+        .unwrap_or_else(|| "Player".to_owned());
+    let preview = crate::views::settings::discord_preview::render_game_discord_preview(
+        game, eff, &account, None, accent, &theme,
+    );
+    stack =
+        stack.child(
+            detail_card(card_bg, border)
+                .child(div().text_base().text_color(fg).child("Preview"))
+                .child(div().text_xs().text_color(muted).child(
+                    "What other Discord users see in the popout card for this game right now.",
+                ))
+                .child(div().flex().justify_center().py(px(8.0)).child(preview)),
+        );
+
+    let mut effective_card = detail_card(card_bg, border)
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .justify_between()
+                .gap(px(8.0))
+                .child(
+                    div()
+                        .text_base()
+                        .text_color(fg)
+                        .child("Effective settings for this game"),
+                )
+                .when(!overrides.is_empty(), |row| {
+                    row.child(status_pill(
+                        format!("{} override(s)", overrides.len()),
+                        accent,
+                    ))
+                }),
+        )
+        .child(
+            div()
+                .text_xs()
+                .text_color(muted)
+                .child("Edit any setting below; values set here override the global Discord settings for this game."),
+        );
+    if let Some(editor) = view.discord_editor.clone() {
+        effective_card = effective_card.child(
+            div()
+                .p(px(12.0))
+                .rounded(px(8.0))
+                .border_1()
+                .border_color(border.opacity(0.7))
+                .bg(theme.colors.background.opacity(0.35))
+                .child(editor),
         );
     }
 
@@ -280,7 +294,7 @@ pub fn render_discord_tab(
                 .join(", ")
         })
         .filter(|s| !s.is_empty())
-        .unwrap_or_else(|| "—".to_owned());
+        .unwrap_or_else(|| "-".to_owned());
     let line1 = line_summary(eff, "line1", "status");
     let line2 = line_summary(eff, "line2", "none");
     let steam_fields = str_or(eff, "steamFields", "none");
@@ -290,154 +304,145 @@ pub fn render_discord_tab(
         steam_fields
     };
     let unresolved = str_or(eff, "unresolved", "hide");
-    let fallback = str_or(eff, "fallbackText", "—");
-    let effective_card = detail_card(card_bg, border)
-        .child(
-            div()
-                .text_base()
-                .text_color(fg)
-                .child("Effective settings for this game"),
-        )
-        .child(fact(
+    let fallback = str_or(eff, "fallbackText", "-");
+
+    let rows: Vec<(&'static str, &'static str, String)> = vec![
+        (
             "Show presence",
+            "enabled",
             if bool_or(eff, "enabled", true) {
-                "Shown".to_owned()
+                "Shown"
             } else {
-                "Hidden".to_owned()
-            },
-            fg,
-            muted,
-        ))
-        .child(fact("Privacy", str_or(eff, "privacy", "full"), fg, muted))
-        .child(fact("Game name", str_or(eff, "name", "game"), fg, muted))
-        .child(fact("Application ID", app_id, fg, muted))
-        .child(fact("Line 1", line1, fg, muted))
-        .child(fact("Line 2", line2, fg, muted))
-        .child(fact(
+                "Hidden"
+            }
+            .to_owned(),
+        ),
+        ("Privacy", "privacy", str_or(eff, "privacy", "full")),
+        ("Game name", "name", str_or(eff, "name", "game")),
+        ("Application ID", "applicationId", app_id),
+        ("Line 1", "line1", line1),
+        ("Line 2", "line2", line2),
+        (
             "Member list",
+            "memberList",
             str_or(eff, "memberList", "name"),
-            fg,
-            muted,
-        ))
-        .child(fact("Timer", str_or(eff, "timer", "session"), fg, muted))
-        .child(fact(
+        ),
+        ("Timer", "timer", str_or(eff, "timer", "session")),
+        (
             "Large image",
+            "largeImageText",
             format!("{} · {}", str_or(eff, "largeImage", "cover"), large_text),
-            fg,
-            muted,
-        ))
-        .child(fact(
+        ),
+        (
             "Small image",
+            "smallImageText",
             format!("{} · {}", str_or(eff, "smallImage", "lapis"), small_text),
-            fg,
-            muted,
-        ))
-        .child(fact(
-            "Clickable",
-            str_or(eff, "clickable", "off"),
-            fg,
-            muted,
-        ))
-        .child(fact(
+        ),
+        ("Clickable", "clickable", str_or(eff, "clickable", "off")),
+        (
             "Party size",
+            "party",
             if bool_or(eff, "party", true) {
-                "Shown".to_owned()
+                "Shown"
             } else {
-                "Hidden".to_owned()
-            },
-            fg,
-            muted,
-        ))
-        .child(fact(
+                "Hidden"
+            }
+            .to_owned(),
+        ),
+        (
             "Hide adult games",
+            "hideAdult",
             if bool_or(eff, "hideAdult", false) {
                 "Yes"
             } else {
                 "No"
             }
             .to_owned(),
-            fg,
-            muted,
-        ))
-        .child(fact(
+        ),
+        (
             "Hide when unfocused",
+            "hideUnfocused",
             if bool_or(eff, "hideUnfocused", false) {
                 "Yes"
             } else {
                 "No"
             }
             .to_owned(),
-            fg,
-            muted,
-        ))
-        .child(fact("Idle hide", idle_text(eff), fg, muted))
-        .child(fact("Achievement flash", flash_text(eff), fg, muted))
-        .child(fact("Steam fields", steam_fields_text, fg, muted))
-        .child(fact(
+        ),
+        ("Idle hide", "idleHideMinutes", idle_text(eff)),
+        (
+            "Achievement flash",
+            "achievementFlashSeconds",
+            flash_text(eff),
+        ),
+        ("Steam fields", "steamFields", steam_fields_text),
+        (
             "Unreadable tokens",
+            "unresolved",
             format!("{unresolved} · fallback: {fallback}"),
-            fg,
-            muted,
-        ))
-        .child(fact("Buttons", buttons_summary(eff), fg, muted));
-    stack = stack.child(effective_card);
+        ),
+        ("Buttons", "buttons", buttons_summary(eff)),
+    ];
+    for (label, key, value) in rows {
+        let overridden = overrides.contains_key(key)
+            || (label == "Large image"
+                && (overrides.contains_key("largeImage")
+                    || overrides.contains_key("largeImageText")))
+            || (label == "Small image"
+                && (overrides.contains_key("smallImage")
+                    || overrides.contains_key("smallImageText")))
+            || (label == "Steam fields" && overrides.contains_key("steamKeys"))
+            || (label == "Unreadable tokens" && overrides.contains_key("fallbackText"));
+        effective_card =
+            effective_card.child(fact_override(label, value, overridden, accent, fg, muted));
+    }
+    stack.child(effective_card)
+}
 
-    let overrides_card = detail_card(card_bg, border)
+fn fact_override(
+    label: &'static str,
+    value: String,
+    overridden: bool,
+    accent: gpui::Hsla,
+    fg: gpui::Hsla,
+    muted: gpui::Hsla,
+) -> Div {
+    div()
+        .flex()
+        .items_start()
+        .justify_between()
+        .gap(px(16.0))
+        .py(px(5.0))
+        .border_b_1()
+        .border_color(muted.opacity(0.15))
         .child(
             div()
                 .flex()
                 .items_center()
-                .justify_between()
-                .child(
-                    div()
-                        .text_base()
-                        .text_color(fg)
-                        .child(format!("Per-game overrides ({})", overrides.len())),
-                )
-                .when(overrides.is_empty(), |r| {
-                    r.child(
-                        div()
-                            .text_xs()
-                            .text_color(muted)
-                            .child("Inheriting everything"),
+                .gap(px(6.0))
+                .flex_shrink_0()
+                .w(px(190.0))
+                .text_xs()
+                .text_color(if overridden { accent } else { muted })
+                .child(label)
+                .when(overridden, |row| {
+                    row.child(
+                        gpui_kit::component::tag::Tag::custom(
+                            accent.opacity(0.14),
+                            accent,
+                            accent.opacity(0.4),
+                        )
+                        .with_size(gpui_kit::component::Size::XSmall)
+                        .child("Overridden"),
                     )
                 }),
         )
-        .map(|card| {
-            if overrides.is_empty() {
-                card.child(div().text_sm().text_color(muted).child(
-                    "No overrides stored. This game uses the global Discord presence settings.",
-                ))
-            } else {
-                let mut keys: Vec<&String> = overrides.keys().collect();
-                keys.sort();
-                card.children(keys.into_iter().map(|key| {
-                    let value = overrides.get(key).map(json_preview).unwrap_or_default();
-                    div()
-                        .flex()
-                        .items_start()
-                        .gap(px(10.0))
-                        .py(px(5.0))
-                        .border_b_1()
-                        .border_color(border.opacity(0.5))
-                        .child(
-                            div()
-                                .w(px(170.0))
-                                .flex_shrink_0()
-                                .text_xs()
-                                .text_color(accent)
-                                .child(key.clone()),
-                        )
-                        .child(
-                            div()
-                                .flex_1()
-                                .min_w_0()
-                                .text_xs()
-                                .text_color(muted)
-                                .child(value),
-                        )
-                }))
-            }
-        });
-    stack.child(overrides_card)
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .text_xs()
+                .text_color(fg)
+                .child(value),
+        )
 }

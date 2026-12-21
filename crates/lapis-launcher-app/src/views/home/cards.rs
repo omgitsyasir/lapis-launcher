@@ -155,7 +155,6 @@ pub fn render_hero(
         }
         parts.join("  \u{2022}  ")
     };
-    let tags = fitting_tags(game, 380.0, 3);
     let meta = format!(
         "{}  \u{2022}  {}  \u{2022}  {}",
         state_label(game.state),
@@ -173,12 +172,12 @@ pub fn render_hero(
             .flex()
             .items_center()
             .justify_start()
-            .h(px(68.0))
-            .max_w(px(460.0))
+            .h(px(96.0))
+            .max_w(px(560.0))
             .child(
                 img(path)
-                    .h(px(68.0))
-                    .max_w(px(460.0))
+                    .h(px(96.0))
+                    .max_w(px(560.0))
                     .object_fit(ObjectFit::Contain),
             )
             .into_any_element()
@@ -202,14 +201,14 @@ pub fn render_hero(
         .rounded(px(14.0))
         .border_1()
         .border_color(if is_running {
-            theme.colors.success.opacity(0.65)
+            theme.colors.success.opacity(0.7)
         } else {
-            theme.colors.primary.opacity(0.32)
+            accent.opacity(0.55)
         })
         .bg(theme.colors.secondary)
         .cursor_pointer()
-        .hover(|s| {
-            s.border_color(theme.colors.primary)
+        .hover(move |s| {
+            s.border_color(accent)
                 .top(px(if crate::anim::reduce_motion_enabled() {
                     0.0
                 } else {
@@ -254,9 +253,6 @@ pub fn render_hero(
                             .text_color(theme.colors.foreground.opacity(0.85))
                             .child(subtitle),
                     )
-                })
-                .when(!tags.is_empty(), |col| {
-                    col.child(tag_pills(&tags, accent, theme))
                 })
                 .child(
                     div()
@@ -347,12 +343,12 @@ pub fn render_hero(
                     .h(px(6.0))
                     .rounded_full()
                     .bg(if dot_active {
-                        theme.colors.primary
+                        accent
                     } else {
                         theme.colors.foreground.opacity(0.45)
                     })
                     .cursor_pointer()
-                    .hover(|s| s.bg(theme.colors.primary))
+                    .hover(move |s| s.bg(accent))
                     .on_click(move |_, _, cx| {
                         cx.stop_propagation();
                         let _ = dot_home.update(cx, |this, cx| this.select_hero(i, total, cx));
@@ -419,13 +415,13 @@ pub fn render_home_card(
         .rounded(px(10.0))
         .border_1()
         .border_color(if is_running {
-            theme.colors.success.opacity(0.65)
+            theme.colors.success.opacity(0.7)
         } else {
-            theme.colors.border
+            accent.opacity(0.4)
         })
         .bg(theme.colors.muted)
         .cursor_pointer()
-        .hover(|s| s.border_color(theme.colors.primary))
+        .hover(move |s| s.border_color(accent))
         .on_click(move |_, _, cx| {
             nav_entity.update(cx, |s, cx| s.navigate(Route::GameDetail(game_id), cx));
         })
@@ -483,8 +479,8 @@ pub fn render_home_card(
     with_game_menu(card, game_menu_for(game, state_entity, pinned))
 }
 
-/// Section heading with optional subtitle.
-pub fn section_title(title: &'static str, subtitle: &'static str, theme: &Theme) -> Div {
+/// Section heading.
+pub fn section_title(title: &'static str, theme: &Theme) -> Div {
     div()
         .flex()
         .items_end()
@@ -498,12 +494,4 @@ pub fn section_title(title: &'static str, subtitle: &'static str, theme: &Theme)
                 .text_color(theme.colors.foreground)
                 .child(title),
         )
-        .when(!subtitle.is_empty(), |row| {
-            row.child(
-                div()
-                    .text_xs()
-                    .text_color(theme.colors.muted_foreground)
-                    .child(subtitle),
-            )
-        })
 }

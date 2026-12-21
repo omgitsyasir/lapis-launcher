@@ -55,6 +55,7 @@ fn render_card(
     let cursor = ctx.is_cursor(&game_id);
     let pinned = ctx.is_pinned(game_id);
     let highlight = ctx.highlight_for(game_id);
+    let accent = crate::views::library::card_parts::game_accent(&game.title, game_id);
 
     let playtime_text = format_playtime(details.playtime_seconds);
     let size_text = game
@@ -72,10 +73,12 @@ fn render_card(
         render_fallback_poster(game, scale, theme).into_any_element()
     };
 
-    let border_color = if cursor || selected || is_running {
-        theme.colors.primary.opacity(0.9)
+    let border_color = if cursor || selected {
+        accent.opacity(0.95)
+    } else if is_running {
+        theme.colors.success.opacity(0.7)
     } else {
-        theme.colors.border
+        accent.opacity(0.30)
     };
     let lift = if crate::anim::reduce_motion_enabled() {
         0.0
@@ -98,12 +101,12 @@ fn render_card(
         .border_color(border_color)
         .when(overlay_visible, |c| c.border_2())
         .bg(if overlay_visible {
-            theme.colors.primary.opacity(0.10)
+            accent.opacity(0.10)
         } else {
             theme.colors.secondary
         })
         .cursor_pointer()
-        .hover(move |s| s.border_color(theme.colors.primary).top(px(lift)))
+        .hover(move |s| s.border_color(accent).top(px(lift)))
         .on_click(move |_, _, cx| {
             nav_entity.update(cx, |s, cx| s.navigate(Route::GameDetail(game_id), cx));
         })

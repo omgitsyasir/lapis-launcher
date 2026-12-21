@@ -53,6 +53,7 @@ pub fn user_details_input(game: &GameEntity) -> UserDetailsInput {
         cover: Some(MediaOverrideInput::Keep),
         background: Some(MediaOverrideInput::Keep),
         logo: Some(MediaOverrideInput::Keep),
+        header: Some(MediaOverrideInput::Keep),
         screenshots: u
             .screenshots
             .as_ref()

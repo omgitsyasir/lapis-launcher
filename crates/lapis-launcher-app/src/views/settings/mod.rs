@@ -10,7 +10,7 @@ mod discord_buttons;
 pub(crate) mod discord_config;
 mod discord_diag_ui;
 mod discord_presence;
-mod discord_preview;
+pub(crate) mod discord_preview;
 mod discord_preview_model;
 pub mod discord_profiles;
 mod discord_profiles_ui;
@@ -626,7 +626,7 @@ impl Render for SettingsView {
                             .flex()
                             .flex_col()
                             .gap(px(18.0))
-                            .child(anim::fade_in(("settings-section", section_key), body)),
+                            .child(anim::fade_in_flow(("settings-section", section_key), body)),
                     ),
             );
         if let Some(dlg) = self.add_remote_dialog.clone() {

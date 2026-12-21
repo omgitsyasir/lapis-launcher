@@ -88,8 +88,27 @@ pub struct ShellView {
     notified_toasts: std::collections::HashSet<u64>,
     logs_list: Entity<ListState<LogsDelegate>>,
     logs_list_sig: u64,
+    /// Preferred width of the Activity drawer in logical pixels (drag-resizable).
+    drawer_width: f32,
     _subscriptions: Vec<Subscription>,
 }
+
+/// Drag payload for the Activity drawer's left-edge resize handle.
+#[derive(Clone, Copy)]
+struct DrawerResize;
+
+/// Zero-size drag ghost rendered while resizing the Activity drawer.
+struct DrawerResizeGhost;
+
+impl Render for DrawerResizeGhost {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div()
+    }
+}
+
+const DRAWER_MIN_WIDTH: f32 = 280.0;
+const DRAWER_MAX_WIDTH: f32 = 560.0;
+const DRAWER_DEFAULT_WIDTH: f32 = 340.0;
 
 impl ShellView {
     /// Builds the shell view, wires state observation and command palette input events.
@@ -142,6 +161,7 @@ impl ShellView {
             notified_toasts: std::collections::HashSet::new(),
             logs_list,
             logs_list_sig: u64::MAX,
+            drawer_width: DRAWER_DEFAULT_WIDTH,
             _subscriptions: vec![state_sub, visibility_sub],
         }
     }
@@ -562,8 +582,54 @@ impl ShellView {
         let sync_color = tone.color(&theme);
         let sync_nav_entity = self.state.clone();
         let settings_entity = self.state.clone();
-        let sync_tip = format!("Sync: {sync_label}");
+        let sync_tip = "Sync now".to_string();
         let settings_label = i18n::tr("nav.settings");
+        let add_entity = self.state.clone();
+        let add_tip = "Add game".to_string();
+        let mut add_row = div()
+            .id("sidebar-add-game")
+            .w_full()
+            .h(px(row_h))
+            .flex()
+            .items_center()
+            .gap(px(10.0 * scale))
+            .rounded(px(8.0 * scale))
+            .cursor_pointer()
+            .hover(|s| s.bg(theme.colors.sidebar_accent.opacity(0.45)))
+            .active(|s| s.opacity(0.85))
+            .tooltip(move |window, cx| {
+                gpui_kit::component::tooltip::Tooltip::new(add_tip.clone()).build(window, cx)
+            })
+            .on_click(move |_, _, cx| {
+                add_entity.update(cx, |s, cx| s.open_add_game(cx));
+            })
+            .child(
+                div()
+                    .w(px(icon_slot))
+                    .h_full()
+                    .flex_shrink_0()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .child(
+                        Icon::new(IconName::Plus)
+                            .with_size(px(icon_size))
+                            .text_color(theme.colors.muted_foreground),
+                    ),
+            );
+        if !collapsed {
+            add_row = add_row.child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .overflow_hidden()
+                    .text_ellipsis()
+                    .whitespace_nowrap()
+                    .text_sm()
+                    .text_color(theme.colors.muted_foreground)
+                    .child("Add game"),
+            );
+        }
 
         div()
             .w(sidebar_width)
@@ -593,7 +659,8 @@ impl ShellView {
                             .h(px(1.0))
                             .w_full()
                             .bg(theme.colors.sidebar_border.opacity(0.6)),
-                    ),
+                    )
+                    .child(add_row),
             )
             .child(
                 div()
@@ -607,6 +674,7 @@ impl ShellView {
                     .child(
                         div()
                             .id("sidebar-sync-btn")
+                            .group("sidebar-sync")
                             .w_full()
                             .h(px(row_h))
                             .flex()
@@ -621,12 +689,11 @@ impl ShellView {
                                     .build(window, cx)
                             })
                             .on_click(move |_, _, cx| {
-                                sync_nav_entity.update(cx, |s, cx| {
-                                    s.navigate(Route::Settings(SettingsSection::ServerSync), cx);
-                                });
+                                sync_nav_entity.update(cx, |s, cx| s.trigger_sync_now(cx));
                             })
                             .child(
                                 div()
+                                    .relative()
                                     .w(px(icon_slot))
                                     .h_full()
                                     .flex_shrink_0()
@@ -634,9 +701,24 @@ impl ShellView {
                                     .items_center()
                                     .justify_center()
                                     .child(
-                                        Icon::new(sync_icon)
-                                            .with_size(px(icon_size))
-                                            .text_color(sync_color),
+                                        div()
+                                            .group_hover("sidebar-sync", |s| s.opacity(0.0))
+                                            .child(
+                                                Icon::new(sync_icon)
+                                                    .with_size(px(icon_size))
+                                                    .text_color(sync_color),
+                                            ),
+                                    )
+                                    .child(
+                                        div()
+                                            .absolute()
+                                            .opacity(0.0)
+                                            .group_hover("sidebar-sync", |s| s.opacity(1.0))
+                                            .child(
+                                                Icon::new(LapisIcon::CloudSync)
+                                                    .with_size(px(icon_size))
+                                                    .text_color(theme.colors.primary),
+                                            ),
                                     ),
                             )
                             .when(!collapsed, |row| {
@@ -728,7 +810,6 @@ impl ShellView {
         let can_back = state.can_go_back();
         let can_fwd = state.can_go_forward();
         let active_transfers = state.active_transfer_count();
-        let is_syncing = state.is_syncing;
         let available_update = state.available_update.clone();
         let drawer_open = state.drawer_open;
         let toast_center_open = state.toast_center_open;
@@ -742,7 +823,6 @@ impl ShellView {
         let pal_e = self.state.clone();
         let pal_input = self.palette_state.clone();
         let update_e = self.state.clone();
-        let sync_e = self.state.clone();
         let drawer_e = self.state.clone();
         let bell_e = self.state.clone();
         let scale = state.ui_scale;
@@ -1020,22 +1100,6 @@ impl ShellView {
                         )
                     })
                     .child(
-                        Button::new("topbar-sync")
-                            .ghost()
-                            .with_size(Size::XSmall)
-                            .tooltip("Sync now")
-                            .accessibility_label(i18n::tr("topbar.sync"))
-                            .icon(Icon::new(LapisIcon::CloudSync))
-                            .label(if is_syncing {
-                                i18n::tr("topbar.syncing")
-                            } else {
-                                i18n::tr("topbar.sync")
-                            })
-                            .on_click(move |_, _, cx| {
-                                sync_e.update(cx, |s, cx| s.trigger_sync_now(cx));
-                            }),
-                    )
-                    .child(
                         Badge::new()
                             .count(unread_toasts)
                             .max(9)
@@ -1145,7 +1209,9 @@ fn route_anim_key(route: Route) -> u64 {
         Route::Saves => (3, 0),
         Route::Stats => (4, 0),
         Route::Extensions => (5, 0),
-        Route::Settings(section) => (6, section as u64),
+        // Section switches animate inside SettingsView; keying the whole route on the
+        // section would fade (reload) the entire page on every category click.
+        Route::Settings(_) => (6, 0),
         Route::GameDetail(id) => {
             let (a, b) = id.as_u64_pair();
             (7, (a ^ b.rotate_left(17)) & 0x00FF_FFFF_FFFF_FFFF)
@@ -1227,7 +1293,6 @@ impl Render for ShellView {
             !s.onboarding_complete || s.onboarding_open
         };
         let ambient = self.state.read(cx).ambient_background;
-        let drawer_key = self.state.read(cx).drawer_tab as u64;
         let route_key = route_anim_key(route);
         let wizard_req = self.state.read(cx).install_wizard;
         if self.last_focused_route != Some(route) {
@@ -1299,6 +1364,15 @@ impl Render for ShellView {
             {
                 let view = view.clone();
                 view.update(cx, |detail, cx| detail.reload_all(cx));
+            }
+            if let Some((pending_game, tab)) = self.state.read(cx).pending_detail_tab
+                && pending_game == game_id
+            {
+                if let Some((_, view)) = &self.detail_view {
+                    let view = view.clone();
+                    view.update(cx, |detail, cx| detail.set_active_tab(tab, cx));
+                }
+                self.state.update(cx, |s, _| s.pending_detail_tab = None);
             }
             self.last_detail_game = Some(game_id);
         } else {
@@ -1402,47 +1476,90 @@ impl Render for ShellView {
                     .overflow_hidden()
                     .child(anim::fade_in(("route-view", route_key), viewport))
                     .into_any_element();
-                let body_row = div()
+                let target = px(if drawer_open { self.drawer_width } else { 0.0 });
+                let reduce_motion = self.state.read(cx).reduce_motion;
+                let drawer_px = if reduce_motion || cx.has_active_drag() {
+                    target
+                } else {
+                    gpui_kit::base::motion::transition(
+                        "drawer-width",
+                        target,
+                        gpui_kit::base::motion::Transition::new(std::time::Duration::from_millis(
+                            280,
+                        )),
+                        window,
+                        cx,
+                    )
+                };
+                // Keep the route view at the same tree position (no remount/reload); the
+                // drawer is always mounted and animates its width so content slides aside.
+                let drawer_visible = drawer_open || f32::from(drawer_px) > 0.5;
+                let drawer_content_width = px(self.drawer_width);
+                div()
                     .flex_1()
                     .min_h_0()
                     .w_full()
                     .flex()
                     .overflow_hidden()
-                    .when(!kiosk, |body| body.child(self.render_sidebar(window, cx)));
-                if drawer_open {
-                    let drawer = anim::enter_right_fill(
-                        ("drawer-view", drawer_key),
-                        div().size_full().child(render_drawer(
-                            &self.state,
-                            &self.logs_list,
-                            window,
-                            cx,
-                        )),
-                    );
-                    body_row.child(
+                    .when(!kiosk, |body| body.child(self.render_sidebar(window, cx)))
+                    .child(
                         div()
+                            .id("shell-content-row")
+                            .relative()
                             .flex_1()
                             .min_w_0()
                             .h_full()
                             .flex()
                             .overflow_hidden()
+                            .on_drag_move::<DrawerResize>(cx.listener(
+                                |this, event: &gpui::DragMoveEvent<DrawerResize>, _, cx| {
+                                    let width =
+                                        f32::from(event.bounds.right() - event.event.position.x);
+                                    this.drawer_width =
+                                        width.clamp(DRAWER_MIN_WIDTH, DRAWER_MAX_WIDTH);
+                                    cx.notify();
+                                },
+                            ))
+                            .child(route_panel)
                             .child(
-                                gpui_kit::component::h_resizable("shell-main-drawer")
-                                    .child(
-                                        gpui_kit::component::resizable_panel().child(route_panel),
-                                    )
-                                    .child(
-                                        gpui_kit::component::resizable_panel()
-                                            .size(px(340.0))
-                                            .size_range(px(280.0)..px(560.0))
-                                            .fixed()
-                                            .child(drawer),
-                                    ),
+                                div()
+                                    .relative()
+                                    .h_full()
+                                    .w(drawer_px)
+                                    .flex_shrink_0()
+                                    .overflow_hidden()
+                                    .when(drawer_visible, |panel| {
+                                        panel.child(
+                                            div()
+                                                .w(drawer_content_width)
+                                                .h_full()
+                                                .flex_shrink_0()
+                                                .child(render_drawer(
+                                                    &self.state,
+                                                    &self.logs_list,
+                                                    window,
+                                                    cx,
+                                                )),
+                                        )
+                                    })
+                                    .when(drawer_open, |panel| {
+                                        panel.child(
+                                            gpui_kit::component::resizable::resize_handle::<
+                                                DrawerResize,
+                                                DrawerResizeGhost,
+                                            >(
+                                                "drawer-resize-handle", gpui::Axis::Horizontal
+                                            )
+                                            .inside(
+                                                gpui_kit::component::resizable::HandleEdge::Leading,
+                                            )
+                                            .on_drag(DrawerResize, |_, _, _, cx| {
+                                                cx.new(|_| DrawerResizeGhost)
+                                            }),
+                                        )
+                                    }),
                             ),
                     )
-                } else {
-                    body_row.child(route_panel)
-                }
             })
             .when(kiosk, |root| {
                 root.child(

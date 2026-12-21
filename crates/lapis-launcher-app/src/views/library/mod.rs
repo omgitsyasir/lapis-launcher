@@ -69,9 +69,6 @@ pub struct LibraryView {
     pub(super) clear_save_input: bool,
     pub(super) clear_tag_input: bool,
     pub(super) poster_slider: Entity<SliderState>,
-    /// Hook flag toggled by `"Add game"` so the Add Game wizard can open directly.
-    #[allow(dead_code)]
-    pub open_add_game: bool,
     pub(super) batch_patch_dialog: Option<Entity<batch_patch::BatchPatchDialog>>,
     pub(super) focus_handle: FocusHandle,
     /// Keyboard cursor game highlighted by arrow navigation.
@@ -192,7 +189,6 @@ impl LibraryView {
             clear_save_input: false,
             clear_tag_input: false,
             poster_slider,
-            open_add_game: false,
             batch_patch_dialog: None,
             focus_handle: cx.focus_handle(),
             cursor: None,
@@ -201,13 +197,6 @@ impl LibraryView {
             refocus: false,
             _subscriptions: vec![input_sub, save_sub, tag_sub, state_sub, slider_sub],
         }
-    }
-
-    /// Triggers the Add Game from Disk wizard overlay.
-    pub fn request_add_game(&mut self, cx: &mut Context<Self>) {
-        self.open_add_game = true;
-        self.state.update(cx, |s, cx| s.open_add_game(cx));
-        cx.notify();
     }
 
     /// Persists the current main-library filter/sort/query state if this is the main view.

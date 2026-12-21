@@ -260,6 +260,7 @@ impl MockBackend {
                 cover: map_media(input.cover, &u.cover),
                 background: map_media(input.background, &u.background),
                 logo: map_media(input.logo, &u.logo),
+                header: map_media(input.header, &u.header),
                 screenshots: input
                     .screenshots
                     .map(|list| list.into_iter().map(map_shot).collect()),

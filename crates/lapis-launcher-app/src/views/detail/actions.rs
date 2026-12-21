@@ -22,6 +22,7 @@ impl GameDetailView {
             .and_then(|cid| cid.strip_prefix("steam:"))
             .map(str::to_owned);
         let game_id = self.game_id;
+        let is_preview = self.is_preview;
         let entity = cx.entity();
         self.reload_gen = self.reload_gen.wrapping_add(1);
         let generation = self.reload_gen;
@@ -32,6 +33,31 @@ impl GameDetailView {
             cx,
             async move {
                 let mut load_error: Option<String> = None;
+                if is_preview {
+                    let details = match canonical_id {
+                        Some(cid) => match backend.game_details(cid).await {
+                            Ok(value) => value,
+                            Err(err) => {
+                                note_load_error(&mut load_error, err);
+                                None
+                            }
+                        },
+                        None => None,
+                    };
+                    return (
+                        details,
+                        None,
+                        None,
+                        None,
+                        Vec::new(),
+                        Vec::new(),
+                        None,
+                        None,
+                        None,
+                        None,
+                        load_error,
+                    );
+                }
                 let processor_settings = match backend.processor_settings().await {
                     Ok(value) => Some(value),
                     Err(err) => {
@@ -169,7 +195,9 @@ impl GameDetailView {
                     }
                     this.load_error = load_error;
                     this.loading = false;
-                    this.load_discord_settings(cx);
+                    if !this.is_preview {
+                        this.load_discord_settings(cx);
+                    }
                     cx.notify();
                 });
             },
@@ -213,6 +241,11 @@ impl GameDetailView {
     pub fn ensure_image(&mut self, src: &str, cx: &mut Context<Self>) {
         if src.is_empty() || self.image_cache.contains_key(src) {
             return;
+        }
+        if self.is_preview && (src.starts_with("http://") || src.starts_with("https://")) {
+            let src_owned = src.to_owned();
+            self.state
+                .update(cx, |s, _| s.record_preview_cache_url(&src_owned));
         }
         let cache_dir = self.state.read(cx).backend.data_dir();
         self.image_cache

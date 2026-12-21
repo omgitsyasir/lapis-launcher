@@ -55,6 +55,11 @@ pub struct LauncherState {
     history_index: usize,
     pub sidebar_collapsed: bool,
     pub drawer_open: bool,
+    /// Temporary Discover preview game (not added to the library) shown on Game Detail.
+    pub preview_game: Option<GameEntity>,
+    /// Optional detail tab to activate when entering Game Detail (e.g. from Cloud Saves).
+    pub pending_detail_tab: Option<(uuid::Uuid, crate::views::detail::DetailTab)>,
+    preview_cache_urls: Vec<String>,
     pub drawer_tab: DrawerTab,
     pub command_palette_open: bool,
     pub theme_preset: LapisThemePreset,
@@ -175,6 +180,9 @@ impl LauncherState {
             history_index: 0,
             sidebar_collapsed: false,
             drawer_open: false,
+            preview_game: None,
+            pending_detail_tab: None,
+            preview_cache_urls: Vec::new(),
             drawer_tab: DrawerTab::Transfers,
             command_palette_open: false,
             theme_preset: LapisThemePreset::LapisOled,
@@ -338,12 +346,58 @@ impl LauncherState {
         if self.route == next {
             return;
         }
+        self.leave_preview_if_needed(next);
         self.history.truncate(self.history_index + 1);
         self.history.push(next);
         self.history_index = self.history.len().saturating_sub(1);
         self.route = next;
         self.command_palette_open = false;
         cx.notify();
+    }
+
+    /// Opens a Discover candidate as a temporary Game Detail page without adding it to the
+    /// library. Its remote artwork cache is removed again when the preview closes.
+    pub fn open_preview_game(&mut self, game: GameEntity, cx: &mut Context<Self>) {
+        let id = game.id;
+        // Drop any previous preview (and its disk cache) before installing the new one.
+        self.leave_preview_if_needed(Route::GameDetail(id));
+        self.preview_game = Some(game);
+        self.preview_cache_urls.clear();
+        self.navigate(Route::GameDetail(id), cx);
+    }
+
+    /// Navigates to a game's Game Detail page opened on a specific tab.
+    pub fn open_detail_tab(
+        &mut self,
+        game_id: uuid::Uuid,
+        tab: crate::views::detail::DetailTab,
+        cx: &mut Context<Self>,
+    ) {
+        self.pending_detail_tab = Some((game_id, tab));
+        self.navigate(Route::GameDetail(game_id), cx);
+        cx.notify();
+    }
+
+    /// Remembers a remote image URL downloaded while previewing a non-library game.
+    pub fn record_preview_cache_url(&mut self, url: &str) {
+        if !self.preview_cache_urls.iter().any(|u| u == url) {
+            self.preview_cache_urls.push(url.to_owned());
+        }
+    }
+
+    fn leave_preview_if_needed(&mut self, next: Route) {
+        let Some(preview_id) = self.preview_game.as_ref().map(|g| g.id) else {
+            return;
+        };
+        if matches!(next, Route::GameDetail(id) if id == preview_id) {
+            return;
+        }
+        let urls = std::mem::take(&mut self.preview_cache_urls);
+        let data_dir = self.backend.data_dir();
+        for url in urls {
+            crate::image_cache::remove_cached_image(data_dir.as_deref(), &url);
+        }
+        self.preview_game = None;
     }
 
     pub fn can_go_back(&self) -> bool {
@@ -356,16 +410,20 @@ impl LauncherState {
 
     pub fn go_back(&mut self, cx: &mut Context<Self>) {
         if self.can_go_back() {
+            let next = self.history[self.history_index - 1];
+            self.leave_preview_if_needed(next);
             self.history_index -= 1;
-            self.route = self.history[self.history_index];
+            self.route = next;
             cx.notify();
         }
     }
 
     pub fn go_forward(&mut self, cx: &mut Context<Self>) {
         if self.can_go_forward() {
+            let next = self.history[self.history_index + 1];
+            self.leave_preview_if_needed(next);
             self.history_index += 1;
-            self.route = self.history[self.history_index];
+            self.route = next;
             cx.notify();
         }
     }
@@ -1132,6 +1190,8 @@ impl LauncherState {
 
     pub fn clear_toast_history(&mut self, cx: &mut Context<Self>) {
         self.toast_history.clear();
+        self.toasts.clear();
+        self.toast_center_open = false;
         self.unread_toasts = 0;
         cx.notify();
     }

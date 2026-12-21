@@ -63,16 +63,29 @@ pub enum DetailTab {
     Overview,
     Achievements,
     MediaDlc,
+    Edit,
+    SavesLaunch,
 }
 
 impl DetailTab {
-    pub const ALL: &'static [Self] = &[Self::Overview, Self::Achievements, Self::MediaDlc];
+    pub const ALL: &'static [Self] = &[
+        Self::Overview,
+        Self::Achievements,
+        Self::MediaDlc,
+        Self::Edit,
+        Self::SavesLaunch,
+    ];
+
+    /// Tabs available for a Discover preview game that is not in the library.
+    pub const PREVIEW: &'static [Self] = &[Self::Overview, Self::Achievements, Self::MediaDlc];
 
     pub fn label(self) -> &'static str {
         match self {
             Self::Overview => "Overview",
             Self::Achievements => "Achievements",
             Self::MediaDlc => "Media & DLC",
+            Self::Edit => "Edit",
+            Self::SavesLaunch => "Saves & Launch",
         }
     }
 }
@@ -105,8 +118,6 @@ pub struct GameDetailView {
     pub state: Entity<LauncherState>,
     pub game_id: Uuid,
     pub active_tab: DetailTab,
-    /// Whether the Edit page (details, artwork, saves/launch, Discord, emulator, scripts) is open.
-    pub edit_open: bool,
     pub edit_tab: edit_page::EditTab,
     pub play_privately: bool,
     pub ach_filter: AchFilter,
@@ -127,6 +138,8 @@ pub struct GameDetailView {
     pub emulator_save_dir: Option<lapis_engine::EmulatorSaveDir>,
     pub processor_settings: Option<ProcessorSettings>,
     pub reload_gen: u64,
+    /// True when showing a temporary Discover preview game (not in the library).
+    pub is_preview: bool,
     pub loading: bool,
     pub load_error: Option<String>,
     pub action_busy: bool,
@@ -152,6 +165,7 @@ pub struct GameDetailView {
     pub script_reports: HashMap<ScriptHookKind, Result<ScriptReport, String>>,
     pub script_testing: Option<ScriptHookKind>,
     pub save_tester: save_tester::SaveTesterState,
+    discord_editor: Option<Entity<discord_dialog::DiscordOverrideDialog>>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -170,11 +184,15 @@ impl GameDetailView {
             input
         });
         let search_sub = cx.observe(&ach_search, |_, _, cx| cx.notify());
+        let is_preview = state
+            .read(cx)
+            .preview_game
+            .as_ref()
+            .is_some_and(|g| g.id == game_id);
         let mut view = Self {
             state,
             game_id,
             active_tab: DetailTab::Overview,
-            edit_open: false,
             edit_tab: edit_page::EditTab::Details,
             play_privately: false,
             ach_filter: AchFilter::All,
@@ -193,6 +211,7 @@ impl GameDetailView {
             emulator_save_dir: None,
             processor_settings: None,
             reload_gen: 0,
+            is_preview,
             loading: true,
             load_error: None,
             action_busy: false,
@@ -216,6 +235,7 @@ impl GameDetailView {
             script_reports: HashMap::new(),
             script_testing: None,
             save_tester: save_tester::SaveTesterState::new(window, cx),
+            discord_editor: None,
             _subscriptions: vec![sub, search_sub],
         };
         view.reload_all(cx);
@@ -379,6 +399,15 @@ impl GameDetailView {
         }
     }
 
+    /// Switches the active Game Detail tab (no-op for tabs hidden on preview pages).
+    pub(crate) fn set_active_tab(&mut self, tab: DetailTab, cx: &mut Context<Self>) {
+        if self.is_preview && !DetailTab::PREVIEW.contains(&tab) {
+            return;
+        }
+        self.active_tab = tab;
+        cx.notify();
+    }
+
     pub fn open_host_folder(&mut self, path: PathBuf, cx: &mut Context<Self>) {
         let backend = self.state.read(cx).backend.clone();
         let state = self.state.clone();
@@ -396,12 +425,19 @@ impl GameDetailView {
     }
 
     pub fn game(&self, cx: &App) -> Option<GameEntity> {
-        self.state
-            .read(cx)
+        let state = self.state.read(cx);
+        state
             .games
             .iter()
             .find(|g| g.id == self.game_id)
             .cloned()
+            .or_else(|| {
+                state
+                    .preview_game
+                    .as_ref()
+                    .filter(|g| g.id == self.game_id)
+                    .cloned()
+            })
     }
 
     /// Closes transient detail overlays (lightbox, icon zoom, dialogs). Returns true if
@@ -416,7 +452,7 @@ impl GameDetailView {
         if self.ach_zoom.take().is_some() {
             closed = true;
         }
-        if !closed && self.edit_open {
+        if !closed && self.active_tab == DetailTab::Edit {
             self.close_edit_page(cx);
             closed = true;
         }
@@ -428,10 +464,12 @@ impl GameDetailView {
 
     fn render_tabs(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme().clone();
-        let active_idx = DetailTab::ALL
-            .iter()
-            .position(|t| *t == self.active_tab)
-            .unwrap_or(0);
+        let tabs = if self.is_preview {
+            DetailTab::PREVIEW
+        } else {
+            DetailTab::ALL
+        };
+        let active_idx = tabs.iter().position(|t| *t == self.active_tab).unwrap_or(0);
         div()
             .w_full()
             .flex_shrink_0()
@@ -442,13 +480,9 @@ impl GameDetailView {
                 TabBar::new("detail-tabs")
                     .underline()
                     .selected_index(active_idx)
-                    .children(
-                        DetailTab::ALL
-                            .iter()
-                            .map(|tab| Tab::new().label(tab.label())),
-                    )
-                    .on_click(cx.listener(|this, ix: &usize, _, cx| {
-                        if let Some(tab) = DetailTab::ALL.get(*ix) {
+                    .children(tabs.iter().map(|tab| Tab::new().label(tab.label())))
+                    .on_click(cx.listener(move |this, ix: &usize, _, cx| {
+                        if let Some(tab) = tabs.get(*ix) {
                             this.active_tab = *tab;
                             cx.notify();
                         }
@@ -543,6 +577,10 @@ impl Render for GameDetailView {
                 DetailTab::MediaDlc => {
                     media_dlc::render_media_dlc(self, &game, cx).into_any_element()
                 }
+                DetailTab::SavesLaunch => {
+                    saves_launch::render_saves_launch(self, &game, cx).into_any_element()
+                }
+                DetailTab::Edit => div().into_any_element(),
             }
         };
 
@@ -555,17 +593,24 @@ impl Render for GameDetailView {
                 .with_size(Size::Small),
             )
         });
-        let page: gpui::AnyElement = if self.edit_open {
-            edit_page::render_edit_page(self, &game, game_accent, window, cx)
-        } else {
-            div()
-                .flex()
-                .flex_col()
-                .w_full()
-                .child(self.render_tabs(cx))
-                .child(div().w_full().p(px(28.0)).child(body))
-                .into_any_element()
-        };
+        let page: gpui::AnyElement = div()
+            .flex()
+            .flex_col()
+            .w_full()
+            .child(self.render_tabs(cx))
+            .when(self.active_tab == DetailTab::Edit, |page| {
+                page.child(edit_page::render_edit_page(
+                    self,
+                    &game,
+                    game_accent,
+                    window,
+                    cx,
+                ))
+            })
+            .when(self.active_tab != DetailTab::Edit, |page| {
+                page.child(div().w_full().p(px(28.0)).child(body))
+            })
+            .into_any_element();
         let content: gpui::AnyElement = div()
             .flex()
             .flex_col()

@@ -225,7 +225,7 @@ impl GameDetailView {
                     Ok(()) => {
                         this.inline_edit = None;
                         this.inline_error = None;
-                        this.edit_open = false;
+                        this.active_tab = super::DetailTab::Overview;
                         this.edit_tab = super::edit_page::EditTab::Details;
                         cx.notify();
                         this.reload_all(cx);

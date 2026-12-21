@@ -11,6 +11,7 @@ pub mod launch_picker;
 pub mod library;
 pub mod onboarding;
 mod palette_model;
+pub mod save_tree;
 pub mod scripts;
 pub mod search;
 pub mod settings;

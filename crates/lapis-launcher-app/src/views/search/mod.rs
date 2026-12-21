@@ -1,5 +1,6 @@
 //! Discover & Catalog Search view: search bar, tag discovery chips, and candidate results.
 
+mod add_dialog;
 mod header;
 mod results;
 
@@ -18,11 +19,13 @@ use gpui_kit::component::{
     spinner::Spinner,
     theme::Theme,
 };
-use lapis_engine::{EngineError, SearchResult, TagCatalog};
+use lapis_domain::{ArtworkImage, ArtworkKind, GameEntity, GameState};
+use lapis_engine::{EngineError, SearchCandidate, SearchResult, TagCatalog};
 
 use crate::runtime::spawn_with_result;
 use crate::state::{LauncherState, Route, ToastTone};
 use crate::widgets::LapisIcon;
+use add_dialog::AddMode;
 
 const DISCOVER_LIMIT: u32 = 24;
 const NO_PROVIDER_CODE: &str = "metadata.noProvider";
@@ -238,10 +241,35 @@ impl SearchView {
         cx.notify();
     }
 
-    pub(super) fn add_candidate(
+    /// Opens a Discover candidate as a temporary Game Detail page (not added to the library).
+    pub(super) fn view_candidate(&mut self, candidate: SearchCandidate, cx: &mut Context<Self>) {
+        let mut game = GameEntity::new(candidate.canonical_id.clone(), candidate.title.clone());
+        game.state = GameState::Available;
+        let art = &candidate.artwork;
+        let image = |kind: ArtworkKind, url: Option<&String>| {
+            url.map(String::as_str)
+                .filter(|u| !u.is_empty())
+                .map(|u| ArtworkImage {
+                    remote_url: Some(u.to_owned()),
+                    ..ArtworkImage::new(kind)
+                })
+        };
+        game.effective.cover = image(ArtworkKind::Poster, art.cover_url.as_ref());
+        game.effective.header = image(
+            ArtworkKind::Header,
+            art.header_url.as_ref().or(art.capsule_url.as_ref()),
+        );
+        game.effective.background = image(ArtworkKind::Hero, art.hero_url.as_ref());
+        self.state.update(cx, |s, cx| s.open_preview_game(game, cx));
+    }
+
+    /// Adds a Discover candidate to the library: either as a catalogue entry or by opening the
+    /// Smart Install wizard to acquire it.
+    fn add_candidate(
         &mut self,
         canonical_id: String,
         title: String,
+        mode: AddMode,
         cx: &mut Context<Self>,
     ) {
         if self.adding_canonical_id.is_some() {
@@ -267,12 +295,19 @@ impl SearchView {
                                     s.games.push(game);
                                 }
                                 s.refresh_games(cx);
-                                s.push_toast(
-                                    format!("Added {game_title} to library"),
-                                    ToastTone::Success,
-                                    cx,
-                                );
+                                let message = match mode {
+                                    AddMode::Catalogue => {
+                                        format!("Added {game_title} to catalogue")
+                                    }
+                                    AddMode::Acquire => {
+                                        format!("Added {game_title} to library")
+                                    }
+                                };
+                                s.push_toast(message, ToastTone::Success, cx);
                                 s.navigate(Route::GameDetail(game_id), cx);
+                                if mode == AddMode::Acquire {
+                                    s.open_install_wizard(game_id, false, cx);
+                                }
                             });
                         }
                         Err(err) => {
@@ -413,7 +448,6 @@ impl Render for SearchView {
                 self.results_loading,
                 self.active_tag_id.is_some(),
                 can_clear,
-                &self.state,
                 &view,
                 &theme,
             ))

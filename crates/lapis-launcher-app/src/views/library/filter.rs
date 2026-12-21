@@ -313,7 +313,16 @@ pub(super) fn resolve_artwork_path(
     kinds: &[ArtworkKind],
 ) -> Option<PathBuf> {
     for kind in kinds {
-        let Some(img) = game.artwork.first(*kind) else {
+        let effective = match kind {
+            ArtworkKind::Poster => game.effective.cover.as_ref(),
+            ArtworkKind::Hero => game.effective.background.as_ref(),
+            ArtworkKind::Header => game.effective.header.as_ref(),
+            ArtworkKind::Logo => game.effective.logo.as_ref(),
+            ArtworkKind::Icon => game.effective.icon.as_ref(),
+            _ => None,
+        };
+        let img = effective.or_else(|| game.artwork.first(*kind));
+        let Some(img) = img else {
             continue;
         };
         let Some(rel) = img.local_path.as_deref() else {
@@ -344,6 +353,11 @@ pub fn resolve_cover_path(game: &GameEntity, media_root: Option<&Path>) -> Optio
         media_root,
         &[ArtworkKind::Poster, ArtworkKind::Header],
     )
+}
+
+/// Resolves a game's small square icon artwork on disk (falls back to the poster).
+pub fn resolve_game_icon_path(game: &GameEntity, media_root: Option<&Path>) -> Option<PathBuf> {
+    resolve_artwork_path(game, media_root, &[ArtworkKind::Icon, ArtworkKind::Poster])
 }
 
 /// Builds a 1-2 character uppercase monogram from a game title for fallback cover art.

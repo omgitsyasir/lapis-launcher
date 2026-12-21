@@ -17,17 +17,15 @@ use super::SearchView;
 use crate::state::{LauncherState, Route};
 use crate::widgets::LapisIcon;
 
-/// Renders the top Discover title bar, "Add from disk" hook, and search input bar.
+/// Renders the Discover title bar and search input bar.
 pub(super) fn render_header(
     query_input: &Entity<InputState>,
     results_loading: bool,
     searching_by_tag: bool,
     can_clear: bool,
-    state: &Entity<LauncherState>,
     view: &Entity<SearchView>,
     theme: &Theme,
 ) -> AnyElement {
-    let disk_state = state.clone();
     let search_view = view.clone();
     let clear_view = view.clone();
 
@@ -38,24 +36,20 @@ pub(super) fn render_header(
         .child(
             div()
                 .flex()
-                .items_center()
-                .justify_between()
-                .gap(px(12.0))
+                .flex_col()
+                .gap(px(2.0))
+                .child(
+                    div()
+                        .text_2xl()
+                        .font_weight(FontWeight::BOLD)
+                        .text_color(theme.colors.foreground)
+                        .child("Discover"),
+                )
                 .child(
                     div()
                         .text_sm()
                         .text_color(theme.colors.muted_foreground)
-                        .child("Browse genres or search connected metadata catalogs to add games."),
-                )
-                .child(
-                    Button::new("search-add-from-disk")
-                        .secondary()
-                        .with_size(Size::Small)
-                        .icon(Icon::new(LapisIcon::Cartridge))
-                        .label("Add from disk")
-                        .on_click(move |_, _, cx| {
-                            disk_state.update(cx, |s, cx| s.open_add_game(cx));
-                        }),
+                        .child("Browse genres or search connected metadata catalogs to find new games."),
                 ),
         )
         .child(

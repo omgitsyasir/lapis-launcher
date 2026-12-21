@@ -11,9 +11,7 @@ use gpui::{
     div, px,
 };
 use gpui_kit::component::{
-    ActiveTheme, Sizable, Size, StyledExt,
-    button::{Button, ButtonVariants},
-    scroll::ScrollableElement,
+    ActiveTheme, Sizable, Size, StyledExt, button::Button, scroll::ScrollableElement,
 };
 use lapis_domain::{EffectiveDetails, GameEntity};
 use uuid::Uuid;
@@ -21,7 +19,6 @@ use uuid::Uuid;
 use crate::anim;
 use crate::routes::Route;
 use crate::state::LauncherState;
-use crate::widgets::lucide;
 use cards::{HomeCtx, render_hero, render_home_card, section_title};
 
 /// Home landing view rendered for [`Route::Home`].
@@ -212,7 +209,6 @@ fn top_rated<'a>(games: &[&'a GameEntity]) -> Vec<&'a GameEntity> {
 fn row_section(
     slot: &'static str,
     title: &'static str,
-    subtitle: &'static str,
     games: &[&GameEntity],
     ctx: &HomeCtx<'_>,
 ) -> AnyElement {
@@ -226,7 +222,7 @@ fn row_section(
         .flex_col()
         .gap(px(10.0))
         .w_full()
-        .child(section_title(title, subtitle, theme))
+        .child(section_title(title, theme))
         .child(row)
         .into_any_element()
 }
@@ -247,9 +243,6 @@ impl Render for HomeView {
         let now: DateTime<Utc> = Utc::now();
         let visible = visible_games(&games);
 
-        let library_entity = self.state.clone();
-        let discover_entity = self.state.clone();
-        let add_entity = self.state.clone();
         let header = div()
             .flex()
             .items_center()
@@ -263,39 +256,12 @@ impl Render for HomeView {
                     .font_bold()
                     .text_color(theme.colors.foreground)
                     .child("Home"),
-            )
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .flex_wrap()
-                    .gap(px(8.0))
-                    .child(
-                        Button::new("home-add-game")
-                            .outline()
-                            .with_size(Size::Small)
-                            .icon(lucide("icons/plus.svg"))
-                            .label("Add game")
-                            .on_click(move |_, _, cx| {
-                                add_entity.update(cx, |s, cx| s.open_add_game(cx));
-                            }),
-                    )
-                    .child(
-                        Button::new("home-open-library")
-                            .primary()
-                            .with_size(Size::Small)
-                            .icon(lucide("icons/square-library.svg"))
-                            .label("Open library")
-                            .on_click(move |_, _, cx| {
-                                library_entity.update(cx, |s, cx| s.navigate(Route::Library, cx));
-                            }),
-                    ),
             );
 
         let mut body = div().flex().flex_col().gap(px(22.0)).w_full().pb(px(24.0));
 
         if visible.is_empty() {
-            let empty_add_entity = self.state.clone();
+            let discover_entity = self.state.clone();
             let empty = div()
                 .flex()
                 .flex_col()
@@ -320,33 +286,16 @@ impl Render for HomeView {
                         .max_w(px(440.0))
                         .text_sm()
                         .text_color(theme.colors.muted_foreground)
-                        .child("Add a game from disk, open your Library, or discover titles from connected sources."),
+                        .child("Use Add game in the sidebar to add a title from disk, or discover titles from connected sources."),
                 )
                 .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap(px(8.0))
-                        .child(
-                            Button::new("home-empty-add")
-                                .primary()
-                                .with_size(Size::Small)
-                                .icon(lucide("icons/plus.svg"))
-                                .label("Add game")
-                                .on_click(move |_, _, cx| {
-                                    empty_add_entity.update(cx, |s, cx| s.open_add_game(cx));
-                                }),
-                        )
-                        .child(
-                            Button::new("home-empty-discover")
-                                .outline()
-                                .with_size(Size::Small)
-                                .label("Discover")
-                                .on_click(move |_, _, cx| {
-                                    discover_entity
-                                        .update(cx, |s, cx| s.navigate(Route::Search, cx));
-                                }),
-                        ),
+                    Button::new("home-empty-discover")
+                        .outline()
+                        .with_size(Size::Small)
+                        .label("Discover")
+                        .on_click(move |_, _, cx| {
+                            discover_entity.update(cx, |s, cx| s.navigate(Route::Search, cx));
+                        }),
                 );
             body = body.child(empty);
             return div()
@@ -399,11 +348,7 @@ impl Render for HomeView {
                 .flex_col()
                 .gap(px(10.0))
                 .w_full()
-                .child(section_title(
-                    "Now playing",
-                    "Local activity from this device (no network/P2P)",
-                    &theme,
-                ))
+                .child(section_title("Now playing", &theme))
                 .child(
                     div()
                         .flex()
@@ -424,7 +369,6 @@ impl Render for HomeView {
             body = body.child(row_section(
                 "continue",
                 "Continue playing",
-                "Jump back in",
                 &continue_list,
                 &ctx,
             ));
@@ -432,24 +376,12 @@ impl Render for HomeView {
 
         let new_list = whats_new(&visible);
         if !new_list.is_empty() {
-            body = body.child(row_section(
-                "new",
-                "What's new",
-                "Recently added or released",
-                &new_list,
-                &ctx,
-            ));
+            body = body.child(row_section("new", "What's new", &new_list, &ctx));
         }
 
         let rated = top_rated(&visible);
         if !rated.is_empty() {
-            body = body.child(row_section(
-                "rated",
-                "Top rated",
-                "By review score",
-                &rated,
-                &ctx,
-            ));
+            body = body.child(row_section("rated", "Top rated", &rated, &ctx));
         }
 
         let pinned_games: Vec<&GameEntity> = visible
@@ -458,13 +390,7 @@ impl Render for HomeView {
             .filter(|g| pinned.contains(&g.id))
             .collect();
         if !pinned_games.is_empty() {
-            body = body.child(row_section(
-                "pinned",
-                "Pinned",
-                "Kept close at hand",
-                &pinned_games,
-                &ctx,
-            ));
+            body = body.child(row_section("pinned", "Pinned", &pinned_games, &ctx));
         }
 
         div()

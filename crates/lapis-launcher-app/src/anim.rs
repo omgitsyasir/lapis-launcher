@@ -76,20 +76,18 @@ pub fn enter_right(
         .apply(div().relative().child(child), key)
 }
 
-/// Like [`enter_right`], but the animated wrapper fills its container so it can sit inside a
-/// fixed-size resizable panel (the Activity drawer).
-pub fn enter_right_fill(
+/// Fades a block in place without forcing full height; suited to content inside scroll
+/// containers where a `size_full` wrapper would fight the flow layout.
+pub fn fade_in_flow(
     key: impl Into<ElementId>,
     child: impl IntoElement + 'static,
 ) -> impl IntoElement {
-    let (duration, reduced) = motion(340);
-    let distance = if reduced { 0.0 } else { 56.0 };
+    let (duration, reduced) = motion(180);
     let from = if reduced { 1.0 } else { 0.0 };
     EffectTransition::new(duration)
         .ease(ease_out_cubic)
         .fade(from, 1.0)
-        .slide_x(px(distance), px(0.0))
-        .apply(div().relative().size_full().child(child), key)
+        .apply(div().relative().w_full().child(child), key)
 }
 
 /// Smoothly interpolates a scalar toward `target` (used for sliding underlines/indicators).

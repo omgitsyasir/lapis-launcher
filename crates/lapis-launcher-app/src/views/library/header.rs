@@ -284,18 +284,6 @@ impl LibraryView {
                                     cx.notify();
                                 })),
                         )
-                    })
-                    .when(total_games > 0, |row| {
-                        row.child(
-                            Button::new("lib-add-game")
-                                .primary()
-                                .with_size(Size::Small)
-                                .icon(IconName::Plus)
-                                .label("Add game")
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    this.request_add_game(cx);
-                                })),
-                        )
                     }),
             )
     }

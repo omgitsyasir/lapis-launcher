@@ -126,6 +126,7 @@ pub fn render_hero(
 
     let scale = view.state.read(cx).ui_scale;
     let is_running = game.state.is_running();
+    let is_preview = view.is_preview;
     let has_source = crate::views::library::card_parts::has_deliverable_source(game);
     let primary_btn: gpui::AnyElement = if is_running {
         Button::new("hero-stop-btn")
@@ -252,22 +253,28 @@ pub fn render_hero(
         (SyncBadgeTone::Offline, "Not synced".to_string())
     };
 
-    let state_pill = match game.state {
-        GameState::Running => status_pill(SharedString::from("Running"), success),
-        GameState::Suspended => status_pill(SharedString::from("Suspended"), warning),
-        GameState::Installed => {
-            let txt = game
-                .install_size_bytes
-                .map(|b| format!("Installed · {}", format_bytes(b)))
-                .unwrap_or_else(|| "Installed".to_string());
-            status_pill(SharedString::from(txt), success)
+    let state_pill = if is_preview {
+        status_pill(SharedString::from("Not in library · preview"), primary)
+    } else {
+        match game.state {
+            GameState::Running => status_pill(SharedString::from("Running"), success),
+            GameState::Suspended => status_pill(SharedString::from("Suspended"), warning),
+            GameState::Installed => {
+                let txt = game
+                    .install_size_bytes
+                    .map(|b| format!("Installed · {}", format_bytes(b)))
+                    .unwrap_or_else(|| "Installed".to_string());
+                status_pill(SharedString::from(txt), success)
+            }
+            GameState::Staged => status_pill(SharedString::from("Staged"), warning),
+            GameState::Transferring | GameState::Queued => {
+                status_pill(SharedString::from("Transferring"), primary)
+            }
+            GameState::Broken => {
+                status_pill(SharedString::from("Needs repair"), theme.colors.danger)
+            }
+            _ => status_pill(SharedString::from("Not installed"), muted),
         }
-        GameState::Staged => status_pill(SharedString::from("Staged"), warning),
-        GameState::Transferring | GameState::Queued => {
-            status_pill(SharedString::from("Transferring"), primary)
-        }
-        GameState::Broken => status_pill(SharedString::from("Needs repair"), theme.colors.danger),
-        _ => status_pill(SharedString::from("Not installed"), muted),
     };
 
     let has_emu = view
@@ -340,67 +347,48 @@ pub fn render_hero(
                                 .flex()
                                 .items_center()
                                 .gap(px(6.0))
-                                .child({
+                                .when(!is_preview, |row| {
                                     let fav_state = view.state.clone();
-                                    let game_id = game.id;
-                                    let is_fav = EffectiveDetails::of(game).favorite;
-                                    Button::new("hero-fav-btn")
-                                        .ghost()
-                                        .small()
-                                        .label(if is_fav {
-                                            "\u{2605} Favorite"
-                                        } else {
-                                            "\u{2606} Favorite"
-                                        })
-                                        .on_click(move |_, _, cx| {
-                                            fav_state
-                                                .update(cx, |s, cx| s.toggle_favorite(game_id, cx));
-                                        })
-                                })
-                                .child({
                                     let pin_state = view.state.clone();
                                     let game_id = game.id;
+                                    let is_fav = EffectiveDetails::of(game).favorite;
                                     let is_pinned =
                                         view.state.read(cx).pinned_games.contains(&game_id);
-                                    Button::new("hero-pin-btn")
-                                        .ghost()
-                                        .small()
-                                        .label(if is_pinned { "Unpin" } else { "Pin" })
-                                        .on_click(move |_, _, cx| {
-                                            pin_state.update(cx, |s, cx| s.toggle_pin(game_id, cx));
-                                        })
+                                    row.child(
+                                        Button::new("hero-fav-btn")
+                                            .ghost()
+                                            .small()
+                                            .label(if is_fav {
+                                                "\u{2605} Favorite"
+                                            } else {
+                                                "\u{2606} Favorite"
+                                            })
+                                            .on_click(move |_, _, cx| {
+                                                fav_state.update(cx, |s, cx| {
+                                                    s.toggle_favorite(game_id, cx)
+                                                });
+                                            }),
+                                    )
+                                    .child(
+                                        Button::new("hero-pin-btn")
+                                            .ghost()
+                                            .small()
+                                            .label(if is_pinned { "Unpin" } else { "Pin" })
+                                            .on_click(move |_, _, cx| {
+                                                pin_state
+                                                    .update(cx, |s, cx| s.toggle_pin(game_id, cx));
+                                            }),
+                                    )
+                                    .child(
+                                        Button::new("hero-uninstall-btn")
+                                            .ghost()
+                                            .small()
+                                            .label("Uninstall")
+                                            .on_click(cx.listener(|this, _, window, cx| {
+                                                this.open_uninstall_dialog(window, cx)
+                                            })),
+                                    )
                                 })
-                                .child(
-                                    Button::new("hero-edit-btn")
-                                        .ghost()
-                                        .small()
-                                        .label("Edit game")
-                                        .on_click(cx.listener(|this, _, window, cx| {
-                                            this.open_edit_page(
-                                                super::edit_page::EditTab::Details,
-                                                window,
-                                                cx,
-                                            )
-                                        })),
-                                )
-                                .child(
-                                    Button::new("hero-artwork-btn")
-                                        .ghost()
-                                        .small()
-                                        .label("Artwork")
-                                        .on_click(cx.listener(|this, _, window, cx| {
-                                            this.open_artwork_dialog(window, cx)
-                                        })),
-                                )
-                                .child(
-                                    Button::new("hero-uninstall-btn")
-                                        .ghost()
-                                        .small()
-                                        .label("Uninstall")
-                                        .on_click(cx.listener(|this, _, window, cx| {
-                                            this.open_uninstall_dialog(window, cx)
-                                        })),
-                                )
                                 .child(
                                     Button::new("hero-refresh-btn")
                                         .ghost()
@@ -473,8 +461,8 @@ pub fn render_hero(
                                         .flex_wrap()
                                         .items_center()
                                         .gap(px(8.0))
-                                        .child(primary_btn)
-                                        .when(!is_running, |row| {
+                                        .when(!is_preview, |row| row.child(primary_btn))
+                                        .when(!is_running && !is_preview, |row| {
                                             row.child(
                                                 Button::new("hero-private-toggle")
                                                     .ghost()
@@ -499,8 +487,10 @@ pub fn render_hero(
                                             )
                                         })
                                         .child(state_pill)
-                                        .child(sync_indicator(sync_tone, sync_label, &theme))
-                                        .when(has_emu, |row| {
+                                        .when(!is_preview, |row| {
+                                            row.child(sync_indicator(sync_tone, sync_label, &theme))
+                                        })
+                                        .when(has_emu && !is_preview, |row| {
                                             row.child(
                                                 div()
                                                     .flex()

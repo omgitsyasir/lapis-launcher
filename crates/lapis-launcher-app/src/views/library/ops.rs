@@ -52,6 +52,7 @@ fn patched_input(game: &GameEntity, patch: &UserPatch) -> UserDetailsInput {
         cover: Some(MediaOverrideInput::Keep),
         background: Some(MediaOverrideInput::Keep),
         logo: Some(MediaOverrideInput::Keep),
+        header: Some(MediaOverrideInput::Keep),
         screenshots: None,
         trailers: None,
     }

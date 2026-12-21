@@ -7,7 +7,7 @@ members = [
 ]
 
 [workspace.package]
-version = "0.1.8-pre.2"
+version = "0.1.8-pre.3"
 edition = "2024"
 rust-version = "1.90"
 license = "MPL-2.0"
@@ -16,11 +16,11 @@ publish = false
 [workspace.dependencies]
 lapis-launcher-core = { path = "crates/lapis-launcher-core" }
 
-lapis-domain = { git = "https://github.com/omgitsyasir/lapis-core", tag = "gpui-v0.1.2-gpui.1" }
-lapis-engine = { git = "https://github.com/omgitsyasir/lapis-core", tag = "gpui-v0.1.2-gpui.1" }
-lapis-extensions = { git = "https://github.com/omgitsyasir/lapis-core", tag = "gpui-v0.1.2-gpui.1" }
-lapis-extpack = { git = "https://github.com/omgitsyasir/lapis-core", tag = "gpui-v0.1.2-gpui.1" }
-lapis-fs = { git = "https://github.com/omgitsyasir/lapis-core", tag = "gpui-v0.1.2-gpui.1" }
+lapis-domain = { git = "https://github.com/omgitsyasir/lapis-core", tag = "gpui-v0.1.3-gpui.1" }
+lapis-engine = { git = "https://github.com/omgitsyasir/lapis-core", tag = "gpui-v0.1.3-gpui.1" }
+lapis-extensions = { git = "https://github.com/omgitsyasir/lapis-core", tag = "gpui-v0.1.3-gpui.1" }
+lapis-extpack = { git = "https://github.com/omgitsyasir/lapis-core", tag = "gpui-v0.1.3-gpui.1" }
+lapis-fs = { git = "https://github.com/omgitsyasir/lapis-core", tag = "gpui-v0.1.3-gpui.1" }
 
 async-channel = "2"
 chrono = { version = "0.4", default-features = false, features = ["std", "serde", "clock"] }

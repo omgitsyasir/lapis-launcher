@@ -3,7 +3,7 @@
 use gpui::{Context, Div, ParentElement, Styled, div, px};
 use gpui_kit::component::{
     Icon, IconName, Sizable, Size,
-    button::{Button, ButtonVariants},
+    button::Button,
     empty::{
         Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyMediaVariant,
         EmptyTitle,
@@ -47,7 +47,7 @@ pub fn render_error_state(message: String, theme: &Theme, cx: &mut Context<Libra
     )
 }
 
-pub fn render_empty_library(theme: &Theme, cx: &mut Context<LibraryView>) -> Div {
+pub fn render_empty_library(theme: &Theme, _cx: &mut Context<LibraryView>) -> Div {
     div().w_full().py(px(40.0)).child(
         Empty::new().child(
             EmptyHeader::new()
@@ -62,20 +62,8 @@ pub fn render_empty_library(theme: &Theme, cx: &mut Context<LibraryView>) -> Div
                 )
                 .title(EmptyTitle::new().child("Your library is empty"))
                 .description(EmptyDescription::new().child(
-                    "Add a game from your disk or discover titles to start syncing saves and tracking playtime.",
+                    "Use Add game in the sidebar to add a title from your disk, or discover titles to start syncing saves and tracking playtime.",
                 )),
-        )
-        .child(
-            EmptyContent::new().child(
-                Button::new("lib-empty-add-game")
-                    .primary()
-                    .with_size(Size::Small)
-                    .icon(IconName::Plus)
-                    .label("Add game")
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.request_add_game(cx);
-                    })),
-            ),
         ),
     )
 }

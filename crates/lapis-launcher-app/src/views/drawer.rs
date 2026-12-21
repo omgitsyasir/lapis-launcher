@@ -51,6 +51,9 @@ pub fn render_drawer(
         }
         DrawerTab::Logs => render_logs_tab(state_entity, &theme, now, logs_list, cx),
     };
+    // Only the tab body transitions; the header and tab bar stay mounted so switching
+    // tabs never replays a whole-bar reload.
+    let body = crate::anim::fade_in_flow(("drawer-tab", active_tab as u64), body);
 
     let close_entity = state_entity.clone();
     div()

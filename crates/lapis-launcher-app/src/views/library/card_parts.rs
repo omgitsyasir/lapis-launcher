@@ -318,6 +318,102 @@ fn action_wrap_key(tag: &'static str, key: u64) -> u64 {
     key ^ tag_hash.rotate_left(23)
 }
 
+/// Per-game accent colour used for Play/Install buttons and card borders (matches Game Detail).
+pub(crate) fn game_accent(title: &str, game_id: Uuid) -> gpui::Hsla {
+    crate::theme::game_accent_color(title, game_id.as_u64_pair().1)
+}
+
+fn accent_metrics(size: Size) -> (f32, f32, f32, f32) {
+    // (horizontal padding, vertical padding, icon size, gap)
+    match size {
+        Size::Large => (16.0, 7.0, 15.0, 7.0),
+        Size::Medium => (13.0, 5.5, 14.0, 6.0),
+        Size::Small => (10.0, 4.0, 13.0, 5.0),
+        Size::XSmall => (8.0, 3.0, 12.0, 4.0),
+        _ => (10.0, 4.0, 13.0, 5.0),
+    }
+}
+
+fn accent_icon_size(size: Size) -> (f32, f32, f32) {
+    // (box side, icon size, corner radius)
+    match size {
+        Size::Large => (36.0, 16.0, 9.0),
+        Size::Medium => (32.0, 15.0, 8.0),
+        Size::Small => (28.0, 14.0, 7.5),
+        Size::XSmall => (24.0, 13.0, 7.0),
+        _ => (28.0, 14.0, 7.5),
+    }
+}
+
+fn accent_fg() -> gpui::Hsla {
+    gpui::rgb(0x050811).into()
+}
+
+fn apply_label_size(el: gpui::Stateful<Div>, size: Size) -> gpui::Stateful<Div> {
+    match size {
+        Size::Large | Size::Medium => el.text_sm(),
+        _ => el.text_xs(),
+    }
+}
+
+fn accent_label(
+    key: u64,
+    action: GameAction,
+    accent: gpui::Hsla,
+    size: Size,
+    on_click: impl Fn(&gpui::ClickEvent, &mut gpui::Window, &mut App) + 'static,
+) -> gpui::AnyElement {
+    let (px_x, py, icon_px, gap) = accent_metrics(size);
+    let fg = accent_fg();
+    apply_label_size(
+        div()
+            .id(("lib-accent-btn", key))
+            .flex()
+            .items_center()
+            .gap(px(gap))
+            .px(px(px_x))
+            .py(px(py))
+            .rounded(px(8.0))
+            .bg(accent)
+            .cursor_pointer()
+            .hover(|s| s.opacity(0.9))
+            .on_click(on_click)
+            .child(action.icon().with_size(px(icon_px)).text_color(fg))
+            .child(div().text_color(fg).child(action.label())),
+        size,
+    )
+    .into_any_element()
+}
+
+fn accent_icon(
+    key: u64,
+    action: GameAction,
+    accent: gpui::Hsla,
+    size: Size,
+    on_click: impl Fn(&gpui::ClickEvent, &mut gpui::Window, &mut App) + 'static,
+) -> gpui::AnyElement {
+    let (side, icon_px, radius) = accent_icon_size(size);
+    let fg = accent_fg();
+    let tip: gpui::SharedString = action.label().into();
+    div()
+        .id(("lib-accent-icon", key))
+        .flex()
+        .items_center()
+        .justify_center()
+        .w(px(side))
+        .h(px(side))
+        .rounded(px(radius))
+        .bg(accent)
+        .cursor_pointer()
+        .hover(|s| s.opacity(0.9))
+        .tooltip(move |window, cx| {
+            gpui_kit::component::tooltip::Tooltip::new(tip.clone()).build(window, cx)
+        })
+        .on_click(on_click)
+        .child(action.icon().with_size(px(icon_px)).text_color(fg))
+        .into_any_element()
+}
+
 /// Renders a labelled Play/Stop/Install/Open button for rows and card footers.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn action_button(
@@ -335,26 +431,32 @@ pub(crate) fn action_button(
     let owned_title = title.to_string();
     let action = GameAction::resolve(is_installed, is_running, has_source);
     let wrap_key = action_wrap_key(tag, key);
+    let accent = game_accent(title, game_id);
+    let on_click = move |_: &gpui::ClickEvent, window: &mut gpui::Window, cx: &mut App| {
+        perform_game_action(
+            entity.clone(),
+            game_id,
+            owned_title.clone(),
+            action,
+            window,
+            cx,
+        );
+    };
+    let inner: gpui::AnyElement = if matches!(action, GameAction::Play | GameAction::Install) {
+        accent_label(wrap_key, action, accent, size, on_click)
+    } else {
+        action
+            .style(Button::new((tag, key)).with_size(size))
+            .icon(action.icon())
+            .label(action.label())
+            .on_click(on_click)
+            .into_any_element()
+    };
     div()
         .id(("lib-act", wrap_key))
         .flex_shrink_0()
         .on_click(|_, _, cx| cx.stop_propagation())
-        .child(
-            action
-                .style(Button::new((tag, key)).with_size(size))
-                .icon(action.icon())
-                .label(action.label())
-                .on_click(move |_, window, cx: &mut App| {
-                    perform_game_action(
-                        entity.clone(),
-                        game_id,
-                        owned_title.clone(),
-                        action,
-                        window,
-                        cx,
-                    );
-                }),
-        )
+        .child(inner)
 }
 
 /// Renders the same Play/Stop/Install/Open action as an icon-only button with a tooltip, for
@@ -375,27 +477,33 @@ pub(crate) fn action_icon_button(
     let owned_title = title.to_string();
     let action = GameAction::resolve(is_installed, is_running, has_source);
     let wrap_key = action_wrap_key(tag, key);
+    let accent = game_accent(title, game_id);
+    let on_click = move |_: &gpui::ClickEvent, window: &mut gpui::Window, cx: &mut App| {
+        perform_game_action(
+            entity.clone(),
+            game_id,
+            owned_title.clone(),
+            action,
+            window,
+            cx,
+        );
+    };
+    let inner: gpui::AnyElement = if matches!(action, GameAction::Play | GameAction::Install) {
+        accent_icon(wrap_key, action, accent, size, on_click)
+    } else {
+        action
+            .style(Button::new((tag, key)).with_size(size))
+            .icon(action.icon())
+            .tooltip(action.label())
+            .accessibility_label(action.label())
+            .on_click(on_click)
+            .into_any_element()
+    };
     div()
         .id(("lib-act-icon", wrap_key))
         .flex_shrink_0()
         .on_click(|_, _, cx| cx.stop_propagation())
-        .child(
-            action
-                .style(Button::new((tag, key)).with_size(size))
-                .icon(action.icon())
-                .tooltip(action.label())
-                .accessibility_label(action.label())
-                .on_click(move |_, window, cx: &mut App| {
-                    perform_game_action(
-                        entity.clone(),
-                        game_id,
-                        owned_title.clone(),
-                        action,
-                        window,
-                        cx,
-                    );
-                }),
-        )
+        .child(inner)
 }
 
 /// Builds the reusable game context menu descriptor for `game`.
@@ -449,16 +557,16 @@ pub(crate) fn render_cloud_badge(
     };
 
     div()
-        .w(px(24.0))
-        .h(px(24.0))
+        .w(px(30.0))
+        .h(px(30.0))
         .rounded_full()
         .border_1()
-        .border_color(color.opacity(0.45))
-        .bg(theme.colors.background.opacity(0.78))
+        .border_color(color.opacity(0.5))
+        .bg(theme.colors.background.opacity(0.82))
         .flex()
         .items_center()
         .justify_center()
-        .child(Icon::new(icon).with_size(px(13.0)).text_color(color))
+        .child(Icon::new(icon).with_size(px(17.0)).text_color(color))
 }
 
 /// Human-readable game state label.

@@ -95,6 +95,7 @@ fn render_row(
     let cursor = ctx.is_cursor(&game_id);
     let pinned = ctx.is_pinned(game_id);
     let highlight = ctx.highlight_for(game_id);
+    let accent = super::card_parts::game_accent(&game.title, game_id);
 
     let developer = details
         .developers
@@ -162,12 +163,8 @@ fn render_row(
         .px(px(14.0))
         .py(px(8.0))
         .cursor_pointer()
-        .when(cursor || selected, |r| {
-            r.bg(theme.colors.primary.opacity(0.14))
-        })
-        .when(cursor, |r| {
-            r.border_l_2().border_color(theme.colors.primary)
-        })
+        .when(cursor || selected, |r| r.bg(accent.opacity(0.14)))
+        .when(cursor, |r| r.border_l_2().border_color(accent))
         .hover(|s| s.bg(theme.colors.accent.opacity(0.75)))
         .on_click(move |_, _, cx| {
             nav_entity.update(cx, |s, cx| s.navigate(Route::GameDetail(game_id), cx));
@@ -195,7 +192,7 @@ fn render_row(
                 .rounded(px(6.0))
                 .overflow_hidden()
                 .border_1()
-                .border_color(theme.colors.border.opacity(0.7))
+                .border_color(accent.opacity(0.45))
                 .flex_shrink_0()
                 .child(thumb),
         )

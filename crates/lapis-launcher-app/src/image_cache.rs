@@ -60,6 +60,18 @@ pub fn enforce_image_cache_cap(cache_root: Option<&Path>, cap_bytes: u64) -> u64
     }
 }
 
+/// Removes the disk-cached copy of `source` (if any). Returns whether a file was removed.
+pub fn remove_cached_image(cache_root: Option<&Path>, source: &str) -> bool {
+    let Some(dir) = cache_root else {
+        return false;
+    };
+    let path = dir
+        .join("cache")
+        .join("images")
+        .join(format!("{:016x}.img", cache_key(source)));
+    std::fs::remove_file(path).is_ok()
+}
+
 /// Cached state of an asynchronously decoded local or remote image.
 pub enum CachedImage {
     Loading,

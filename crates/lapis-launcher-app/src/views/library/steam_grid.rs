@@ -62,6 +62,7 @@ fn render_banner(
     let cursor = ctx.is_cursor(&game_id);
     let pinned = ctx.is_pinned(game_id);
     let highlight = ctx.highlight_for(game_id);
+    let accent = super::card_parts::game_accent(&game.title, game_id);
 
     let art: gpui::AnyElement = if let Some(path) = cover_path {
         img(path)
@@ -108,11 +109,11 @@ fn render_banner(
     let played_text = played_indicator(details.last_played, ctx.now);
 
     let border_base = if cursor || selected {
-        theme.colors.primary.opacity(0.9)
+        accent.opacity(0.95)
     } else if is_running {
-        theme.colors.success.opacity(0.65)
+        theme.colors.success.opacity(0.7)
     } else {
-        theme.colors.border
+        accent.opacity(0.30)
     };
     let hover_mode = banner.hover;
     let expand_width = width + 28.0;
@@ -171,16 +172,13 @@ fn render_banner(
         .border_color(border_base)
         .when(cursor || selected, |r| r.border_2())
         .bg(if cursor || selected {
-            theme.colors.primary.opacity(0.08)
+            accent.opacity(0.08)
         } else {
             theme.colors.secondary
         })
         .cursor_pointer()
         .when(hover_mode != BannerHover::None, |r| {
-            r.hover(|s| {
-                s.border_color(theme.colors.primary)
-                    .bg(theme.colors.accent.opacity(0.55))
-            })
+            r.hover(|s| s.border_color(accent).bg(theme.colors.accent.opacity(0.55)))
         })
         .on_click(move |_, _, cx| {
             nav_entity.update(cx, |s, cx| s.navigate(Route::GameDetail(game_id), cx));

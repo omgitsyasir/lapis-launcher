@@ -24,11 +24,15 @@ use super::dialogs::{ModalCtx, make_input, modal_footer};
 use crate::image_cache::CachedImage;
 use crate::state::LauncherState;
 
-const SLOTS: [(&str, &str); 4] = [
+const SLOTS: [(&str, &str); 5] = [
     ("Cover", "Poster art shown on cards and the library."),
     ("Hero / Background", "Wide banner behind the game header."),
     ("Logo", "Transparent game logo shown over the hero."),
     ("Icon", "Small square icon used in lists and Discord."),
+    (
+        "Capsule",
+        "Landscape capsule art used in library rows and cards.",
+    ),
 ];
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -51,14 +55,14 @@ pub struct ArtworkPickerDialog {
     ctx: ModalCtx,
     game: GameEntity,
     rows: Vec<SlotRow>,
-    modes: [SlotMode; 4],
+    modes: [SlotMode; 5],
 }
 
 impl ArtworkPickerDialog {
     pub(super) fn new(
         state: Entity<LauncherState>,
         game: &GameEntity,
-        previews: [Option<Arc<gpui::RenderImage>>; 4],
+        previews: [Option<Arc<gpui::RenderImage>>; 5],
         on_close: impl Fn(&mut Window, &mut App) + 'static,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -68,8 +72,9 @@ impl ArtworkPickerDialog {
             &game.user.background,
             &game.user.logo,
             &game.user.icon,
+            &game.user.header,
         ];
-        let mut rows = Vec::with_capacity(4);
+        let mut rows = Vec::with_capacity(5);
         for (i, (label, hint)) in SLOTS.iter().enumerate() {
             let (initial, current) = match overrides[i] {
                 Some(lapis_domain::MediaOverride::Remote { url }) => {
@@ -92,7 +97,7 @@ impl ArtworkPickerDialog {
             ctx: ModalCtx::new(state, game.id, on_close),
             game: game.clone(),
             rows,
-            modes: [SlotMode::Keep; 4],
+            modes: [SlotMode::Keep; 5],
         }
     }
 
@@ -132,7 +137,7 @@ impl ArtworkPickerDialog {
         if self.ctx.busy {
             return;
         }
-        let mut resolved: Vec<Option<MediaOverrideInput>> = Vec::with_capacity(4);
+        let mut resolved: Vec<Option<MediaOverrideInput>> = Vec::with_capacity(5);
         for (i, mode) in self.modes.iter().enumerate() {
             match mode {
                 SlotMode::Keep => resolved.push(Some(MediaOverrideInput::Keep)),
@@ -159,6 +164,7 @@ impl ArtworkPickerDialog {
         input.background = resolved[1].take();
         input.logo = resolved[2].take();
         input.icon = resolved[3].take();
+        input.header = resolved[4].take();
         let backend = self.ctx.state.read(cx).backend.clone();
         let game_id = self.ctx.game_id;
         self.ctx.run_op(
@@ -370,6 +376,7 @@ impl GameDetailView {
             cached_preview(game.effective.background.as_ref(), &self.image_cache),
             cached_preview(game.effective.logo.as_ref(), &self.image_cache),
             cached_preview(game.effective.icon.as_ref(), &self.image_cache),
+            cached_preview(game.effective.header.as_ref(), &self.image_cache),
         ];
         let state = self.state.clone();
         let weak = cx.entity().downgrade();

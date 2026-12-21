@@ -20,7 +20,7 @@ mod registry;
 use crate::routes::ToastTone;
 use crate::runtime::spawn_with_result;
 use crate::state::LauncherState;
-use crate::widgets::{LapisIcon, status_pill};
+use crate::widgets::status_pill;
 
 /// Extensions management view for Official (Bundled) and Added packages.
 pub struct ExtensionsView {
@@ -425,7 +425,7 @@ impl ExtensionsView {
                         Button::new("ext-updates-btn")
                             .primary()
                             .with_size(Size::Small)
-                            .icon(Icon::new(LapisIcon::ModChip).with_size(px(13.0)))
+                            .icon(Icon::new(IconName::RefreshCw).with_size(px(13.0)))
                             .loading(self.checking_updates)
                             .disabled(self.checking_updates)
                             .label("Check Updates")

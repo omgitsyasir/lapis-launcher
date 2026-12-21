@@ -89,22 +89,6 @@ pub(super) fn buttons_summary(map: &Map<String, Value>) -> String {
     }
 }
 
-pub(super) fn json_preview(value: &Value) -> String {
-    let text = value.to_string();
-    let mut out = String::new();
-    let mut chars = text.chars();
-    for _ in 0..96 {
-        match chars.next() {
-            Some(c) => out.push(c),
-            None => break,
-        }
-    }
-    if chars.next().is_some() {
-        out.push('…');
-    }
-    out
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

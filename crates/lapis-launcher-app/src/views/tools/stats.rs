@@ -6,12 +6,12 @@ use std::sync::Arc;
 use chrono::{Duration, Local, NaiveDate, Utc};
 use gpui::{
     AnyElement, Context, Div, Entity, FontFeatures, Hsla, InteractiveElement, IntoElement,
-    ParentElement, Render, StatefulInteractiveElement, Styled, Subscription, Window, div, px,
-    relative,
+    ObjectFit, ParentElement, Render, StatefulInteractiveElement, Styled, StyledImage,
+    Subscription, Window, div, img, prelude::FluentBuilder, px, relative,
 };
 use gpui_kit::component::{
-    ActiveTheme, Icon, Sizable, Size, StyledExt, button::Button, chart::BarChart,
-    plot::shape::BarAlignment, scroll::ScrollableElement, spinner::Spinner, theme::Theme,
+    ActiveTheme, Icon, Sizable, Size, StyledExt, button::Button, scroll::ScrollableElement,
+    spinner::Spinner, theme::Theme,
 };
 use lapis_domain::{PlaytimeDay, RemoteState};
 
@@ -21,6 +21,8 @@ use crate::state::LauncherState;
 use crate::widgets::{LapisIcon, format_bytes, format_playtime};
 
 const TOP_GAMES_LIMIT: usize = 10;
+type DaySegment = (uuid::Uuid, u64);
+type DayActivity = (NaiveDate, Vec<DaySegment>, u64);
 const ACTIVITY_WINDOW_DAYS: i64 = 90;
 
 /// Gaming Stats & Playtime dashboard view.
@@ -97,6 +99,7 @@ impl StatsView {
 impl Render for StatsView {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme().clone();
+        let header = render_header(cx, &theme);
         let state = self.state.read(cx);
 
         let total_secs: u64 = state.games.iter().map(|g| g.playtime.total_seconds()).sum();
@@ -160,13 +163,14 @@ impl Render for StatsView {
             .flex()
             .flex_col()
             .gap(px(18.0))
-            .child(render_header(cx, &theme))
+            .child(header)
             .child(kpis)
             .child(top_games)
             .child(render_activity_strip(
                 &self.days,
                 self.days_loading,
                 self.days_error.as_deref(),
+                state,
                 &theme,
             ))
     }
@@ -265,12 +269,17 @@ fn render_top_games(
     state: &LauncherState,
     theme: &Theme,
 ) -> AnyElement {
+    let media_root = state.backend.media_root();
     let mut ranked: Vec<_> = state
         .games
         .iter()
         .filter_map(|g| {
             let secs = g.playtime.total_seconds();
-            (secs > 0).then_some((g.id, g.title.clone(), secs))
+            (secs > 0).then(|| {
+                let icon =
+                    crate::views::library::filter::resolve_game_icon_path(g, media_root.as_deref());
+                (g.id, g.title.clone(), secs, icon)
+            })
         })
         .collect();
     ranked.sort_by(|a, b| b.2.cmp(&a.2).then_with(|| a.1.cmp(&b.1)));
@@ -329,9 +338,34 @@ fn render_top_games(
 
     let max_secs = ranked.first().map(|r| r.2).unwrap_or(1).max(1);
     let mut rows = div().flex().flex_col().gap(px(10.0));
-    for (idx, (game_id, title, secs)) in ranked.into_iter().enumerate() {
+    for (idx, (game_id, title, secs, icon)) in ranked.into_iter().enumerate() {
+        let accent = crate::theme::game_accent_color(&title, game_id.as_u64_pair().1);
         let ratio = (secs as f32 / max_secs as f32).clamp(0.03, 1.0);
         let nav = state_entity.clone();
+        let icon_el: AnyElement = match icon {
+            Some(path) => img(path)
+                .w(px(18.0))
+                .h(px(18.0))
+                .rounded(px(4.0))
+                .object_fit(ObjectFit::Cover)
+                .flex_shrink_0()
+                .into_any_element(),
+            None => div()
+                .w(px(18.0))
+                .h(px(18.0))
+                .rounded(px(4.0))
+                .bg(accent.opacity(0.16))
+                .flex()
+                .items_center()
+                .justify_center()
+                .flex_shrink_0()
+                .child(
+                    Icon::new(LapisIcon::Gamepad)
+                        .with_size(px(11.0))
+                        .text_color(accent),
+                )
+                .into_any_element(),
+        };
         rows = rows.child(
             div()
                 .flex()
@@ -348,18 +382,22 @@ fn render_top_games(
                 .child(
                     div()
                         .id(("stats-top-game", idx))
-                        .w(px(180.0))
+                        .w(px(200.0))
                         .flex_shrink_0()
+                        .flex()
+                        .items_center()
+                        .gap(px(7.0))
+                        .min_w_0()
                         .cursor_pointer()
                         .text_xs()
                         .font_medium()
                         .text_color(theme.colors.foreground)
-                        .truncate()
-                        .hover(|s| s.text_color(theme.colors.primary))
+                        .hover(move |s| s.text_color(accent))
                         .on_click(move |_, _, cx| {
                             nav.update(cx, |s, cx| s.navigate(Route::GameDetail(game_id), cx))
                         })
-                        .child(title),
+                        .child(icon_el)
+                        .child(div().truncate().child(title)),
                 )
                 .child(
                     div()
@@ -369,13 +407,7 @@ fn render_top_games(
                         .rounded_full()
                         .bg(theme.colors.background)
                         .overflow_hidden()
-                        .child(
-                            div()
-                                .h_full()
-                                .w(relative(ratio))
-                                .rounded_full()
-                                .bg(theme.colors.primary),
-                        ),
+                        .child(div().h_full().w(relative(ratio)).rounded_full().bg(accent)),
                 )
                 .child(
                     div()
@@ -396,25 +428,36 @@ fn render_activity_strip(
     days: &[PlaytimeDay],
     loading: bool,
     error: Option<&str>,
+    state: &LauncherState,
     theme: &Theme,
 ) -> AnyElement {
-    let mut totals_by_day: BTreeMap<NaiveDate, u64> = BTreeMap::new();
+    // date -> [(game_id, seconds)] so each day's bar can be stacked by game colour.
+    let mut by_day: BTreeMap<NaiveDate, Vec<(uuid::Uuid, u64)>> = BTreeMap::new();
     for entry in days {
-        *totals_by_day.entry(entry.date).or_insert(0) += entry.seconds;
+        if entry.seconds == 0 {
+            continue;
+        }
+        by_day
+            .entry(entry.date)
+            .or_default()
+            .push((entry.game_id, entry.seconds));
     }
 
     let today = Utc::now().date_naive();
     let start = today - Duration::days(ACTIVITY_WINDOW_DAYS - 1);
-    let series: Vec<(NaiveDate, u64)> = (0..ACTIVITY_WINDOW_DAYS)
+    let series: Vec<DayActivity> = (0..ACTIVITY_WINDOW_DAYS)
         .map(|offset| {
             let date = start + Duration::days(offset);
-            (date, totals_by_day.get(&date).copied().unwrap_or(0))
+            let mut segments = by_day.get(&date).cloned().unwrap_or_default();
+            segments.sort_by_key(|s| std::cmp::Reverse(s.1));
+            let total = segments.iter().map(|(_, secs)| *secs).sum();
+            (date, segments, total)
         })
         .collect();
 
-    let total_90d: u64 = series.iter().map(|(_, s)| *s).sum();
-    let active_days = series.iter().filter(|(_, s)| *s > 0).count();
-    let peak_secs = series.iter().map(|(_, s)| *s).max().unwrap_or(0);
+    let total_90d: u64 = series.iter().map(|(_, _, s)| *s).sum();
+    let active_days = series.iter().filter(|(_, _, s)| *s > 0).count();
+    let peak_secs = series.iter().map(|(_, _, s)| *s).max().unwrap_or(0);
 
     let card = div()
         .p(px(18.0))
@@ -493,50 +536,137 @@ fn render_activity_strip(
             .into_any_element();
     }
 
+    let titles: std::collections::HashMap<uuid::Uuid, &str> = state
+        .games
+        .iter()
+        .map(|g| (g.id, g.title.as_str()))
+        .collect();
+    let accents: std::collections::HashMap<uuid::Uuid, Hsla> = state
+        .games
+        .iter()
+        .map(|g| {
+            (
+                g.id,
+                crate::theme::game_accent_color(&g.title, g.id.as_u64_pair().1),
+            )
+        })
+        .collect();
     let max_bar = peak_secs.max(1) as f32;
-    let primary = theme.colors.primary;
     let idle = theme.colors.border.opacity(0.6);
-    let series_for_chart = series.clone();
-    let chart = BarChart::new(series)
-        .id("stats-activity-chart")
-        .accessibility_label("Playtime per day over the last 90 days")
-        .band(|(date, _)| date.format("%b %d").to_string())
-        .value(|(_, secs)| *secs as f64)
-        .label(|(date, _)| date.format("%b %d").to_string())
-        .label_axis(true)
-        .band_tick_count(7)
-        .tick_margin(7)
-        .value_axis(false)
-        .grid(false)
-        .alignment(BarAlignment::Bottom)
-        .corner_radii(gpui::Corners::all(px(2.0)))
-        .padding_inner(0.2)
-        .padding_outer(0.02)
-        .max_band_width(px(10.0))
-        .min_length(2.0)
-        .appear_key(series_for_chart.len())
-        .tooltip_title(|(date, _)| date.format("%A, %b %d").to_string().into())
-        .tooltip_value(|_, value| format_playtime(value.max(0.0) as u64).into())
-        .fill(move |(_, secs), _, _, _| {
-            if *secs == 0 {
-                idle
-            } else {
-                let ratio = (*secs as f32 / max_bar).clamp(0.18, 1.0);
-                primary.opacity(0.45 + 0.55 * ratio)
+    let bar_area = 88.0f32;
+
+    let mut bars = div()
+        .flex()
+        .flex_row()
+        .items_end()
+        .gap(px(2.0))
+        .h(px(bar_area))
+        .w_full();
+    for (idx, (date, segments, total)) in series.iter().enumerate() {
+        let tip = if *total == 0 {
+            format!("{} · No playtime", date.format("%b %d"))
+        } else {
+            let mut lines = vec![format!(
+                "{} · {}",
+                date.format("%a, %b %d"),
+                format_playtime(*total)
+            )];
+            for (gid, secs) in segments {
+                let title = titles.get(gid).copied().unwrap_or("Unknown game");
+                lines.push(format!("{} · {}", title, format_playtime(*secs)));
             }
-        });
+            lines.join("\n")
+        };
+        let tip: gpui::SharedString = tip.into();
+        let mut col = div()
+            .id(("stats-day-bar", idx))
+            .flex_1()
+            .h_full()
+            .flex()
+            .flex_col()
+            .justify_end()
+            .gap(px(1.0))
+            .rounded(px(2.0))
+            .tooltip(move |window, cx| {
+                gpui_kit::component::tooltip::Tooltip::new(tip.clone()).build(window, cx)
+            });
+        if *total == 0 {
+            col = col.child(div().w_full().h(px(2.0)).rounded(px(1.0)).bg(idle));
+        } else {
+            for (gid, secs) in segments {
+                let accent = accents.get(gid).copied().unwrap_or(theme.colors.primary);
+                let h = ((*secs as f32 / max_bar) * bar_area).max(2.0);
+                col = col.child(div().w_full().h(px(h)).rounded(px(1.5)).bg(accent));
+            }
+        }
+        bars = bars.child(col);
+    }
+
+    let mut axis = div()
+        .flex()
+        .flex_row()
+        .items_center()
+        .justify_between()
+        .w_full()
+        .px(px(4.0));
+    const TICKS: usize = 7;
+    for i in 0..TICKS {
+        let pick = i * (series.len().saturating_sub(1)) / (TICKS - 1).max(1);
+        let date = series.get(pick).map(|(d, _, _)| *d).unwrap_or(today);
+        axis = axis.child(
+            div()
+                .text_xs()
+                .font_features(tabular_nums())
+                .text_color(theme.colors.muted_foreground)
+                .child(date.format("%b %d").to_string()),
+        );
+    }
+
+    let mut legend = div()
+        .flex()
+        .flex_row()
+        .flex_wrap()
+        .items_center()
+        .gap(px(10.0));
+    for (gid, accent) in &accents {
+        if !series
+            .iter()
+            .any(|(_, segs, _)| segs.iter().any(|(id, _)| id == gid))
+        {
+            continue;
+        }
+        let title = titles.get(gid).copied().unwrap_or("Unknown game");
+        legend = legend.child(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(5.0))
+                .text_xs()
+                .text_color(theme.colors.muted_foreground)
+                .child(div().w(px(8.0)).h(px(8.0)).rounded_full().bg(*accent))
+                .child(title.to_owned()),
+        );
+    }
 
     card.child(
         div()
-            .h(px(110.0))
             .w_full()
             .rounded(px(8.0))
             .bg(theme.colors.background)
             .px(px(8.0))
-            .py(px(6.0))
-            .child(chart),
+            .py(px(8.0))
+            .flex()
+            .flex_col()
+            .gap(px(8.0))
+            .child(bars)
+            .child(axis)
+            .when(legend_has_entries(&series), |c| c.child(legend)),
     )
     .into_any_element()
+}
+
+fn legend_has_entries(series: &[DayActivity]) -> bool {
+    series.iter().any(|(_, segs, _)| !segs.is_empty())
 }
 
 fn tabular_nums() -> FontFeatures {

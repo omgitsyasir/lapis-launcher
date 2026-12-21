@@ -44,6 +44,7 @@ pub fn status_pill(label: impl Into<SharedString>, color: Hsla) -> impl IntoElem
     Tag::custom(color.opacity(0.12), color, color.opacity(0.32))
         .rounded_full()
         .with_size(Size::XSmall)
+        .gap(px(4.0))
         .child(status_dot(color, 6.0))
         .child(label.into())
 }
