@@ -77,12 +77,10 @@ fn art_element(
     source: Option<&artwork::ArtworkSource>,
     ctx: &HomeCtx<'_>,
     theme: &Theme,
+    fit: ObjectFit,
 ) -> AnyElement {
     if let Some(image) = source.and_then(|source| artwork::image(source, ctx.art_cache)) {
-        image
-            .size_full()
-            .object_fit(ObjectFit::Cover)
-            .into_any_element()
+        image.size_full().object_fit(fit).into_any_element()
     } else {
         fallback_art(game, theme)
     }
@@ -148,7 +146,9 @@ pub fn render_hero(
     // Header is the landscape capsule; Hero and Poster are fallbacks when a game has none.
     let art_source = artwork::resolve(game, ctx.media_root, BannerArt::Header.kinds());
     let has_capsule = artwork::resolve(game, ctx.media_root, &[ArtworkKind::Header]).is_some();
-    let art = art_element(game, art_source.as_ref(), ctx, theme);
+    // Contain keeps the capsule uncropped even while an older, wider header image is still
+    // stored (before a metadata refresh swaps in the 616x353 capsule).
+    let art = art_element(game, art_source.as_ref(), ctx, theme, ObjectFit::Contain);
     let nav_entity = state_entity.clone();
     let accent = crate::theme::game_accent_color(&game.title, game_id.as_u64_pair().1);
 
@@ -419,7 +419,7 @@ pub fn render_home_card(
     let (is_installed, is_running) = game_flags(game);
     let pinned = ctx.pinned.contains(&game_id);
     let art_source = artwork::resolve(game, ctx.media_root, BannerArt::Header.kinds());
-    let art = art_element(game, art_source.as_ref(), ctx, theme);
+    let art = art_element(game, art_source.as_ref(), ctx, theme, ObjectFit::Contain);
     let nav_entity = state_entity.clone();
     let accent = crate::theme::game_accent_color(&game.title, game_id.as_u64_pair().1);
     let tags = fitting_tags(game, 170.0, 3);
@@ -440,7 +440,7 @@ pub fn render_home_card(
         .group("home-card")
         .relative()
         .w(px(264.0))
-        .aspect_ratio(460.0 / 215.0)
+        .aspect_ratio(616.0 / 353.0)
         .overflow_hidden()
         .rounded(px(10.0))
         .border_1()

@@ -128,15 +128,17 @@ pub fn render_hero(
         crate::views::artwork::resolve(game, media_root.as_deref(), &[ArtworkKind::Header]);
     let has_capsule = capsule_source.is_some();
     let capsule_card: Option<gpui::AnyElement> = capsule_source.map(|source| {
+        // Contain keeps older/wider header images uncropped until a refresh swaps in the
+        // 616x353 capsule; the native capsule fills the card exactly.
         let picture: gpui::AnyElement = match source {
             crate::views::artwork::ArtworkSource::Local(path) => img(path)
                 .size_full()
-                .object_fit(ObjectFit::Cover)
+                .object_fit(ObjectFit::Contain)
                 .into_any_element(),
             crate::views::artwork::ArtworkSource::Remote(url) => match view.image_cache.get(&url) {
                 Some(crate::image_cache::CachedImage::Ready(render)) => img(render.clone())
                     .size_full()
-                    .object_fit(ObjectFit::Cover)
+                    .object_fit(ObjectFit::Contain)
                     .into_any_element(),
                 _ => div()
                     .size_full()
