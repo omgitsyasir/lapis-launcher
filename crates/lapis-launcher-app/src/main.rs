@@ -83,7 +83,11 @@ fn main() {
         prefs::set_portable_dir(dir.clone());
     }
 
+    // The launcher's async work is mostly I/O (HTTP, metadata, file probes) and heavy transfer
+    // work runs in sidecar processes, so two runtime workers keep thread/RSS overhead low.
     let rt = match tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(2)
+        .max_blocking_threads(16)
         .enable_all()
         .build()
     {

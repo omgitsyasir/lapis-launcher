@@ -175,14 +175,43 @@ impl GameDetailView {
         );
     }
 
+    /// Stores a decoded image in the detail view cache and evicts oldest entries when the
+    /// decoded-byte budget is exceeded. Prevents full-size screenshots from ballooning RAM.
+    fn store_cached_image(&mut self, key: String, entry: crate::image_cache::CachedImage) {
+        const IMAGE_CACHE_BUDGET_BYTES: usize = 64 * 1024 * 1024;
+        fn ready_bytes(entry: &crate::image_cache::CachedImage) -> usize {
+            match entry {
+                crate::image_cache::CachedImage::Ready(image) => {
+                    image.as_bytes(0).map(<[u8]>::len).unwrap_or(0)
+                }
+                _ => 0,
+            }
+        }
+        let new_bytes = ready_bytes(&entry);
+        if let Some(previous) = self.image_cache.insert(key.clone(), entry) {
+            self.image_cache_bytes = self
+                .image_cache_bytes
+                .saturating_sub(ready_bytes(&previous));
+        }
+        if new_bytes > 0 {
+            self.image_cache_bytes = self.image_cache_bytes.saturating_add(new_bytes);
+            self.image_cache_order.push_back(key);
+        }
+        while self.image_cache_bytes > IMAGE_CACHE_BUDGET_BYTES {
+            let Some(oldest) = self.image_cache_order.pop_front() else {
+                break;
+            };
+            if let Some(removed) = self.image_cache.remove(&oldest) {
+                self.image_cache_bytes =
+                    self.image_cache_bytes.saturating_sub(ready_bytes(&removed));
+            }
+        }
+    }
+
     /// Queue that thumbnail-sized image into the disk-backed cache, decoding lazily.
     pub fn ensure_image(&mut self, src: &str, cx: &mut Context<Self>) {
         if src.is_empty() || self.image_cache.contains_key(src) {
             return;
-        }
-        if self.image_cache.len() >= 260 {
-            self.image_cache
-                .retain(|_, v| matches!(v, crate::image_cache::CachedImage::Loading));
         }
         let cache_dir = self.state.read(cx).backend.data_dir();
         self.image_cache
@@ -206,7 +235,7 @@ impl GameDetailView {
                         crate::image_cache::CachedImage::Failed,
                         crate::image_cache::CachedImage::Ready,
                     );
-                    this.image_cache.insert(cache_key, next);
+                    this.store_cached_image(cache_key, next);
                     cx.notify();
                 });
             },

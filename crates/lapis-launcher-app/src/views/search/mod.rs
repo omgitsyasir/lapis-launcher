@@ -3,7 +3,7 @@
 mod header;
 mod results;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::future::Future;
 use std::sync::Arc;
 
@@ -196,6 +196,19 @@ impl SearchView {
         self.results_loading = false;
         match res {
             Ok(result) => {
+                // Evict decoded artwork from earlier searches; keep only the current result set.
+                let keep: HashSet<String> = result
+                    .candidates
+                    .iter()
+                    .filter_map(|item| {
+                        item.candidate
+                            .artwork
+                            .capsule_url
+                            .clone()
+                            .or_else(|| item.candidate.artwork.cover_url.clone())
+                    })
+                    .collect();
+                self.art_cache.retain(|url, _| keep.contains(url));
                 self.queue_artwork_fetches(&result, cx);
                 self.results = Some(result);
                 self.provider_unavailable = false;
@@ -203,6 +216,7 @@ impl SearchView {
             Err(err) if err.code == NO_PROVIDER_CODE => {
                 self.provider_unavailable = true;
                 self.results = None;
+                self.art_cache.clear();
             }
             Err(err) => {
                 self.error_message = Some(err.message);
@@ -216,6 +230,7 @@ impl SearchView {
         self.query_input
             .update(cx, |input, cx| input.set_value("", window, cx));
         self.results = None;
+        self.art_cache.clear();
         self.results_loading = false;
         self.active_tag_id = None;
         self.active_tag_name = None;
@@ -273,6 +288,7 @@ impl SearchView {
     }
 
     fn queue_artwork_fetches(&mut self, results: &SearchResult, cx: &mut Context<Self>) {
+        let data_dir = self.state.read(cx).backend.data_dir();
         for item in &results.candidates {
             let Some(url) = item
                 .candidate
@@ -290,7 +306,7 @@ impl SearchView {
             let url_owned = url.to_string();
             self.art_cache.insert(url_owned.clone(), ArtState::Loading);
             let fetch_url = url_owned.clone();
-            let data_dir = self.state.read(cx).backend.data_dir();
+            let cache_dir = data_dir.clone();
             let weak = cx.entity().downgrade();
             spawn_with_result(
                 cx,
@@ -298,7 +314,7 @@ impl SearchView {
                     tokio::task::spawn_blocking(move || {
                         crate::image_cache::load_render_image_cached(
                             &fetch_url,
-                            data_dir.as_deref(),
+                            cache_dir.as_deref(),
                         )
                     })
                     .await
@@ -307,6 +323,10 @@ impl SearchView {
                 },
                 move |maybe_img, cx| {
                     let _ = weak.update(cx, |this, cx| {
+                        // Discard completions for searches whose artwork was already evicted.
+                        if !matches!(this.art_cache.get(&url_owned), Some(ArtState::Loading)) {
+                            return;
+                        }
                         let next = maybe_img.map_or(ArtState::Failed, ArtState::Ready);
                         this.art_cache.insert(url_owned, next);
                         cx.notify();

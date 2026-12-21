@@ -124,6 +124,10 @@ pub struct GameDetailView {
     pub load_error: Option<String>,
     pub action_busy: bool,
     pub image_cache: HashMap<String, CachedImage>,
+    /// Approximate decoded bytes held by `image_cache` (bounded to keep memory in check).
+    image_cache_bytes: usize,
+    /// Insertion order of ready images for FIFO eviction when over budget.
+    image_cache_order: std::collections::VecDeque<String>,
     pub lightbox_idx: Option<usize>,
     pub lightbox_zoom: f32,
     pub lightbox_pan: (f32, f32),
@@ -195,6 +199,8 @@ impl GameDetailView {
             load_error: None,
             action_busy: false,
             image_cache: HashMap::new(),
+            image_cache_bytes: 0,
+            image_cache_order: std::collections::VecDeque::new(),
             lightbox_idx: None,
             lightbox_zoom: 1.0,
             lightbox_pan: (0.0, 0.0),
