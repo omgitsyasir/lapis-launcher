@@ -6,6 +6,6 @@
     { "id": "lapis-discord", "repo": "omgitsyasir/lapis-extensions-official", "tag": "lapis-discord-v0.1.0-beta.6" },
     { "id": "lapis-remote-store", "repo": "omgitsyasir/lapis-extensions-official", "tag": "lapis-remote-store-v0.1.0-beta.2" },
     { "id": "lapis-emu-steam", "repo": "omgitsyasir/lapis-emu", "tag": "v0.3.0-beta.2" },
-    { "id": "lapis-hud", "repo": "omgitsyasir/lapis-hud", "tag": "v0.6.0-beta.1" }
+    { "id": "lapis-hud", "repo": "omgitsyasir/lapis-hud", "tag": "v0.6.0-beta.2" }
   ]
 }

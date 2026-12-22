@@ -88,4 +88,4 @@ folder installs nothing and is not an error.
 | `lapis-discord` | `omgitsyasir/lapis-extensions-official` | `lapis-discord-v0.1.0-beta.6` |
 | `lapis-remote-store` | `omgitsyasir/lapis-extensions-official` | `lapis-remote-store-v0.1.0-beta.2` |
 | `lapis-emu-steam` | `omgitsyasir/lapis-emu` | `v0.3.0-beta.2` |
-| `lapis-hud` | `omgitsyasir/lapis-hud` | `v0.6.0-beta.1` |
+| `lapis-hud` | `omgitsyasir/lapis-hud` | `v0.6.0-beta.2` |
