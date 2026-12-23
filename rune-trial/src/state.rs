@@ -7,6 +7,7 @@ use crate::carousel::{self, Carousel};
 use crate::data::{self, Game};
 use crate::extensions::Extension;
 use crate::prefs::Prefs;
+use crate::records::{self, Records};
 
 const LAUNCH_SECONDS: f64 = 2.6;
 
@@ -26,6 +27,7 @@ pub enum Page {
 pub enum Tab {
     #[default]
     Overview,
+    Achievements,
     Media,
     Activity,
 }
@@ -49,6 +51,8 @@ pub struct State {
     pub games: Vec<Game>,
     pub activity: Activity,
     pub extensions: Vec<Extension>,
+    /// The open game's achievements and sessions.
+    pub records: Records,
     pub gem: rune::Pixels,
     pub page: Page,
     pub history: Vec<Page>,
@@ -177,6 +181,20 @@ impl State {
         ranked
     }
 
+    /// Reads the open game's achievements and sessions once.
+    pub fn read_records(&mut self) -> bool {
+        let Page::Game(index) = self.page else {
+            return false;
+        };
+        match self.games.get(index) {
+            Some(game) if game.id != self.records.game => {
+                self.records = records::load(&game.id);
+                true
+            }
+            _ => false,
+        }
+    }
+
     pub fn toggle_favourite(&mut self, game: usize) {
         let id = self.games[game].id.clone();
         if !self.prefs.favourites.remove(&id) {
@@ -211,6 +229,7 @@ pub fn start(state: &mut State, waker: Waker) {
 pub fn poll(state: &mut State, now: f64, tx: &mut Tx) -> bool {
     let mut changed = state.theatre.collect();
     changed |= carousel::tick(state, now, tx);
+    changed |= state.read_records();
     // The media tab owns the network and the players only while it is showing.
     match state.page {
         Page::Game(index) if state.tab == Tab::Media => {

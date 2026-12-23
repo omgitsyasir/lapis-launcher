@@ -1,3 +1,4 @@
+mod achievements;
 mod badges;
 mod banner;
 mod chips;

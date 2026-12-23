@@ -40,6 +40,12 @@ fn tabs(s: &State, game: &Game) -> El {
     for (tab, key, glyph, label) in [
         (Tab::Overview, "tab-overview", &icons::INFO, "Overview"),
         (
+            Tab::Achievements,
+            "tab-achievements",
+            &icons::STAR,
+            "Achievements",
+        ),
+        (
             Tab::Media,
             "tab-media",
             &icons::FILM,
@@ -47,6 +53,10 @@ fn tabs(s: &State, game: &Game) -> El {
         ),
         (Tab::Activity, "tab-activity", &icons::CLOCK, "Activity"),
     ] {
+        // A game without achievements has no tab for them.
+        if tab == Tab::Achievements && s.records.achievements.is_empty() {
+            continue;
+        }
         let on = s.tab == tab;
         let mut line = el().w_full().h(2.0).radius(1.0);
         if on {
@@ -92,7 +102,14 @@ fn body(s: &State, game: &Game, room: f32, height: f32) -> El {
     let (key, page) = match s.tab {
         Tab::Overview => ("overview", super::info::overview(game, room, week(game))),
         Tab::Media => ("media", super::media::view(s, game, room, height)),
-        Tab::Activity => ("activity", week(game)),
+        Tab::Achievements => ("achievements", super::achievements::view(&s.records, room)),
+        Tab::Activity => (
+            "activity",
+            col()
+                .gap(20.0)
+                .child(week(game))
+                .child(super::achievements::sessions(game, &s.records)),
+        ),
     };
     col().w_full().px(PAD).py(20.0).child(
         page.key(key)

@@ -25,6 +25,8 @@ cargo run --release
   Discover (store tags and moods), Stats & Playtime, Extensions (read-only) and Settings.
 - A game's Overview shows patch notes, system requirements, save locations and DLC from the
   launcher's Steam cache.
+- A game's Achievements tab lists what there is to earn and how rare each is (Lapis does not
+  store which you have); Activity lists recent play sessions.
 - `hud/` is an in-game overlay; build it once (`cargo build --release` there) and Play shows it.
 - Choices and favourites are saved to `%LOCALAPPDATA%\dev.lapis.rune-trial\prefs.json`.
 - `LAPIS_TRIAL_INSTANCE=name` runs a second copy beside one already open.

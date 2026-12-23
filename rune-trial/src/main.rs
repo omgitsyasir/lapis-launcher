@@ -14,6 +14,7 @@ mod media;
 mod meta;
 mod mock;
 mod prefs;
+mod records;
 mod state;
 mod steam;
 mod store;
@@ -100,6 +101,13 @@ fn main() {
             ("game", |s| {
                 loaded(s);
                 s.open(chosen(s), "none");
+                s.read_records();
+                // `LAPIS_TRIAL_TAB=achievements` or `activity` renders that tab.
+                match std::env::var("LAPIS_TRIAL_TAB").as_deref() {
+                    Ok("achievements") => s.tab = state::Tab::Achievements,
+                    Ok("activity") => s.tab = state::Tab::Activity,
+                    _ => {}
+                }
             }),
         ],
         ..AppSpec::new("Lapis", (1390.0, 870.0), State::default, shell::view)
