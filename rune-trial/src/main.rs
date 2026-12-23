@@ -2,6 +2,7 @@
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod activity;
 mod art;
 mod carousel;
 mod data;
@@ -68,6 +69,10 @@ fn main() {
             ("discover", |s| {
                 loaded(s);
                 s.go(Page::Discover);
+            }),
+            ("stats", |s| {
+                loaded(s);
+                s.go(Page::Stats);
             }),
             ("game", |s| {
                 loaded(s);

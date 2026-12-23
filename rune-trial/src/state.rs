@@ -2,6 +2,7 @@
 
 use rune::{TextEdit, Tx, Waker};
 
+use crate::activity::Activity;
 use crate::carousel::{self, Carousel};
 use crate::data::{self, Game};
 use crate::prefs::Prefs;
@@ -14,6 +15,7 @@ pub enum Page {
     Home,
     Library,
     Discover,
+    Stats,
     Game(usize),
 }
 
@@ -42,6 +44,7 @@ pub struct Launch {
 #[derive(Default)]
 pub struct State {
     pub games: Vec<Game>,
+    pub activity: Activity,
     pub gem: rune::Pixels,
     pub page: Page,
     pub history: Vec<Page>,
@@ -171,6 +174,7 @@ impl State {
 
 pub fn apply(state: &mut State, loaded: Result<Vec<Game>, String>) {
     state.drive = crate::installed::drive_linked();
+    state.activity = crate::activity::load();
     match loaded {
         Ok(games) => state.games = games,
         Err(error) => state.error = Some(error),

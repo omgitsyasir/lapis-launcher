@@ -13,4 +13,5 @@ mod media;
 pub mod overlay;
 pub mod shell;
 mod slide;
+mod stats;
 pub mod widgets;
