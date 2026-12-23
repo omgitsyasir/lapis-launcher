@@ -13,7 +13,7 @@ pub use palette::Palette;
 /// Steam's wide capsule, 616 x 353.
 pub const CARD: (u32, u32) = (616, 353);
 /// Steam's library hero, 3.1 : 1.
-const HERO: (u32, u32) = (1600, 517);
+const HERO: (u32, u32) = (1920, 620);
 pub const POSTER: (u32, u32) = (400, 600);
 
 pub struct Art {

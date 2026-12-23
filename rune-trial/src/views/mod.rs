@@ -1,4 +1,5 @@
 mod badges;
+mod banner;
 pub mod game;
 pub mod home;
 pub mod library;

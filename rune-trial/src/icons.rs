@@ -21,6 +21,9 @@ macro_rules! shipped {
 own!(
     BACK = "back",
     CLOUD = "cloud",
+    CALENDAR = "calendar",
+    CHECK = "check",
+    CLOCK = "clock",
     CONTROLLER = "controller",
     DOWNLOAD = "download",
     DRIVE = "drive",

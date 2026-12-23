@@ -208,23 +208,3 @@ pub fn title_art(game: &Game, width: f32, height: f32) -> El {
 pub fn panel() -> El {
     col().radius(14.0).fill(PANEL).border(1.0, LINE)
 }
-
-pub fn status_dot(color: Color, label: String) -> El {
-    row()
-        .h(26.0)
-        .px(10.0)
-        .gap(7.0)
-        .radius(8.0)
-        .center()
-        .fill(color.alpha(0.08))
-        .border(1.0, color.alpha(0.2))
-        .child(el().size(6.0, 6.0).radius(3.0).fill(color))
-        .child(text(label).font(LABEL).color(color))
-}
-
-pub fn stat(label: &'static str, value: String) -> El {
-    col()
-        .gap(4.0)
-        .child(text(label).font(LABEL).color(MUTED))
-        .child(text(value).font(HEADING).color(TEXT))
-}
