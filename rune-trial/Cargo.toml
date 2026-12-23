@@ -1,0 +1,13 @@
+[package]
+name = "lapis-launcher-rune"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# Standalone workspace: the GPUI app's workspace and lockfile stay untouched.
+[workspace]
+
+[dependencies]
+rune = { git = "https://github.com/anomalyco/rune", rev = "6e57ad774e94b3409cd24ba138678b43e7e9ff5a" }
+lapis-launcher-core = { path = "../crates/lapis-launcher-core" }
+tokio = { version = "1", features = ["rt-multi-thread"] }
