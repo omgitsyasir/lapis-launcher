@@ -21,7 +21,18 @@ cargo run --release
 - `LAPIS_TRIAL_COPIES=200` repeats the library for scrolling tests.
 - The game page follows the Svelte launcher: logos sit where Steam pins them (read from
   `appcache/appinfo`, bottom-left without one) and the artwork glows behind the page.
-- Not covered: gamepad input, settings, transfers, the live backend.
+- Pages: Home (the featured card turns every six seconds and waits under the pointer), Library,
+  Discover (store tags and moods), Stats & Playtime, Extensions (read-only) and Settings.
+- A game's Overview shows patch notes, system requirements, save locations and DLC from the
+  launcher's Steam cache.
+- `hud/` is an in-game overlay; build it once (`cargo build --release` there) and Play shows it.
+- Choices and favourites are saved to `%LOCALAPPDATA%\dev.lapis.rune-trial\prefs.json`.
+- `LAPIS_TRIAL_INSTANCE=name` runs a second copy beside one already open.
+- Known issue: live windows can show a few black specks at fixed spots. Still renders are clean
+  and it happens on both renderers; the cause is not found.
+- Known issue: on the AMD card this was built on, idle GPU rendering keeps one core busy (about
+  100%, against about 8% with Settings > Low-power rendering).
+- Not covered: gamepad input, transfers, the live backend.
 
 ## Known issue
 

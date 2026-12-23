@@ -82,8 +82,8 @@ fn totals(s: &State, room: f32) -> El {
     if room < 900.0 {
         line = line.flex_wrap();
     }
-    for tile in tiles {
-        line = line.child(tile);
+    for (place, tile) in tiles.into_iter().enumerate() {
+        line = line.child(arrive(tile.key(format!("tile-{place}")), place));
     }
     line
 }

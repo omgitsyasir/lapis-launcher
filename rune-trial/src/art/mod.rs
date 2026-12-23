@@ -10,13 +10,13 @@ use rune::Pixels;
 
 pub use palette::Palette;
 
-/// Steam's wide capsule, at three quarters of its double size.
-pub const CARD: (u32, u32) = (924, 530);
+/// Steam's wide capsule, 616 x 353: enough for a shelf card.
+pub const CARD: (u32, u32) = (616, 353);
 /// The featured card's capsule, at Steam's double size.
 const FEATURE: (u32, u32) = (1232, 706);
 /// Steam's library hero, 3.1 : 1, sharp across a maximised 1440p window.
 const HERO: (u32, u32) = (2560, 827);
-pub const POSTER: (u32, u32) = (600, 900);
+pub const POSTER: (u32, u32) = (400, 600);
 /// Small rows: downscaled properly rather than by the GPU, which would shimmer.
 const THUMB: (u32, u32) = (224, 128);
 

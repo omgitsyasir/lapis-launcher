@@ -56,6 +56,14 @@ fn loaded(s: &mut State) {
     state::apply(s, data::load());
 }
 
+/// The game a headless scene is about.
+fn chosen(s: &State) -> usize {
+    let at = std::env::var("LAPIS_TRIAL_GAME")
+        .ok()
+        .and_then(|v| v.parse().ok());
+    at.unwrap_or(0).min(s.games.len().saturating_sub(1))
+}
+
 fn main() {
     let spec = AppSpec::<State> {
         setup: Some(state::start),
@@ -63,7 +71,11 @@ fn main() {
         on_key: Some(on_key),
         min_size: Some((1000.0, 660.0)),
         scenes: &[
-            ("home", loaded),
+            ("home", |s| {
+                loaded(s);
+                // `LAPIS_TRIAL_GAME=3` features another game.
+                s.focus = chosen(s);
+            }),
             ("library", |s| {
                 loaded(s);
                 s.go(Page::Library);
@@ -86,11 +98,7 @@ fn main() {
             }),
             ("game", |s| {
                 loaded(s);
-                // `LAPIS_TRIAL_GAME=3` renders another game.
-                let at = std::env::var("LAPIS_TRIAL_GAME")
-                    .ok()
-                    .and_then(|v| v.parse().ok());
-                s.open(at.unwrap_or(0).min(s.games.len().saturating_sub(1)), "none");
+                s.open(chosen(s), "none");
             }),
         ],
         ..AppSpec::new("Lapis", (1390.0, 870.0), State::default, shell::view)

@@ -1,6 +1,6 @@
 //! Icons, buttons, cards and the other shared pieces.
 
-use rune::{Color, El, Icon, Spring, col, el, icon, row, text};
+use rune::{Color, El, Icon, Spring, Transition, col, el, icon, row, text};
 
 use crate::art::{CARD, POSTER, Palette};
 use crate::data::Game;
@@ -190,6 +190,13 @@ pub fn week_chart(week: &[f32; 7], p: Palette, height: f32) -> El {
         );
     }
     chart
+}
+
+/// Fades and lifts an element in, the `place`th of a set a moment after the one before.
+pub fn arrive(el: El, place: usize) -> El {
+    el.enter_delay(place.min(12) as f32 * 0.035)
+        .transition(Transition::offset(0.0, 14.0).combined(Transition::opacity()))
+        .transition_motion(Spring::new(0.45, 0.12), Spring::new(0.15, 0.0))
 }
 
 pub fn panel() -> El {

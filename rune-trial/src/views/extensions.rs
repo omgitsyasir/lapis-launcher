@@ -110,8 +110,8 @@ pub fn view(s: &State, width: f32) -> El {
     let columns = (((room + GAP) / (CARD_W + GAP)) as usize).max(1);
     let each = (room - GAP * (columns - 1) as f32) / columns as f32;
     let mut grid = row().w_full().flex_wrap().gap(GAP);
-    for extension in &s.extensions {
-        grid = grid.child(card(extension, each));
+    for (place, extension) in s.extensions.iter().enumerate() {
+        grid = grid.child(arrive(card(extension, each), place));
     }
     let note = if s.extensions.is_empty() {
         "No installed extensions were found."

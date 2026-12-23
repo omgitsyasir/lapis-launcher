@@ -52,8 +52,9 @@ pub fn view(s: &State, width: f32) -> El {
     let columns = (((room + GAP) / 308.0) as usize).max(2);
     let card = (room - GAP * (columns - 1) as f32) / columns as f32;
     let mut grid = row().w_full().flex_wrap().gap(GAP);
-    for &index in &shown {
-        grid = grid.child(game_card(s, index, "discover", card, false));
+    for (place, &index) in shown.iter().enumerate() {
+        let tile = game_card(s, index, "discover", card, false);
+        grid = grid.child(arrive(tile, place));
     }
     let heading = match &s.tag {
         Some(tag) => format!("{tag}  ·  {}", shown.len()),
