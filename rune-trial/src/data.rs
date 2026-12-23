@@ -99,31 +99,37 @@ pub fn load() -> Result<Vec<Game>, String> {
         None => mock_library()?,
     };
     // Decode or paint the artwork in parallel, one thread per game.
-    let art: Vec<_> = std::thread::scope(|scope| {
-        let jobs: Vec<_> = entries
-            .iter()
-            .map(|e| {
-                scope.spawn(|| {
-                    let mut art = art::load(
-                        &e.title,
-                        art::Sources {
-                            card: e.card.as_deref(),
-                            feature: e.feature.as_deref(),
-                            poster: e.poster.as_deref(),
-                            hero: e.hero.as_deref(),
-                            logo: e.logo.as_deref(),
-                        },
-                    );
-                    let posters = e.meta.trailers.iter().take(6);
-                    art.stills = posters
-                        .filter_map(|t| art::still(t.poster.as_deref()?))
-                        .collect();
-                    std::sync::Arc::new(art)
+    let workers = std::thread::available_parallelism().map_or(4, |n| n.get().min(8));
+    let mut art = Vec::new();
+    for batch in entries.chunks(workers) {
+        art.extend(std::thread::scope(|scope| {
+            let jobs: Vec<_> = batch
+                .iter()
+                .map(|e| {
+                    scope.spawn(|| {
+                        let mut art = art::load(
+                            &e.title,
+                            art::Sources {
+                                card: e.card.as_deref(),
+                                feature: e.feature.as_deref(),
+                                poster: e.poster.as_deref(),
+                                hero: e.hero.as_deref(),
+                                logo: e.logo.as_deref(),
+                            },
+                        );
+                        let posters = e.meta.trailers.iter().take(6);
+                        art.stills = posters
+                            .filter_map(|t| art::still(t.poster.as_deref()?))
+                            .collect();
+                        std::sync::Arc::new(art)
+                    })
                 })
-            })
-            .collect();
-        jobs.into_iter().filter_map(|j| j.join().ok()).collect()
-    });
+                .collect();
+            jobs.into_iter()
+                .filter_map(|j| j.join().ok())
+                .collect::<Vec<_>>()
+        }));
+    }
     if art.len() != entries.len() {
         return Err("Could not load the artwork.".into());
     }

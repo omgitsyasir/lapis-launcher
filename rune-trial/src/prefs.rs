@@ -18,6 +18,8 @@ pub struct Prefs {
     /// Closing the window keeps Lapis in the tray.
     pub to_tray: bool,
     pub favourites: HashSet<String>,
+    /// Set by headless scenes: nothing is saved or started on the user's behalf.
+    pub frozen: bool,
 }
 
 impl Default for Prefs {
@@ -30,6 +32,7 @@ impl Default for Prefs {
             low_power: false,
             to_tray: true,
             favourites: HashSet::new(),
+            frozen: false,
         }
     }
 }
@@ -49,6 +52,7 @@ impl Prefs {
             hud: flag("hud"),
             low_power: value["lowPower"].as_bool().unwrap_or(false),
             to_tray: flag("toTray"),
+            frozen: false,
             favourites: value["favourites"]
                 .as_array()
                 .into_iter()
@@ -73,19 +77,36 @@ impl Prefs {
     }
 
     pub fn load() -> Prefs {
-        file()
-            .and_then(|path| std::fs::read(path).ok())
-            .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok())
-            .map_or_else(Prefs::default, |value| Prefs::from_json(&value))
+        let Some(path) = file() else {
+            return Prefs::default();
+        };
+        let Ok(bytes) = std::fs::read(&path) else {
+            return Prefs::default();
+        };
+        serde_json::from_slice::<Value>(&bytes).map_or_else(
+            |_| {
+                // Kept, so that the next save does not destroy it.
+                let _ = std::fs::rename(&path, path.with_extension("bad"));
+                Prefs::default()
+            },
+            |value| Prefs::from_json(&value),
+        )
     }
 
+    /// Written aside and moved into place, so a crash cannot leave half a file.
     /// A failed write only means the choice is forgotten on the next start.
     pub fn save(&self) {
+        if self.frozen {
+            return;
+        }
         let Some(path) = file() else { return };
         if let Some(folder) = path.parent() {
             let _ = std::fs::create_dir_all(folder);
         }
-        let _ = std::fs::write(path, self.to_json().to_string());
+        let aside = path.with_extension("tmp");
+        if std::fs::write(&aside, self.to_json().to_string()).is_ok() {
+            let _ = std::fs::rename(&aside, &path);
+        }
     }
 }
 

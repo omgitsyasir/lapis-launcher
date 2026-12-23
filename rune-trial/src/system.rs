@@ -10,7 +10,9 @@ fn explorer(target: &std::ffi::OsStr) {
 
 /// Only web addresses: the text comes from a cache of other people's articles.
 pub fn open_url(url: &str) {
-    if url.starts_with("https://") || url.starts_with("http://") {
+    let web = url.starts_with("https://") || url.starts_with("http://");
+    // Quotes and control characters have no place in an address Explorer is to parse.
+    if web && !url.contains(|c: char| c == '"' || c.is_control()) {
         explorer(url.as_ref());
     }
 }

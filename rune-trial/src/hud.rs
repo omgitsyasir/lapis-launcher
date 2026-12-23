@@ -1,10 +1,14 @@
 //! Starts the HUD overlay beside a game, when it has been built.
 
 use std::path::PathBuf;
-use std::process::Command;
+use std::process::{Child, Command};
+use std::sync::Mutex;
 
 /// The simulated session is short, and so is its overlay.
 const SECONDS: &str = "20";
+
+/// The overlay last started, until it exits by itself.
+static RUNNING: Mutex<Option<Child>> = Mutex::new(None);
 
 /// `hud/target/<profile>/` beside the trial's own `target`; the release build is preferred.
 fn exe() -> Option<PathBuf> {
@@ -22,8 +26,17 @@ pub fn built() -> bool {
 
 pub fn show(game: &str, accent: [u8; 3]) {
     let Some(exe) = exe() else { return };
+    let Ok(mut running) = RUNNING.lock() else {
+        return;
+    };
+    if let Some(child) = running.as_mut()
+        && matches!(child.try_wait(), Ok(None))
+    {
+        return;
+    }
     let [r, g, b] = accent;
-    let spawned = Command::new(exe)
+    // A failed start leaves the launch without an overlay.
+    *running = Command::new(exe)
         .args([
             "--game",
             game,
@@ -31,7 +44,6 @@ pub fn show(game: &str, accent: [u8; 3]) {
             &format!("{r:02x}{g:02x}{b:02x}"),
         ])
         .args(["--expanded", "--full-motion", "--for", SECONDS])
-        .spawn();
-    // The launch carries on without an overlay.
-    drop(spawned);
+        .spawn()
+        .ok();
 }

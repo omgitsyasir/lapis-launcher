@@ -53,6 +53,7 @@ fn loaded(s: &mut State) {
     s.gem = art::gem();
     // A turning slideshow would keep a snapshot from ever settling.
     s.prefs.carousel = false;
+    s.prefs.frozen = true;
     state::apply(s, data::load());
 }
 

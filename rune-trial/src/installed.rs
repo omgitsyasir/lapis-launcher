@@ -26,6 +26,27 @@ pub fn library() -> Option<Vec<Entry>> {
     (!entries.is_empty()).then_some(entries)
 }
 
+/// The installed games played most recently: all the tray menu needs.
+pub fn recent_titles(count: u32) -> Vec<String> {
+    let find = || {
+        let db = data_dir()?.join("records.db");
+        let con = Connection::open_with_flags(db, OpenFlags::SQLITE_OPEN_READ_ONLY).ok()?;
+        let sql = "SELECT g.title FROM game_records g
+                   JOIN device_installs d ON d.game_id = g.id
+                   WHERE d.state IN ('Installed', 'Running')
+                   ORDER BY (SELECT MAX(last_played) FROM playtime_totals p
+                             WHERE p.game_id = g.id) DESC, g.title
+                   LIMIT ?1";
+        let mut rows = con.prepare(sql).ok()?;
+        let found = rows.query_map([count], |r| r.get::<_, String>(0)).ok()?;
+        Some(found.flatten().collect::<Vec<_>>())
+    };
+    if std::env::var_os("LAPIS_TRIAL_MOCK").is_some() {
+        return Vec::new();
+    }
+    find().unwrap_or_default()
+}
+
 /// Whether a Google Drive sync remote is set up.
 pub fn drive_linked() -> bool {
     let find = || {

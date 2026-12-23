@@ -137,7 +137,7 @@ pub fn view(s: &State, width: f32) -> El {
         .child(shortcut("F11", "Full screen"))
         .child(shortcut("Esc", "Close or go back"));
     let about = section("About this trial").child(
-        text("Lapis in Rune. It reads your installed library and never writes to it; Play and Install are simulated.")
+        text("Lapis in Rune. It reads your installed library and never changes its data; Play and Install are simulated.")
             .font(BODY.lh(22.0))
             .color(MUTED)
             .wrap(),

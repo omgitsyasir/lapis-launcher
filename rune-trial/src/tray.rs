@@ -9,11 +9,11 @@ const PLAY: &str = "play:";
 
 fn menu() -> Vec<TrayItem> {
     let mut items = vec![TrayItem::action("open", "Open Lapis"), TrayItem::Separator];
-    let games = installed::library().unwrap_or_default();
-    let recent = games.iter().filter(|g| g.installed).take(5);
     let before = items.len();
     items.extend(
-        recent.map(|g| TrayItem::action(format!("{PLAY}{}", g.title), format!("Play {}", g.title))),
+        installed::recent_titles(5)
+            .into_iter()
+            .map(|title| TrayItem::action(format!("{PLAY}{title}"), format!("Play {title}"))),
     );
     if items.len() > before {
         items.push(TrayItem::Separator);
