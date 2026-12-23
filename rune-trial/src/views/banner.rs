@@ -100,13 +100,7 @@ fn fact(glyph: &'static Icon, value: String, label: &'static str) -> El {
 
 fn actions(s: &State, game: &Game, index: usize) -> El {
     let p = game.art.palette;
-    let (glyph, label) = if game.installed {
-        (&icons::PLAY, "Play")
-    } else {
-        (&icons::DOWNLOAD, "Install")
-    };
-    let main = action("primary", glyph, label, p)
-        .on_press(move |s: &mut State, tx: &mut rune::Tx| s.play(index, tx));
+    let main = super::primary::button(s, index, "primary");
     let tint = if s.prefs.favourites.contains(&game.id) {
         p.accent()
     } else {

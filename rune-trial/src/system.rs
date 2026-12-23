@@ -22,3 +22,8 @@ pub fn open_folder(path: &Path) {
         explorer(path.as_os_str());
     }
 }
+
+/// Opens the Steam client's own install dialog for one app.
+pub fn steam_install(app: u32) {
+    explorer(format!("steam://install/{app}").as_ref());
+}

@@ -38,6 +38,7 @@ own!(
     PAUSE = "pause",
     SEARCH = "search",
     SORT = "sort",
+    STOP = "stop",
     SOUND = "sound",
     STAR = "star",
     PLAY = "play",

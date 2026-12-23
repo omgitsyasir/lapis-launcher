@@ -16,8 +16,7 @@ pub struct Activity {
 }
 
 fn open() -> Option<Connection> {
-    let local = std::env::var_os("LOCALAPPDATA")?;
-    let db = std::path::PathBuf::from(local).join("dev.lapis.launcher-gpui/records.db");
+    let db = crate::extensions::data_dir()?.join("records.db");
     Connection::open_with_flags(db, OpenFlags::SQLITE_OPEN_READ_ONLY).ok()
 }
 

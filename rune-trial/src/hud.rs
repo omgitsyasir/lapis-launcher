@@ -4,10 +4,7 @@ use std::path::PathBuf;
 use std::process::{Child, Command};
 use std::sync::Mutex;
 
-/// The simulated session is short, and so is its overlay.
-const SECONDS: &str = "20";
-
-/// The overlay last started, until it exits by itself.
+/// The overlay last started.
 static RUNNING: Mutex<Option<Child>> = Mutex::new(None);
 
 /// `hud/target/<profile>/` beside the trial's own `target`; the release build is preferred.
@@ -43,7 +40,17 @@ pub fn show(game: &str, accent: [u8; 3]) {
             "--accent",
             &format!("{r:02x}{g:02x}{b:02x}"),
         ])
-        .args(["--expanded", "--full-motion", "--for", SECONDS])
+        .args(["--expanded", "--full-motion"])
         .spawn()
         .ok();
+}
+
+/// Ends the overlay with its game.
+pub fn hide() {
+    let running = RUNNING.lock().ok().and_then(|mut running| running.take());
+    if let Some(mut child) = running {
+        // It may have been closed already.
+        let _ = child.kill();
+        let _ = child.wait();
+    }
 }

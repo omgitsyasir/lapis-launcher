@@ -6,12 +6,8 @@ use rusqlite::{Connection, OpenFlags};
 use serde_json::Value;
 
 use crate::data::Entry;
+use crate::extensions::data_dir;
 use crate::meta::Meta;
-
-fn data_dir() -> Option<PathBuf> {
-    let local = std::env::var_os("LOCALAPPDATA")?;
-    Some(PathBuf::from(local).join("dev.lapis.launcher-gpui"))
-}
 
 /// The installed library, most recently played first. `None` when there is none to read.
 pub fn library() -> Option<Vec<Entry>> {

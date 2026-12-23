@@ -14,8 +14,12 @@ pub struct Extension {
     pub problem: Option<String>,
 }
 
-/// The installed launcher's data folder.
+/// The installed launcher's data folder. Debug builds follow `LAPIS_DATA_DIR`, as the engine does.
 pub fn data_dir() -> Option<PathBuf> {
+    let other = std::env::var_os("LAPIS_DATA_DIR").filter(|dir| !dir.is_empty());
+    if let Some(dir) = other.filter(|_| cfg!(debug_assertions)) {
+        return Some(PathBuf::from(dir));
+    }
     let local = std::env::var_os("LOCALAPPDATA")?;
     Some(PathBuf::from(local).join("dev.lapis.launcher-gpui"))
 }

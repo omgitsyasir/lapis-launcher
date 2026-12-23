@@ -1,4 +1,4 @@
-//! The Ctrl+K palette and the launch toast.
+//! The Ctrl+K palette.
 
 use rune::{
     Color, El, Key, KeyEvent, Spring, Transition, Tx, col, el, row, spacer, text, text_input,
@@ -89,55 +89,4 @@ pub fn palette(s: &State) -> El {
         .fill(Color::BLACK.alpha(0.5))
         .transition(Transition::opacity())
         .child(col().w_full().py(90.0).center_y().child(panel))
-}
-
-pub fn toast(s: &State) -> Option<El> {
-    let launch = s.launch.as_ref()?;
-    let game = s.games.get(launch.game)?;
-    let p = game.art.palette;
-    let done = launch.progress >= 1.0;
-    let verb = match (game.installed, done) {
-        (true, false) => "Launching",
-        (true, true) => "Running",
-        (false, false) => "Installing",
-        (false, true) => "Finished",
-    };
-    Some(
-        row()
-            .key("toast")
-            .role("status")
-            .pin(None, None, Some(24.0), Some(24.0))
-            .w(340.0)
-            .padding(12.0)
-            .gap(14.0)
-            .radius(20.0)
-            .fill(Color::srgba_u8(18, 18, 30, 225))
-            .border(1.0, p.accent().alpha(0.4))
-            .backdrop_blur(30.0)
-            .shadow(16.0, 50.0, p.accent().alpha(0.35))
-            .transition(Transition::offset(0.0, 40.0).combined(Transition::opacity()))
-            .transition_motion(Spring::new(0.45, 0.3), Spring::new(0.3, 0.0))
-            .child(picture(&game.art.thumb).size(84.0, 48.0).radius(10.0))
-            .child(
-                col()
-                    .grow(1.0)
-                    .gap(7.0)
-                    .justify_center()
-                    .child(
-                        text(format!("{verb} {}", game.title))
-                            .font(STRONG)
-                            .color(TEXT)
-                            .truncate(),
-                    )
-                    .child(text("Simulated in this trial").font(LABEL).color(MUTED))
-                    .child(
-                        el().w(206.0).h(5.0).radius(2.5).fill(LINE).child(
-                            el().w((206.0 * launch.progress).max(5.0))
-                                .h(5.0)
-                                .radius(2.5)
-                                .fill(p.accent()),
-                        ),
-                    ),
-            ),
-    )
 }

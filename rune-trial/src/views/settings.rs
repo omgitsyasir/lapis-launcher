@@ -9,7 +9,7 @@ use crate::theme::*;
 
 const PAD: f32 = 28.0;
 
-fn switch(on: bool) -> El {
+pub fn switch(on: bool) -> El {
     el().w(44.0)
         .h(24.0)
         .radius(12.0)
@@ -123,8 +123,10 @@ pub fn view(s: &State, width: f32) -> El {
     ));
     let overlay = section("In-game HUD").child(option(
         "hud",
-        "Show the HUD when you press Play",
-        if crate::hud::built() {
+        "Show the Rune HUD while a game runs",
+        if s.engine_hud() {
+            "Lapis HUD is on and shows instead. Turn it off under Extensions to use this one."
+        } else if crate::hud::built() {
             "Clock, session time, CPU, GPU and memory in a corner. Ctrl+Alt+H hides it."
         } else {
             "Build rune-trial/hud first; see its README."
@@ -136,12 +138,12 @@ pub fn view(s: &State, width: f32) -> El {
         .child(shortcut("Ctrl + K", "Search games"))
         .child(shortcut("F11", "Full screen"))
         .child(shortcut("Esc", "Close or go back"));
-    let about = section("About this trial").child(
-        text("Lapis in Rune. It reads your installed library and never changes its data; Play and Install are simulated.")
-            .font(BODY.lh(22.0))
-            .color(MUTED)
-            .wrap(),
-    );
+    let about = match &s.live.closed {
+        Some(reason) => format!("Lapis in Rune, only looking at your library for now. {reason}"),
+        None => "Lapis in Rune, on the same library and engine as your Lapis installation. Only one of the two can be open at a time.".into(),
+    };
+    let about =
+        section("About this trial").child(text(about).font(BODY.lh(22.0)).color(MUTED).wrap());
     el().key("settings")
         .w_full()
         .h_full()

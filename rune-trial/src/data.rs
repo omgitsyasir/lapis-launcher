@@ -98,6 +98,16 @@ pub fn load() -> Result<Vec<Game>, String> {
         Some(entries) => entries,
         None => mock_library()?,
     };
+    dress(entries)
+}
+
+#[cfg(test)]
+pub fn mock_games() -> Result<Vec<Game>, String> {
+    dress(mock_library()?)
+}
+
+/// Gives each entry its artwork.
+fn dress(entries: Vec<Entry>) -> Result<Vec<Game>, String> {
     // Decode or paint the artwork in parallel, one thread per game.
     let workers = std::thread::available_parallelism().map_or(4, |n| n.get().min(8));
     let mut art = Vec::new();

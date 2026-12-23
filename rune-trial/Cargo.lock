@@ -1200,12 +1200,15 @@ name = "lapis-launcher-rune"
 version = "0.0.0"
 dependencies = [
  "image",
+ "lapis-domain",
+ "lapis-engine",
  "lapis-launcher-core",
  "rune",
  "rusqlite",
  "serde_json",
  "tokio",
  "ureq",
+ "uuid",
 ]
 
 [[package]]

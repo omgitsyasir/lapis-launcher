@@ -1,15 +1,15 @@
-//! App state, the background load and the simulated launch.
+//! App state and the background load.
 
 use rune::{TextEdit, Tx, Waker};
 
 use crate::activity::Activity;
 use crate::carousel::{self, Carousel};
 use crate::data::{self, Game};
+use crate::engine::Engine;
 use crate::extensions::Extension;
+use crate::live::Live;
 use crate::prefs::Prefs;
 use crate::records::{self, Records};
-
-const LAUNCH_SECONDS: f64 = 2.6;
 
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
 pub enum Page {
@@ -38,12 +38,6 @@ pub enum Filter {
     All,
     Installed,
     Favourites,
-}
-
-pub struct Launch {
-    pub game: usize,
-    pub started: Option<f64>,
-    pub progress: f32,
 }
 
 #[derive(Default)]
@@ -76,7 +70,8 @@ pub struct State {
     pub palette_open: bool,
     pub palette_query: TextEdit,
     pub palette_pick: usize,
-    pub launch: Option<Launch>,
+    /// Running games, installs and the engine behind them.
+    pub live: Live,
     pub error: Option<String>,
 }
 
@@ -142,25 +137,6 @@ impl State {
         found
     }
 
-    pub fn play(&mut self, game: usize, tx: &mut Tx) {
-        if self.launch.is_some() {
-            return;
-        }
-        if let Some(played) = self.games.get(game)
-            && self.prefs.hud
-            && !self.prefs.frozen
-            && played.installed
-        {
-            crate::hud::show(&played.title, played.art.palette.accent_bytes());
-        }
-        self.launch = Some(Launch {
-            game,
-            started: None,
-            progress: 0.0,
-        });
-        tx.wake_after(std::time::Duration::from_millis(16));
-    }
-
     /// Opens Discover on one tag.
     pub fn browse(&mut self, tag: &str) {
         self.tag = Some(tag.to_string());
@@ -217,18 +193,26 @@ pub fn apply(state: &mut State, loaded: Result<Vec<Game>, String>) {
 /// Loads the library before the first frame. Content that arrives later and fades in
 /// leaves Rune's real window redrawing forever (one core busy), and painting is quick.
 pub fn start(state: &mut State, waker: Waker) {
-    state.theatre.set_waker(waker);
+    state.theatre.set_waker(waker.clone());
     if state.games.is_empty() && state.error.is_none() {
         state.gem = crate::art::gem();
         state.prefs = Prefs::load();
         apply(state, data::load());
+        // A headless render only looks.
+        if !crate::headless() {
+            match Engine::start(waker) {
+                Ok(engine) => state.live.engine = Some(engine),
+                Err(error) => state.live.closed = Some(error),
+            }
+        }
     }
 }
 
-/// `AppSpec::poll`: advance a simulated launch.
+/// `AppSpec::poll`: take in what other threads finished.
 pub fn poll(state: &mut State, now: f64, tx: &mut Tx) -> bool {
     let mut changed = state.theatre.collect();
     changed |= carousel::tick(state, now, tx);
+    changed |= state.listen(now, tx);
     changed |= state.read_records();
     // The media tab owns the network and the players only while it is showing.
     match state.page {
@@ -239,17 +223,6 @@ pub fn poll(state: &mut State, now: f64, tx: &mut Tx) -> bool {
         }
         _ if !state.theatre.game.is_empty() => state.theatre.clear(),
         _ => {}
-    }
-    if let Some(launch) = &mut state.launch {
-        let started = *launch.started.get_or_insert(now);
-        let elapsed = now - started;
-        launch.progress = (elapsed / LAUNCH_SECONDS).min(1.0) as f32;
-        if elapsed > LAUNCH_SECONDS + 1.4 {
-            state.launch = None;
-        } else {
-            tx.wake_after(std::time::Duration::from_millis(16));
-        }
-        changed = true;
     }
     changed
 }

@@ -40,10 +40,10 @@ fn chosen(app: &AppHandle<State>, id: &str) {
             if let Some(title) = id.strip_prefix(PLAY) {
                 let title = title.to_string();
                 app.open();
-                app.update(move |s, tx| {
+                app.update(move |s, _| {
                     if let Some(game) = s.games.iter().position(|g| g.title == title) {
                         s.focus = game;
-                        s.play(game, tx);
+                        s.play(game);
                     }
                 });
             }

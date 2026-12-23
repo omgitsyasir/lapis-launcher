@@ -97,13 +97,7 @@ fn featured(s: &State, width: f32) -> El {
                 .transition_motion(Spring::new(0.6, 0.0), Spring::new(0.4, 0.0)),
         )
         .child(dots);
-    let (glyph, label) = if game.installed {
-        (&icons::PLAY, "Play")
-    } else {
-        (&icons::DOWNLOAD, "Install")
-    };
-    let main = action("feature-go", glyph, label, p)
-        .on_press(move |s: &mut State, tx: &mut rune::Tx| s.play(index, tx));
+    let main = super::primary::button(s, index, "feature-go");
     let favourite = s.prefs.favourites.contains(&game.id);
     let by = [game.developer.as_str(), game.year.as_str()]
         .into_iter()

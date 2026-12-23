@@ -35,7 +35,7 @@ fn access(permission: &str) -> &str {
     }
 }
 
-fn card(extension: &Extension, width: f32) -> El {
+fn card(extension: &Extension, width: f32, live: bool) -> El {
     let (label, glyph, tint) = kind(&extension.kind);
     let state = if extension.problem.is_some() {
         pill(&icons::INFO, "Needs attention", rgb(251, 113, 133))
@@ -61,6 +61,17 @@ fn card(extension: &Extension, width: f32) -> El {
     if extension.permissions.is_empty() {
         touches = touches.child(text("No special access").font(LABEL).color(MUTED));
     }
+    let id = extension.id.clone();
+    let mut flip = super::settings::switch(extension.enabled)
+        .key(format!("flip-{id}"))
+        .role("switch")
+        .label(format!("Use {}", extension.name));
+    flip = if live {
+        flip.focusable(true)
+            .on_press(move |s: &mut State| s.flip_extension(&id))
+    } else {
+        flip.opacity(0.4)
+    };
     let mut card = panel()
         .key(extension.id.clone())
         .w(width)
@@ -98,7 +109,14 @@ fn card(extension: &Extension, width: f32) -> El {
                 ),
         )
         .child(touches)
-        .child(row().w_full().child(state).child(spacer()));
+        .child(
+            row()
+                .w_full()
+                .center_y()
+                .child(state)
+                .child(spacer())
+                .child(flip),
+        );
     if let Some(problem) = &extension.problem {
         card = card.child(text(problem.clone()).font(BODY).color(MUTED).wrap());
     }
@@ -109,14 +127,15 @@ pub fn view(s: &State, width: f32) -> El {
     let room = width - PAD * 2.0;
     let columns = (((room + GAP) / (CARD_W + GAP)) as usize).max(1);
     let each = (room - GAP * (columns - 1) as f32) / columns as f32;
+    let live = s.live.engine.is_some() && s.live.closed.is_none();
     let mut grid = row().w_full().flex_wrap().gap(GAP);
     for (place, extension) in s.extensions.iter().enumerate() {
-        grid = grid.child(arrive(card(extension, each), place));
+        grid = grid.child(arrive(card(extension, each, live), place));
     }
     let note = if s.extensions.is_empty() {
         "No installed extensions were found."
     } else {
-        "Read from your Lapis installation. Install, turn off and configure them there."
+        "Shared with your Lapis installation. Install and configure them there."
     };
     let folder = row()
         .key("extensions-folder")

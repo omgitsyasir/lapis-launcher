@@ -4,12 +4,15 @@
 
 mod activity;
 mod art;
+mod backup;
 mod carousel;
 mod data;
+mod engine;
 mod extensions;
 mod hud;
 mod icons;
 mod installed;
+mod live;
 mod media;
 mod meta;
 mod mock;
@@ -66,6 +69,11 @@ fn chosen(s: &State) -> usize {
     at.unwrap_or(0).min(s.games.len().saturating_sub(1))
 }
 
+/// Headless renders must not claim the instance, open the engine or put an icon in the tray.
+pub fn headless() -> bool {
+    std::env::args().any(|a| HEADLESS.contains(&a.as_str()))
+}
+
 fn main() {
     let spec = AppSpec::<State> {
         setup: Some(state::start),
@@ -98,6 +106,11 @@ fn main() {
                 loaded(s);
                 s.go(Page::Settings);
             }),
+            ("install", |s| {
+                loaded(s);
+                s.focus = chosen(s);
+                s.sample_install();
+            }),
             ("game", |s| {
                 loaded(s);
                 s.open(chosen(s), "none");
@@ -112,8 +125,7 @@ fn main() {
         ],
         ..AppSpec::new("Lapis", (1390.0, 870.0), State::default, shell::view)
     };
-    // Headless renders must not claim the instance or put an icon in the tray.
-    let headless = std::env::args().any(|a| HEADLESS.contains(&a.as_str()));
+    let headless = headless();
     // A second copy for testing: `LAPIS_TRIAL_INSTANCE=b` gets an identity of its own.
     let id = match std::env::var("LAPIS_TRIAL_INSTANCE") {
         Ok(name) => format!("{APP_ID}.{name}"),
@@ -128,6 +140,13 @@ fn main() {
         .on_window_geometry(|s, geometry, _| {
             s.full_screen = geometry.full_screen;
             false
+        })
+        // The engine finishes its writes before the process ends.
+        .on_quit_cleanup(std::time::Duration::from_secs(10), |s, done, _| {
+            hud::hide();
+            if let Some(engine) = &s.live.engine {
+                engine.close(done);
+            }
         });
     if prefs.low_power && !headless {
         app = app.cpu_first(rune::CpuFirst::Only);

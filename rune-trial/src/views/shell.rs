@@ -77,8 +77,11 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
     if s.palette_open {
         root = root.child(overlay::palette(s));
     }
-    if let Some(toast) = overlay::toast(s) {
-        root = root.child(toast);
+    if let Some(notices) = super::notices::corner(s) {
+        root = root.child(notices);
+    }
+    if let Some(offer) = super::notices::offer(s) {
+        root = root.child(offer);
     }
     root
 }

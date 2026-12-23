@@ -10,7 +10,10 @@ publish = false
 [dependencies]
 rune = { git = "https://github.com/anomalyco/rune", rev = "6e57ad774e94b3409cd24ba138678b43e7e9ff5a" }
 lapis-launcher-core = { path = "../crates/lapis-launcher-core" }
-tokio = { version = "1", features = ["rt-multi-thread"] }
+lapis-domain = { git = "https://github.com/omgitsyasir/lapis-core", tag = "gpui-v0.1.5-gpui.1" }
+lapis-engine = { git = "https://github.com/omgitsyasir/lapis-core", tag = "gpui-v0.1.5-gpui.1" }
+tokio = { version = "1", features = ["rt-multi-thread", "sync"] }
+uuid = "1"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
 
 rusqlite = { version = "0.44", features = ["bundled"] }
