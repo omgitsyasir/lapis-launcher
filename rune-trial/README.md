@@ -30,8 +30,6 @@ cargo run --release
 - `hud/` is an in-game overlay; build it once (`cargo build --release` there) and Play shows it.
 - Choices and favourites are saved to `%LOCALAPPDATA%\dev.lapis.rune-trial\prefs.json`.
 - `LAPIS_TRIAL_INSTANCE=name` runs a second copy beside one already open.
-- Known issue: live windows can show a few black specks at fixed spots. Still renders are clean
-  and it happens on both renderers; the cause is not found.
 - Known issue: on the AMD card this was built on, idle GPU rendering keeps one core busy (about
   100%, against about 8% with Settings > Low-power rendering).
 - Not covered: gamepad input, transfers, the live backend.
