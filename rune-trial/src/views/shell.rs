@@ -3,7 +3,7 @@
 use rune::{Color, Cx, El, Icon, Spring, Transition, col, el, icon, row, spacer, text};
 
 use super::widgets::*;
-use super::{discover, game, home, library, overlay, stats};
+use super::{discover, extensions, game, home, library, overlay, settings, stats};
 use crate::icons;
 use crate::state::{Page, State};
 use crate::theme::*;
@@ -23,6 +23,8 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
         Page::Library => ("page-library", library::view(s, inner)),
         Page::Discover => ("page-discover", discover::view(s, inner)),
         Page::Stats => ("page-stats", stats::view(s, inner)),
+        Page::Extensions => ("page-extensions", extensions::view(s, inner)),
+        Page::Settings => ("page-settings", settings::view(s, inner)),
         Page::Game(index) => ("page-game", game::view(s, index, inner, tall)),
     };
     let body = match &s.error {
@@ -58,9 +60,9 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
     let shown = match s.page {
         Page::Home => s.games.get(s.focus),
         Page::Game(index) => s.games.get(index),
-        Page::Library | Page::Discover | Page::Stats => None,
+        _ => None,
     };
-    if let Some(game) = shown {
+    if let Some(game) = shown.filter(|_| s.prefs.glow) {
         root = root.child(
             super::glow::view(game.art.palette, width, height)
                 .key(format!("glow-{}", game.id))
@@ -84,6 +86,8 @@ fn titlebar(s: &State, width: f32, full: bool) -> El {
         Page::Library => "Library",
         Page::Discover => "Discover",
         Page::Stats => "Stats & Playtime",
+        Page::Extensions => "Extensions",
+        Page::Settings => "Settings",
         Page::Game(_) => "Game Details",
     };
     let button = |key: &'static str, glyph: &'static Icon, live: bool| {
@@ -195,8 +199,26 @@ fn rail(s: &State) -> El {
             item("nav-stats", &icons::STATS, "Stats", s.page == Page::Stats)
                 .on_press(|s: &mut State| s.go(Page::Stats)),
         )
+        .child(
+            item(
+                "nav-extensions",
+                &icons::EXTENSIONS,
+                "Extensions",
+                s.page == Page::Extensions,
+            )
+            .on_press(|s: &mut State| s.go(Page::Extensions)),
+        )
         .child(el().grow(1.0))
         .child(sync_state(s))
+        .child(
+            item(
+                "nav-settings",
+                &icons::SETTINGS,
+                "Settings",
+                s.page == Page::Settings,
+            )
+            .on_press(|s: &mut State| s.go(Page::Settings)),
+        )
 }
 
 /// Where saves sync to, at the foot of the rail.

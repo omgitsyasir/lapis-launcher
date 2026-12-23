@@ -6,6 +6,7 @@ mod activity;
 mod art;
 mod carousel;
 mod data;
+mod extensions;
 mod icons;
 mod installed;
 mod media;
@@ -74,6 +75,14 @@ fn main() {
                 loaded(s);
                 s.go(Page::Stats);
             }),
+            ("extensions", |s| {
+                loaded(s);
+                s.go(Page::Extensions);
+            }),
+            ("settings", |s| {
+                loaded(s);
+                s.go(Page::Settings);
+            }),
             ("game", |s| {
                 loaded(s);
                 // `LAPIS_TRIAL_GAME=3` renders another game.
@@ -96,7 +105,7 @@ fn main() {
             s.full_screen = geometry.full_screen;
             false
         });
-    let tray = if headless {
+    let tray = if headless || !prefs::Prefs::load().to_tray {
         None
     } else {
         tray::install(app.handle())
