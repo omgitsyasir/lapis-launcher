@@ -4,6 +4,8 @@ use std::path::PathBuf;
 
 use serde_json::Value;
 
+use crate::steam::LogoSpot;
+
 /// Enough screenshots for the media strip.
 const SHOTS: usize = 8;
 
@@ -14,6 +16,9 @@ pub struct Meta {
     pub mac: bool,
     pub controller: bool,
     pub steam: bool,
+    /// The store's app number and where it pins the logo.
+    pub app: Option<u32>,
+    pub logo: LogoSpot,
     /// Valve's Steam Deck rating: "verified", "playable" and so on.
     pub deck: Option<String>,
     pub trailers: Vec<Trailer>,
@@ -52,7 +57,16 @@ impl Meta {
             .filter_map(|s| s["full"]["remoteUrl"].as_str().map(String::from))
             .take(SHOTS)
             .collect();
+        let app = items(&art["images"])
+            .iter()
+            .filter(|i| i["kind"] == "Header")
+            .find_map(|i| {
+                let url = i["remoteUrl"].as_str()?.split_once("/apps/")?.1;
+                url.split('/').next()?.parse().ok()
+            });
         Meta {
+            app,
+            logo: LogoSpot::default(),
             windows: on("windows"),
             linux: on("linux"),
             mac: on("macos"),

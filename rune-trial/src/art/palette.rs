@@ -7,6 +7,8 @@ use crate::theme::rgb;
 #[derive(Clone, Copy)]
 pub struct Palette {
     a: [u8; 3],
+    /// The next strongest hue, for the glow.
+    b: [u8; 3],
 }
 
 impl Palette {
@@ -43,9 +45,26 @@ impl Palette {
             // Lift to a readable accent without washing the hue out.
             mean.map(|v| (v * 235.0 / max) as u8)
         };
-        Palette {
-            a: best.map_or([79, 124, 255], colour),
-        }
+        let a = best.map_or([79, 124, 255], colour);
+        // A second hue well away from the first, or a turn of the first.
+        let b = best
+            .and_then(|first| {
+                (0..24)
+                    .filter(|&i| (i + 24 - first) % 24 > 3 && (first + 24 - i) % 24 > 3)
+                    .max_by(|&x, &y| bins[x].0.total_cmp(&bins[y].0))
+            })
+            .filter(|&i| bins[i].0 > 0.0)
+            .map_or([a[2], a[0], a[1]], colour);
+        Palette { a, b }
+    }
+
+    /// The two hues at the launcher's glow lightness.
+    pub fn glow(&self) -> (Color, Color) {
+        let dim = |c: [u8; 3]| {
+            let [r, g, b] = c.map(|v| (f32::from(v) * 0.62) as u8);
+            rgb(r, g, b)
+        };
+        (dim(self.a), dim(self.b))
     }
 
     pub fn accent(&self) -> Color {

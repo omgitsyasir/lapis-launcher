@@ -192,19 +192,10 @@ pub fn week_chart(week: &[f32; 7], p: Palette, height: f32) -> El {
     chart
 }
 
-/// The game's own title art when it has one, set in type otherwise.
-pub fn title_art(game: &Game, width: f32, height: f32) -> El {
-    match &game.art.logo {
-        Some((pixels, ratio)) => {
-            let fitted = width.min(height * ratio);
-            el().label(game.title.clone())
-                .size(fitted, fitted / ratio)
-                .pixels_fit(pixels, rune::SurfaceFit::Fit)
-        }
-        None => text(game.title.clone()).font(HUGE).color(TEXT),
-    }
-}
-
 pub fn panel() -> El {
-    col().radius(14.0).fill(PANEL).border(1.0, LINE)
+    // Thin enough for the artwork glow to show through.
+    col()
+        .radius(14.0)
+        .fill(rune::Color::WHITE.alpha(0.012))
+        .border(1.0, LINE)
 }

@@ -1,6 +1,7 @@
 mod badges;
 mod banner;
 pub mod game;
+mod glow;
 pub mod home;
 pub mod library;
 mod media;

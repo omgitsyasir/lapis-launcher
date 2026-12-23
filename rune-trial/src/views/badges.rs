@@ -44,8 +44,8 @@ pub fn pill(glyph: &'static Icon, label: impl Into<String>, color: Color) -> El 
         .child(text(label).font(LABEL).color(color))
 }
 
-/// Store, platform, Deck, controller and sync, for the game page.
-pub fn all(meta: &Meta, drive: bool) -> El {
+/// Store, platform, Deck, controller, for the game page.
+pub fn all(meta: &Meta) -> El {
     let mut line = row().w_full().gap(8.0).flex_wrap();
     if meta.steam {
         line = line.child(pill(&icons::STEAM, "Steam", TEXT));
@@ -66,9 +66,5 @@ pub fn all(meta: &Meta, drive: bool) -> El {
     if meta.controller {
         line = line.child(pill(&icons::CONTROLLER, "Controller", TEXT));
     }
-    line.child(if drive {
-        pill(&icons::GOOGLE_DRIVE, "Google Drive", BLUE)
-    } else {
-        pill(&icons::CLOUD, "Not synced", MUTED)
-    })
+    line
 }

@@ -19,6 +19,8 @@ cargo run --release
 - Play and Install are simulated.
 - Debug builds render headlessly: `--scene home|library|game --snap out.png --settle`.
 - `LAPIS_TRIAL_COPIES=200` repeats the library for scrolling tests.
+- The game page follows the Svelte launcher: logos sit where Steam pins them (read from
+  `appcache/appinfo`, bottom-left without one) and the artwork glows behind the page.
 - Not covered: gamepad input, settings, transfers, the live backend.
 
 ## Known issue

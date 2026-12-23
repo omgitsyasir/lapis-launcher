@@ -9,6 +9,7 @@ mod installed;
 mod media;
 mod meta;
 mod state;
+mod steam;
 mod theme;
 mod tray;
 mod views;
@@ -59,7 +60,11 @@ fn main() {
             }),
             ("game", |s| {
                 loaded(s);
-                s.open(0, "none");
+                // `LAPIS_TRIAL_GAME=3` renders another game.
+                let at = std::env::var("LAPIS_TRIAL_GAME")
+                    .ok()
+                    .and_then(|v| v.parse().ok());
+                s.open(at.unwrap_or(0).min(s.games.len().saturating_sub(1)), "none");
             }),
         ],
         ..AppSpec::new("Lapis", (1390.0, 870.0), State::default, shell::view)

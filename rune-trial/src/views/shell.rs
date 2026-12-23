@@ -51,7 +51,22 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
                         .child(fill(body)),
                 ),
         );
-    let mut root = el().w_full().h_full().fill(BG).child(frame);
+    let mut root = el().w_full().h_full().fill(BG);
+    // The colours of the game being shown light the window behind it.
+    let shown = match s.page {
+        Page::Home => s.games.get(s.focus),
+        Page::Game(index) => s.games.get(index),
+        Page::Library => None,
+    };
+    if let Some(game) = shown {
+        root = root.child(
+            super::glow::view(game.art.palette, width, height)
+                .key(format!("glow-{}", game.id))
+                .transition(Transition::opacity())
+                .transition_motion(Spring::new(0.7, 0.0), Spring::new(0.5, 0.0)),
+        );
+    }
+    root = root.child(frame);
     if s.palette_open {
         root = root.child(overlay::palette(s));
     }
@@ -150,7 +165,6 @@ fn rail(s: &State) -> El {
         .py(12.0)
         .gap(10.0)
         .center_y()
-        .fill(BG)
         .child(
             item("nav-home", &icons::HOME, "Home", s.page == Page::Home)
                 .on_press(|s: &mut State| s.go(Page::Home)),

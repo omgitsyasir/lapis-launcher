@@ -43,7 +43,7 @@ pub fn load(title: &str, [card, poster, hero, logo]: [Option<&Path>; 4]) -> Art 
     let card = sized(card, CARD);
     let palette = Palette::from_rgba(&card);
     let logo = logo.and_then(|p| image::open(p).ok()).map(|img| {
-        let img = img.resize(720, 320, FilterType::Triangle).into_rgba8();
+        let img = img.resize(960, 540, FilterType::Triangle).into_rgba8();
         let (w, h) = img.dimensions();
         (Pixels::from_rgba(w, h, img.into_raw()), w as f32 / h as f32)
     });

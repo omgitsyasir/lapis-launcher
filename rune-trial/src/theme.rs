@@ -18,7 +18,6 @@ pub const fn rgb(r: u8, g: u8, b: u8) -> Color {
 }
 
 pub const BG: Color = rgb(0, 0, 0);
-pub const PANEL: Color = rgb(9, 9, 11);
 pub const SURFACE: Color = rgb(17, 17, 20);
 pub const ELEVATED: Color = rgb(25, 25, 30);
 pub const LINE: Color = rgb(34, 34, 40);

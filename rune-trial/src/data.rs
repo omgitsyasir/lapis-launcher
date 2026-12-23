@@ -83,6 +83,8 @@ pub struct Game {
     pub seconds: u64,
     pub sessions: u32,
     pub days_ago: Option<i64>,
+    /// The last day played, as `YYYY-MM-DD`.
+    pub last_day: Option<String>,
     pub year: String,
     /// Hours per weekday, Monday first, over the last seven days.
     pub week: [f32; 7],
@@ -97,6 +99,27 @@ impl Game {
             s if s < 3600 => format!("{} min played", (s / 60).max(1)),
             s => format!("{:.1} h played", s as f64 / 3600.0),
         }
+    }
+
+    /// The last day played, written out: "9 Dec 2026".
+    pub fn last_date(&self) -> String {
+        const MONTHS: [&str; 12] = [
+            "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+        ];
+        let written = || {
+            let mut parts = self.last_day.as_deref()?.split('-');
+            let year = parts.next()?;
+            let month: usize = parts.next()?.parse().ok()?;
+            let day: u32 = parts.next()?.parse().ok()?;
+            Some(format!(
+                "{day} {} {year}",
+                MONTHS.get(month.checked_sub(1)?)?
+            ))
+        };
+        written().unwrap_or_else(|| match self.days_ago {
+            Some(days) => format!("{days}d ago"),
+            None => "Never".into(),
+        })
     }
 
     pub fn last_played(&self) -> String {
@@ -120,6 +143,7 @@ pub struct Entry {
     pub seconds: u64,
     pub sessions: u32,
     pub days_ago: Option<i64>,
+    pub last_day: Option<String>,
     pub year: String,
     pub week: [f32; 7],
     pub card: Option<PathBuf>,
@@ -164,6 +188,7 @@ fn sample(
         seconds,
         sessions,
         days_ago,
+        last_day: None,
         year: "2025".into(),
         week,
         card: None,
@@ -260,6 +285,7 @@ pub fn load() -> Result<Vec<Game>, String> {
             seconds: e.seconds,
             sessions: e.sessions,
             days_ago: e.days_ago,
+            last_day: e.last_day.clone(),
             year: e.year.clone(),
             week: e.week,
             art: art.clone(),

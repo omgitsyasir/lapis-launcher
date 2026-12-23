@@ -21,7 +21,16 @@ pub fn library() -> Option<Vec<Entry>> {
     let dir = data_dir()?;
     let db = dir.join("records.db");
     let con = Connection::open_with_flags(db, OpenFlags::SQLITE_OPEN_READ_ONLY).ok()?;
-    let entries = query(&con, &dir.join("media")).ok()?;
+    let mut entries = query(&con, &dir.join("media")).ok()?;
+    let apps: Vec<u32> = entries.iter().filter_map(|e| e.meta.app).collect();
+    let spots = crate::steam::logo_spots(&apps);
+    for entry in &mut entries {
+        if let Some(meta) = std::sync::Arc::get_mut(&mut entry.meta)
+            && let Some(spot) = meta.app.and_then(|a| spots.get(&a))
+        {
+            meta.logo = *spot;
+        }
+    }
     (!entries.is_empty()).then_some(entries)
 }
 
@@ -44,6 +53,8 @@ fn query(con: &Connection, media: &Path) -> rusqlite::Result<Vec<Entry>> {
                 (SELECT install_size_bytes FROM device_installs d WHERE d.game_id = g.id),
                 (SELECT SUM(seconds) FROM playtime_totals p WHERE p.game_id = g.id),
                 (SELECT SUM(sessions) FROM playtime_totals p WHERE p.game_id = g.id),
+                (SELECT date(MAX(last_played), 'localtime')
+                   FROM playtime_totals p WHERE p.game_id = g.id),
                 (SELECT CAST(julianday('now') - julianday(MAX(last_played)) AS INTEGER)
                    FROM playtime_totals p WHERE p.game_id = g.id)
          FROM game_records g
@@ -66,12 +77,13 @@ fn query(con: &Connection, media: &Path) -> rusqlite::Result<Vec<Entry>> {
             row.get::<_, Option<i64>>(4)?,
             row.get::<_, Option<i64>>(5)?,
             row.get::<_, Option<i64>>(6)?,
-            row.get::<_, Option<i64>>(7)?,
+            row.get::<_, Option<String>>(7)?,
+            row.get::<_, Option<i64>>(8)?,
         ))
     })?;
     let mut entries = Vec::new();
     for row in rows {
-        let (id, title, document, state, bytes, seconds, sessions, days_ago) = row?;
+        let (id, title, document, state, bytes, seconds, sessions, last_day, days_ago) = row?;
         let document: Value = serde_json::from_str(&document).unwrap_or_default();
         let meta = &document["metadata"];
         let list = |key: &str, take: usize, gap: &str| {
@@ -112,6 +124,7 @@ fn query(con: &Connection, media: &Path) -> rusqlite::Result<Vec<Entry>> {
             seconds: seconds.unwrap_or(0).max(0) as u64,
             sessions: sessions.unwrap_or(0).max(0) as u32,
             days_ago,
+            last_day,
             year: meta["releasedOn"]
                 .as_str()
                 .map_or_else(String::new, |d| d.chars().take(4).collect()),

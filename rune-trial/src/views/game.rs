@@ -1,9 +1,10 @@
 //! One game's page: the banner, tabs and what each tab shows.
 
-use rune::{El, ScrollSpec, Spring, Transition, col, el, row, text};
+use rune::{El, ScrollSpec, Spring, Transition, col, el, icon, row, text};
 
 use super::widgets::*;
 use crate::data::Game;
+use crate::icons;
 use crate::state::{State, Tab};
 use crate::theme::*;
 
@@ -19,7 +20,7 @@ pub fn view(s: &State, index: usize, width: f32, height: f32) -> El {
         .w_full()
         .h_full()
         .scroll(ScrollSpec::default())
-        .child(super::banner::view(s, game, index, room, height))
+        .child(super::banner::view(s, game, index, room, height + 51.0))
         .child(tabs(s, game))
         .child(body(s, game, room, height))
         .child(
@@ -36,10 +37,15 @@ pub fn view(s: &State, index: usize, width: f32, height: f32) -> El {
 fn tabs(s: &State, game: &Game) -> El {
     let p = game.art.palette;
     let mut bar = row().w_full().px(PAD).gap(24.0);
-    for (tab, key, label) in [
-        (Tab::Overview, "tab-overview", "Overview"),
-        (Tab::Media, "tab-media", "Trailers & screenshots"),
-        (Tab::Activity, "tab-activity", "Activity"),
+    for (tab, key, glyph, label) in [
+        (Tab::Overview, "tab-overview", &icons::INFO, "Overview"),
+        (
+            Tab::Media,
+            "tab-media",
+            &icons::FILM,
+            "Trailers & screenshots",
+        ),
+        (Tab::Activity, "tab-activity", &icons::CLOCK, "Activity"),
     ] {
         let on = s.tab == tab;
         let mut line = el().w_full().h(2.0).radius(1.0);
@@ -55,9 +61,15 @@ fn tabs(s: &State, game: &Game) -> El {
                 .gap(9.0)
                 .on_press(move |s: &mut State| s.tab = tab)
                 .child(
-                    text(label)
-                        .font(STRONG)
-                        .color(if on { TEXT } else { MUTED }),
+                    row()
+                        .gap(8.0)
+                        .center_y()
+                        .child(icon(glyph, 15.0).color(if on { p.accent() } else { MUTED }))
+                        .child(
+                            text(label)
+                                .font(STRONG)
+                                .color(if on { TEXT } else { MUTED }),
+                        ),
                 )
                 .child(line),
         );
@@ -76,6 +88,7 @@ fn body(s: &State, game: &Game, room: f32, height: f32) -> El {
                 .font(LABEL)
                 .color(game.art.palette.accent()),
         );
+        card = card.child(super::badges::all(&game.meta));
         for line in game.description.lines().filter(|l| !l.trim().is_empty()) {
             card = card.child(
                 text(line.to_string())
