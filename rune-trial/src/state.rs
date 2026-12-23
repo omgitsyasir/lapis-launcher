@@ -1,10 +1,10 @@
 //! App state, the background load and the simulated launch.
 
-use std::collections::HashSet;
-
 use rune::{TextEdit, Tx, Waker};
 
+use crate::carousel::{self, Carousel};
 use crate::data::{self, Game};
+use crate::prefs::Prefs;
 
 const LAUNCH_SECONDS: f64 = 2.6;
 
@@ -57,7 +57,8 @@ pub struct State {
     pub tab: Tab,
     pub filter: Filter,
     pub query: TextEdit,
-    pub favourites: HashSet<String>,
+    pub prefs: Prefs,
+    pub carousel: Carousel,
     pub palette_open: bool,
     pub palette_query: TextEdit,
     pub palette_pick: usize,
@@ -105,7 +106,7 @@ impl State {
             .filter(|&i| match self.filter {
                 Filter::All => true,
                 Filter::Installed => self.games[i].installed,
-                Filter::Favourites => self.favourites.contains(&self.games[i].id),
+                Filter::Favourites => self.prefs.favourites.contains(&self.games[i].id),
             })
             .filter(|&i| self.matches(i, &self.query.text))
             .collect();
@@ -138,9 +139,10 @@ impl State {
 
     pub fn toggle_favourite(&mut self, game: usize) {
         let id = self.games[game].id.clone();
-        if !self.favourites.remove(&id) {
-            self.favourites.insert(id);
+        if !self.prefs.favourites.remove(&id) {
+            self.prefs.favourites.insert(id);
         }
+        self.prefs.save();
     }
 }
 
@@ -158,6 +160,7 @@ pub fn start(state: &mut State, waker: Waker) {
     state.theatre.set_waker(waker);
     if state.games.is_empty() && state.error.is_none() {
         state.gem = crate::art::gem();
+        state.prefs = Prefs::load();
         apply(state, data::load());
     }
 }
@@ -165,6 +168,7 @@ pub fn start(state: &mut State, waker: Waker) {
 /// `AppSpec::poll`: advance a simulated launch.
 pub fn poll(state: &mut State, now: f64, tx: &mut Tx) -> bool {
     let mut changed = state.theatre.collect();
+    changed |= carousel::tick(state, now, tx);
     // The media tab owns the network and the players only while it is showing.
     match state.page {
         Page::Game(index) if state.tab == Tab::Media => {

@@ -10,16 +10,23 @@ use rune::Pixels;
 
 pub use palette::Palette;
 
-/// Steam's wide capsule, 616 x 353.
-pub const CARD: (u32, u32) = (616, 353);
-/// Steam's library hero, 3.1 : 1.
-const HERO: (u32, u32) = (1920, 620);
-pub const POSTER: (u32, u32) = (400, 600);
+/// Steam's wide capsule, at three quarters of its double size.
+pub const CARD: (u32, u32) = (924, 530);
+/// The featured card's capsule, at Steam's double size.
+const FEATURE: (u32, u32) = (1232, 706);
+/// Steam's library hero, 3.1 : 1, sharp across a maximised 1440p window.
+const HERO: (u32, u32) = (2560, 827);
+pub const POSTER: (u32, u32) = (600, 900);
+/// Small rows: downscaled properly rather than by the GPU, which would shimmer.
+const THUMB: (u32, u32) = (224, 128);
 
 pub struct Art {
     pub card: Pixels,
     pub poster: Pixels,
     pub hero: Pixels,
+    pub thumb: Pixels,
+    /// The double-size capsule, when Steam has one for this game.
+    pub feature: Option<Pixels>,
     /// The game's transparent title art and its width over height.
     pub logo: Option<(Pixels, f32)>,
     pub palette: Palette,
@@ -27,30 +34,57 @@ pub struct Art {
     pub stills: Vec<Pixels>,
 }
 
+/// Where each picture comes from.
+#[derive(Default)]
+pub struct Sources<'a> {
+    pub card: Option<&'a Path>,
+    pub feature: Option<&'a Path>,
+    pub poster: Option<&'a Path>,
+    pub hero: Option<&'a Path>,
+    pub logo: Option<&'a Path>,
+}
+
+/// The cache's files have no extension, so the format comes from their contents.
+pub fn open(path: &Path) -> Option<image::DynamicImage> {
+    let reader = image::ImageReader::open(path).ok()?;
+    reader.with_guessed_format().ok()?.decode().ok()
+}
+
+fn filled(img: &image::DynamicImage, (w, h): (u32, u32)) -> Vec<u8> {
+    img.resize_to_fill(w, h, FilterType::CatmullRom)
+        .into_rgba8()
+        .into_raw()
+}
+
 /// Any image that is missing or unreadable is replaced by a generated scene.
-pub fn load(title: &str, [card, poster, hero, logo]: [Option<&Path>; 4]) -> Art {
+pub fn load(title: &str, sources: Sources) -> Art {
     let scene = scenes::Scene::for_title(title);
-    let sized = |path: Option<&Path>, (w, h): (u32, u32)| {
-        path.and_then(|p| image::open(p).ok()).map_or_else(
-            || scene.paint(w, h),
-            |img| {
-                img.resize_to_fill(w, h, FilterType::Triangle)
-                    .into_rgba8()
-                    .into_raw()
-            },
-        )
+    let sized = |img: Option<&image::DynamicImage>, size: (u32, u32)| {
+        img.map_or_else(|| scene.paint(size.0, size.1), |img| filled(img, size))
     };
-    let card = sized(card, CARD);
+    let pixels = |(w, h): (u32, u32), rgba: Vec<u8>| Pixels::from_rgba(w, h, rgba);
+    let large = sources.feature.and_then(open);
+    let small = large.clone().or_else(|| sources.card.and_then(open));
+    let card = sized(small.as_ref(), CARD);
     let palette = Palette::from_rgba(&card);
-    let logo = logo.and_then(|p| image::open(p).ok()).map(|img| {
-        let img = img.resize(960, 540, FilterType::Triangle).into_rgba8();
+    let logo = sources.logo.and_then(open).map(|img| {
+        let img = if img.width() > 1280 || img.height() > 720 {
+            img.resize(1280, 720, FilterType::CatmullRom)
+        } else {
+            img
+        };
+        let img = img.into_rgba8();
         let (w, h) = img.dimensions();
         (Pixels::from_rgba(w, h, img.into_raw()), w as f32 / h as f32)
     });
+    let poster = sources.poster.and_then(open);
+    let hero = sources.hero.and_then(open);
     Art {
-        card: Pixels::from_rgba(CARD.0, CARD.1, card),
-        poster: Pixels::from_rgba(POSTER.0, POSTER.1, sized(poster, POSTER)),
-        hero: Pixels::from_rgba(HERO.0, HERO.1, sized(hero, HERO)),
+        thumb: pixels(THUMB, sized(small.as_ref(), THUMB)),
+        feature: large.map(|img| pixels(FEATURE, filled(&img, FEATURE))),
+        card: pixels(CARD, card),
+        poster: pixels(POSTER, sized(poster.as_ref(), POSTER)),
+        hero: pixels(HERO, sized(hero.as_ref(), HERO)),
         logo,
         palette,
         stills: Vec::new(),
@@ -59,11 +93,8 @@ pub fn load(title: &str, [card, poster, hero, logo]: [Option<&Path>; 4]) -> Art 
 
 /// A trailer's still. `None` when it was never cached.
 pub fn still(path: &Path) -> Option<Pixels> {
-    let img = image::open(path).ok()?;
-    let img = img
-        .resize_to_fill(640, 360, FilterType::Triangle)
-        .into_rgba8();
-    Some(Pixels::from_rgba(640, 360, img.into_raw()))
+    let img = open(path)?;
+    Some(Pixels::from_rgba(640, 360, filled(&img, (640, 360))))
 }
 
 /// The Lapis gem for the title bar.

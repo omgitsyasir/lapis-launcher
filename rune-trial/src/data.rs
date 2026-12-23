@@ -147,6 +147,7 @@ pub struct Entry {
     pub year: String,
     pub week: [f32; 7],
     pub card: Option<PathBuf>,
+    pub feature: Option<PathBuf>,
     pub poster: Option<PathBuf>,
     pub hero: Option<PathBuf>,
     pub logo: Option<PathBuf>,
@@ -192,6 +193,7 @@ fn sample(
         year: "2025".into(),
         week,
         card: None,
+        feature: None,
         poster: None,
         hero: None,
         logo: None,
@@ -253,8 +255,16 @@ pub fn load() -> Result<Vec<Game>, String> {
             .iter()
             .map(|e| {
                 scope.spawn(|| {
-                    let paths = [&e.card, &e.poster, &e.hero, &e.logo].map(Option::as_deref);
-                    let mut art = art::load(&e.title, paths);
+                    let mut art = art::load(
+                        &e.title,
+                        art::Sources {
+                            card: e.card.as_deref(),
+                            feature: e.feature.as_deref(),
+                            poster: e.poster.as_deref(),
+                            hero: e.hero.as_deref(),
+                            logo: e.logo.as_deref(),
+                        },
+                    );
                     let posters = e.meta.trailers.iter().take(6);
                     art.stills = posters
                         .filter_map(|t| art::still(t.poster.as_deref()?))

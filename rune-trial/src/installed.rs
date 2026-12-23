@@ -46,6 +46,18 @@ pub fn drive_linked() -> bool {
     std::env::var_os("LAPIS_TRIAL_MOCK").is_none() && find().is_some_and(|n| n > 0)
 }
 
+/// The cached image of exactly this size: the double-size art is not listed by kind.
+fn sized(folder: &Path, size: (u32, u32)) -> Option<PathBuf> {
+    let files = std::fs::read_dir(folder).ok()?;
+    files.flatten().map(|f| f.path()).find(|path| {
+        image::ImageReader::open(path)
+            .ok()
+            .and_then(|r| r.with_guessed_format().ok())
+            .and_then(|r| r.into_dimensions().ok())
+            == Some(size)
+    })
+}
+
 fn query(con: &Connection, media: &Path) -> rusqlite::Result<Vec<Entry>> {
     let mut games = con.prepare(
         "SELECT g.id, g.title, g.document,
@@ -130,8 +142,9 @@ fn query(con: &Connection, media: &Path) -> rusqlite::Result<Vec<Entry>> {
                 .map_or_else(String::new, |d| d.chars().take(4).collect()),
             week: days,
             card: image("Header"),
+            feature: sized(&media.join(&id), (1232, 706)),
             poster: image("Poster"),
-            hero: image("Hero"),
+            hero: sized(&media.join(&id), (3840, 1240)).or_else(|| image("Hero")),
             logo,
             id,
             title,

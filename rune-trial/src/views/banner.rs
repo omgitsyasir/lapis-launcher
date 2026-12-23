@@ -107,7 +107,7 @@ fn actions(s: &State, game: &Game, index: usize) -> El {
     };
     let main = action("primary", glyph, label, p)
         .on_press(move |s: &mut State, tx: &mut rune::Tx| s.play(index, tx));
-    let tint = if s.favourites.contains(&game.id) {
+    let tint = if s.prefs.favourites.contains(&game.id) {
         p.accent()
     } else {
         MUTED

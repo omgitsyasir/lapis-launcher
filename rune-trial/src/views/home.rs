@@ -4,13 +4,13 @@ use rune::{Color, El, ScrollSpec, Spring, Transition, col, el, row, spacer, text
 
 use super::widgets::*;
 use crate::art::CARD;
+use crate::carousel::SLIDES;
 use crate::data::Game;
 use crate::icons;
 use crate::state::State;
 use crate::theme::*;
 
 const PAD: f32 = 28.0;
-const DOTS: usize = 8;
 const STRIP: f32 = 86.0;
 
 /// The page fills the window: the featured card grows with both its width and height.
@@ -61,7 +61,7 @@ fn featured(s: &State, width: f32) -> El {
         .radius(8.0)
         .center_y()
         .fill(Color::BLACK.alpha(0.55));
-    for i in 0..s.games.len().min(DOTS) {
+    for i in 0..s.games.len().min(SLIDES) {
         let on = i == index;
         dots = dots.child(
             el().key(format!("dot-{i}"))
@@ -91,7 +91,7 @@ fn featured(s: &State, width: f32) -> El {
         .clip_rounded(13.0)
         .on_press(move |s: &mut State| s.open(index, "featured"))
         .child(
-            fill(picture(&game.art.card))
+            slide(game, width, height)
                 .key(format!("art-{}", game.id))
                 .transition(Transition::opacity().combined(Transition::scale(1.05)))
                 .transition_motion(Spring::new(0.6, 0.0), Spring::new(0.4, 0.0)),
@@ -104,7 +104,7 @@ fn featured(s: &State, width: f32) -> El {
     };
     let main = action("feature-go", glyph, label, p)
         .on_press(move |s: &mut State, tx: &mut rune::Tx| s.play(index, tx));
-    let favourite = s.favourites.contains(&game.id);
+    let favourite = s.prefs.favourites.contains(&game.id);
     let by = [game.developer.as_str(), game.year.as_str()]
         .into_iter()
         .filter(|part| !part.is_empty())
@@ -162,8 +162,32 @@ fn featured(s: &State, width: f32) -> El {
         .w(width)
         .border(1.0, p.accent().alpha(0.45))
         .shadow(18.0, 60.0, p.accent().alpha(0.16))
+        .on_hover_change(|s: &mut State, over, _| s.carousel.over_card = over)
         .child(art)
         .child(strip)
+}
+
+/// The capsule when Steam has a sharp one, else the hero with the game's logo over it.
+fn slide(game: &Game, width: f32, height: f32) -> El {
+    if let Some(feature) = &game.art.feature {
+        return fill(picture(feature));
+    }
+    let mut slide = fill(el()).child(fill(picture(&game.art.hero)));
+    if let Some((logo, ratio)) = &game.art.logo {
+        let w = (width * 0.6).min(height * 0.5 * ratio);
+        let h = w / ratio;
+        slide = slide.child(
+            el().pin(
+                Some((width - w) / 2.0),
+                Some((height - h) / 2.0),
+                None,
+                None,
+            )
+            .size(w, h)
+            .pixels_fit(logo, rune::SurfaceFit::Fit),
+        );
+    }
+    slide
 }
 
 fn recent(s: &State, height: f32) -> El {
@@ -174,7 +198,8 @@ fn recent(s: &State, height: f32) -> El {
         .h(height)
         .padding(10.0)
         .gap(4.0)
-        .clip_rounded(14.0);
+        .clip_rounded(14.0)
+        .on_hover_change(|s: &mut State, over, _| s.carousel.over_list = over);
     for (i, game) in s.games.iter().enumerate().take(fits) {
         let on = i == s.focus;
         list = list.child(
@@ -194,7 +219,7 @@ fn recent(s: &State, height: f32) -> El {
                 .press_scale(0.98)
                 .on_hover(move |s: &mut State| s.focus = i)
                 .on_press(move |s: &mut State| s.open(i, "recent"))
-                .child(picture(&game.art.card).size(84.0, 48.0).radius(7.0))
+                .child(picture(&game.art.thumb).size(84.0, 48.0).radius(7.0))
                 .child(describe(game, game.last_played())),
         );
     }
@@ -258,7 +283,7 @@ fn playing(i: usize, game: &Game, width: f32) -> El {
         .fill(SURFACE)
         .hover(Color::WHITE.alpha(0.04))
         .on_press(move |s: &mut State| s.open(i, "playing"))
-        .child(picture(&game.art.card).size(70.0, 40.0).radius(7.0))
+        .child(picture(&game.art.thumb).size(70.0, 40.0).radius(7.0))
         .child(describe(game, detail))
         .child(spacer())
         .child(text("Open").font(BODY).color(MUTED))

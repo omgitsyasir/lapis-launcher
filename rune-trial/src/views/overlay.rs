@@ -78,7 +78,7 @@ pub fn palette(s: &State) -> El {
                 })
                 .on_hover(move |s: &mut State| s.palette_pick = position)
                 .on_press(move |s: &mut State| s.open(index, "palette"))
-                .child(picture(&game.art.card).size(70.0, 40.0).radius(6.0))
+                .child(picture(&game.art.thumb).size(70.0, 40.0).radius(6.0))
                 .child(text(game.title.clone()).font(STRONG).color(TEXT))
                 .child(spacer())
                 .child(text(game.genres.clone()).font(LABEL).color(MUTED)),
@@ -117,7 +117,7 @@ pub fn toast(s: &State) -> Option<El> {
             .shadow(16.0, 50.0, p.accent().alpha(0.35))
             .transition(Transition::offset(0.0, 40.0).combined(Transition::opacity()))
             .transition_motion(Spring::new(0.45, 0.3), Spring::new(0.3, 0.0))
-            .child(picture(&game.art.card).size(84.0, 48.0).radius(10.0))
+            .child(picture(&game.art.thumb).size(84.0, 48.0).radius(10.0))
             .child(
                 col()
                     .grow(1.0)

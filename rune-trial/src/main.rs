@@ -3,11 +3,13 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod art;
+mod carousel;
 mod data;
 mod icons;
 mod installed;
 mod media;
 mod meta;
+mod prefs;
 mod state;
 mod steam;
 mod theme;
@@ -43,6 +45,8 @@ fn on_key(s: &mut State, event: &KeyEvent, tx: &mut Tx) -> bool {
 /// Headless scenes need the data before they can pick a page.
 fn loaded(s: &mut State) {
     s.gem = art::gem();
+    // A turning slideshow would keep a snapshot from ever settling.
+    s.prefs.carousel = false;
     state::apply(s, data::load());
 }
 
