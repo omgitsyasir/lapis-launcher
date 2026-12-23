@@ -6,6 +6,7 @@ use rusqlite::{Connection, OpenFlags};
 use serde_json::Value;
 
 use crate::data::Entry;
+use crate::meta::Meta;
 
 fn data_dir() -> Option<PathBuf> {
     let local = std::env::var_os("LOCALAPPDATA")?;
@@ -22,6 +23,18 @@ pub fn library() -> Option<Vec<Entry>> {
     let con = Connection::open_with_flags(db, OpenFlags::SQLITE_OPEN_READ_ONLY).ok()?;
     let entries = query(&con, &dir.join("media")).ok()?;
     (!entries.is_empty()).then_some(entries)
+}
+
+/// Whether a Google Drive sync remote is set up.
+pub fn drive_linked() -> bool {
+    let find = || {
+        let db = data_dir()?.join("records.db");
+        let con = Connection::open_with_flags(db, OpenFlags::SQLITE_OPEN_READ_ONLY).ok()?;
+        let sql = "SELECT COUNT(*) FROM sync_remotes
+                   WHERE extension_id LIKE '%drive%' OR extension_id LIKE '%google%'";
+        con.query_row(sql, [], |r| r.get::<_, i64>(0)).ok()
+    };
+    std::env::var_os("LAPIS_TRIAL_MOCK").is_none() && find().is_some_and(|n| n > 0)
 }
 
 fn query(con: &Connection, media: &Path) -> rusqlite::Result<Vec<Entry>> {
@@ -86,10 +99,12 @@ fn query(con: &Connection, media: &Path) -> rusqlite::Result<Vec<Entry>> {
             days[(sunday_first as usize + 6) % 7] = hours.unwrap_or(0.0) as f32;
         }
         entries.push(Entry {
+            meta: std::sync::Arc::new(Meta::read(&document, media)),
             developer: list("developers", 2, ", "),
             genres: list("genres", 3, "  ·  "),
-            description: meta["shortDescription"]
+            description: meta["description"]
                 .as_str()
+                .or_else(|| meta["shortDescription"].as_str())
                 .unwrap_or("No description yet.")
                 .into(),
             installed: matches!(state.as_str(), "Installed" | "Running"),

@@ -4,44 +4,9 @@ use rune::{Color, El, Icon, Spring, col, el, icon, row, text};
 
 use crate::art::{CARD, POSTER, Palette};
 use crate::data::Game;
+use crate::icons;
 use crate::state::State;
 use crate::theme::*;
-
-macro_rules! line_icon {
-    ($name:ident, $body:literal) => {
-        pub static $name: Icon = Icon {
-            name: stringify!($name),
-            view: 24.0,
-            body: concat!(
-                r#"<path d=""#,
-                $body,
-                r#"" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>"#
-            ),
-        };
-    };
-}
-
-line_icon!(HOME, "M4 10.5 12 4l8 6.5V20h-5v-5H9v5H4z");
-line_icon!(GRID, "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z");
-line_icon!(SEARCH, "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4");
-line_icon!(
-    STAR,
-    "M12 4l2.4 5 5.4.7-4 3.8 1 5.4-4.8-2.700-4.8 2.700 1-5.4-4-3.8 5.4-.7z"
-);
-line_icon!(
-    INFO,
-    "M12 3.500a8.500 8.500 0 1 0 0 17 8.500 8.500 0 0 0 0-17zM12 11v5M12 8v.1"
-);
-line_icon!(BACK, "M19 12H5M11 6l-6 6 6 6");
-line_icon!(FORWARD, "M5 12h14M13 6l6 6-6 6");
-line_icon!(DOWN, "M12 4v11M7 11l5 5 5-5M5 20h14");
-line_icon!(EXPAND, "M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5");
-
-pub static PLAY: Icon = Icon {
-    name: "PLAY",
-    view: 24.0,
-    body: r#"<path d="M7 4.8 19.5 12 7 19.2z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>"#,
-};
 
 pub fn fill(el: El) -> El {
     el.pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
@@ -98,7 +63,7 @@ pub fn outline(key: &str, glyph: &'static Icon, label: &str, tint: Color) -> El 
 }
 
 /// A segmented chip, lit when selected.
-pub fn tab_chip(key: &'static str, label: &'static str, on: bool) -> El {
+pub fn tab_chip(key: &'static str, glyph: &'static Icon, label: &'static str, on: bool) -> El {
     row()
         .key(key)
         .role("button")
@@ -117,7 +82,9 @@ pub fn tab_chip(key: &'static str, label: &'static str, on: bool) -> El {
                 Color::TRANSPARENT
             },
         )
+        .gap(8.0)
         .hover(Color::WHITE.alpha(0.05))
+        .child(icon(glyph, 14.0).color(if on { BLUE } else { MUTED }))
         .child(text(label).font(STRONG).color(if on { BLUE } else { TEXT }))
 }
 
@@ -132,7 +99,11 @@ pub fn game_card(s: &State, index: usize, slot: &str, width: f32, tall: bool) ->
     };
     let height = width * size.1 as f32 / size.0 as f32;
     let slot_name = slot.to_string();
-    let glyph = if game.installed { &PLAY } else { &DOWN };
+    let glyph = if game.installed {
+        &icons::PLAY
+    } else {
+        &icons::DOWNLOAD
+    };
     // Hovering the tile brings up its play button and an accent rim.
     let frame = el()
         .key("frame")
@@ -174,13 +145,21 @@ pub fn game_card(s: &State, index: usize, slot: &str, width: f32, tall: bool) ->
         .child(frame)
         .child(text(game.title.clone()).font(STRONG).color(TEXT).truncate())
         .child(
-            text(if game.installed {
-                game.played()
-            } else {
-                "Not installed".into()
-            })
-            .font(LABEL)
-            .color(MUTED),
+            row()
+                .w_full()
+                .gap(8.0)
+                .center_y()
+                .child(
+                    text(if game.installed {
+                        game.played()
+                    } else {
+                        "Not installed".into()
+                    })
+                    .font(LABEL)
+                    .color(MUTED),
+                )
+                .child(el().grow(1.0))
+                .child(super::badges::marks(&game.meta)),
         )
 }
 

@@ -20,6 +20,7 @@ pub enum Page {
 pub enum Tab {
     #[default]
     Overview,
+    Media,
     Activity,
 }
 
@@ -47,6 +48,8 @@ pub struct State {
     pub by_title: bool,
     pub posters: bool,
     pub full_screen: bool,
+    pub drive: bool,
+    pub theatre: crate::media::Theatre,
     /// The game whose colours light the window.
     pub focus: usize,
     /// Which card was opened, so its cover flies into the game page and back.
@@ -142,6 +145,7 @@ impl State {
 }
 
 pub fn apply(state: &mut State, loaded: Result<Vec<Game>, String>) {
+    state.drive = crate::installed::drive_linked();
     match loaded {
         Ok(games) => state.games = games,
         Err(error) => state.error = Some(error),
@@ -150,7 +154,8 @@ pub fn apply(state: &mut State, loaded: Result<Vec<Game>, String>) {
 
 /// Loads the library before the first frame. Content that arrives later and fades in
 /// leaves Rune's real window redrawing forever (one core busy), and painting is quick.
-pub fn start(state: &mut State, _waker: Waker) {
+pub fn start(state: &mut State, waker: Waker) {
+    state.theatre.set_waker(waker);
     if state.games.is_empty() && state.error.is_none() {
         state.gem = crate::art::gem();
         apply(state, data::load());
@@ -159,7 +164,17 @@ pub fn start(state: &mut State, _waker: Waker) {
 
 /// `AppSpec::poll`: advance a simulated launch.
 pub fn poll(state: &mut State, now: f64, tx: &mut Tx) -> bool {
-    let mut changed = false;
+    let mut changed = state.theatre.collect();
+    // The media tab owns the network and the players only while it is showing.
+    match state.page {
+        Page::Game(index) if state.tab == Tab::Media => {
+            if let Some(game) = state.games.get(index) {
+                state.theatre.show(&game.id, &game.meta.screenshots);
+            }
+        }
+        _ if !state.theatre.game.is_empty() => state.theatre.clear(),
+        _ => {}
+    }
     if let Some(launch) = &mut state.launch {
         let started = *launch.started.get_or_insert(now);
         let elapsed = now - started;

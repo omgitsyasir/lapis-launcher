@@ -15,6 +15,7 @@ image = { version = "0.25", default-features = false, features = ["png", "jpeg",
 
 rusqlite = { version = "0.44", features = ["bundled"] }
 serde_json = "1"
+ureq = "3"
 
 # The artwork painter runs per pixel, which is too slow unoptimised.
 [profile.dev]

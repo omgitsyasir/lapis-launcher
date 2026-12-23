@@ -4,6 +4,7 @@ use rune::{El, GrowthSpec, ScrollSpec, col, el, row, spacer, text, text_input};
 
 use super::widgets::*;
 use crate::art::{CARD, POSTER};
+use crate::icons;
 use crate::state::{Filter, State};
 use crate::theme::*;
 
@@ -94,23 +95,30 @@ fn header(s: &State, count: usize) -> El {
                 .color(MUTED),
         )
         .child(spacer())
-        .child(tab_chip("sort", sort, false).on_press(|s: &mut State| s.by_title = !s.by_title))
+        .child(
+            tab_chip("sort", &icons::SORT, sort, false)
+                .on_press(|s: &mut State| s.by_title = !s.by_title),
+        )
         .child(el().w(10.0))
         .child(
-            tab_chip("banners", "Banners", !s.posters).on_press(|s: &mut State| s.posters = false),
+            tab_chip("banners", &icons::GRID, "Banners", !s.posters)
+                .on_press(|s: &mut State| s.posters = false),
         )
-        .child(tab_chip("posters", "Posters", s.posters).on_press(|s: &mut State| s.posters = true))
+        .child(
+            tab_chip("posters", &icons::LIBRARY, "Posters", s.posters)
+                .on_press(|s: &mut State| s.posters = true),
+        )
 }
 
 fn filters(s: &State) -> El {
     let mut bar = row().w_full().px(PAD).gap(8.0).center_y();
-    for (filter, key, label) in [
-        (Filter::All, "f-all", "All"),
-        (Filter::Favourites, "f-fav", "Favorites"),
-        (Filter::Installed, "f-installed", "Installed"),
+    for (filter, key, glyph, label) in [
+        (Filter::All, "f-all", &icons::LIBRARY, "All"),
+        (Filter::Favourites, "f-fav", &icons::STAR, "Favorites"),
+        (Filter::Installed, "f-installed", &icons::DRIVE, "Installed"),
     ] {
         bar = bar.child(
-            tab_chip(key, label, s.filter == filter)
+            tab_chip(key, glyph, label, s.filter == filter)
                 .on_press(move |s: &mut State| s.filter = filter),
         );
     }

@@ -3,9 +3,11 @@
 use lapis_launcher_core::Backend;
 
 use std::path::PathBuf;
+use std::sync::Arc;
 
 use crate::art::{self, Art};
 use crate::installed;
+use crate::meta::Meta;
 
 /// Extra copies of the library, to judge scrolling: `LAPIS_TRIAL_COPIES=50`.
 const COPIES_VAR: &str = "LAPIS_TRIAL_COPIES";
@@ -84,7 +86,8 @@ pub struct Game {
     pub year: String,
     /// Hours per weekday, Monday first, over the last seven days.
     pub week: [f32; 7],
-    pub art: std::sync::Arc<Art>,
+    pub art: Arc<Art>,
+    pub meta: Arc<Meta>,
 }
 
 impl Game {
@@ -123,6 +126,7 @@ pub struct Entry {
     pub poster: Option<PathBuf>,
     pub hero: Option<PathBuf>,
     pub logo: Option<PathBuf>,
+    pub meta: Arc<Meta>,
 }
 
 /// Made-up playtime for the mock library.
@@ -166,6 +170,11 @@ fn sample(
         poster: None,
         hero: None,
         logo: None,
+        meta: Arc::new(Meta {
+            windows: true,
+            controller: true,
+            ..Meta::default()
+        }),
     }
 }
 
@@ -220,7 +229,11 @@ pub fn load() -> Result<Vec<Game>, String> {
             .map(|e| {
                 scope.spawn(|| {
                     let paths = [&e.card, &e.poster, &e.hero, &e.logo].map(Option::as_deref);
-                    let art = art::load(&e.title, paths);
+                    let mut art = art::load(&e.title, paths);
+                    let posters = e.meta.trailers.iter().take(6);
+                    art.stills = posters
+                        .filter_map(|t| art::still(t.poster.as_deref()?))
+                        .collect();
                     std::sync::Arc::new(art)
                 })
             })
@@ -250,6 +263,7 @@ pub fn load() -> Result<Vec<Game>, String> {
             year: e.year.clone(),
             week: e.week,
             art: art.clone(),
+            meta: e.meta.clone(),
         }));
     }
     Ok(games)

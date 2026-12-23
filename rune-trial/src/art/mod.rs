@@ -23,6 +23,8 @@ pub struct Art {
     /// The game's transparent title art and its width over height.
     pub logo: Option<(Pixels, f32)>,
     pub palette: Palette,
+    /// The trailers' opening stills, from the launcher's cache.
+    pub stills: Vec<Pixels>,
 }
 
 /// Any image that is missing or unreadable is replaced by a generated scene.
@@ -51,7 +53,17 @@ pub fn load(title: &str, [card, poster, hero, logo]: [Option<&Path>; 4]) -> Art 
         hero: Pixels::from_rgba(HERO.0, HERO.1, sized(hero, HERO)),
         logo,
         palette,
+        stills: Vec::new(),
     }
+}
+
+/// A trailer's still. `None` when it was never cached.
+pub fn still(path: &Path) -> Option<Pixels> {
+    let img = image::open(path).ok()?;
+    let img = img
+        .resize_to_fill(640, 360, FilterType::Triangle)
+        .into_rgba8();
+    Some(Pixels::from_rgba(640, 360, img.into_raw()))
 }
 
 /// The Lapis gem for the title bar.

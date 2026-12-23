@@ -5,6 +5,7 @@ use rune::{Color, El, ScrollSpec, Spring, Transition, col, el, row, spacer, text
 use super::widgets::*;
 use crate::art::CARD;
 use crate::data::Game;
+use crate::icons;
 use crate::state::{State, Tab};
 use crate::theme::*;
 
@@ -27,7 +28,7 @@ pub fn view(s: &State, index: usize, width: f32, height: f32) -> El {
         .scroll(ScrollSpec::default())
         .child(header(s, game, index, capsule))
         .child(tabs(s, game))
-        .child(body(s, game, room))
+        .child(body(s, game, room, height))
         .child(
             col()
                 .w_full()
@@ -50,9 +51,9 @@ fn header(s: &State, game: &Game, index: usize, capsule: f32) -> El {
         .shadow(20.0, 60.0, p.accent().alpha(0.35))
         .matched(format!("{}-{}", s.flight, game.id));
     let (glyph, label) = if game.installed {
-        (&PLAY, "Play")
+        (&icons::PLAY, "Play")
     } else {
-        (&DOWN, "Install")
+        (&icons::DOWNLOAD, "Install")
     };
     let main = action("primary", glyph, label, p)
         .on_press(move |s: &mut State, tx: &mut rune::Tx| s.play(index, tx));
@@ -79,6 +80,7 @@ fn header(s: &State, game: &Game, index: usize, capsule: f32) -> El {
         .child(title_art(game, capsule, capsule * 0.27))
         .child(text(game.developer.clone()).font(BODY).color(MUTED))
         .child(row().gap(10.0).center_y().child(main).child(status))
+        .child(super::badges::all(&game.meta, s.drive))
         .child(
             row()
                 .gap(34.0)
@@ -90,10 +92,12 @@ fn header(s: &State, game: &Game, index: usize, capsule: f32) -> El {
     let top = row()
         .w_full()
         .gap(10.0)
-        .child(outline("back", &BACK, "Library", p.accent()).on_press(|s: &mut State| s.back()))
+        .child(
+            outline("back", &icons::BACK, "Library", p.accent()).on_press(|s: &mut State| s.back()),
+        )
         .child(spacer())
         .child(
-            outline("favourite", &STAR, "Favorite", tint)
+            outline("favourite", &icons::STAR, "Favorite", tint)
                 .on_press(move |s: &mut State| s.toggle_favourite(index)),
         );
     el().w_full()
@@ -123,6 +127,7 @@ fn tabs(s: &State, game: &Game) -> El {
     let mut bar = row().w_full().px(PAD).gap(24.0);
     for (tab, key, label) in [
         (Tab::Overview, "tab-overview", "Overview"),
+        (Tab::Media, "tab-media", "Trailers & screenshots"),
         (Tab::Activity, "tab-activity", "Activity"),
     ] {
         let on = s.tab == tab;
@@ -153,23 +158,23 @@ fn tabs(s: &State, game: &Game) -> El {
 }
 
 /// Wide windows show the description and the week side by side under Overview.
-fn body(s: &State, game: &Game, room: f32) -> El {
+fn body(s: &State, game: &Game, room: f32, height: f32) -> El {
     let about = || {
-        panel()
-            .padding(22.0)
-            .gap(12.0)
-            .child(
-                text(game.genres.clone())
-                    .font(LABEL)
-                    .color(game.art.palette.accent()),
-            )
-            .child(
-                text(game.description.clone())
+        let mut card = panel().padding(22.0).gap(12.0).child(
+            text(game.genres.clone())
+                .font(LABEL)
+                .color(game.art.palette.accent()),
+        );
+        for line in game.description.lines().filter(|l| !l.trim().is_empty()) {
+            card = card.child(
+                text(line.to_string())
                     .font(BODY.lh(23.0))
                     .color(TEXT)
                     .max_w(720.0)
                     .wrap(),
-            )
+            );
+        }
+        card
     };
     let week = || {
         panel()
@@ -187,6 +192,7 @@ fn body(s: &State, game: &Game, room: f32) -> El {
                 .child(week().w(room * 0.38)),
         ),
         Tab::Overview => ("overview", about()),
+        Tab::Media => ("media", super::media::view(s, game, room, height)),
         Tab::Activity => ("activity", week()),
     };
     col().w_full().px(PAD).py(20.0).child(

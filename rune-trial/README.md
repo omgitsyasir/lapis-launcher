@@ -15,6 +15,7 @@ cargo run --release
 - F11 or the title-bar button toggles full screen; Esc leaves it.
 - Closing the window keeps Lapis in the system tray. The tray menu reopens it, starts a recent
   game or quits.
+- Trailers stream from the store (Rune cannot play HLS on Windows, so the trial feeds it the segments) and are never written to disk. Screenshots are cached under `%LOCALAPPDATA%\dev.lapis.rune-trial`. Metadata is read from the launcher's own database.
 - Play and Install are simulated.
 - Debug builds render headlessly: `--scene home|library|game --snap out.png --settle`.
 - `LAPIS_TRIAL_COPIES=200` repeats the library for scrolling tests.
@@ -22,4 +23,4 @@ cargo run --release
 
 ## Known issue
 
-One CPU core can stay busy after some interactions, including reopening the window from the tray.
+One CPU core can stay busy after some interactions, including reopening the window from the tray. On an AMD RX 7900 GRE the busy thread is inside the D3D12 driver while Rune draws no frames. `RUNE_CPU_FIRST=only` (CPU rendering) avoids it, with plainer effects.

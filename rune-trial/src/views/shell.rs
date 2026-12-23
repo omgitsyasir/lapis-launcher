@@ -4,6 +4,7 @@ use rune::{Color, Cx, El, Icon, Spring, Transition, col, el, icon, row, spacer, 
 
 use super::widgets::*;
 use super::{game, home, library, overlay};
+use crate::icons;
 use crate::state::{Page, State};
 use crate::theme::*;
 
@@ -93,7 +94,7 @@ fn titlebar(s: &State, width: f32, full: bool) -> El {
         .border(1.0, LINE)
         .hover(Color::WHITE.alpha(0.04))
         .on_press(open_palette)
-        .child(icon(&SEARCH, 14.0).color(MUTED))
+        .child(icon(&icons::SEARCH, 14.0).color(MUTED))
         .child(text("Search games & actions…").font(BODY).color(MUTED))
         .child(spacer())
         .child(text("Ctrl+K").font(LABEL).color(MUTED));
@@ -111,14 +112,17 @@ fn titlebar(s: &State, width: f32, full: bool) -> El {
             ),
         )
         .child(el().w(1.0).h(18.0).fill(LINE))
-        .child(button("Back", &BACK, !s.history.is_empty()).on_press(|s: &mut State| s.back()))
         .child(
-            button("Forward", &FORWARD, !s.future.is_empty()).on_press(|s: &mut State| s.forward()),
+            button("Back", &icons::BACK, !s.history.is_empty()).on_press(|s: &mut State| s.back()),
+        )
+        .child(
+            button("Forward", &icons::FORWARD, !s.future.is_empty())
+                .on_press(|s: &mut State| s.forward()),
         )
         .child(text(name).font(BODY).color(TEXT))
         .child(spacer())
         .child(
-            button("Full screen (F11)", &EXPAND, true)
+            button("Full screen (F11)", &icons::EXPAND, true)
                 .on_press(|_: &mut State, tx: &mut rune::Tx| tx.toggle_full_screen()),
         );
     // Full screen has no window buttons to leave room for.
@@ -148,13 +152,35 @@ fn rail(s: &State) -> El {
         .center_y()
         .fill(BG)
         .child(
-            item("nav-home", &HOME, "Home", s.page == Page::Home)
+            item("nav-home", &icons::HOME, "Home", s.page == Page::Home)
                 .on_press(|s: &mut State| s.go(Page::Home)),
         )
         .child(
-            item("nav-library", &GRID, "Library", s.page == Page::Library)
-                .on_press(|s: &mut State| s.go(Page::Library)),
+            item(
+                "nav-library",
+                &icons::LIBRARY,
+                "Library",
+                s.page == Page::Library,
+            )
+            .on_press(|s: &mut State| s.go(Page::Library)),
         )
+        .child(el().grow(1.0))
+        .child(sync_state(s))
+}
+
+/// Where saves sync to, at the foot of the rail.
+fn sync_state(s: &State) -> El {
+    let (glyph, label, color) = if s.drive {
+        (&icons::GOOGLE_DRIVE, "Syncing to Google Drive", BLUE)
+    } else {
+        (&icons::CLOUD, "No sync remote", MUTED)
+    };
+    el().key("sync-state")
+        .label(label)
+        .help(label)
+        .size(44.0, 44.0)
+        .center()
+        .child(icon(glyph, 19.0).color(color))
 }
 
 pub fn open_palette(s: &mut State, tx: &mut rune::Tx) {

@@ -5,6 +5,7 @@ use rune::{Color, El, ScrollSpec, Spring, Transition, col, el, row, spacer, text
 use super::widgets::*;
 use crate::art::CARD;
 use crate::data::Game;
+use crate::icons;
 use crate::state::State;
 use crate::theme::*;
 
@@ -97,9 +98,9 @@ fn featured(s: &State, width: f32) -> El {
         )
         .child(dots);
     let (glyph, label) = if game.installed {
-        (&PLAY, "Play")
+        (&icons::PLAY, "Play")
     } else {
-        (&DOWN, "Install")
+        (&icons::DOWNLOAD, "Install")
     };
     let main = action("feature-go", glyph, label, p)
         .on_press(move |s: &mut State, tx: &mut rune::Tx| s.play(index, tx));
@@ -125,7 +126,13 @@ fn featured(s: &State, width: f32) -> El {
                 .grow(1.0)
                 .shrink()
                 .gap(6.0)
-                .child(text(by).font(STRONG).color(TEXT).truncate())
+                .child(
+                    row()
+                        .gap(10.0)
+                        .center_y()
+                        .child(text(by).font(STRONG).color(TEXT).truncate())
+                        .child(super::badges::marks(&game.meta)),
+                )
                 .child(
                     text(format!(
                         "{state}  •  {}  •  {}",
@@ -139,13 +146,13 @@ fn featured(s: &State, width: f32) -> El {
         )
         .child(main)
         .child(
-            outline("Details", &INFO, "", TEXT)
+            outline("Details", &icons::INFO, "", TEXT)
                 .on_press(move |s: &mut State| s.open(index, "featured")),
         )
         .child(
             outline(
                 "Favourite",
-                &STAR,
+                &icons::STAR,
                 "",
                 if favourite { p.accent() } else { MUTED },
             )

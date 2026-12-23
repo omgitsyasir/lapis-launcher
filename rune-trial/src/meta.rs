@@ -1,0 +1,66 @@
+//! What the store knows about a game beyond its name and playtime.
+
+use std::path::PathBuf;
+
+use serde_json::Value;
+
+/// Enough screenshots for the media strip.
+const SHOTS: usize = 8;
+
+#[derive(Default)]
+pub struct Meta {
+    pub windows: bool,
+    pub linux: bool,
+    pub mac: bool,
+    pub controller: bool,
+    pub steam: bool,
+    /// Valve's Steam Deck rating: "verified", "playable" and so on.
+    pub deck: Option<String>,
+    pub trailers: Vec<Trailer>,
+    pub screenshots: Vec<String>,
+}
+
+pub struct Trailer {
+    pub name: String,
+    pub poster: Option<PathBuf>,
+    pub stream: String,
+}
+
+impl Meta {
+    pub fn read(document: &Value, media: &std::path::Path) -> Meta {
+        let meta = &document["metadata"];
+        let art = &document["artwork"];
+        let items = |v: &Value| v.as_array().cloned().unwrap_or_default();
+        let platforms = items(&meta["platforms"]);
+        let on = |name: &str| platforms.iter().any(|p| p == name);
+        let deck = items(&meta["compatibility"])
+            .iter()
+            .find(|c| c["target"] == "steamdeck")
+            .and_then(|c| c["level"].as_str().map(String::from));
+        let trailers = items(&art["trailers"])
+            .iter()
+            .filter_map(|t| {
+                Some(Trailer {
+                    name: t["name"].as_str().unwrap_or("Trailer").into(),
+                    poster: t["poster"]["localPath"].as_str().map(|p| media.join(p)),
+                    stream: t["hls"].as_str()?.into(),
+                })
+            })
+            .collect();
+        let screenshots = items(&art["screenshots"])
+            .iter()
+            .filter_map(|s| s["full"]["remoteUrl"].as_str().map(String::from))
+            .take(SHOTS)
+            .collect();
+        Meta {
+            windows: on("windows"),
+            linux: on("linux"),
+            mac: on("macos"),
+            controller: matches!(meta["controllerSupport"].as_str(), Some("full" | "partial")),
+            steam: meta["source"].as_str().is_some_and(|s| s.contains("steam")),
+            deck,
+            trailers,
+            screenshots,
+        }
+    }
+}

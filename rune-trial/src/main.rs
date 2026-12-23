@@ -4,7 +4,10 @@
 
 mod art;
 mod data;
+mod icons;
 mod installed;
+mod media;
+mod meta;
 mod state;
 mod theme;
 mod tray;
