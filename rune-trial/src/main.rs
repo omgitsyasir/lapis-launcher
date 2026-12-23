@@ -9,9 +9,12 @@ mod icons;
 mod installed;
 mod media;
 mod meta;
+mod mock;
 mod prefs;
 mod state;
 mod steam;
+mod store;
+mod system;
 mod theme;
 mod tray;
 mod views;
@@ -61,6 +64,10 @@ fn main() {
             ("library", |s| {
                 loaded(s);
                 s.go(Page::Library);
+            }),
+            ("discover", |s| {
+                loaded(s);
+                s.go(Page::Discover);
             }),
             ("game", |s| {
                 loaded(s);

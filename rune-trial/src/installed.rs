@@ -22,15 +22,7 @@ pub fn library() -> Option<Vec<Entry>> {
     let db = dir.join("records.db");
     let con = Connection::open_with_flags(db, OpenFlags::SQLITE_OPEN_READ_ONLY).ok()?;
     let mut entries = query(&con, &dir.join("media")).ok()?;
-    let apps: Vec<u32> = entries.iter().filter_map(|e| e.meta.app).collect();
-    let spots = crate::steam::logo_spots(&apps);
-    for entry in &mut entries {
-        if let Some(meta) = std::sync::Arc::get_mut(&mut entry.meta)
-            && let Some(spot) = meta.app.and_then(|a| spots.get(&a))
-        {
-            meta.logo = *spot;
-        }
-    }
+    crate::store::enrich(&mut entries, &dir);
     (!entries.is_empty()).then_some(entries)
 }
 
@@ -68,7 +60,8 @@ fn query(con: &Connection, media: &Path) -> rusqlite::Result<Vec<Entry>> {
                 (SELECT date(MAX(last_played), 'localtime')
                    FROM playtime_totals p WHERE p.game_id = g.id),
                 (SELECT CAST(julianday('now') - julianday(MAX(last_played)) AS INTEGER)
-                   FROM playtime_totals p WHERE p.game_id = g.id)
+                   FROM playtime_totals p WHERE p.game_id = g.id),
+                (SELECT install_dir FROM device_installs d WHERE d.game_id = g.id)
          FROM game_records g
          ORDER BY (SELECT MAX(last_played) FROM playtime_totals p WHERE p.game_id = g.id) DESC,
                   g.title",
@@ -91,11 +84,13 @@ fn query(con: &Connection, media: &Path) -> rusqlite::Result<Vec<Entry>> {
             row.get::<_, Option<i64>>(6)?,
             row.get::<_, Option<String>>(7)?,
             row.get::<_, Option<i64>>(8)?,
+            row.get::<_, Option<String>>(9)?,
         ))
     })?;
     let mut entries = Vec::new();
     for row in rows {
-        let (id, title, document, state, bytes, seconds, sessions, last_day, days_ago) = row?;
+        let (id, title, document, state, bytes, seconds, sessions, last_day, days_ago, folder) =
+            row?;
         let document: Value = serde_json::from_str(&document).unwrap_or_default();
         let meta = &document["metadata"];
         let list = |key: &str, take: usize, gap: &str| {
@@ -122,8 +117,10 @@ fn query(con: &Connection, media: &Path) -> rusqlite::Result<Vec<Entry>> {
             // Charts start on Monday; SQLite counts from Sunday.
             days[(sunday_first as usize + 6) % 7] = hours.unwrap_or(0.0) as f32;
         }
+        let mut details = Meta::read(&document, media);
+        details.install_dir = folder.map(PathBuf::from);
         entries.push(Entry {
-            meta: std::sync::Arc::new(Meta::read(&document, media)),
+            meta: std::sync::Arc::new(details),
             developer: list("developers", 2, ", "),
             genres: list("genres", 3, "  ·  "),
             description: meta["description"]

@@ -1,4 +1,4 @@
-//! Where Steam pins each game's logo over its hero, read from the client's own app cache.
+//! Each game's logo position and store tags, read from the Steam client's own app cache.
 //!
 //! `appcache/appinfo/*.vdf` holds binary key-value records. Keys are indices into a table of
 //! names at the end of each file.
@@ -112,10 +112,7 @@ fn folder() -> Option<PathBuf> {
     Some(PathBuf::from(programs).join("Steam/appcache/appinfo"))
 }
 
-fn spot(record: &Value) -> Option<LogoSpot> {
-    let common = record
-        .get("common")
-        .or_else(|| record.get("appinfo")?.get("common"))?;
+fn spot(common: &Value) -> Option<LogoSpot> {
     let position = common
         .get("library_assets")
         .and_then(|a| a.get("logo_position"))
@@ -140,7 +137,39 @@ fn spot(record: &Value) -> Option<LogoSpot> {
     })
 }
 
-fn search(file: &[u8], app: u32) -> Option<LogoSpot> {
+/// What the client caches about one app.
+pub struct Record {
+    pub logo: Option<LogoSpot>,
+    /// Store tag numbers, the most voted first.
+    pub tags: Vec<u32>,
+}
+
+fn tags(common: &Value) -> Vec<u32> {
+    let Some(Value::Map(map)) = common.get("store_tags") else {
+        return Vec::new();
+    };
+    let mut ranked: Vec<(u32, u32)> = map
+        .iter()
+        .filter_map(|(rank, tag)| match tag {
+            Value::Number(tag) => Some((rank.parse().ok()?, u32::try_from(*tag).ok()?)),
+            _ => None,
+        })
+        .collect();
+    ranked.sort_unstable();
+    ranked.into_iter().map(|(_, tag)| tag).collect()
+}
+
+fn record(entry: &Value) -> Option<Record> {
+    let common = entry
+        .get("common")
+        .or_else(|| entry.get("appinfo")?.get("common"))?;
+    Some(Record {
+        logo: spot(common),
+        tags: tags(common),
+    })
+}
+
+fn search(file: &[u8], app: u32) -> Option<Record> {
     let marker = b"\0appinfo\0";
     let table = file.windows(marker.len()).position(|w| w == marker)?;
     let keys: Vec<&[u8]> = file[table + 1..].split(|&b| b == 0).collect();
@@ -155,27 +184,27 @@ fn search(file: &[u8], app: u32) -> Option<LogoSpot> {
                 at: at + 4,
                 keys: &keys,
             };
-            spot(&reader.map(0)?)
+            record(&reader.map(0)?)
         })
 }
 
-/// The saved logo position of each app that has one.
-pub fn logo_spots(apps: &[u32]) -> HashMap<u32, LogoSpot> {
-    let mut spots = HashMap::new();
+/// The cached record of each app that has one.
+pub fn records(apps: &[u32]) -> HashMap<u32, Record> {
+    let mut found = HashMap::new();
     let Some(entries) = folder().and_then(|f| std::fs::read_dir(f).ok()) else {
-        return spots;
+        return found;
     };
     for entry in entries.flatten() {
         let Ok(file) = std::fs::read(entry.path()) else {
             continue;
         };
         for &app in apps {
-            if !spots.contains_key(&app)
-                && let Some(found) = search(&file, app)
+            if !found.contains_key(&app)
+                && let Some(record) = search(&file, app)
             {
-                spots.insert(app, found);
+                found.insert(app, record);
             }
         }
     }
-    spots
+    found
 }

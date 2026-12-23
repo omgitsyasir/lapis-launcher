@@ -13,6 +13,7 @@ pub enum Page {
     #[default]
     Home,
     Library,
+    Discover,
     Game(usize),
 }
 
@@ -56,6 +57,8 @@ pub struct State {
     pub flight: String,
     pub tab: Tab,
     pub filter: Filter,
+    /// The tag Discover is filtered by.
+    pub tag: Option<String>,
     pub query: TextEdit,
     pub prefs: Prefs,
     pub carousel: Carousel,
@@ -135,6 +138,26 @@ impl State {
             progress: 0.0,
         });
         tx.wake_after(std::time::Duration::from_millis(16));
+    }
+
+    /// Opens Discover on one tag.
+    pub fn browse(&mut self, tag: &str) {
+        self.tag = Some(tag.to_string());
+        self.go(Page::Discover);
+    }
+
+    /// Every tag in the library with how many games carry it, the commonest first.
+    pub fn tag_counts(&self) -> Vec<(String, usize)> {
+        let mut counts = std::collections::BTreeMap::<&str, usize>::new();
+        for tag in self.games.iter().flat_map(|g| &g.meta.tags) {
+            *counts.entry(tag).or_default() += 1;
+        }
+        let mut ranked: Vec<(String, usize)> = counts
+            .into_iter()
+            .map(|(t, n)| (t.to_string(), n))
+            .collect();
+        ranked.sort_by_key(|(_, n)| std::cmp::Reverse(*n));
+        ranked
     }
 
     pub fn toggle_favourite(&mut self, game: usize) {

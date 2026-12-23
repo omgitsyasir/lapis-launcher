@@ -3,7 +3,7 @@
 use rune::{Color, Cx, El, Icon, Spring, Transition, col, el, icon, row, spacer, text};
 
 use super::widgets::*;
-use super::{game, home, library, overlay};
+use super::{discover, game, home, library, overlay};
 use crate::icons;
 use crate::state::{Page, State};
 use crate::theme::*;
@@ -21,6 +21,7 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
     let (key, page) = match s.page {
         Page::Home => ("page-home", home::view(s, inner, tall)),
         Page::Library => ("page-library", library::view(s, inner)),
+        Page::Discover => ("page-discover", discover::view(s, inner)),
         Page::Game(index) => ("page-game", game::view(s, index, inner, tall)),
     };
     let body = match &s.error {
@@ -56,7 +57,7 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
     let shown = match s.page {
         Page::Home => s.games.get(s.focus),
         Page::Game(index) => s.games.get(index),
-        Page::Library => None,
+        Page::Library | Page::Discover => None,
     };
     if let Some(game) = shown {
         root = root.child(
@@ -80,6 +81,7 @@ fn titlebar(s: &State, width: f32, full: bool) -> El {
     let name = match s.page {
         Page::Home => "Home",
         Page::Library => "Library",
+        Page::Discover => "Discover",
         Page::Game(_) => "Game Details",
     };
     let button = |key: &'static str, glyph: &'static Icon, live: bool| {
@@ -177,6 +179,15 @@ fn rail(s: &State) -> El {
                 s.page == Page::Library,
             )
             .on_press(|s: &mut State| s.go(Page::Library)),
+        )
+        .child(
+            item(
+                "nav-discover",
+                &icons::DISCOVER,
+                "Discover",
+                s.page == Page::Discover,
+            )
+            .on_press(|s: &mut State| s.go(Page::Discover)),
         )
         .child(el().grow(1.0))
         .child(sync_state(s))

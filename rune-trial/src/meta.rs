@@ -23,6 +23,13 @@ pub struct Meta {
     pub deck: Option<String>,
     pub trailers: Vec<Trailer>,
     pub screenshots: Vec<String>,
+    pub tags: Vec<String>,
+    pub details: crate::store::Details,
+    pub publisher: String,
+    /// The release day, as `YYYY-MM-DD`.
+    pub released: String,
+    pub store_url: Option<String>,
+    pub install_dir: Option<PathBuf>,
 }
 
 pub struct Trailer {
@@ -75,6 +82,20 @@ impl Meta {
             deck,
             trailers,
             screenshots,
+            tags: Vec::new(),
+            details: Default::default(),
+            publisher: items(&meta["publishers"])
+                .iter()
+                .filter_map(Value::as_str)
+                .take(2)
+                .collect::<Vec<_>>()
+                .join(", "),
+            released: meta["releasedOn"]
+                .as_str()
+                .map(|d| d.chars().take(10).collect())
+                .unwrap_or_default(),
+            store_url: meta["storeUrl"].as_str().map(String::from),
+            install_dir: None,
         }
     }
 }

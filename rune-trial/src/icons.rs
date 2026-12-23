@@ -41,6 +41,15 @@ own!(
     SOUND = "sound",
     STAR = "star",
     PLAY = "play",
+    DISCOVER = "discover",
+    STATS = "stats",
+    SETTINGS = "settings",
+    EXTENSIONS = "extensions",
+    NEWS = "news",
+    CPU = "cpu",
+    FOLDER = "folder",
+    EXTERNAL = "external",
+    SAVE = "save",
 );
 
 shipped!(

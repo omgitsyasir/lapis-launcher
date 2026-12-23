@@ -80,44 +80,19 @@ fn tabs(s: &State, game: &Game) -> El {
         .child(el().w_full().h(1.0).fill(LINE))
 }
 
-/// Wide windows show the description and the week side by side under Overview.
+fn week(game: &Game) -> El {
+    panel()
+        .padding(22.0)
+        .gap(16.0)
+        .child(text("Last 7 days").font(STRONG).color(TEXT))
+        .child(week_chart(&game.week, game.art.palette, 140.0))
+}
+
 fn body(s: &State, game: &Game, room: f32, height: f32) -> El {
-    let about = || {
-        let mut card = panel().padding(22.0).gap(12.0).child(
-            text(game.genres.clone())
-                .font(LABEL)
-                .color(game.art.palette.accent()),
-        );
-        card = card.child(super::badges::all(&game.meta));
-        for line in game.description.lines().filter(|l| !l.trim().is_empty()) {
-            card = card.child(
-                text(line.to_string())
-                    .font(BODY.lh(23.0))
-                    .color(TEXT)
-                    .max_w(720.0)
-                    .wrap(),
-            );
-        }
-        card
-    };
-    let week = || {
-        panel()
-            .padding(22.0)
-            .gap(16.0)
-            .child(text("Last 7 days").font(STRONG).color(TEXT))
-            .child(week_chart(&game.week, game.art.palette, 140.0))
-    };
     let (key, page) = match s.tab {
-        Tab::Overview if room >= 1250.0 => (
-            "overview",
-            row()
-                .gap(20.0)
-                .child(about().grow(1.0).shrink())
-                .child(week().w(room * 0.38)),
-        ),
-        Tab::Overview => ("overview", about()),
+        Tab::Overview => ("overview", super::info::overview(game, room, week(game))),
         Tab::Media => ("media", super::media::view(s, game, room, height)),
-        Tab::Activity => ("activity", week()),
+        Tab::Activity => ("activity", week(game)),
     };
     col().w_full().px(PAD).py(20.0).child(
         page.key(key)

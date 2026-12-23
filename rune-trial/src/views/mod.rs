@@ -1,10 +1,16 @@
 mod badges;
 mod banner;
+mod chips;
+mod discover;
+mod emoji;
+mod facts;
 pub mod game;
 mod glow;
 pub mod home;
+mod info;
 pub mod library;
 mod media;
 pub mod overlay;
 pub mod shell;
+mod slide;
 pub mod widgets;

@@ -91,7 +91,7 @@ fn featured(s: &State, width: f32) -> El {
         .clip_rounded(13.0)
         .on_press(move |s: &mut State| s.open(index, "featured"))
         .child(
-            slide(game, width, height)
+            super::slide::view(game, width, height)
                 .key(format!("art-{}", game.id))
                 .transition(Transition::opacity().combined(Transition::scale(1.05)))
                 .transition_motion(Spring::new(0.6, 0.0), Spring::new(0.4, 0.0)),
@@ -165,29 +165,6 @@ fn featured(s: &State, width: f32) -> El {
         .on_hover_change(|s: &mut State, over, _| s.carousel.over_card = over)
         .child(art)
         .child(strip)
-}
-
-/// The capsule when Steam has a sharp one, else the hero with the game's logo over it.
-fn slide(game: &Game, width: f32, height: f32) -> El {
-    if let Some(feature) = &game.art.feature {
-        return fill(picture(feature));
-    }
-    let mut slide = fill(el()).child(fill(picture(&game.art.hero)));
-    if let Some((logo, ratio)) = &game.art.logo {
-        let w = (width * 0.6).min(height * 0.5 * ratio);
-        let h = w / ratio;
-        slide = slide.child(
-            el().pin(
-                Some((width - w) / 2.0),
-                Some((height - h) / 2.0),
-                None,
-                None,
-            )
-            .size(w, h)
-            .pixels_fit(logo, rune::SurfaceFit::Fit),
-        );
-    }
-    slide
 }
 
 fn recent(s: &State, height: f32) -> El {
