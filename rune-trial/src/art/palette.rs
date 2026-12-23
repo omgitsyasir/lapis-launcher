@@ -1,0 +1,64 @@
+//! The vivid colour read out of a cover, used to theme everything about that game.
+
+use rune::Color;
+
+use crate::theme::rgb;
+
+#[derive(Clone, Copy)]
+pub struct Palette {
+    a: [u8; 3],
+}
+
+impl Palette {
+    /// The strongest hue, weighted by how saturated and bright their pixels are.
+    pub fn from_rgba(rgba: &[u8]) -> Palette {
+        let mut bins = [(0.0_f32, [0.0_f32; 3]); 24];
+        for px in rgba.as_chunks::<4>().0.iter().step_by(17) {
+            let c = [f32::from(px[0]), f32::from(px[1]), f32::from(px[2])];
+            let max = c[0].max(c[1]).max(c[2]);
+            let delta = max - c[0].min(c[1]).min(c[2]);
+            if delta < 24.0 {
+                continue;
+            }
+            let hue = if max == c[0] {
+                ((c[1] - c[2]) / delta).rem_euclid(6.0)
+            } else if max == c[1] {
+                (c[2] - c[0]) / delta + 2.0
+            } else {
+                (c[0] - c[1]) / delta + 4.0
+            };
+            let weight = (delta / max).powi(2) * (max / 255.0).powi(2);
+            let bin = &mut bins[(hue * 4.0) as usize % 24];
+            bin.0 += weight;
+            for (sum, channel) in bin.1.iter_mut().zip(c) {
+                *sum += channel * weight;
+            }
+        }
+        let best = (0..24)
+            .max_by(|&x, &y| bins[x].0.total_cmp(&bins[y].0))
+            .filter(|&i| bins[i].0 > 0.0);
+        let colour = |i: usize| {
+            let mean = bins[i].1.map(|v| v / bins[i].0);
+            let max = mean[0].max(mean[1]).max(mean[2]).max(1.0);
+            // Lift to a readable accent without washing the hue out.
+            mean.map(|v| (v * 235.0 / max) as u8)
+        };
+        Palette {
+            a: best.map_or([79, 124, 255], colour),
+        }
+    }
+
+    pub fn accent(&self) -> Color {
+        rgb(self.a[0], self.a[1], self.a[2])
+    }
+
+    /// Text that stays readable on top of the accent.
+    pub fn on_accent(&self) -> Color {
+        let [r, g, b] = self.a.map(f32::from);
+        if 0.299 * r + 0.587 * g + 0.114 * b > 140.0 {
+            rgb(10, 10, 16)
+        } else {
+            rgb(255, 255, 255)
+        }
+    }
+}

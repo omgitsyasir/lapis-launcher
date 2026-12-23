@@ -11,3 +11,11 @@ publish = false
 rune = { git = "https://github.com/anomalyco/rune", rev = "6e57ad774e94b3409cd24ba138678b43e7e9ff5a" }
 lapis-launcher-core = { path = "../crates/lapis-launcher-core" }
 tokio = { version = "1", features = ["rt-multi-thread"] }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
+
+rusqlite = { version = "0.44", features = ["bundled"] }
+serde_json = "1"
+
+# The artwork painter runs per pixel, which is too slow unoptimised.
+[profile.dev]
+opt-level = 2

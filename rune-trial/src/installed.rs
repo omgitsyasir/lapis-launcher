@@ -1,0 +1,113 @@
+//! Reads the installed launcher's library, read-only: names, playtime and cached art.
+
+use std::path::{Path, PathBuf};
+
+use rusqlite::{Connection, OpenFlags};
+use serde_json::Value;
+
+use crate::data::Entry;
+
+fn data_dir() -> Option<PathBuf> {
+    let local = std::env::var_os("LOCALAPPDATA")?;
+    Some(PathBuf::from(local).join("dev.lapis.launcher-gpui"))
+}
+
+/// The installed library, most recently played first. `None` when there is none to read.
+pub fn library() -> Option<Vec<Entry>> {
+    if std::env::var_os("LAPIS_TRIAL_MOCK").is_some() {
+        return None;
+    }
+    let dir = data_dir()?;
+    let db = dir.join("records.db");
+    let con = Connection::open_with_flags(db, OpenFlags::SQLITE_OPEN_READ_ONLY).ok()?;
+    let entries = query(&con, &dir.join("media")).ok()?;
+    (!entries.is_empty()).then_some(entries)
+}
+
+fn query(con: &Connection, media: &Path) -> rusqlite::Result<Vec<Entry>> {
+    let mut games = con.prepare(
+        "SELECT g.id, g.title, g.document,
+                COALESCE((SELECT state FROM device_installs d WHERE d.game_id = g.id), ''),
+                (SELECT install_size_bytes FROM device_installs d WHERE d.game_id = g.id),
+                (SELECT SUM(seconds) FROM playtime_totals p WHERE p.game_id = g.id),
+                (SELECT SUM(sessions) FROM playtime_totals p WHERE p.game_id = g.id),
+                (SELECT CAST(julianday('now') - julianday(MAX(last_played)) AS INTEGER)
+                   FROM playtime_totals p WHERE p.game_id = g.id)
+         FROM game_records g
+         ORDER BY (SELECT MAX(last_played) FROM playtime_totals p WHERE p.game_id = g.id) DESC,
+                  g.title",
+    )?;
+    let mut week = con.prepare(
+        "SELECT CAST(strftime('%w', i.started_at, 'localtime') AS INTEGER),
+                SUM((julianday(i.ended_at) - julianday(i.started_at)) * 24.0)
+         FROM play_intervals i JOIN play_sessions s ON s.id = i.session_id
+         WHERE s.game_id = ?1 AND julianday(i.started_at) > julianday('now', '-7 days')
+         GROUP BY 1",
+    )?;
+    let rows = games.query_map([], |row| {
+        Ok((
+            row.get::<_, String>(0)?,
+            row.get::<_, String>(1)?,
+            row.get::<_, String>(2)?,
+            row.get::<_, String>(3)?,
+            row.get::<_, Option<i64>>(4)?,
+            row.get::<_, Option<i64>>(5)?,
+            row.get::<_, Option<i64>>(6)?,
+            row.get::<_, Option<i64>>(7)?,
+        ))
+    })?;
+    let mut entries = Vec::new();
+    for row in rows {
+        let (id, title, document, state, bytes, seconds, sessions, days_ago) = row?;
+        let document: Value = serde_json::from_str(&document).unwrap_or_default();
+        let meta = &document["metadata"];
+        let list = |key: &str, take: usize, gap: &str| {
+            let items = meta[key].as_array().into_iter().flatten();
+            items
+                .filter_map(Value::as_str)
+                .take(take)
+                .collect::<Vec<_>>()
+                .join(gap)
+        };
+        let image = |kind: &str| {
+            let images = document["artwork"]["images"].as_array()?;
+            let found = images.iter().find(|i| i["kind"] == kind)?;
+            Some(media.join(found["localPath"].as_str()?))
+        };
+        let logo = document["artwork"]["logo"]["localPath"]
+            .as_str()
+            .map(|p| media.join(p));
+        let mut days = [0.0_f32; 7];
+        let hours = week.query_map([&id], |r| {
+            Ok((r.get::<_, i64>(0)?, r.get::<_, Option<f64>>(1)?))
+        })?;
+        for (sunday_first, hours) in hours.flatten() {
+            // Charts start on Monday; SQLite counts from Sunday.
+            days[(sunday_first as usize + 6) % 7] = hours.unwrap_or(0.0) as f32;
+        }
+        entries.push(Entry {
+            developer: list("developers", 2, ", "),
+            genres: list("genres", 3, "  ·  "),
+            description: meta["shortDescription"]
+                .as_str()
+                .unwrap_or("No description yet.")
+                .into(),
+            installed: matches!(state.as_str(), "Installed" | "Running"),
+            size_gb: bytes.map(|b| b as f64 / 1e9),
+            seconds: seconds.unwrap_or(0).max(0) as u64,
+            sessions: sessions.unwrap_or(0).max(0) as u32,
+            days_ago,
+            year: meta["releasedOn"]
+                .as_str()
+                .map_or_else(String::new, |d| d.chars().take(4).collect()),
+            week: days,
+            card: image("Header"),
+            poster: image("Poster"),
+            hero: image("Hero"),
+            logo,
+            id,
+            title,
+        });
+    }
+    Ok(entries)
+}

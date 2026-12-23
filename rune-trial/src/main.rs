@@ -1,77 +1,45 @@
-//! Rune trial of the Lapis Launcher library and game page, on the mock backend.
+//! Rune trial of the Lapis Launcher: a design that takes its colours from each game.
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod art;
-mod detail;
-mod library;
+mod data;
+mod installed;
 mod state;
 mod theme;
-mod ui;
+mod tray;
+mod views;
 
-use rune::{App, AppSpec, Cx, El, Key, KeyEvent, Titlebar, Tx, col, el, row, spacer, text};
-use state::State;
-use theme::*;
+use rune::{App, AppSpec, Key, KeyEvent, Titlebar, Tx};
+use state::{Page, State};
+use views::shell;
 
-const BAR_H: f32 = 40.0;
-const RAIL_W: f32 = 64.0;
+const APP_ID: &str = "dev.lapis.rune-trial";
+const HEADLESS: &[&str] = &[
+    "--snap",
+    "--tree",
+    "--script",
+    "--strip",
+    "--frames",
+    "--list-scenes",
+];
 
-fn view(s: &State, cx: &mut Cx<State>) -> El {
-    let (width, _) = cx.window_size();
-    let titlebar = row()
-        .w_full()
-        .h(BAR_H)
-        .px(20.0)
-        .center_y()
-        .fill(RAIL)
-        .window_drag()
-        .child(text("LAPIS").font(LABEL).color(TEXT))
-        .child(spacer());
-    let rail = col()
-        .w(RAIL_W)
-        .h_full()
-        .py(12.0)
-        .gap(8.0)
-        .center_y()
-        .fill(RAIL)
-        .child(
-            el().size(36.0, 36.0)
-                .radius(12.0)
-                .center()
-                .fill(ACCENT)
-                .child(text("L").font(HEADING).color(TEXT)),
-        );
-    let page = match s.open {
-        Some(index) => col().key("detail").child(detail::view(s, index)),
-        None => col().key("library").child(library::view(s, width - RAIL_W)),
-    };
-    let body = match &s.error {
-        Some(error) => col()
-            .padding(32.0)
-            .child(text(error.clone()).font(BODY).color(TEXT)),
-        None => page,
-    };
-    col().w_full().h_full().fill(BG).child(titlebar).child(
-        row()
-            .w_full()
-            .grow(1.0)
-            .min_h(0.0)
-            .child(rail)
-            .child(body.grow(1.0).h_full().min_h(0.0)),
-    )
-}
-
-fn on_key(s: &mut State, event: &KeyEvent, _tx: &mut Tx) -> bool {
-    if event.key == Key::Escape && s.open.is_some() {
-        s.open = None;
-        return true;
+fn on_key(s: &mut State, event: &KeyEvent, tx: &mut Tx) -> bool {
+    match event.key {
+        Key::Function(11) => tx.toggle_full_screen(),
+        Key::Command('k') => shell::open_palette(s, tx),
+        Key::Escape if s.palette_open => s.palette_open = false,
+        Key::Escape if matches!(s.page, Page::Game(_)) => s.back(),
+        Key::Escape if s.full_screen => tx.set_full_screen(false),
+        _ => return false,
     }
-    false
+    true
 }
 
-/// Headless snapshots load synchronously so the first frame has data.
+/// Headless scenes need the data before they can pick a page.
 fn loaded(s: &mut State) {
-    state::apply(s, state::load());
+    s.gem = art::gem();
+    state::apply(s, data::load());
 }
 
 fn main() {
@@ -79,15 +47,39 @@ fn main() {
         setup: Some(state::start),
         poll: Some(state::poll),
         on_key: Some(on_key),
-        min_size: Some((900.0, 600.0)),
+        min_size: Some((1000.0, 660.0)),
         scenes: &[
-            ("library", loaded),
-            ("detail", |s| {
+            ("home", loaded),
+            ("library", |s| {
                 loaded(s);
-                s.open = Some(0);
+                s.go(Page::Library);
+            }),
+            ("game", |s| {
+                loaded(s);
+                s.open(0, "none");
             }),
         ],
-        ..AppSpec::new("Lapis (Rune trial)", (1280.0, 800.0), State::default, view)
+        ..AppSpec::new("Lapis", (1390.0, 870.0), State::default, shell::view)
     };
-    App::new(spec).titlebar(Titlebar::new(BAR_H)).run();
+    // Headless renders must not claim the instance or put an icon in the tray.
+    let headless = std::env::args().any(|a| HEADLESS.contains(&a.as_str()));
+    if !headless && !rune::single_instance(APP_ID) {
+        return;
+    }
+    let app = App::new(spec)
+        .titlebar(Titlebar::new(shell::BAR_H))
+        .on_window_geometry(|s, geometry, _| {
+            s.full_screen = geometry.full_screen;
+            false
+        });
+    let tray = if headless {
+        None
+    } else {
+        tray::install(app.handle())
+    };
+    // With a tray, closing the window hides Lapis there; without one it quits.
+    match tray {
+        Some(_) => app.keep_running().release_gpu_when_closed().run(),
+        None => app.run(),
+    }
 }

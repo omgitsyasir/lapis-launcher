@@ -1,100 +1,144 @@
-//! App state and the Tokio bridge to `lapis-launcher-core`.
+//! App state, the background load and the simulated launch.
 
-use std::sync::mpsc::{Receiver, channel};
+use std::collections::HashSet;
 
-use lapis_launcher_core::Backend;
-use rune::{El, Pixels, SurfaceFit, TextEdit, Tx, Waker, el};
+use rune::{TextEdit, Tx, Waker};
 
-use crate::art;
+use crate::data::{self, Game};
 
-/// Extra copies of the mock library, to judge scrolling: `LAPIS_TRIAL_COPIES=50`.
-const COPIES_VAR: &str = "LAPIS_TRIAL_COPIES";
+const LAUNCH_SECONDS: f64 = 2.6;
 
-pub struct Game {
-    pub id: String,
-    pub title: String,
-    pub developer: String,
-    pub genres: String,
-    pub description: String,
-    pub installed: bool,
-    pub size_gb: Option<f64>,
-    pub cover: Pixels,
-    pub hero: Pixels,
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+pub enum Page {
+    #[default]
+    Home,
+    Library,
+    Game(usize),
+}
+
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+pub enum Tab {
+    #[default]
+    Overview,
+    Activity,
+}
+
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+pub enum Filter {
+    #[default]
+    All,
+    Installed,
+    Favourites,
+}
+
+pub struct Launch {
+    pub game: usize,
+    pub started: Option<f64>,
+    pub progress: f32,
 }
 
 #[derive(Default)]
 pub struct State {
     pub games: Vec<Game>,
-    pub open: Option<usize>,
+    pub gem: rune::Pixels,
+    pub page: Page,
+    pub history: Vec<Page>,
+    pub future: Vec<Page>,
+    pub by_title: bool,
+    pub posters: bool,
+    pub full_screen: bool,
+    /// The game whose colours light the window.
+    pub focus: usize,
+    /// Which card was opened, so its cover flies into the game page and back.
+    pub flight: String,
+    pub tab: Tab,
+    pub filter: Filter,
     pub query: TextEdit,
-    pub installed_only: bool,
-    pub notice: bool,
-    incoming: Option<Receiver<Result<Vec<Game>, String>>>,
+    pub favourites: HashSet<String>,
+    pub palette_open: bool,
+    pub palette_query: TextEdit,
+    pub palette_pick: usize,
+    pub launch: Option<Launch>,
     pub error: Option<String>,
 }
 
 impl State {
-    /// Indices of the games passing the search box and the installed filter.
+    pub fn open(&mut self, game: usize, slot: &str) {
+        self.flight = slot.into();
+        self.go(Page::Game(game));
+        self.focus = game;
+        self.tab = Tab::Overview;
+    }
+
+    pub fn go(&mut self, page: Page) {
+        if page != self.page {
+            self.history.push(self.page);
+            self.future.clear();
+            self.page = page;
+        }
+        self.palette_open = false;
+    }
+
+    pub fn back(&mut self) {
+        if let Some(page) = self.history.pop() {
+            self.future.push(std::mem::replace(&mut self.page, page));
+        }
+    }
+
+    pub fn forward(&mut self) {
+        if let Some(page) = self.future.pop() {
+            self.history.push(std::mem::replace(&mut self.page, page));
+        }
+    }
+
+    pub fn matches(&self, index: usize, query: &str) -> bool {
+        let game = &self.games[index];
+        let needle = query.to_lowercase();
+        game.title.to_lowercase().contains(&needle) || game.genres.to_lowercase().contains(&needle)
+    }
+
     pub fn visible(&self) -> Vec<usize> {
-        let needle = self.query.text.to_lowercase();
-        (0..self.games.len())
-            .filter(|&i| {
-                let game = &self.games[i];
-                (!self.installed_only || game.installed)
-                    && game.title.to_lowercase().contains(&needle)
+        let mut shown: Vec<usize> = (0..self.games.len())
+            .filter(|&i| match self.filter {
+                Filter::All => true,
+                Filter::Installed => self.games[i].installed,
+                Filter::Favourites => self.favourites.contains(&self.games[i].id),
             })
-            .collect()
+            .filter(|&i| self.matches(i, &self.query.text))
+            .collect();
+        // The library arrives most recently played first.
+        if self.by_title {
+            shown.sort_by_key(|&i| self.games[i].title.to_lowercase());
+        }
+        shown
     }
-}
 
-/// An image filling its box, cropped to cover.
-pub fn picture(pixels: &Pixels) -> El {
-    el().pixels_fit(pixels, SurfaceFit::Fill)
-}
-
-/// Loads the mock library on a Tokio runtime; the artwork is drawn on the same thread.
-pub fn load() -> Result<Vec<Game>, String> {
-    let runtime = tokio::runtime::Runtime::new().map_err(|e| e.to_string())?;
-    let entities = runtime
-        .block_on(Backend::mock().list_games())
-        .map_err(|e| e.to_string())?;
-    let copies: usize = std::env::var(COPIES_VAR)
-        .ok()
-        .and_then(|v| v.parse().ok())
-        .unwrap_or(1);
-    let base: Vec<Game> = entities
-        .into_iter()
-        .map(|entity| Game {
-            id: entity.id.to_string(),
-            developer: entity.metadata.developers.join(", "),
-            genres: entity.metadata.genres.join("  ·  "),
-            description: entity
-                .metadata
-                .description
-                .or(entity.metadata.short_description)
-                .unwrap_or_else(|| "No description yet.".into()),
-            installed: entity.install_dir.is_some(),
-            size_gb: entity.install_size_bytes.map(|b| b as f64 / 1e9),
-            cover: art::generate(&entity.title, 300, 450),
-            hero: art::generate(&entity.title, 960, 400),
-            title: entity.title,
-        })
-        .collect();
-    let mut games = Vec::new();
-    for copy in 0..copies.max(1) {
-        games.extend(base.iter().map(|g| Game {
-            id: format!("{}-{copy}", g.id),
-            title: g.title.clone(),
-            developer: g.developer.clone(),
-            genres: g.genres.clone(),
-            description: g.description.clone(),
-            installed: g.installed,
-            size_gb: g.size_gb,
-            cover: g.cover.clone(),
-            hero: g.hero.clone(),
-        }));
+    pub fn palette_results(&self) -> Vec<usize> {
+        let needle = self.palette_query.text.to_lowercase();
+        let mut found: Vec<usize> = (0..self.games.len())
+            .filter(|&i| self.matches(i, &needle))
+            .collect();
+        // Title matches rank above genre-only ones.
+        found.sort_by_key(|&i| !self.games[i].title.to_lowercase().contains(&needle));
+        found.truncate(6);
+        found
     }
-    Ok(games)
+
+    pub fn play(&mut self, game: usize, tx: &mut Tx) {
+        self.launch = Some(Launch {
+            game,
+            started: None,
+            progress: 0.0,
+        });
+        tx.wake_after(std::time::Duration::from_millis(16));
+    }
+
+    pub fn toggle_favourite(&mut self, game: usize) {
+        let id = self.games[game].id.clone();
+        if !self.favourites.remove(&id) {
+            self.favourites.insert(id);
+        }
+    }
 }
 
 pub fn apply(state: &mut State, loaded: Result<Vec<Game>, String>) {
@@ -104,26 +148,28 @@ pub fn apply(state: &mut State, loaded: Result<Vec<Game>, String>) {
     }
 }
 
-/// `AppSpec::setup`: start loading off the UI thread and wake the window when done.
-pub fn start(state: &mut State, waker: Waker) {
-    if !state.games.is_empty() || state.incoming.is_some() {
-        return;
+/// Loads the library before the first frame. Content that arrives later and fades in
+/// leaves Rune's real window redrawing forever (one core busy), and painting is quick.
+pub fn start(state: &mut State, _waker: Waker) {
+    if state.games.is_empty() && state.error.is_none() {
+        state.gem = crate::art::gem();
+        apply(state, data::load());
     }
-    let (send, receive) = channel();
-    state.incoming = Some(receive);
-    std::thread::spawn(move || {
-        if send.send(load()).is_ok() {
-            waker();
-        }
-    });
 }
 
-/// `AppSpec::poll`: take the loaded library once it arrives.
-pub fn poll(state: &mut State, _now: f64, _tx: &mut Tx) -> bool {
-    let Some(loaded) = state.incoming.as_ref().and_then(|r| r.try_recv().ok()) else {
-        return false;
-    };
-    state.incoming = None;
-    apply(state, loaded);
-    true
+/// `AppSpec::poll`: advance a simulated launch.
+pub fn poll(state: &mut State, now: f64, tx: &mut Tx) -> bool {
+    let mut changed = false;
+    if let Some(launch) = &mut state.launch {
+        let started = *launch.started.get_or_insert(now);
+        let elapsed = now - started;
+        launch.progress = (elapsed / LAUNCH_SECONDS).min(1.0) as f32;
+        if elapsed > LAUNCH_SECONDS + 1.4 {
+            state.launch = None;
+        } else {
+            tx.wake_after(std::time::Duration::from_millis(16));
+        }
+        changed = true;
+    }
+    changed
 }
