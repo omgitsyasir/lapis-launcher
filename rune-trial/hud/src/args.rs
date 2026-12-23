@@ -9,6 +9,7 @@ pub const USAGE: &str = "\
 usage: lapis-rune-hud                       beside a game started by Lapis (LAPIS_IPC_* set)
        lapis-rune-hud --game <name>         on its own, for a game named here
        lapis-rune-hud --demo                on its own, with a made-up game
+         --for <seconds>                    exits by itself after this long
 options: --accent <rrggbb>  --played <seconds>  --expanded  --hidden  --full-motion
          --corner <top-left|top-right|bottom-left|bottom-right>
          --toggle-key <keys>  --mode-key <keys>";
@@ -26,6 +27,8 @@ pub struct Args {
     pub hidden: bool,
     /// Slide and resize even where Windows has animations turned off.
     pub full_motion: bool,
+    /// Exit after this long; `None` runs until stopped.
+    pub lasts: Option<Duration>,
     pub corner: Corner,
     pub toggle_key: String,
     pub mode_key: String,
@@ -40,6 +43,7 @@ impl Default for Args {
             expanded: false,
             hidden: false,
             full_motion: false,
+            lasts: None,
             corner: Corner::default(),
             toggle_key: TOGGLE_KEY.into(),
             mode_key: MODE_KEY.into(),
@@ -66,6 +70,12 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Args, String> {
                 let seconds = text.parse::<u32>();
                 let seconds = seconds.map_err(|_| format!("not a number of seconds: {text}"))?;
                 parsed.played = Duration::from_secs(seconds.into());
+            }
+            "--for" => {
+                let text = value()?;
+                let seconds = text.parse::<u32>();
+                let seconds = seconds.map_err(|_| format!("not a number of seconds: {text}"))?;
+                parsed.lasts = Some(Duration::from_secs(seconds.into()));
             }
             "--corner" => {
                 let text = value()?;

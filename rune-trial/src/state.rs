@@ -139,6 +139,12 @@ impl State {
     }
 
     pub fn play(&mut self, game: usize, tx: &mut Tx) {
+        if let Some(played) = self.games.get(game)
+            && self.prefs.hud
+            && played.installed
+        {
+            crate::hud::show(&played.title, played.art.palette.accent_bytes());
+        }
         self.launch = Some(Launch {
             game,
             started: None,

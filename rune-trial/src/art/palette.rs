@@ -67,6 +67,10 @@ impl Palette {
         (dim(self.a), dim(self.b))
     }
 
+    pub fn accent_bytes(&self) -> [u8; 3] {
+        self.a
+    }
+
     pub fn accent(&self) -> Color {
         rgb(self.a[0], self.a[1], self.a[2])
     }

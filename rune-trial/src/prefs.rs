@@ -9,6 +9,12 @@ use serde_json::{Value, json};
 pub struct Prefs {
     pub carousel: bool,
     pub glow: bool,
+    /// Animate even where Windows has animation effects turned off.
+    pub motion: bool,
+    /// Show the HUD while a game runs.
+    pub hud: bool,
+    /// Draw on the CPU, leaving the graphics driver alone.
+    pub low_power: bool,
     /// Closing the window keeps Lapis in the tray.
     pub to_tray: bool,
     pub favourites: HashSet<String>,
@@ -19,6 +25,9 @@ impl Default for Prefs {
         Prefs {
             carousel: true,
             glow: true,
+            motion: true,
+            hud: true,
+            low_power: false,
             to_tray: true,
             favourites: HashSet::new(),
         }
@@ -36,6 +45,9 @@ impl Prefs {
         Prefs {
             carousel: flag("carousel"),
             glow: flag("glow"),
+            motion: flag("motion"),
+            hud: flag("hud"),
+            low_power: value["lowPower"].as_bool().unwrap_or(false),
             to_tray: flag("toTray"),
             favourites: value["favourites"]
                 .as_array()
@@ -52,6 +64,9 @@ impl Prefs {
         json!({
             "carousel": self.carousel,
             "glow": self.glow,
+            "motion": self.motion,
+            "hud": self.hud,
+            "lowPower": self.low_power,
             "toTray": self.to_tray,
             "favourites": favourites,
         })

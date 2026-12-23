@@ -7,6 +7,7 @@ mod art;
 mod carousel;
 mod data;
 mod extensions;
+mod hud;
 mod icons;
 mod installed;
 mod media;
@@ -96,16 +97,25 @@ fn main() {
     };
     // Headless renders must not claim the instance or put an icon in the tray.
     let headless = std::env::args().any(|a| HEADLESS.contains(&a.as_str()));
-    if !headless && !rune::single_instance(APP_ID) {
+    // A second copy for testing: `LAPIS_TRIAL_INSTANCE=b` gets an identity of its own.
+    let id = match std::env::var("LAPIS_TRIAL_INSTANCE") {
+        Ok(name) => format!("{APP_ID}.{name}"),
+        Err(_) => APP_ID.into(),
+    };
+    if !headless && !rune::single_instance(&id) {
         return;
     }
-    let app = App::new(spec)
+    let prefs = prefs::Prefs::load();
+    let mut app = App::new(spec)
         .titlebar(Titlebar::new(shell::BAR_H))
         .on_window_geometry(|s, geometry, _| {
             s.full_screen = geometry.full_screen;
             false
         });
-    let tray = if headless || !prefs::Prefs::load().to_tray {
+    if prefs.low_power && !headless {
+        app = app.cpu_first(rune::CpuFirst::Only);
+    }
+    let tray = if headless || !prefs.to_tray {
         None
     } else {
         tray::install(app.handle())

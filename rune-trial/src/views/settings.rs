@@ -99,6 +99,13 @@ pub fn view(s: &State, width: f32) -> El {
             "Lets the game's colours light the window behind it.",
             prefs.glow,
             |p| p.glow = !p.glow,
+        ))
+        .child(option(
+            "motion",
+            "Animations",
+            "Animates even though Windows' animation effects may be off. Turn off to follow Windows.",
+            prefs.motion,
+            |p| p.motion = !p.motion,
         ));
     let window = section("Window").child(option(
         "tray",
@@ -106,6 +113,24 @@ pub fn view(s: &State, width: f32) -> El {
         "Closing the window hides Lapis. Takes effect the next time it starts.",
         prefs.to_tray,
         |p| p.to_tray = !p.to_tray,
+    ))
+    .child(option(
+        "low-power",
+        "Low-power rendering",
+        "Draws on the processor. On this kind of graphics card the usual renderer keeps a whole core busy while Lapis is idle. Takes effect the next time it starts.",
+        prefs.low_power,
+        |p| p.low_power = !p.low_power,
+    ));
+    let overlay = section("In-game HUD").child(option(
+        "hud",
+        "Show the HUD when you press Play",
+        if crate::hud::built() {
+            "Clock, session time, CPU, GPU and memory in a corner. Ctrl+Alt+H hides it."
+        } else {
+            "Build rune-trial/hud first; see its README."
+        },
+        prefs.hud,
+        |p| p.hud = !p.hud,
     ));
     let keys = section("Shortcuts")
         .child(shortcut("Ctrl + K", "Search games"))
@@ -134,6 +159,7 @@ pub fn view(s: &State, width: f32) -> El {
                         .gap(16.0)
                         .child(looks)
                         .child(window)
+                        .child(overlay)
                         .child(keys)
                         .child(about),
                 ),

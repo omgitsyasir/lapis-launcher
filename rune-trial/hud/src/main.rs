@@ -119,6 +119,13 @@ fn start(args: &Args, config: Option<Config>) -> std::io::Result<()> {
     if !args.hidden {
         control.set_visible(true);
     }
+    // A starter that may itself quit can't be relied on to stop this.
+    if let Some(lasts) = args.lasts {
+        std::thread::Builder::new().spawn(move || {
+            std::thread::sleep(lasts);
+            std::process::exit(0);
+        })?;
+    }
     app.init(move || control).run();
     Ok(())
 }

@@ -15,6 +15,9 @@ const CAPTION_W: f32 = 150.0;
 
 pub fn view(s: &State, cx: &mut Cx<State>) -> El {
     let (width, height) = cx.window_size();
+    if s.prefs.motion {
+        cx.reduced_motion(false);
+    }
     let full = cx.is_full_screen();
     let inner = width - RAIL_W - 1.0;
     let tall = height - BAR_H - 1.0;
