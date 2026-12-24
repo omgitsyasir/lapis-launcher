@@ -7,7 +7,7 @@ use std::time::Duration;
 use rune::Tx;
 
 use crate::data::Game;
-use crate::engine::{Engine, Job, Offer};
+use crate::engine::{Engine, Job};
 use crate::state::State;
 
 const NOTICE_SECONDS: f64 = 6.0;
@@ -37,7 +37,6 @@ pub struct Live {
     pub closed: Option<String>,
     pub runs: std::collections::HashMap<String, Run>,
     pub jobs: Vec<Job>,
-    pub offer: Option<Offer>,
     pub notice: Option<Notice>,
 }
 
@@ -102,25 +101,21 @@ impl State {
         self.entities.get(self.games.get(game)?.record())
     }
 
-    /// The dialog, a running install and a notice at once, for a headless render.
+    /// The install dialog, a running install and a notice at once, for a headless render.
     pub fn sample_install(&mut self) {
         let Some(record) = self.games.get(self.focus).map(|g| g.record().to_string()) else {
             return;
         };
         self.live.jobs.push(Job {
             id: uuid::Uuid::nil(),
-            game: record.clone(),
+            game: record,
             state: lapis_domain::TransferState::Running,
             done: 6_200_000_000,
             total: Some(14_100_000_000),
             speed: Some(48_000_000.0),
             error: None,
         });
-        self.live.offer = Some(Offer {
-            game: record,
-            server: "Living room server".into(),
-            destination: "E:/Games/Example".into(),
-        });
+        crate::areas::get::wizard::sample(self);
         let title = self.titled("Playing", Some(self.focus));
         self.say(
             Some(self.focus),
@@ -130,7 +125,8 @@ impl State {
         );
     }
 
-    fn find(&self, record: &str) -> Option<usize> {
+    /// Where the page's list has the game with this record.
+    pub fn find(&self, record: &str) -> Option<usize> {
         self.games.iter().position(|g| g.record() == record)
     }
 
@@ -185,20 +181,10 @@ impl State {
         }
     }
 
-    /// Asks where the game could come from; the answer opens the dialog.
+    /// Opens the install dialog: where the game could come from and which folder it goes to.
     pub fn ask_install(&mut self, game: usize) {
-        if let Some(record) = self.games.get(game).map(|g| g.record().to_string())
-            && let Some(engine) = self.engine()
-        {
-            engine.offer(&record);
-        }
-    }
-
-    pub fn install(&mut self) {
-        if let Some(offer) = self.live.offer.take()
-            && let Some(engine) = self.engine()
-        {
-            engine.install(&offer.game);
+        if let Some(record) = self.games.get(game).map(|g| g.record().to_string()) {
+            crate::areas::get::wizard::open(self, &record);
         }
     }
 
@@ -206,15 +192,6 @@ impl State {
         let job = self.live.jobs.iter().find(|j| j.id == id);
         if let (Some(engine), Some(job)) = (&self.live.engine, job) {
             engine.cancel(&job.game, job.id);
-        }
-    }
-
-    pub fn flip_extension(&mut self, id: &str) {
-        let on = self.extensions.iter().find(|e| e.id == id);
-        if let Some(on) = on.map(|e| e.enabled)
-            && let Some(engine) = self.engine()
-        {
-            engine.set_extension(id, !on);
         }
     }
 

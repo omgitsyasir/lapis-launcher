@@ -52,36 +52,16 @@ impl State {
                 let title = self.titled("Problem with", game);
                 self.say(game, title, reason, true);
             }
-            News::Offer(offer) => self.live.offer = Some(offer),
-            News::NoServer(record) => self.no_server(&record),
             News::Job(job) => self.hear_job(job),
             News::JobGone(id) => self.live.jobs.retain(|j| j.id != id),
             News::Library(entries, activity) => {
                 self.refresh(entries);
                 self.activity = activity;
             }
-            News::Extensions(list) => self.extensions = list,
             News::Entities(games) => self.take_entities(games),
             News::Answer(answer) => answer(self),
             News::Event(event) => crate::areas::hear(self, &event),
-            News::ExtensionRefused(reason) => {
-                self.say(None, "The extension did not change".into(), reason, true);
-            }
         }
-    }
-
-    fn no_server(&mut self, record: &str) {
-        let game = self.find(record);
-        let app = game.and_then(|g| self.games.get(g)?.meta.app);
-        let detail = match app {
-            Some(app) => {
-                crate::system::steam_install(app);
-                "Continue in Steam, which installs the games you own"
-            }
-            None => "Add a Lapis server that has it, in the installed launcher",
-        };
-        let title = self.titled("Install", game);
-        self.say(game, title, detail, app.is_none());
     }
 
     fn hear_job(&mut self, job: Job) {
@@ -100,7 +80,11 @@ impl State {
         let game = self.find(&job.game);
         let (verb, detail) = match job.state {
             TransferState::Completed => ("Installed", "Ready to play".to_string()),
-            TransferState::Cancelled => ("Cancelled", "The install was stopped".to_string()),
+            TransferState::Cancelled => (
+                "Cancelled",
+                "What was fetched is kept, to resume".to_string(),
+            ),
+            TransferState::Interrupted => ("Interrupted", "Resume it in Downloads".to_string()),
             _ => (
                 "Could not install",
                 job.error.unwrap_or_else(|| "The transfer stopped".into()),

@@ -1,12 +1,12 @@
-//! What the engine is doing: the corner notice, install progress and the install dialog.
+//! What the engine is doing: the corner notice and install progress.
 
-use rune::{Color, El, Spring, Transition, col, el, row, spacer, text};
+use rune::{Color, El, Spring, Transition, col, el, row, text};
 
 use super::widgets::*;
 use crate::data::Game;
 use crate::engine::Job;
 use crate::icons;
-use crate::state::State;
+use crate::state::{Page, State};
 use crate::theme::*;
 
 const BAR: f32 = 206.0;
@@ -81,11 +81,17 @@ fn progress(s: &State, job: &Job) -> El {
 
 /// The stack in the bottom right corner.
 pub fn corner(s: &State) -> Option<El> {
-    if s.live.jobs.is_empty() && s.live.notice.is_none() {
+    // The Downloads page lists them itself, and a dialog's buttons must stay clear.
+    let shown = if s.page == Page::Transfers || s.dialog.is_some() {
+        0
+    } else {
+        SHOWN
+    };
+    if (s.live.jobs.is_empty() || shown == 0) && s.live.notice.is_none() {
         return None;
     }
     let mut stack = col().pin(None, None, Some(24.0), Some(24.0)).gap(12.0);
-    for job in s.live.jobs.iter().take(SHOWN) {
+    for job in s.live.jobs.iter().take(shown) {
         stack = stack.child(progress(s, job));
     }
     if let Some(notice) = &s.live.notice {
@@ -117,60 +123,4 @@ pub fn corner(s: &State) -> Option<El> {
         );
     }
     Some(stack)
-}
-
-fn line(name: &'static str, value: String) -> El {
-    col()
-        .w_full()
-        .gap(5.0)
-        .child(text(name).font(LABEL).color(muted()))
-        .child(text(value).font(BODY).color(ink()).wrap())
-}
-
-/// Asks before a download starts.
-pub fn offer(s: &State) -> Option<El> {
-    let offer = s.live.offer.as_ref()?;
-    let game = s.games.iter().find(|g| g.record() == offer.game)?;
-    let card = panel()
-        .key("install-dialog")
-        .role("dialog")
-        .label("Install")
-        .modal(true, |s: &mut State| s.live.offer = None)
-        .w(480.0)
-        .padding(24.0)
-        .gap(18.0)
-        .fill(Color::srgba_u8(18, 18, 30, 235))
-        .backdrop_blur(40.0)
-        .transition(Transition::scale(0.95).combined(Transition::opacity()))
-        .transition_motion(Spring::new(0.35, 0.2), Spring::new(0.18, 0.0))
-        .child(
-            text(format!("Install {}", game.title))
-                .font(HEADING)
-                .color(ink()),
-        )
-        .child(line("From", offer.server.clone()))
-        .child(line("Into", offer.destination.display().to_string()))
-        .child(
-            row()
-                .w_full()
-                .gap(10.0)
-                .center_y()
-                .child(spacer())
-                .child(
-                    outline("install-no", &icons::BACK, "Not now", muted())
-                        .h(42.0)
-                        .on_press(|s: &mut State| s.live.offer = None),
-                )
-                .child(
-                    action("install-yes", &icons::DOWNLOAD, "Install", game.art.palette)
-                        .on_press(|s: &mut State| s.install()),
-                ),
-        );
-    Some(
-        fill(el())
-            .key("install-scrim")
-            .fill(Color::BLACK.alpha(0.5))
-            .transition(Transition::opacity())
-            .child(col().w_full().h_full().center().child(card)),
-    )
 }

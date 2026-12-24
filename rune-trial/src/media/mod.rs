@@ -1,6 +1,6 @@
 //! Remote media: streamed trailers, disk-cached pictures.
 
-mod cache;
+pub mod cache;
 mod hls;
 mod theatre;
 

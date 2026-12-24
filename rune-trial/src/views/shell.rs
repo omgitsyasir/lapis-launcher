@@ -87,10 +87,10 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
     if let Some(notices) = super::notices::corner(s) {
         root = root.child(notices);
     }
-    if let Some(offer) = super::notices::offer(s) {
-        root = root.child(offer);
+    if let Some(hint) = areas::get::drop_hint(s) {
+        root = root.child(hint);
     }
-    root
+    areas::get::catch_drops(root)
 }
 
 fn titlebar(s: &State, width: f32, full: bool) -> El {
@@ -222,7 +222,7 @@ fn rail(s: &State) -> El {
                 "Extensions",
                 s.page == Page::Extensions,
             )
-            .on_press(|s: &mut State| s.go(Page::Extensions)),
+            .on_press(|s: &mut State| s.visit(Page::Extensions)),
         )
         .child(
             item("nav-saves", &icons::SAVE, "Saves", s.page == Page::Saves)

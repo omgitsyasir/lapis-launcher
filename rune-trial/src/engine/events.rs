@@ -50,6 +50,15 @@ pub async fn listen(backend: Backend, outbox: Outbox) {
         }
     }
     while let Ok(event) = events.recv().await {
+        // The Downloads page follows whole jobs, not only what the corner shows of them.
+        if matches!(
+            event,
+            EngineEvent::TransferChanged { .. }
+                | EngineEvent::TransferRemoved { .. }
+                | EngineEvent::Resync
+        ) {
+            outbox.tell(News::Event(event.clone()));
+        }
         match event {
             EngineEvent::GameStarted { game_id, .. } => {
                 outbox.tell(News::Started(game_id.to_string()));
