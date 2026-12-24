@@ -136,7 +136,10 @@ fn main() {
             }),
             ("extensions", |s| {
                 loaded(s);
-                s.go(Page::Extensions);
+                s.visit(Page::Extensions);
+                settle(s);
+                areas::get::pose(s);
+                settle(s);
             }),
             ("settings", |s| {
                 loaded(s);
@@ -170,10 +173,14 @@ fn main() {
                 loaded(s);
                 s.visit(Page::Add);
                 settle(s);
+                areas::get::pose(s);
+                settle(s);
             }),
             ("transfers", |s| {
                 loaded(s);
                 s.visit(Page::Transfers);
+                settle(s);
+                areas::get::pose(s);
                 settle(s);
             }),
             ("saves", |s| {

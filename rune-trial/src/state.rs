@@ -114,6 +114,7 @@ impl State {
         match page {
             Page::Add => crate::areas::get::enter_add(self),
             Page::Transfers => crate::areas::get::enter_transfers(self),
+            Page::Extensions => crate::areas::get::ext::enter(self),
             Page::Saves => crate::areas::launch::enter_saves(self),
             Page::Settings => self.section.enter(self),
             _ => {}

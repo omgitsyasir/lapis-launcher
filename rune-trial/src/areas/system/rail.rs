@@ -58,7 +58,7 @@ fn open(s: &mut State, item: Item) {
         Item::Discover => s.go(Page::Discover),
         Item::Saves => s.visit(Page::Saves),
         Item::Stats => s.go(Page::Stats),
-        Item::Extensions => s.go(Page::Extensions),
+        Item::Extensions => s.visit(Page::Extensions),
     }
 }
 

@@ -24,6 +24,10 @@ pub fn data_dir() -> Option<PathBuf> {
     if let Some(dir) = other.filter(|_| cfg!(debug_assertions)) {
         return Some(PathBuf::from(dir));
     }
+    // Tests never read the player's own library.
+    if cfg!(test) {
+        return None;
+    }
     let local = std::env::var_os("LOCALAPPDATA")?;
     Some(PathBuf::from(local).join("dev.lapis.launcher-gpui"))
 }

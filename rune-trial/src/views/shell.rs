@@ -114,10 +114,10 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
     if s.palette_open {
         root = root.child(overlay::palette(s));
     }
-    if let Some(offer) = super::notices::offer(s) {
-        root = root.child(offer);
+    if let Some(hint) = areas::get::drop_hint(s) {
+        root = root.child(hint);
     }
-    root
+    areas::get::catch_drops(root)
 }
 
 fn titlebar(s: &State, width: f32, end: f32) -> El {

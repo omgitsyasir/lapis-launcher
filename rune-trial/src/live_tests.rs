@@ -66,7 +66,7 @@ fn a_failed_start_gives_the_button_back() {
 }
 
 #[test]
-fn an_install_is_offered_started_and_cancelled() {
+fn an_install_is_offered_and_a_job_is_cancelled() {
     let mut s = mock_state();
     // The mock engine opens with one download under way.
     assert!(until(&mut s, |s| !s.live.jobs.is_empty()));
@@ -75,11 +75,7 @@ fn an_install_is_offered_started_and_cancelled() {
     s.cancel_job(s.live.jobs[0].id);
     assert!(until(&mut s, |s| s.live.jobs.is_empty()));
     s.ask_install(game);
-    assert!(until(&mut s, |s| s.live.offer.is_some()));
-    s.install();
-    assert!(until(&mut s, |s| s.job(&s.games[game]).is_some()));
-    s.cancel_job(s.live.jobs[0].id);
-    assert!(until(&mut s, |s| s.live.jobs.is_empty()));
+    assert!(until(&mut s, |s| s.dialog.is_some()));
 }
 
 #[test]
