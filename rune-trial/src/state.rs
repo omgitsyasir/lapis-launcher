@@ -240,13 +240,18 @@ impl State {
         let Page::Game(index) = self.page else {
             return false;
         };
-        match self.games.get(index) {
-            Some(game) if game.id != self.records.game => {
-                self.records = records::load(&game.id);
-                true
-            }
-            _ => false,
+        let Some(game) = self.games.get(index).map(|g| g.id.clone()) else {
+            return false;
+        };
+        if game == self.records.game && !self.records.stale {
+            return false;
         }
+        if game != self.records.game {
+            self.records = Records::of(&game);
+        }
+        self.records.stale = false;
+        records::read(self, game);
+        true
     }
 
     pub fn toggle_favourite(&mut self, game: usize) {

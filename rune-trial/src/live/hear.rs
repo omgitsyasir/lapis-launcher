@@ -1,6 +1,6 @@
 //! What changes when the engine answers.
 
-use lapis_domain::TransferState;
+use lapis_domain::{GameState, TransferState};
 
 use super::Run;
 use crate::data::Entry;
@@ -45,6 +45,7 @@ impl State {
                     s => format!("Played for {} min", s / 60),
                 };
                 self.say(game, title, played, false);
+                crate::areas::launch::ended(self, &record);
             }
             News::Refused(record, reason) => {
                 // A failed stop leaves the game running.
@@ -104,6 +105,12 @@ impl State {
     }
 
     fn take_entities(&mut self, games: Vec<lapis_engine::GameEntity>) {
+        if self.entities.is_empty() {
+            // Games that were already suspended when Lapis opened.
+            let paused = games.iter().filter(|g| g.state == GameState::Suspended);
+            let paused = paused.map(|g| (g.id.to_string(), Run::Paused));
+            self.live.runs.extend(paused);
+        }
         self.entities = games.into_iter().map(|g| (g.id.to_string(), g)).collect();
         let shown = |id: &String| self.games.iter().any(|g| g.record() == id);
         let gone = self
@@ -168,7 +175,7 @@ impl State {
                 game.meta = entry.meta.clone();
             }
         }
-        // Read again when a game page next needs them.
-        self.records = Default::default();
+        // Read again when a game page next needs them; the old ones show until then.
+        self.records.stale = true;
     }
 }
