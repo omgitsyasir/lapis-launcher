@@ -35,7 +35,9 @@ mod tree;
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use lapis_domain::{ProcessorTool, ScriptsSettings};
-use lapis_engine::{AchievementFormatDto, EmulatorSaveDir, PendingActionDto, ScriptReport};
+use lapis_engine::{
+    AchievementFormatDto, EmulatorSaveDir, EmulatorSaves, PendingActionDto, ScriptReport,
+};
 use lapis_launcher_core::{EmulatorStatus, Identity};
 use rune::{El, col};
 use uuid::Uuid;
@@ -44,11 +46,13 @@ use crate::state::State;
 use crate::views::controls::note;
 use shared::Loaded;
 
+pub use emulator::in_short as emulator_in_short;
 pub use events::{ended, hear, noticed};
 pub use how::{ask as ask_how, menu as run_menu};
-pub use load::{enter, enter_game, enter_saves, enter_saves_tab};
+pub use load::{enter, enter_game, enter_overview, enter_saves, enter_saves_tab};
 pub use metadata::refresh_button;
 pub use saves_page::view as saves;
+pub use shared::details as unfold;
 
 /// What the Launch and Saves tabs know of the game that is open.
 #[derive(Default)]
@@ -74,6 +78,8 @@ pub struct Store {
     game: GamePage,
     tools: Loaded<Vec<ProcessorTool>>,
     scripts: Loaded<ScriptsSettings>,
+    /// Whether emulated games share one save folder.
+    shared_saves: Loaded<EmulatorSaves>,
     saves: saves_page::Page,
     /// Buttons whose work is under way.
     busy: HashSet<String>,
@@ -167,6 +173,7 @@ pub fn settings(s: &State, _: f32) -> El {
     col()
         .w_full()
         .gap(GAP)
+        .child(emulator::mode_card(s))
         .child(hooks::global_card(s))
         .child(tools::card(s))
         .child(tool_form::card(s))

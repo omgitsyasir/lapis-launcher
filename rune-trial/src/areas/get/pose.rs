@@ -14,8 +14,18 @@ pub fn pose(s: &mut State) {
                 add::look(s, folder);
             }
         }
-        "candidate" => {
-            if let Some(found) = s.areas.get.search.results.last().cloned() {
+        // Of the made-up catalogue, only games of the made-up library have details.
+        "candidate" | "candidate-known" => {
+            let results = &s.areas.get.search.results;
+            let found = if tab == "candidate" {
+                results.last()
+            } else {
+                results.first()
+            };
+            if let Some(found) = found.cloned() {
+                for part in ["look.about", "look.achievements", "look.dlc"] {
+                    s.form.fold(part);
+                }
                 search::look(s, found);
             }
         }

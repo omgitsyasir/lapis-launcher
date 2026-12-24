@@ -113,6 +113,8 @@ fn take(s: &mut State, mut ui: UiPrefs, identity: Option<Identity>) {
     ui.onboarding_complete |= s.ui.onboarding_complete;
     s.ui = ui;
     s.save_ui();
+    (s.prefs.to_tray, s.prefs.tray_unset) = (s.ui.close_to_tray, false);
+    s.prefs.save();
     s.toast(
         "Settings taken over",
         "Kiosk mode follows the next time Lapis starts",
@@ -159,9 +161,11 @@ mod tests {
         s.ui.start_with_os = true;
         let imported = UiPrefs {
             compact_mode: true,
+            close_to_tray: true,
             ..UiPrefs::default()
         };
         take(&mut s, imported, None);
+        assert!(s.prefs.to_tray);
         assert!(s.ui.compact_mode && s.ui.api_enabled && s.ui.start_with_os);
         assert_eq!(s.ui.api_token.as_deref(), Some("0123456789abcdef"));
     }

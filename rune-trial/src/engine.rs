@@ -49,7 +49,7 @@ pub enum News {
     /// Something a page asked for, on its way back to the window.
     Answer(Answer),
     /// An engine event no other news covers, for the pages that follow it.
-    Event(EngineEvent),
+    Event(Box<EngineEvent>),
 }
 
 /// What to do with an answer, run on the window's thread.

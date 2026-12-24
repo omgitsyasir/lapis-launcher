@@ -131,7 +131,7 @@ fn pick(s: &State) -> El {
                 button("to-extensions", &icons::EXTENSIONS, "Open Extensions").on_press(
                     |s: &mut State| {
                         s.close_dialog();
-                        s.go(Page::Extensions);
+                        s.visit(Page::Extensions);
                     },
                 ),
             ));

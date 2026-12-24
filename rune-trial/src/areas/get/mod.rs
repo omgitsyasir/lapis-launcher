@@ -11,6 +11,7 @@ pub mod ext;
 mod graph;
 mod pictures;
 mod pose;
+mod preview;
 mod queue;
 mod queue_rules;
 mod queue_view;

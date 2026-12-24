@@ -40,9 +40,6 @@ pub struct Meta {
     pub links: Vec<GameLink>,
     /// The player chose the tags, so the store's do not replace them.
     pub own_tags: bool,
-    pub hidden: bool,
-    /// Stands in for the title where games are sorted by it.
-    pub sort_title: Option<String>,
     /// Web pictures the player chose that are not downloaded yet.
     pub unfetched: Vec<String>,
 }
@@ -159,8 +156,6 @@ impl Meta {
             facts: serde::Deserialize::deserialize(meta).unwrap_or_default(),
             links: serde::Deserialize::deserialize(&document["user"]["links"]).unwrap_or_default(),
             own_tags,
-            hidden: document["user"]["hidden"] == true,
-            sort_title: document["user"]["sortTitle"].as_str().map(String::from),
             unfetched: Vec::new(),
         }
     }

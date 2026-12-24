@@ -69,6 +69,7 @@ pub enum Dialog {
 
 impl State {
     pub fn show(&mut self, dialog: fn(&State) -> El) {
+        self.end_preview();
         self.dialog = Some(Dialog::View(dialog));
     }
 
@@ -96,7 +97,15 @@ impl State {
         }
     }
 
+    /// Stops a trailer that a dialog played. The media tab's belong to a game and go on.
+    fn end_preview(&mut self) {
+        if self.theatre.game.is_empty() {
+            self.theatre.clear();
+        }
+    }
+
     pub fn close_dialog(&mut self) {
+        self.end_preview();
         self.dialog = None;
         self.form.open = None;
         // What was typed in a dialog goes with it, passphrases above all.

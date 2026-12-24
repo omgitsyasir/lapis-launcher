@@ -25,7 +25,24 @@ pub fn span(seconds: u64) -> String {
     }
 }
 
-fn tile(glyph: &'static Icon, name: &'static str, value: String, note: String, tint: Color) -> El {
+/// Room for four tiles that show a long time and an icon beside each other.
+const ROOMY: f32 = 1000.0;
+
+fn tile(
+    roomy: bool,
+    glyph: &'static Icon,
+    name: &'static str,
+    value: String,
+    note: String,
+    tint: Color,
+) -> El {
+    let badge = roomy.then(|| {
+        el().size(48.0, 48.0)
+            .radius(11.0)
+            .center()
+            .fill(tint.alpha(0.14))
+            .child(icon(glyph, 22.0).color(tint))
+    });
     panel().grow(1.0).shrink().padding(18.0).child(
         row()
             .w_full()
@@ -39,17 +56,12 @@ fn tile(glyph: &'static Icon, name: &'static str, value: String, note: String, t
                     .child(text(note).font(LABEL).color(muted()).truncate()),
             )
             .child(spacer())
-            .child(
-                el().size(48.0, 48.0)
-                    .radius(11.0)
-                    .center()
-                    .fill(tint.alpha(0.14))
-                    .child(icon(glyph, 22.0).color(tint)),
-            ),
+            .children(badge),
     )
 }
 
-fn totals(s: &State) -> El {
+fn totals(s: &State, room: f32) -> El {
+    let roomy = room >= ROOMY;
     let seconds = s.games.iter().map(|g| g.seconds).sum();
     let installed = s.games.iter().filter(|g| g.installed).count();
     let disk: f64 = s.games.iter().filter_map(|g| g.size_gb).sum();
@@ -62,6 +74,7 @@ fn totals(s: &State) -> El {
     };
     let tiles = [
         tile(
+            roomy,
             &icons::CLOCK,
             "Total playtime",
             span(seconds),
@@ -69,6 +82,7 @@ fn totals(s: &State) -> El {
             blue(),
         ),
         tile(
+            roomy,
             &icons::CONTROLLER,
             "Installed games",
             installed.to_string(),
@@ -76,13 +90,21 @@ fn totals(s: &State) -> El {
             green(),
         ),
         tile(
+            roomy,
             &icons::DRIVE,
             "Size on disk",
             format!("{disk:.0} GB"),
             "On this computer".into(),
             blue(),
         ),
-        tile(&icons::CLOUD, "Remotes working", remotes, said.into(), tint),
+        tile(
+            roomy,
+            &icons::CLOUD,
+            "Remotes working",
+            remotes,
+            said.into(),
+            tint,
+        ),
     ];
     let mut line = row().w_full().gap(14.0);
     for (place, tile) in tiles.into_iter().enumerate() {
@@ -173,7 +195,7 @@ fn ranked_line(
         .gap(12.0)
         .radius(8.0)
         .center_y()
-        .hover(Color::WHITE.alpha(0.04))
+        .hover(veil(0.04))
         .on_press(move |s: &mut State| s.open(index, "stats"))
         .child(
             text(format!("#{}", place + 1))
@@ -190,16 +212,12 @@ fn ranked_line(
                 .truncate(),
         )
         .child(
-            el().w(track)
-                .h(8.0)
-                .radius(4.0)
-                .fill(Color::WHITE.alpha(0.04))
-                .child(
-                    el().h(8.0)
-                        .animated_width((track * share).max(8.0), Spring::new(0.8, 0.15))
-                        .radius(4.0)
-                        .fill(game.art.palette.accent()),
-                ),
+            el().w(track).h(8.0).radius(4.0).fill(veil(0.04)).child(
+                el().h(8.0)
+                    .animated_width((track * share).max(8.0), Spring::new(0.8, 0.15))
+                    .radius(4.0)
+                    .fill(game.art.palette.accent()),
+            ),
         )
         .child(spacer())
         .child(
@@ -279,7 +297,7 @@ pub fn view(s: &State, width: f32) -> El {
         .py(24.0)
         .gap(18.0)
         .child(text("Stats & Playtime").font(TITLE).color(ink()))
-        .child(totals(s))
+        .child(totals(s, room))
         .child(ranking(s, room))
         .child(choices(s));
     if let Loading::Failed(why) = &s.areas.library.days.state {

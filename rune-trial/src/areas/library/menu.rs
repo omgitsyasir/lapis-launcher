@@ -6,6 +6,7 @@ use rune::{El, PointerPress, PopupItem, PopupMenu, Tx};
 use super::{bulk, choose, details, memo};
 use crate::live::Run;
 use crate::state::{State, Tab};
+use crate::views::primary;
 
 /// Lets a tile open the menu of its game.
 pub fn on(tile: El, index: usize) -> El {
@@ -33,10 +34,11 @@ pub fn build(s: &State, index: usize) -> PopupMenu {
     // What needs a record of the engine is grey for a demo game.
     let known = row.facts.id.is_some();
     let first = match s.run(game) {
-        Some(Run::Running) => item("stop", "Stop"),
+        Some(Run::Running | Run::Paused) => item("stop", "Stop"),
         Some(_) => item("wait", "Starting or stopping…").enabled(false),
         None if s.job(game).is_some() => item("wait", "Installing…").enabled(false),
         None if game.installed => item("play", "Play"),
+        None if primary::unready(s, game) => item("setup", "Set up…"),
         None => item("install", "Install…").enabled(known),
     };
     let folder = s.entity(index).is_some_and(|g| g.install_dir.is_some());
@@ -100,6 +102,7 @@ pub fn act(s: &mut State, index: usize, picked: &str) {
         "play" => s.play(index),
         "stop" => s.stop(index),
         "install" => s.ask_install(index),
+        "setup" => primary::set_up(s, index),
         "open" => s.open(index, "none"),
         "favourite" => s.toggle_favourite(index),
         "pin" => choose::pin(s, &[record], !s.pinned(index)),

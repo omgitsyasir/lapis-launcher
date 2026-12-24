@@ -26,6 +26,8 @@ pub struct Log {
     pub saves_state: Loading,
     /// Errors that came since the logs were last looked at.
     pub unseen: usize,
+    /// How much wider than usual the drawer was dragged.
+    pub wider: f32,
 }
 
 #[derive(Default, Clone, PartialEq, Eq)]

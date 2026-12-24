@@ -2,7 +2,7 @@
 
 use lapis_domain::{GameSyncKind, RemoteState};
 use lapis_engine::{RemoteDto, SyncStatusState};
-use rune::{Color, El, Icon, el, icon};
+use rune::{Color, El, Icon};
 
 use super::words::{count, when};
 use super::{Store, open};
@@ -107,24 +107,16 @@ pub fn look(s: &State) -> (&'static Icon, Color) {
 }
 
 /// The cloud at the foot of the rail.
-pub fn rail(s: &State) -> El {
-    let (glyph, color) = look(s);
+pub fn rail(s: &State, named: bool) -> El {
     let says = match &s.live.closed {
         Some(_) => "Sync is paused: the library is not open".into(),
         None => s.areas.sync.headline(),
     };
-    el().key("sync-state")
-        .role("button")
+    let name = if named { "Sync" } else { says.as_str() };
+    crate::areas::library::rail::lit("sync-state".into(), look(s), name, false, named)
         .label(says.clone())
         .help(says)
-        .focusable(true)
-        .size(44.0, 44.0)
-        .radius(11.0)
-        .center()
-        .hover(veil(0.06))
-        .press_scale(0.9)
         .on_press(|s: &mut State| open(s))
-        .child(icon(glyph, 19.0).color(color))
 }
 
 /// How one game's saves and records stand, for its page.

@@ -154,7 +154,7 @@ fn recent(s: &State, height: f32) -> El {
             } else {
                 Color::TRANSPARENT
             })
-            .hover(Color::WHITE.alpha(0.05))
+            .hover(veil(0.05))
             .press_scale(0.98)
             .on_hover(move |s: &mut State| s.focus = i)
             .on_press(move |s: &mut State| s.open(i, "recent"))
@@ -227,7 +227,7 @@ fn playing(s: &State, i: usize, width: f32) -> El {
         .radius(10.0)
         .center_y()
         .fill(surface())
-        .hover(Color::WHITE.alpha(0.04))
+        .hover(veil(0.04))
         .on_press(move |s: &mut State| s.open(i, "playing"))
         .child(picture(&game.art.thumb).size(70.0, 40.0).radius(7.0))
         .child(describe(s, game, detail))

@@ -101,7 +101,7 @@ fn card(place: usize, item: &Achievement, width: f32) -> El {
         .padding(12.0)
         .gap(12.0)
         .radius(12.0)
-        .fill(Color::WHITE.alpha(if item.unlocked { 0.03 } else { 0.01 }))
+        .fill(veil(if item.unlocked { 0.03 } else { 0.01 }))
         .border(
             1.0,
             if item.unlocked {
@@ -110,7 +110,7 @@ fn card(place: usize, item: &Achievement, width: f32) -> El {
                 edge()
             },
         )
-        .hover(Color::WHITE.alpha(0.03))
+        .hover(veil(0.03))
         .on_press(move |s: &mut State| {
             s.records.zoomed = place;
             s.show(zoom);

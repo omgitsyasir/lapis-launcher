@@ -34,6 +34,10 @@ pub fn sync_now(s: &mut State, remote: Option<String>) {
 
 /// The engine answers a pass of everything with success even when a remote failed.
 fn told(s: &mut State, report: &SyncPassReport) {
+    if report.remotes.is_empty() {
+        let detail = "Connect storage or a server in Settings, under Sync & servers";
+        return s.toast_bad("Nothing to sync with", detail);
+    }
     let failed: Vec<String> = report
         .remotes
         .iter()

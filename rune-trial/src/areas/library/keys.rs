@@ -122,9 +122,12 @@ pub fn move_cursor(s: &mut State, step: isize) -> Option<usize> {
 fn play_or_stop(s: &mut State, index: usize) {
     let game = &s.games[index];
     match s.run(game) {
-        Some(Run::Running) => s.stop(index),
+        Some(Run::Running | Run::Paused) => s.stop(index),
         Some(_) => {}
         None if game.installed => s.play(index),
+        None if crate::views::primary::unready(s, game) => {
+            crate::views::primary::set_up(s, index);
+        }
         None => {
             let title = format!("{} is not installed", game.title);
             s.toast_bad(title, "Open it with Enter to install it");

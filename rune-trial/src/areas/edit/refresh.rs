@@ -41,7 +41,10 @@ pub fn start(s: &mut State, game: usize, replace: bool) {
         |s, _, answer| match answer {
             Ok(done) => {
                 let title = done.game.title.clone();
+                let id = done.game.id;
                 keep(s, done.game);
+                // New save rules may point at saves that were not known before.
+                crate::areas::sync::import_existing_saves(s, id);
                 let skipped = if done.skipped.is_empty() {
                     ""
                 } else {

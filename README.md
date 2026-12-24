@@ -4,16 +4,19 @@
 
 # Lapis Launcher
 
-**Pure-Rust native GPUI desktop game launcher — zero WebView, zero Node, zero Tauri.**
+**Pure-Rust native desktop game launcher — zero WebView, zero Node, zero Tauri.**
 
-**Branch:** `lapis-launcher-gpui` · **Version:** `0.1.0-gpui.1` · **License:** [MPL-2.0](LICENSE) · **Platforms:** Windows & Linux
+**Branch:** `lapis-launcher-gpui` · **Version:** `0.1.8-pre.11` · **License:** [MPL-2.0](LICENSE) · **Platforms:** Windows & Linux
 
 [Highlights](#highlights) · [What It Does](#what-it-does) · [Development & Disk-Safe Commands](#development--disk-safe-commands) · [Data Isolation](#data-isolation) · [Workspace Layout](#workspace-layout) · [Related Projects](#related-projects)
 
 </div>
 
 > [!NOTE]
-> `lapis-launcher-gpui` (`0.1.0-gpui.1`) is the native **GPUI + `gpui-component`** edition of Lapis Launcher.
+> `lapis-launcher-gpui` is the native **GPUI + `gpui-component`** edition of Lapis Launcher.
+> From `0.1.8-pre.11` the **Windows** releases ship the launcher in [`rune-trial/`](rune-trial/README.md),
+> drawn with [Rune](https://github.com/anomalyco/rune). It uses the same library, settings and extensions.
+> Linux releases still ship the GPUI launcher described below.
 > Sync is scoped strictly to **Local + Server/Cloud remotes only (no P2P)**. Keep your own backup copy of any save files you care about.
 
 ---

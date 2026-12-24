@@ -3983,6 +3983,7 @@ dependencies = [
 [[package]]
 name = "lapis-domain"
 version = "0.1.2-gpui.1"
+source = "git+https://github.com/omgitsyasir/lapis-core?tag=gpui-v0.1.5-gpui.1#72dd22d80180a97c4989a98e522f8f26783809ba"
 dependencies = [
  "blake3",
  "chrono",
@@ -3997,6 +3998,7 @@ dependencies = [
 [[package]]
 name = "lapis-engine"
 version = "0.1.2-gpui.1"
+source = "git+https://github.com/omgitsyasir/lapis-core?tag=gpui-v0.1.5-gpui.1#72dd22d80180a97c4989a98e522f8f26783809ba"
 dependencies = [
  "blake3",
  "chacha20poly1305",
@@ -4024,6 +4026,7 @@ dependencies = [
 [[package]]
 name = "lapis-extensions"
 version = "0.1.2-gpui.1"
+source = "git+https://github.com/omgitsyasir/lapis-core?tag=gpui-v0.1.5-gpui.1#72dd22d80180a97c4989a98e522f8f26783809ba"
 dependencies = [
  "chrono",
  "keyring",
@@ -4046,6 +4049,7 @@ dependencies = [
 [[package]]
 name = "lapis-extpack"
 version = "0.1.2-gpui.1"
+source = "git+https://github.com/omgitsyasir/lapis-core?tag=gpui-v0.1.5-gpui.1#72dd22d80180a97c4989a98e522f8f26783809ba"
 dependencies = [
  "lapis-domain",
  "lapis-extensions",
@@ -4061,6 +4065,7 @@ dependencies = [
 [[package]]
 name = "lapis-fs"
 version = "0.1.2-gpui.1"
+source = "git+https://github.com/omgitsyasir/lapis-core?tag=gpui-v0.1.5-gpui.1#72dd22d80180a97c4989a98e522f8f26783809ba"
 dependencies = [
  "blake3",
  "chrono",
@@ -4075,6 +4080,7 @@ dependencies = [
 [[package]]
 name = "lapis-ipc-types"
 version = "0.1.2-gpui.1"
+source = "git+https://github.com/omgitsyasir/lapis-core?tag=gpui-v0.1.5-gpui.1#72dd22d80180a97c4989a98e522f8f26783809ba"
 dependencies = [
  "serde",
  "serde_json",
@@ -4083,6 +4089,7 @@ dependencies = [
 [[package]]
 name = "lapis-launch"
 version = "0.1.2-gpui.1"
+source = "git+https://github.com/omgitsyasir/lapis-core?tag=gpui-v0.1.5-gpui.1#72dd22d80180a97c4989a98e522f8f26783809ba"
 dependencies = [
  "chrono",
  "lapis-domain",
@@ -4100,7 +4107,7 @@ dependencies = [
 
 [[package]]
 name = "lapis-launcher"
-version = "0.1.8-pre.10"
+version = "0.1.8-pre.11"
 dependencies = [
  "async-channel",
  "chrono",
@@ -4123,7 +4130,7 @@ dependencies = [
 
 [[package]]
 name = "lapis-launcher-core"
-version = "0.1.8-pre.10"
+version = "0.1.8-pre.11"
 dependencies = [
  "async-channel",
  "chrono",
@@ -4149,6 +4156,7 @@ dependencies = [
 [[package]]
 name = "lapis-proc"
 version = "0.1.2-gpui.1"
+source = "git+https://github.com/omgitsyasir/lapis-core?tag=gpui-v0.1.5-gpui.1#72dd22d80180a97c4989a98e522f8f26783809ba"
 dependencies = [
  "rustix",
  "thiserror 2.0.21",
@@ -4159,6 +4167,7 @@ dependencies = [
 [[package]]
 name = "lapis-rpc"
 version = "0.1.2-gpui.1"
+source = "git+https://github.com/omgitsyasir/lapis-core?tag=gpui-v0.1.5-gpui.1#72dd22d80180a97c4989a98e522f8f26783809ba"
 dependencies = [
  "lapis-ipc-types",
  "lapis-proc",
@@ -4173,6 +4182,7 @@ dependencies = [
 [[package]]
 name = "lapis-saves"
 version = "0.1.2-gpui.1"
+source = "git+https://github.com/omgitsyasir/lapis-core?tag=gpui-v0.1.5-gpui.1#72dd22d80180a97c4989a98e522f8f26783809ba"
 dependencies = [
  "chrono",
  "lapis-domain",
@@ -4187,6 +4197,7 @@ dependencies = [
 [[package]]
 name = "lapis-store"
 version = "0.1.2-gpui.1"
+source = "git+https://github.com/omgitsyasir/lapis-core?tag=gpui-v0.1.5-gpui.1#72dd22d80180a97c4989a98e522f8f26783809ba"
 dependencies = [
  "chrono",
  "lapis-domain",
@@ -4200,6 +4211,7 @@ dependencies = [
 [[package]]
 name = "lapis-transfers"
 version = "0.1.2-gpui.1"
+source = "git+https://github.com/omgitsyasir/lapis-core?tag=gpui-v0.1.5-gpui.1#72dd22d80180a97c4989a98e522f8f26783809ba"
 dependencies = [
  "chrono",
  "lapis-domain",
@@ -9068,7 +9080,7 @@ checksum = "ec7a2a501ed189703dba8b08142f057e887dfc4b2cc4db2d343ac6376ba3e0b9"
 
 [[package]]
 name = "xtask"
-version = "0.1.8-pre.10"
+version = "0.1.8-pre.11"
 dependencies = [
  "rustls",
  "serde",

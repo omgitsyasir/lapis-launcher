@@ -115,6 +115,8 @@ fn strip(s: &State, index: usize) -> El {
         .join("  •  ");
     let state = if game.installed {
         "Installed"
+    } else if crate::views::primary::unready(s, game) {
+        "Needs setting up"
     } else {
         "Not installed"
     };

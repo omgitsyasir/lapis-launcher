@@ -201,6 +201,8 @@ pub fn look(s: &mut State, found: LibraryCandidate) {
             if search.look.as_ref().is_some_and(same) {
                 // Without more details the dialog still says what the search found.
                 search.details = answer.ok().flatten();
+                let wanted = search.details.as_ref().map(super::preview::pictures);
+                super::pictures::want(s, wanted.unwrap_or_default());
             }
         },
     );

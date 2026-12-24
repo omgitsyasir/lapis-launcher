@@ -39,6 +39,13 @@ pub fn enter_game(s: &mut State, index: usize) {
     enter(s);
 }
 
+/// The page's first tab says which emulator the game has.
+pub fn enter_overview(s: &mut State, index: usize) {
+    if open(s, index) {
+        emulator(s);
+    }
+}
+
 pub fn enter_saves_tab(s: &mut State, index: usize) {
     if !open(s, index) {
         return;
@@ -61,6 +68,10 @@ pub fn enter(s: &mut State) {
     s.ask(
         |b| async move { b.scripts_settings().await },
         |s, answer| s.areas.launch.scripts = answer.into(),
+    );
+    s.ask(
+        |b| async move { b.emulator_saves_mode().await },
+        |s, answer| s.areas.launch.shared_saves = answer.into(),
     );
 }
 

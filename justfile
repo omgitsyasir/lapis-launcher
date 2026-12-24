@@ -38,6 +38,15 @@ verify:
     cargo test --workspace
     cargo run -p xtask -- docs-check
 
+# Format, lint and test the Rune launcher (what Windows releases ship) and its HUD
+verify-rune:
+    cd rune-trial; cargo fmt --check; if ($?) { cargo clippy --all-targets -- -D warnings }; if ($?) { cargo test }; exit $LASTEXITCODE
+    cd rune-trial/hud; cargo fmt --check; if ($?) { cargo clippy --all-targets -- -D warnings }; if ($?) { cargo test }; exit $LASTEXITCODE
+
+# Run the Rune launcher with an invented library
+dev-rune:
+    cd rune-trial; $env:LAPIS_TRIAL_MOCK='1'; cargo run
+
 # Download pinned official extensions into resources/extensions/
 fetch-extensions:
     cargo run -p xtask -- fetch-extensions

@@ -42,3 +42,35 @@ jobs:
 
       - name: Docs & safety check
         run: cargo run -p xtask -- docs-check
+
+  rune:
+    name: verify the Rune launcher
+    runs-on: windows-latest
+    env:
+      CARGO_INCREMENTAL: "0"
+      # No test may look for a library on the machine it runs on.
+      LAPIS_TRIAL_MOCK: "1"
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            rune-trial
+            rune-trial/hud
+
+      - name: Format, lint and test the launcher
+        working-directory: rune-trial
+        shell: bash
+        run: |
+          cargo fmt --check
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo test --locked
+
+      - name: Format, lint and test the HUD
+        working-directory: rune-trial/hud
+        shell: bash
+        run: |
+          cargo fmt --check
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo test --locked

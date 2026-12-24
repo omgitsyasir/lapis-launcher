@@ -141,9 +141,9 @@ fn news(s: &State, game: &Game) -> El {
             .padding(14.0)
             .gap(8.0)
             .radius(10.0)
-            .fill(Color::WHITE.alpha(0.025))
+            .fill(veil(0.025))
             .border(1.0, edge())
-            .hover(Color::WHITE.alpha(0.03))
+            .hover(veil(0.03))
             .on_press(move |_: &mut State| system::open_url(&url))
             .child(text(item.title.clone()).font(STRONG).color(tint).wrap())
             .child(
@@ -188,7 +188,7 @@ fn requirements(game: &Game, room: f32) -> El {
             .gap(8.0)
             .padding(14.0)
             .radius(10.0)
-            .fill(Color::WHITE.alpha(0.025))
+            .fill(veil(0.025))
             .child(text(title).font(STRONG).color(muted()));
         for line in lines {
             col = col.child(paragraph(line));

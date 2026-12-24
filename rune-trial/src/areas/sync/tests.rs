@@ -245,7 +245,7 @@ fn identities_are_kept_switched_and_checked() {
     assert!(until(&mut s, |s| !s.areas.sync.identity.busy));
     assert_eq!(s.ui.active_identity_profile, None);
 
-    switch_profile(&mut s, "main");
+    super::identity::switch_profile(&mut s, "main");
     assert!(until(&mut s, |s| !s.areas.sync.identity.busy));
     let now = s.areas.sync.identity.now.clone().unwrap();
     assert_eq!(now.account_name, first.account_name);
@@ -288,11 +288,11 @@ fn the_welcome_is_for_an_empty_library_only() {
 }
 
 #[test]
-fn saves_of_a_new_game_are_copied_and_sent() {
+fn saves_of_a_refreshed_game_are_copied_and_sent() {
     let mut s = mock_state();
     let game = s.games.iter().find(|g| g.installed);
     let game = game.and_then(|g| g.record().parse().ok()).unwrap();
-    import_existing_saves(&mut s, game, true);
+    import_existing_saves(&mut s, game);
     quiet(&mut s);
     assert!(!notice(&s).1);
 }

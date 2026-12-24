@@ -105,10 +105,10 @@ pub fn refresh(s: &mut State, records: Vec<String>) {
     s.toast("Refreshing details", games(ids.len()));
     s.ask(
         move |backend| async move {
-            let (mut done, mut failed) = (0, Vec::new());
+            let (mut done, mut failed) = (Vec::new(), Vec::new());
             for id in ids {
                 match backend.refresh_metadata(id, false).await {
-                    Ok(_) => done += 1,
+                    Ok(_) => done.push(id),
                     Err(error) => failed.push(error.message),
                 }
             }
@@ -117,15 +117,20 @@ pub fn refresh(s: &mut State, records: Vec<String>) {
         |s, answer| match answer {
             Ok((done, failed)) => {
                 // New artwork may have come with the details.
-                if done > 0 {
+                if !done.is_empty() {
                     s.reload_library();
+                }
+                let count = done.len();
+                // New save rules may point at saves that were not known before.
+                for id in done {
+                    crate::areas::sync::import_existing_saves(s, id);
                 }
                 match failed.first() {
                     Some(why) => s.toast_bad(
                         format!("{} not refreshed", games(failed.len())),
                         why.clone(),
                     ),
-                    None => s.toast("Details refreshed", games(done)),
+                    None => s.toast("Details refreshed", games(count)),
                 }
             }
             Err(why) => s.toast_bad("Details were not refreshed", why),
@@ -143,7 +148,11 @@ pub fn installable(s: &State) -> (Vec<String>, usize) {
         if !s.areas.library.selected.contains(record) || !seen.insert(record) {
             continue;
         }
-        if facts.on_server && !game.installed && s.job(game).is_none() {
+        if facts.on_server
+            && !game.installed
+            && !crate::views::primary::unready(s, game)
+            && s.job(game).is_none()
+        {
             ready.push(record.to_string());
         } else {
             other += 1;

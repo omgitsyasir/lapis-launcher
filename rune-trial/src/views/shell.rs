@@ -12,6 +12,9 @@ use crate::theme::*;
 
 pub const BAR_H: f32 = 50.0;
 const RAIL_W: f32 = 65.0;
+/// With the names of the pages, where the window has room for them.
+const NAMED_W: f32 = 208.0;
+const NAMED_FROM: f32 = 1150.0;
 /// Room the window's own minimise, maximise and close buttons take.
 const CAPTION_W: f32 = 150.0;
 
@@ -29,10 +32,12 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
     cx.caption_color(ink());
     // Kiosk mode shows the page alone.
     let kiosk = s.areas.system.kiosk;
+    let named = !s.ui.sidebar_collapsed && width >= NAMED_FROM;
+    let rail = if named { NAMED_W } else { RAIL_W };
     let (rail_w, bar_h) = if kiosk {
         (0.0, 0.0)
     } else {
-        (RAIL_W + 1.0, BAR_H + 1.0)
+        (rail + 1.0, BAR_H + 1.0)
     };
     let full = cx.is_full_screen();
     let inner = width - rail_w;
@@ -70,16 +75,23 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
             ))
             .child(el().w_full().h(1.0).fill(edge()));
         middle = middle
-            .child(areas::system::rail(s, RAIL_W, tall))
+            .child(areas::system::rail(s, rail, named, tall))
             .child(el().w(1.0).h_full().fill(edge()));
     }
     let frame = frame.child(
         middle.child(
-            el().grow(1.0)
+            col()
+                .grow(1.0)
                 .h_full()
                 .min_h(0.0)
-                .clip_soft(0.0)
-                .child(fill(body)),
+                .children(super::offline::banner(s))
+                .child(
+                    el().w_full()
+                        .grow(1.0)
+                        .min_h(0.0)
+                        .clip_soft(0.0)
+                        .child(fill(body)),
+                ),
         ),
     );
     let mut root = el().w_full().h_full().fill(bg());
@@ -148,8 +160,16 @@ fn titlebar(s: &State, width: f32, end: f32) -> El {
             .child(icon(glyph, 15.0).color(if live { ink() } else { muted().alpha(0.35) }))
     };
     let search_w = (width * 0.28).clamp(240.0, 440.0);
+    // An update to tell of needs the room at the right of a small window.
+    let news = s.areas.system.updates.found.is_some() && width < 1180.0;
+    let aside = if news { (1180.0 - width) * 0.45 } else { 0.0 };
     let search = row()
-        .pin(Some((width - search_w) / 2.0), Some(7.0), None, None)
+        .pin(
+            Some((width - search_w) / 2.0 - aside),
+            Some(7.0),
+            None,
+            None,
+        )
         .key("search-box")
         .role("button")
         .label("Search games and actions")
@@ -181,9 +201,20 @@ fn titlebar(s: &State, width: f32, end: f32) -> El {
         .window_drag()
         .child(
             el().w(RAIL_W - 6.0).h_full().center().child(
-                el().size(24.0, 24.0)
-                    .label("Lapis")
-                    .pixels_fit(&s.gem, rune::SurfaceFit::Fit),
+                el().key("rail-names")
+                    .role("button")
+                    .label("Names in the side bar")
+                    .help("Show or hide the names in the side bar")
+                    .focusable(true)
+                    .size(36.0, 36.0)
+                    .radius(round(9.0))
+                    .center()
+                    .hover(veil(0.07))
+                    .on_press(areas::library::rail::flip)
+                    .child(
+                        el().size(24.0, 24.0)
+                            .pixels_fit(&s.gem, rune::SurfaceFit::Fit),
+                    ),
             ),
         )
         .child(el().w(1.0).h(18.0).fill(edge()))

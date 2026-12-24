@@ -108,7 +108,10 @@ fn body(s: &State, index: usize, game: &Game, room: f32, height: f32) -> El {
     let (key, page) = match s.tab {
         Tab::Overview => (
             "overview",
-            super::info::overview(s, index, game, room, week(game)),
+            col()
+                .gap(20.0)
+                .child(super::summary::view(s, index, game, room))
+                .child(super::info::overview(s, index, game, room, week(game))),
         ),
         Tab::Media => ("media", super::media::view(s, index, game, room, height)),
         Tab::Achievements => ("achievements", super::achievements::view(s, index, room)),

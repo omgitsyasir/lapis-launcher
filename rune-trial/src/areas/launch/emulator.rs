@@ -9,7 +9,7 @@ use super::{emulator_bind, load, shared::*, tree};
 use crate::icons;
 use crate::state::State;
 use crate::theme::*;
-use crate::views::controls::{button, choice, fact, note};
+use crate::views::controls::{button, choice, fact, note, section};
 
 /// Why the emulator would harm this game, when files of another one are there.
 pub fn conflict(status: &EmulatorStatus) -> Option<String> {
@@ -83,16 +83,27 @@ fn remarks(status: &EmulatorStatus) -> Vec<El> {
     list
 }
 
-fn bound(status: &EmulatorStatus) -> El {
-    let Some(binding) = &status.binding else {
-        return note("No emulator is added. The game talks to the Steam client itself.");
-    };
+/// The emulator the game was given, by name.
+fn bound_name(status: &EmulatorStatus) -> Option<String> {
+    let binding = status.binding.as_ref()?;
     let package = status.candidates.iter();
     let mut package = package.filter(|c| c.id.eq_ignore_ascii_case(&binding.extension_id));
-    let name = package.next().map_or_else(
+    Some(package.next().map_or_else(
         || format!("{} (no longer installed)", binding.extension_id),
         |c| format!("{} {}", c.display_name, c.version),
-    );
+    ))
+}
+
+/// The same in a few words, for the game's first page. `None` until it is known.
+pub fn in_short(s: &State) -> Option<String> {
+    let status = s.areas.launch.game.emulator.ready()?;
+    Some(bound_name(status).unwrap_or_else(|| "None added".into()))
+}
+
+fn bound(status: &EmulatorStatus) -> El {
+    let (Some(binding), Some(name)) = (&status.binding, bound_name(status)) else {
+        return note("No emulator is added. The game talks to the Steam client itself.");
+    };
     let app = binding.app_id.clone().unwrap_or_else(|| "Unknown".into());
     let agreed = if binding.confirmed { "Yes" } else { "Not yet" };
     let mut list = col()
@@ -166,7 +177,8 @@ fn set_mode(s: &mut State, shared: bool) {
         "emulator-mode",
         "The save folder was not changed",
         move |b| async move { b.set_emulator_saves_mode(mode).await },
-        |s, ()| {
+        move |s, ()| {
+            s.areas.launch.shared_saves = Loaded::Ready(mode);
             s.toast(
                 "Save folder changed",
                 "It counts for every game from its next start. Files already there stay where \
@@ -177,6 +189,31 @@ fn set_mode(s: &mut State, shared: bool) {
     );
 }
 
+fn mode_choice(mode: EmulatorSaves) -> El {
+    let now = if mode == EmulatorSaves::Shared {
+        "shared"
+    } else {
+        "own"
+    };
+    let modes = [
+        ("own", "One folder for each game"),
+        ("shared", "The emulator's shared folder"),
+    ];
+    choice("emulator-mode", &modes, now, |s, picked| {
+        set_mode(s, picked == "shared");
+    })
+}
+
+/// The same choice in the settings, for every game.
+pub fn mode_card(s: &State) -> El {
+    let mode = &s.areas.launch.shared_saves;
+    section("Saves of emulated games")
+        .child(note(
+            "Where Steam emulators write saves. The history keeps them either way.",
+        ))
+        .child(mode.view("Reading the setting…", |mode| mode_choice(*mode)))
+}
+
 pub fn saves_card(s: &State, _: usize) -> El {
     let body = s
         .areas
@@ -184,15 +221,6 @@ pub fn saves_card(s: &State, _: usize) -> El {
         .game
         .save_dir
         .view("Looking for the folder…", |dir| {
-            let now = if dir.mode == EmulatorSaves::Shared {
-                "shared"
-            } else {
-                "own"
-            };
-            let modes = [
-                ("own", "One folder for each game"),
-                ("shared", "The emulator's shared folder"),
-            ];
             let folder = if dir.exists {
                 let path = dir.path.clone();
                 button("emulator-open", &icons::EXTERNAL, "Open")
@@ -209,9 +237,7 @@ pub fn saves_card(s: &State, _: usize) -> El {
                     dir.path.display().to_string(),
                     folder,
                 ))
-                .child(choice("emulator-mode", &modes, now, |s, picked| {
-                    set_mode(s, picked == "shared");
-                }))
+                .child(mode_choice(dir.mode))
                 .child(note(
                     "For all games. The saves are kept in the history either way.",
                 ))

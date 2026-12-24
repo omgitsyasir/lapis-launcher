@@ -5,10 +5,13 @@
 
 use std::path::Path;
 
+#[cfg(any(windows, test))]
 pub const STARTUP_REG_KEY: &str = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run";
+#[cfg(any(windows, test))]
 pub const STARTUP_VALUE_NAME: &str = "LapisLauncher";
 
 /// True when `query_output` (from `reg query`) lists a registration for `exe`.
+#[cfg(any(windows, test))]
 pub fn registration_matches(query_output: &str, exe: &Path) -> bool {
     let exe_text = exe.to_string_lossy().to_ascii_lowercase();
     let needle = exe_text

@@ -21,16 +21,11 @@ async fn recover(backend: &Backend, app: String, install: Option<std::path::Path
     let _ = tokio::task::spawn_blocking(work).await;
 }
 
-/// After a game was added or its details changed: keeps a first copy of the saves it already
+/// After the details of a game changed: keeps a first copy of the saves it already
 /// has, and sends it to the remotes.
-#[allow(dead_code)]
-pub fn import_existing_saves(s: &mut State, game: Uuid, refresh_details: bool) {
+pub fn import_existing_saves(s: &mut State, game: Uuid) {
     s.ask(
         move |backend| async move {
-            if refresh_details {
-                // Without new details the save rules known so far still do.
-                let _ = backend.refresh_metadata(game, false).await;
-            }
             let Some(found) = backend.get_game(game).await? else {
                 return Ok(false);
             };

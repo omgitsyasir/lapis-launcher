@@ -12,6 +12,7 @@ use crate::logic::routes::DrawerTab;
 use crate::logic::search::fuzzy_match;
 use crate::logic::theme::LapisThemePreset;
 use crate::state::{Page, State};
+use crate::views::primary;
 
 const RECENT: usize = 5;
 const GAMES: usize = 8;
@@ -22,11 +23,13 @@ pub enum Command {
     Play(usize),
     Stop(usize),
     Install(usize),
+    SetUp(usize),
     Page(Page),
     Installed,
     Section(Section),
     Activity(DrawerTab),
     Sync,
+    Welcome,
     Refresh,
     Contrast,
     Motion,
@@ -87,7 +90,7 @@ const PAGES: [(&str, &Icon, Command); 11] = [
     ),
 ];
 
-const ACTIONS: [(&str, &Icon, Command); 7] = [
+const ACTIONS: [(&str, &Icon, Command); 8] = [
     ("Sync now", &icons::CLOUD_SYNC, Command::Sync),
     (
         "Show downloads under way",
@@ -103,6 +106,7 @@ const ACTIONS: [(&str, &Icon, Command); 7] = [
     ("Switch high contrast", &icons::PAINT, Command::Contrast),
     ("Switch reduced motion", &icons::PAUSE, Command::Motion),
     ("Next theme", &icons::PAINT, Command::NextTheme),
+    ("Show the welcome again", &icons::INFO, Command::Welcome),
 ];
 
 /// The characters of `label` that `text` asks for, and how well they fit.
@@ -179,10 +183,15 @@ fn build(s: &State, text: &str) -> Vec<Entry> {
         for (_, i) in found.iter().take(2) {
             let game = &s.games[*i];
             let (verb, tag, glyph, command) = match s.run(game) {
-                Some(Run::Running) => ("Stop", "Stop", &icons::STOP, Command::Stop(*i)),
+                Some(Run::Running | Run::Paused) => {
+                    ("Stop", "Stop", &icons::STOP, Command::Stop(*i))
+                }
                 Some(_) => continue,
                 None if s.job(game).is_some() => continue,
                 None if game.installed => ("Play", "Play", &icons::PLAY, Command::Play(*i)),
+                None if primary::unready(s, game) => {
+                    ("Set up", "Set up", &icons::SETTINGS, Command::SetUp(*i))
+                }
                 None => ("Install", "Install", &icons::DOWNLOAD, Command::Install(*i)),
             };
             add(
@@ -251,6 +260,7 @@ pub fn run(s: &mut State, command: Command) {
         Command::Play(i) => s.play(i),
         Command::Stop(i) => s.stop(i),
         Command::Install(i) => s.ask_install(i),
+        Command::SetUp(i) => primary::set_up(s, i),
         Command::Page(Page::Library) => s.open_library(false),
         Command::Page(page) => s.visit(page),
         Command::Installed => s.open_library(true),
@@ -259,7 +269,8 @@ pub fn run(s: &mut State, command: Command) {
             section.enter(s);
         }
         Command::Activity(tab) => log::open(s, tab),
-        Command::Sync => sync(s),
+        Command::Sync => crate::areas::sync::sync_now(s, None),
+        Command::Welcome => crate::areas::sync::open_welcome(s),
         Command::Refresh => {
             super::reread(s);
             s.reload_library();
@@ -290,24 +301,4 @@ pub fn run(s: &mut State, command: Command) {
 fn wear(s: &mut State, preset: LapisThemePreset) {
     s.ui.set_preset(preset);
     s.save_ui();
-}
-
-fn sync(s: &mut State) {
-    s.toast("Syncing", "With every remote that is set up");
-    s.ask(
-        |backend| async move { backend.sync_now(None).await },
-        |s, answer| match answer {
-            Ok(report) if report.remotes.is_empty() => {
-                s.toast_bad(
-                    "Nothing to sync with",
-                    "Add a remote in Settings, under Sync & servers",
-                );
-            }
-            Ok(report) => match report.remotes.into_iter().find_map(|r| r.error) {
-                Some(error) => s.toast_bad("Sync did not finish everywhere", error.message),
-                None => s.toast("Sync finished", ""),
-            },
-            Err(why) => s.toast_bad("Sync did not finish", why),
-        },
-    );
 }

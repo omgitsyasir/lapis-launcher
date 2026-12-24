@@ -26,14 +26,9 @@ use rune::{El, col};
 
 use crate::state::{Page, State};
 
-#[allow(unused_imports)]
-pub use identity::switch_profile;
-#[allow(unused_imports)]
 pub use import::import_existing_saves;
 pub use light::game_mark;
-#[allow(unused_imports)]
 pub use remotes::sync_now;
-#[allow(unused_imports)]
 pub use welcome::replay as open_welcome;
 pub use welcome::view as welcome;
 

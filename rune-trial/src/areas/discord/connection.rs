@@ -79,7 +79,7 @@ fn repair(fix: Fix) -> Option<El> {
         }
         Fix::OpenExtensions => Some(
             button("discord-extensions", &icons::EXTENSIONS, "Open Extensions")
-                .on_press(|s: &mut State| s.go(Page::Extensions)),
+                .on_press(|s: &mut State| s.visit(Page::Extensions)),
         ),
         // Its field is right below.
         Fix::ApplicationId => None,

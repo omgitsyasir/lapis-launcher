@@ -94,7 +94,7 @@ impl State {
         self.flight = slot.into();
         self.go(Page::Game(game));
         self.focus = game;
-        self.tab = Tab::Overview;
+        self.show_tab(game, Tab::Overview);
     }
 
     /// Goes to a page and asks the engine for what it shows.
@@ -115,6 +115,7 @@ impl State {
         self.tab = tab;
         self.form.open = None;
         match tab {
+            Tab::Overview => crate::areas::launch::enter_overview(self, game),
             Tab::Saves => crate::areas::launch::enter_saves_tab(self, game),
             Tab::Launch => crate::areas::launch::enter_game(self, game),
             Tab::Discord => crate::areas::discord::enter_game(self, game),
@@ -212,6 +213,7 @@ pub fn start(state: &mut State, waker: Waker) {
         state.gem = crate::art::gem();
         state.prefs = Prefs::load();
         state.load_ui();
+        state.prefs.follow(&state.ui);
         apply(state, data::load());
         // A headless render only looks.
         if !crate::headless() {

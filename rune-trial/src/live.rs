@@ -161,6 +161,11 @@ impl State {
         Some(engine)
     }
 
+    /// Tries once more to open the library; the answer comes as news.
+    pub fn reopen(&mut self) {
+        self.engine();
+    }
+
     /// Opens the install dialog: where the game could come from and which folder it goes to.
     pub fn ask_install(&mut self, game: usize) {
         if let Some(record) = self.games.get(game).map(|g| g.record().to_string()) {

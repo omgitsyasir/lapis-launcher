@@ -127,6 +127,7 @@ fn main() {
             ("library", |s| {
                 loaded(s);
                 s.go(Page::Library);
+                areas::system::pose(s);
             }),
             ("discover", |s| {
                 loaded(s);
@@ -250,7 +251,6 @@ fn main() {
         })
         .on_close(|s, tx| {
             areas::discord::window_closed(s, tx);
-            // The tray was turned off since the start, so closing means leaving.
             if !s.prefs.to_tray {
                 tx.quit();
             }
@@ -275,12 +275,12 @@ fn main() {
     if prefs.low_power && !headless {
         app = app.cpu_first(rune::CpuFirst::Only);
     }
-    let tray = if headless || !prefs.to_tray {
+    let tray = if headless {
         None
     } else {
         tray::install(app.handle())
     };
-    // With a tray, closing the window hides Lapis there; without one it quits.
+    // With a tray, `on_close` decides whether closing hides Lapis there or ends it.
     match tray {
         Some(_) => app.keep_running().release_gpu_when_closed().run(),
         None => app.run(),

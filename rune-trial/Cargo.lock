@@ -1195,7 +1195,7 @@ dependencies = [
 
 [[package]]
 name = "lapis-launcher-core"
-version = "0.1.8-pre.10"
+version = "0.1.8-pre.11"
 dependencies = [
  "async-channel",
  "chrono",

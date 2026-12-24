@@ -86,10 +86,11 @@ fn start_card(s: &State) -> El {
     card.child(toggle(
         "tray",
         "Keep running in the tray",
-        "Closing the window hides Lapis beside the clock. Turning it on takes effect the next time Lapis starts.",
+        "Closing the window hides Lapis beside the clock instead of ending it.",
         s.prefs.to_tray,
         |s| {
             s.prefs.to_tray = !s.prefs.to_tray;
+            s.prefs.tray_unset = false;
             s.prefs.save();
             // The older launcher's name for the same choice.
             s.ui.close_to_tray = s.prefs.to_tray;

@@ -54,6 +54,11 @@ pub fn dialog(s: &State) -> El {
         facts = facts.child(fact("Tags", tags.join(", ")));
     }
     body = body.child(facts);
+    if let Some(details) = details {
+        body = super::preview::all(s, details, WIDTH - 48.0)
+            .into_iter()
+            .fold(body, El::child);
+    }
     let known = found.in_library;
     if known.is_none() {
         body = body.child(note(
@@ -92,5 +97,13 @@ pub fn dialog(s: &State) -> El {
                 ))
         }
     };
+    // What the store says can be long; the buttons stay in sight.
+    let tall = s.areas.system.window.map_or(660.0, |(_, height)| height);
+    let body = el()
+        .key("look-body")
+        .w_full()
+        .max_h((tall - 210.0).clamp(300.0, 760.0))
+        .scroll(rune::ScrollSpec::default())
+        .child(body);
     dialog_card(&game.title, WIDTH, body, buttons)
 }

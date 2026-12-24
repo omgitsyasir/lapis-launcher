@@ -31,7 +31,7 @@ fn group(s: &State, title: &'static str, tags: &[&(String, usize)]) -> El {
                 .label(name.clone())
                 .focusable(true)
                 .press_scale(0.96)
-                .hover(rune::Color::WHITE.alpha(0.05))
+                .hover(veil(0.05))
                 .on_press(move |s: &mut State| {
                     // Pressing the chosen tag again clears it.
                     let same = s.tag.as_deref() == Some(tag.as_str());
@@ -88,12 +88,18 @@ pub fn view(s: &State, width: f32) -> El {
         Some(tag) => format!("{tag}  ·  {}", games.len()),
         None => format!("All games  ·  {}", games.len()),
     };
-    let mut top = col()
-        .w_full()
-        .px(PAD)
-        .py(24.0)
-        .gap(18.0)
-        .child(text("Discover").font(TITLE).color(ink()));
+    let mut top = col().w_full().px(PAD).py(24.0).gap(18.0).child(
+        row()
+            .w_full()
+            .center_y()
+            .child(text("Discover").font(TITLE).color(ink()))
+            .child(rune::spacer())
+            .child(
+                button("to-catalogue", &icons::SEARCH, "Find new games")
+                    .help("Search the store catalogues of your extensions")
+                    .on_press(|s: &mut State| s.visit(crate::state::Page::Add)),
+            ),
+    );
     if genres.is_empty() && moods.is_empty() {
         top = top.child(
             text("No game carries a tag yet. Refresh a game's details from its right-click menu.")

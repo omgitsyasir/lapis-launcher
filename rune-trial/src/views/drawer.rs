@@ -1,20 +1,50 @@
 //! The Activity drawer: downloads under way, the last saves, and the log.
 
-use chrono::{DateTime, Local, Utc};
-use rune::{Color, El, ScrollSpec, Spring, Transition, Tx, col, el, icon, row, spacer, text};
+use chrono::{DateTime, Utc};
+use rune::{Color, Drag, El, ScrollSpec, Spring, Transition, Tx, col, el, icon, row, spacer, text};
 
 use super::controls::{button, chip, note};
 use super::widgets::*;
 use crate::areas::library::log::{self, Loading};
 use crate::areas::library::memo;
 use crate::icons;
-use crate::logic::routes::{DrawerTab, LogFilter, LogLevel};
+use crate::logic::routes::DrawerTab;
 use crate::state::{Page, State, Tab};
 use crate::theme::*;
 
 const WIDE: f32 = 400.0;
-/// Lines of the log that are drawn; Copy and Save take all of them.
-const LINES: usize = 200;
+const WIDEST: f32 = 760.0;
+
+/// Never so wide that the page is gone.
+fn wide(s: &State) -> f32 {
+    let room = s
+        .areas
+        .system
+        .window
+        .map_or(WIDEST, |(width, _)| width * 0.7);
+    (WIDE + s.areas.library.log.wider).clamp(WIDE, WIDEST.min(room).max(WIDE))
+}
+
+/// The left edge, which takes a drag or the arrow keys.
+fn grip(s: &State) -> El {
+    el().pin(Some(0.0), Some(0.0), None, Some(0.0))
+        .key("activity-grip")
+        .role("slider")
+        .label("Width of Activity")
+        .focusable(true)
+        .range_value(wide(s).into(), WIDE.into(), WIDEST.into())
+        .w(7.0)
+        .hover(blue().alpha(0.5))
+        .on_drag(|s: &mut State, drag: &mut Drag, _: &mut Tx| {
+            if drag.phase == rune::Phase::Down {
+                drag.data = wide(s) - WIDE;
+            }
+            s.areas.library.log.wider = drag.data - drag.dx;
+        })
+        .on_step(|s: &mut State, steps, _: &mut Tx| {
+            s.areas.library.log.wider = wide(s) - WIDE + steps as f32 * 20.0;
+        })
+}
 
 pub fn view(s: &State) -> Option<El> {
     let tab = s.areas.library.log.open?;
@@ -40,7 +70,7 @@ pub fn view(s: &State) -> Option<El> {
     let body = match tab {
         DrawerTab::Transfers => downloads(s),
         DrawerTab::Saves => saves(s),
-        DrawerTab::Logs => logs(s),
+        DrawerTab::Logs => super::drawer_log::view(s),
     };
     Some(
         col()
@@ -48,7 +78,7 @@ pub fn view(s: &State) -> Option<El> {
             .role("complementary")
             .label("Activity")
             .pin(None, Some(super::shell::BAR_H + 1.0), Some(0.0), Some(0.0))
-            .w(WIDE)
+            .w(wide(s))
             .padding(18.0)
             .gap(14.0)
             .fill(elevated().alpha(0.97))
@@ -65,11 +95,12 @@ pub fn view(s: &State) -> Option<El> {
                     .child(close),
             )
             .child(tabs)
-            .child(body),
+            .child(body)
+            .child(grip(s)),
     )
 }
 
-fn scrolled(key: &'static str, list: El) -> El {
+pub fn scrolled(key: &'static str, list: El) -> El {
     col()
         .key(key)
         .w_full()
@@ -107,13 +138,13 @@ fn downloads(s: &State) -> El {
                 .gap(9.0)
                 .child(text(title.to_string()).font(STRONG).color(ink()).truncate())
                 .child(
-                    el().w(WIDE - 66.0)
+                    el().w(wide(s) - 66.0)
                         .h(6.0)
                         .radius(3.0)
                         .fill(veil(0.08))
                         .child(
                             el().h(6.0)
-                                .w((WIDE - 66.0) * share.unwrap_or(0.0))
+                                .w((wide(s) - 66.0) * share.unwrap_or(0.0))
                                 .radius(3.0)
                                 .fill(blue()),
                         ),
@@ -224,94 +255,4 @@ fn saves(s: &State) -> El {
         list = list.child(line);
     }
     scrolled("activity-saves", list)
-}
-
-fn logs(s: &State) -> El {
-    let now = s.areas.library.log.filter;
-    let mut levels = row().w_full().gap(6.0);
-    for level in LogFilter::ALL {
-        let name = match level {
-            LogFilter::Warn => "Warnings",
-            LogFilter::Error => "Errors",
-            _ => level.label(),
-        };
-        levels = levels.child(
-            chip(&format!("log-{name}"), name, *level == now)
-                .h(28.0)
-                .on_press(move |s: &mut State| s.areas.library.log.filter = *level),
-        );
-    }
-    let mut list = col().w_full().gap(9.0);
-    let mut count = 0;
-    for entry in log::lines(s) {
-        count += 1;
-        if count > LINES {
-            continue;
-        }
-        let tint = match entry.level {
-            LogLevel::Info => muted(),
-            LogLevel::Warn => amber(),
-            LogLevel::Error => red(),
-        };
-        let at = entry.at.with_timezone(&Local).format("%H:%M:%S");
-        list = list.child(
-            row()
-                .w_full()
-                .gap(10.0)
-                .child(
-                    text(at.to_string())
-                        .font(LABEL.lh(18.0))
-                        .color(muted())
-                        .w(54.0),
-                )
-                .child(
-                    row()
-                        .h(18.0)
-                        .center_y()
-                        .child(el().size(7.0, 7.0).radius(3.5).fill(tint)),
-                )
-                .child(
-                    text(entry.message.clone())
-                        .font(LABEL.lh(18.0))
-                        .color(ink())
-                        .grow(1.0)
-                        .shrink()
-                        .wrap(),
-                ),
-        );
-    }
-    if count == 0 {
-        list = list.child(note(if now == LogFilter::All {
-            "Nothing happened yet since Lapis opened."
-        } else {
-            "No lines of this kind."
-        }));
-    } else if count > LINES {
-        list = list.child(note(format!(
-            "{} older lines are not drawn. Copy and Save take them too.",
-            count - LINES
-        )));
-    }
-    let mut ways = row().w_full().gap(8.0);
-    if count > 0 {
-        ways = ways
-            .child(
-                button("log-copy", &icons::COPY, "Copy")
-                    .help("Passwords, tokens and folder names are taken out")
-                    .on_press(|s: &mut State, tx: &mut Tx| log::copy(s, tx)),
-            )
-            .child(
-                button("log-save", &icons::SAVE, "Save to a file")
-                    .help("Passwords, tokens and folder names are taken out")
-                    .on_press(|s: &mut State, tx: &mut Tx| log::export(s, tx)),
-            );
-    }
-    col()
-        .w_full()
-        .grow(1.0)
-        .min_h(0.0)
-        .gap(12.0)
-        .child(levels)
-        .child(scrolled("activity-log", list))
-        .child(ways)
 }

@@ -17,6 +17,8 @@ pub struct Prefs {
     pub low_power: bool,
     /// Closing the window keeps Lapis in the tray.
     pub to_tray: bool,
+    /// Nobody chose the above here yet, so the older launcher's setting counts.
+    pub tray_unset: bool,
     pub favourites: HashSet<String>,
     /// Set by headless scenes: nothing is saved or started on the user's behalf.
     pub frozen: bool,
@@ -30,7 +32,8 @@ impl Default for Prefs {
             motion: true,
             hud: true,
             low_power: false,
-            to_tray: true,
+            to_tray: false,
+            tray_unset: true,
             favourites: HashSet::new(),
             frozen: false,
         }
@@ -50,7 +53,8 @@ impl Prefs {
             motion: flag("motion"),
             hud: flag("hud"),
             low_power: value["lowPower"].as_bool().unwrap_or(false),
-            to_tray: flag("toTray"),
+            to_tray: value["toTray"].as_bool().unwrap_or(false),
+            tray_unset: !value["toTray"].is_boolean(),
             frozen: false,
             favourites: value["favourites"]
                 .as_array()
@@ -64,15 +68,25 @@ impl Prefs {
     fn to_json(&self) -> Value {
         let mut favourites: Vec<&String> = self.favourites.iter().collect();
         favourites.sort();
-        json!({
+        let mut json = json!({
             "carousel": self.carousel,
             "glow": self.glow,
             "motion": self.motion,
             "hud": self.hud,
             "lowPower": self.low_power,
-            "toTray": self.to_tray,
             "favourites": favourites,
-        })
+        });
+        if !self.tray_unset {
+            json["toTray"] = self.to_tray.into();
+        }
+        json
+    }
+
+    /// Closes to the tray or not, as `ui` says, until it is chosen here.
+    pub fn follow(&mut self, ui: &crate::logic::prefs::UiPrefs) {
+        if self.tray_unset {
+            self.to_tray = ui.close_to_tray;
+        }
     }
 
     pub fn load() -> Prefs {
@@ -124,5 +138,20 @@ mod tests {
         let back = Prefs::from_json(&prefs.to_json());
         assert!(back.carousel && !back.glow);
         assert!(back.favourites.contains("a"));
+    }
+
+    #[test]
+    fn the_older_launchers_tray_choice_counts_until_one_is_made_here() {
+        let mut ui = crate::logic::prefs::UiPrefs::default();
+        let mut prefs = Prefs::from_json(&Prefs::default().to_json());
+        prefs.follow(&ui);
+        assert!(!prefs.to_tray);
+        ui.close_to_tray = true;
+        prefs.follow(&ui);
+        assert!(prefs.to_tray);
+        (prefs.to_tray, prefs.tray_unset) = (false, false);
+        let mut back = Prefs::from_json(&prefs.to_json());
+        back.follow(&ui);
+        assert!(!back.to_tray);
     }
 }

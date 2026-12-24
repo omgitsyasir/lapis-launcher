@@ -142,6 +142,13 @@ fn rail(s: &State) -> El {
     let mut card = section("Pages in the side bar").child(note(
         "Hidden pages stay within reach of Ctrl+K. Settings is always there.",
     ));
+    card = card.child(toggle(
+        "rail-named",
+        "Show the names",
+        "In windows wide enough for them. The gem in the top corner switches it too.",
+        !s.ui.sidebar_collapsed,
+        super::rail::flip,
+    ));
     for (at, (item, visible)) in entries.into_iter().enumerate() {
         let step = |way: isize, glyph, name: &str| {
             let end = if way < 0 { at == 0 } else { at == last };

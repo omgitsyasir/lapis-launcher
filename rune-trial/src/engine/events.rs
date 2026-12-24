@@ -71,7 +71,7 @@ pub async fn listen(backend: Backend, outbox: Outbox) {
                 | EngineEvent::TransferRemoved { .. }
                 | EngineEvent::Resync
         ) {
-            outbox.tell(News::Event(event.clone()));
+            outbox.tell(News::Event(Box::new(event.clone())));
         }
         match event {
             EngineEvent::GameStarted { game_id, .. } => {
@@ -94,10 +94,10 @@ pub async fn listen(backend: Backend, outbox: Outbox) {
             EngineEvent::GameChanged { .. } => reread(&backend, &outbox, &waiting),
             EngineEvent::Resync => {
                 reread(&backend, &outbox, &waiting);
-                outbox.tell(News::Event(EngineEvent::Resync));
+                outbox.tell(News::Event(Box::new(EngineEvent::Resync)));
             }
             EngineEvent::ShutDown => break,
-            other => outbox.tell(News::Event(other)),
+            other => outbox.tell(News::Event(Box::new(other))),
         }
     }
 }

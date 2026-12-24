@@ -144,6 +144,22 @@ pub fn unfold(s: &mut State) {
     }
 }
 
+/// States a headless render of the library picks with `LAPIS_TRIAL_TAB`.
+pub fn pose(s: &mut State) {
+    use crate::logic::routes::DrawerTab;
+    match std::env::var("LAPIS_TRIAL_TAB").as_deref() {
+        Ok("offline") => s.live.closed = Some(crate::engine::HELD.into()),
+        Ok("activity") => crate::areas::library::log::open(s, DrawerTab::Transfers),
+        Ok("log") => crate::areas::library::log::open(s, DrawerTab::Logs),
+        Ok("light") => {
+            let light = crate::logic::theme::LapisThemePreset::LapisLight;
+            s.ui.set_preset(light);
+            wear(s);
+        }
+        _ => {}
+    }
+}
+
 /// The dialog of an invented update, for a headless render.
 pub fn sample_update(s: &mut State) {
     updates::sample(s);

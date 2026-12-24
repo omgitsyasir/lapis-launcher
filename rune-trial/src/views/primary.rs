@@ -7,6 +7,18 @@ use crate::icons;
 use crate::live::Run;
 use crate::state::State;
 
+/// Whether its files are there but it has no way to start yet.
+pub fn unready(s: &State, game: &crate::data::Game) -> bool {
+    let state = s.entities.get(game.record()).map(|e| e.state);
+    state == Some(lapis_domain::GameState::Staged)
+}
+
+/// Opens the page where a way to start the game is chosen.
+pub fn set_up(s: &mut State, index: usize) {
+    s.open(index, "none");
+    s.show_tab(index, crate::state::Tab::Launch);
+}
+
 pub fn button(s: &State, index: usize, key: &str) -> El {
     let Some(game) = s.games.get(index) else {
         return rune::el();
@@ -30,6 +42,8 @@ pub fn button(s: &State, index: usize, key: &str) -> El {
     }
     if game.installed {
         action(key, &icons::PLAY, "Play", p).on_press(move |s: &mut State| s.play(index))
+    } else if unready(s, game) {
+        action(key, &icons::SETTINGS, "Set up", p).on_press(move |s: &mut State| set_up(s, index))
     } else {
         action(key, &icons::DOWNLOAD, "Install", p)
             .on_press(move |s: &mut State| s.ask_install(index))
@@ -43,7 +57,7 @@ pub fn small(s: &State, index: usize, key: &str) -> El {
     };
     let quiet = |glyph, label| super::widgets::outline(key, glyph, label, crate::theme::ink());
     match s.run(game) {
-        Some(Run::Running) => {
+        Some(Run::Running | Run::Paused) => {
             return quiet(&icons::STOP, "Stop").on_press(move |s: &mut State| s.stop(index));
         }
         Some(_) => return quiet(&icons::CLOCK, "Wait…").opacity(0.6),
@@ -53,6 +67,8 @@ pub fn small(s: &State, index: usize, key: &str) -> El {
         quiet(&icons::DOWNLOAD, "Installing…").opacity(0.6)
     } else if game.installed {
         quiet(&icons::PLAY, "Play").on_press(move |s: &mut State| s.play(index))
+    } else if unready(s, game) {
+        quiet(&icons::SETTINGS, "Set up").on_press(move |s: &mut State| set_up(s, index))
     } else {
         quiet(&icons::DOWNLOAD, "Install").on_press(move |s: &mut State| s.ask_install(index))
     }
