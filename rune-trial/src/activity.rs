@@ -10,8 +10,6 @@ pub const DAYS: usize = 90;
 pub struct Activity {
     /// Seconds per library id on each day, oldest first.
     pub days: Vec<HashMap<String, f32>>,
-    /// The first and last days' dates, for the axis.
-    pub labels: Vec<String>,
     pub remotes: usize,
 }
 
@@ -44,21 +42,9 @@ fn query(con: &Connection) -> rusqlite::Result<Activity> {
             days[DAYS - 1 - ago].insert(game, seconds.unwrap_or(0.0) as f32);
         }
     }
-    let label = |ago: usize| {
-        con.query_row(
-            "SELECT strftime('%m-%d', 'now', 'localtime', ?1)",
-            [format!("-{ago} days")],
-            |r| r.get::<_, String>(0),
-        )
-    };
-    let labels = [89, 74, 59, 44, 29, 14, 0]
-        .into_iter()
-        .map(label)
-        .collect::<rusqlite::Result<_>>()?;
     let remotes: i64 = con.query_row("SELECT COUNT(*) FROM sync_remotes", [], |r| r.get(0))?;
     Ok(Activity {
         days,
-        labels,
         remotes: remotes.max(0) as usize,
     })
 }

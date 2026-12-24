@@ -96,7 +96,7 @@ impl Prefs {
     /// Written aside and moved into place, so a crash cannot leave half a file.
     /// A failed write only means the choice is forgotten on the next start.
     pub fn save(&self) {
-        if self.frozen {
+        if self.frozen || cfg!(test) {
             return;
         }
         let Some(path) = file() else { return };

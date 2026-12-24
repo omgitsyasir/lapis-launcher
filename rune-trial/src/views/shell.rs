@@ -78,6 +78,9 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
         );
     }
     root = root.child(frame);
+    if let Some(drawer) = super::drawer::view(s) {
+        root = root.child(drawer);
+    }
     if let Some(dialog) = super::controls::dialog(s) {
         root = root.child(dialog);
     }
@@ -161,6 +164,10 @@ fn titlebar(s: &State, width: f32, full: bool) -> El {
         .child(text(name).font(BODY).color(ink()))
         .child(spacer())
         .child(
+            button("Activity", &icons::ACTIVITY, true)
+                .on_press(|s: &mut State| areas::library::log::toggle(s)),
+        )
+        .child(
             button("Full screen (F11)", &icons::EXPAND, true)
                 .on_press(|_: &mut State, tx: &mut rune::Tx| tx.toggle_full_screen()),
         );
@@ -183,61 +190,11 @@ fn rail(s: &State) -> El {
             .press_scale(0.9)
             .child(icon(glyph, 19.0).color(if on { blue() } else { muted() }))
     };
-    col()
-        .w(RAIL_W)
-        .h_full()
-        .py(12.0)
-        .gap(10.0)
-        .center_y()
-        .child(
-            item("nav-home", &icons::HOME, "Home", s.page == Page::Home)
-                .on_press(|s: &mut State| s.go(Page::Home)),
-        )
-        .child(
-            item(
-                "nav-library",
-                &icons::LIBRARY,
-                "Library",
-                s.page == Page::Library,
-            )
-            .on_press(|s: &mut State| s.go(Page::Library)),
-        )
-        .child(
-            item(
-                "nav-discover",
-                &icons::DISCOVER,
-                "Discover",
-                s.page == Page::Discover,
-            )
-            .on_press(|s: &mut State| s.go(Page::Discover)),
-        )
-        .child(
-            item("nav-stats", &icons::STATS, "Stats", s.page == Page::Stats)
-                .on_press(|s: &mut State| s.go(Page::Stats)),
-        )
-        .child(
-            item(
-                "nav-extensions",
-                &icons::EXTENSIONS,
-                "Extensions",
-                s.page == Page::Extensions,
-            )
-            .on_press(|s: &mut State| s.go(Page::Extensions)),
-        )
-        .child(
-            item("nav-saves", &icons::SAVE, "Saves", s.page == Page::Saves)
-                .on_press(|s: &mut State| s.visit(Page::Saves)),
-        )
-        .child(
-            item(
-                "nav-transfers",
-                &icons::DOWNLOAD,
-                "Downloads",
-                s.page == Page::Transfers,
-            )
-            .on_press(|s: &mut State| s.visit(Page::Transfers)),
-        )
-        .child(el().grow(1.0))
+    let mut rail = col().w(RAIL_W).h_full().py(10.0).gap(8.0).center_y();
+    for page in areas::library::rail::pages(s) {
+        rail = rail.child(page);
+    }
+    rail.child(el().grow(1.0))
         .child(
             item("nav-add", &icons::ADD, "Add a game", s.page == Page::Add)
                 .on_press(|s: &mut State| s.visit(Page::Add)),

@@ -69,6 +69,12 @@ own!(
     FOLDER = "folder",
     EXTERNAL = "external",
     SAVE = "save",
+    HIDE = "hide",
+    LIST = "list",
+    BANNERS = "banners",
+    SLIDERS = "sliders",
+    ACTIVITY = "activity",
+    PAINT = "paint",
 );
 
 shipped!(

@@ -35,3 +35,25 @@ pub fn button(s: &State, index: usize, key: &str) -> El {
             .on_press(move |s: &mut State| s.ask_install(index))
     }
 }
+
+/// The same choice as a small quiet button, for rows.
+pub fn small(s: &State, index: usize, key: &str) -> El {
+    let Some(game) = s.games.get(index) else {
+        return rune::el();
+    };
+    let quiet = |glyph, label| super::widgets::outline(key, glyph, label, crate::theme::ink());
+    match s.run(game) {
+        Some(Run::Running) => {
+            return quiet(&icons::STOP, "Stop").on_press(move |s: &mut State| s.stop(index));
+        }
+        Some(_) => return quiet(&icons::CLOCK, "Wait…").opacity(0.6),
+        None => {}
+    }
+    if s.job(game).is_some() {
+        quiet(&icons::DOWNLOAD, "Installing…").opacity(0.6)
+    } else if game.installed {
+        quiet(&icons::PLAY, "Play").on_press(move |s: &mut State| s.play(index))
+    } else {
+        quiet(&icons::DOWNLOAD, "Install").on_press(move |s: &mut State| s.ask_install(index))
+    }
+}

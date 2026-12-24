@@ -46,14 +46,6 @@ pub enum Tab {
     Edit,
 }
 
-#[derive(Clone, Copy, Default, PartialEq, Eq)]
-pub enum Filter {
-    #[default]
-    All,
-    Installed,
-    Favourites,
-}
-
 #[derive(Default)]
 pub struct State {
     pub games: Vec<Game>,
@@ -65,8 +57,6 @@ pub struct State {
     pub page: Page,
     pub history: Vec<Page>,
     pub future: Vec<Page>,
-    pub by_title: bool,
-    pub posters: bool,
     pub full_screen: bool,
     pub drive: bool,
     pub theatre: crate::media::Theatre,
@@ -75,7 +65,6 @@ pub struct State {
     /// Which card was opened, so its cover flies into the game page and back.
     pub flight: String,
     pub tab: Tab,
-    pub filter: Filter,
     /// The tag Discover is filtered by.
     pub tag: Option<String>,
     pub query: TextEdit,
@@ -116,6 +105,7 @@ impl State {
             Page::Transfers => crate::areas::get::enter_transfers(self),
             Page::Saves => crate::areas::launch::enter_saves(self),
             Page::Settings => self.section.enter(self),
+            Page::Stats => crate::areas::library::days::enter(self),
             _ => {}
         }
     }
@@ -144,7 +134,7 @@ impl State {
     /// Saves `ui` and wears its theme. A headless render saves nothing.
     pub fn save_ui(&mut self) {
         crate::theme::wear(crate::theme::Look::chosen(&self.ui));
-        if self.prefs.frozen {
+        if self.prefs.frozen || cfg!(test) {
             return;
         }
         let ui = self.ui.clone();
@@ -174,57 +164,10 @@ impl State {
         }
     }
 
-    pub fn matches(&self, index: usize, query: &str) -> bool {
-        let game = &self.games[index];
-        let needle = query.to_lowercase();
-        game.title.to_lowercase().contains(&needle) || game.genres.to_lowercase().contains(&needle)
-    }
-
-    pub fn visible(&self) -> Vec<usize> {
-        let mut shown: Vec<usize> = (0..self.games.len())
-            .filter(|&i| match self.filter {
-                Filter::All => true,
-                Filter::Installed => self.games[i].installed,
-                Filter::Favourites => self.prefs.favourites.contains(&self.games[i].id),
-            })
-            .filter(|&i| self.matches(i, &self.query.text))
-            .collect();
-        // The library arrives most recently played first.
-        if self.by_title {
-            shown.sort_by_key(|&i| self.games[i].title.to_lowercase());
-        }
-        shown
-    }
-
-    pub fn palette_results(&self) -> Vec<usize> {
-        let needle = self.palette_query.text.to_lowercase();
-        let mut found: Vec<usize> = (0..self.games.len())
-            .filter(|&i| self.matches(i, &needle))
-            .collect();
-        // Title matches rank above genre-only ones.
-        found.sort_by_key(|&i| !self.games[i].title.to_lowercase().contains(&needle));
-        found.truncate(6);
-        found
-    }
-
     /// Opens Discover on one tag.
     pub fn browse(&mut self, tag: &str) {
         self.tag = Some(tag.to_string());
         self.go(Page::Discover);
-    }
-
-    /// Every tag in the library with how many games carry it, the commonest first.
-    pub fn tag_counts(&self) -> Vec<(String, usize)> {
-        let mut counts = std::collections::BTreeMap::<&str, usize>::new();
-        for tag in self.games.iter().flat_map(|g| &g.meta.tags) {
-            *counts.entry(tag).or_default() += 1;
-        }
-        let mut ranked: Vec<(String, usize)> = counts
-            .into_iter()
-            .map(|(t, n)| (t.to_string(), n))
-            .collect();
-        ranked.sort_by_key(|(_, n)| std::cmp::Reverse(*n));
-        ranked
     }
 
     /// Reads the open game's achievements and sessions once.
@@ -240,14 +183,6 @@ impl State {
             _ => false,
         }
     }
-
-    pub fn toggle_favourite(&mut self, game: usize) {
-        let id = self.games[game].id.clone();
-        if !self.prefs.favourites.remove(&id) {
-            self.prefs.favourites.insert(id);
-        }
-        self.prefs.save();
-    }
 }
 
 pub fn apply(state: &mut State, loaded: Result<Vec<Game>, String>) {
@@ -258,6 +193,8 @@ pub fn apply(state: &mut State, loaded: Result<Vec<Game>, String>) {
         Ok(games) => state.games = games,
         Err(error) => state.error = Some(error),
     }
+    crate::areas::library::arrived(state);
+    crate::areas::library::days::draw_sparks(state);
 }
 
 /// Loads the library before the first frame. Content that arrives later and fades in
