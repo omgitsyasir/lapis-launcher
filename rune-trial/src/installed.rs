@@ -11,7 +11,7 @@ use crate::meta::Meta;
 
 /// The installed library, most recently played first. `None` when there is none to read.
 pub fn library() -> Option<Vec<Entry>> {
-    if std::env::var_os("LAPIS_TRIAL_MOCK").is_some() {
+    if crate::mode::mocked() {
         return None;
     }
     let dir = data_dir()?;
@@ -37,7 +37,7 @@ pub fn recent_titles(count: u32) -> Vec<String> {
         let found = rows.query_map([count], |r| r.get::<_, String>(0)).ok()?;
         Some(found.flatten().collect::<Vec<_>>())
     };
-    if std::env::var_os("LAPIS_TRIAL_MOCK").is_some() {
+    if crate::mode::mocked() {
         return Vec::new();
     }
     find().unwrap_or_default()
@@ -52,7 +52,7 @@ pub fn drive_linked() -> bool {
                    WHERE extension_id LIKE '%drive%' OR extension_id LIKE '%google%'";
         con.query_row(sql, [], |r| r.get::<_, i64>(0)).ok()
     };
-    std::env::var_os("LAPIS_TRIAL_MOCK").is_none() && find().is_some_and(|n| n > 0)
+    !crate::mode::mocked() && find().is_some_and(|n| n > 0)
 }
 
 /// The cached image of exactly this size: the double-size art is not listed by kind.

@@ -4,6 +4,7 @@ use rune::{Color, El, el};
 
 use super::widgets::fill;
 use crate::art::Palette;
+use crate::theme::blue;
 
 /// The preset's artwork strength.
 const LEVEL: f32 = 0.62;
@@ -42,4 +43,13 @@ pub fn view(p: Palette, width: f32, height: f32) -> El {
             0.5,
             0.8,
         ))
+}
+
+/// A faint light in the accent colour from the top left corner, behind every page.
+pub fn ambient(width: f32, height: f32) -> El {
+    fill(el()).radial_gradient(
+        [0.0, 0.0],
+        [width * 0.9, height * 0.9],
+        [(0.0, blue().alpha(0.11)), (1.0, blue().alpha(0.0))],
+    )
 }

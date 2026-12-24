@@ -1,4 +1,4 @@
-//! Rune trial of the Lapis Launcher: a design that takes its colours from each game.
+//! The Lapis Launcher: a design that takes its colours from each game.
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
@@ -7,6 +7,7 @@ mod areas;
 mod art;
 mod backup;
 mod carousel;
+mod command;
 mod data;
 mod engine;
 mod extensions;
@@ -19,6 +20,7 @@ mod logic;
 mod media;
 mod meta;
 mod mock;
+mod mode;
 mod prefs;
 mod records;
 mod state;
@@ -34,6 +36,8 @@ use state::{Page, State};
 use views::shell;
 
 const APP_ID: &str = "dev.lapis.rune-trial";
+/// How long the engine may take to finish its writes when Lapis ends.
+const CLOSING: std::time::Duration = std::time::Duration::from_secs(20);
 const HEADLESS: &[&str] = &[
     "--snap",
     "--tree",
@@ -45,13 +49,14 @@ const HEADLESS: &[&str] = &[
 
 fn on_key(s: &mut State, event: &KeyEvent, tx: &mut Tx) -> bool {
     match event.key {
+        Key::Function(11) if s.areas.system.kiosk => areas::system::set_kiosk(s, false, tx),
         Key::Function(11) => tx.toggle_full_screen(),
         Key::Command('k') => shell::open_palette(s, tx),
         Key::Escape if s.dialog.is_some() => s.close_dialog(),
         Key::Escape if s.palette_open => s.palette_open = false,
         Key::Escape if matches!(s.page, Page::Game(_)) => s.back(),
         Key::Escape if s.full_screen => tx.set_full_screen(false),
-        _ => return false,
+        _ => return areas::system::on_key(s, event, tx),
     }
     true
 }
@@ -66,7 +71,7 @@ fn loaded(s: &mut State) {
     s.load_ui();
     // `LAPIS_TRIAL_ENGINE=1` renders pages with an engine behind them: the mock one, or a real
     // one on the copy of the library that `LAPIS_DATA_DIR` names. Never on the player's own.
-    let own = std::env::var_os("LAPIS_TRIAL_MOCK").is_none()
+    let own = !mode::mocked()
         && (std::env::var_os("LAPIS_DATA_DIR").is_none() || !cfg!(debug_assertions));
     if std::env::var_os("LAPIS_TRIAL_ENGINE").is_some() && !own {
         s.live.engine = engine::Engine::start(std::sync::Arc::new(|| {})).ok();
@@ -103,11 +108,14 @@ pub fn headless() -> bool {
 }
 
 fn main() {
+    if let Some(code) = command::run() {
+        std::process::exit(code);
+    }
     let spec = AppSpec::<State> {
         setup: Some(state::start),
         poll: Some(state::poll),
         on_key: Some(on_key),
-        min_size: Some((1000.0, 660.0)),
+        min_size: Some(theme::MIN_SIZE),
         scenes: &[
             ("home", |s| {
                 loaded(s);
@@ -140,6 +148,23 @@ fn main() {
                     part.enter(s);
                     settle(s);
                 }
+            }),
+            // The settings with every fold open, the update dialog, and the notifications.
+            ("unfolded", |s| {
+                loaded(s);
+                areas::system::unfold(s);
+                s.go(Page::Settings);
+                settle(s);
+            }),
+            ("update", |s| {
+                loaded(s);
+                areas::system::sample_update(s);
+            }),
+            ("notifications", |s| {
+                loaded(s);
+                s.toast("Settings saved", "They are in your documents");
+                s.toast_bad("The local API did not start", "Port 47123 is taken");
+                areas::system::journal::open(s);
             }),
             ("add", |s| {
                 loaded(s);
@@ -191,20 +216,38 @@ fn main() {
     if !headless && !rune::single_instance(&id) {
         return;
     }
+    if !headless {
+        command::catch_crashes();
+    }
     let prefs = prefs::Prefs::load();
+    let settings = logic::prefs::prefs_path().filter(|_| !mode::mocked());
+    let kiosk = mode::now().kiosk
+        || settings.is_some_and(|path| logic::prefs::load_prefs(&path).kiosk_mode);
     let mut app = App::new(spec)
         .titlebar(Titlebar::new(shell::BAR_H))
         .on_window_geometry(|s, geometry, _| {
             s.full_screen = geometry.full_screen;
-            false
+            areas::system::resized(s, geometry.physical_size, geometry.scale_factor)
+        })
+        .on_close(|s, tx| {
+            // The tray was turned off since the start, so closing means leaving.
+            if !s.prefs.to_tray {
+                tx.quit();
+            }
         })
         // The engine finishes its writes before the process ends.
-        .on_quit_cleanup(std::time::Duration::from_secs(10), |s, done, _| {
+        .on_quit_cleanup(CLOSING, |s, done, _| {
             hud::hide();
-            if let Some(engine) = &s.live.engine {
-                engine.close(done);
+            let after = s.areas.system.after.take();
+            match (&s.live.engine, after) {
+                (Some(engine), after) => engine.close(done, after),
+                (None, Some(program)) => engine::leave_running(&program),
+                (None, None) => {}
             }
         });
+    if kiosk && !headless {
+        app = app.full_screen(true);
+    }
     if prefs.low_power && !headless {
         app = app.cpu_first(rune::CpuFirst::Only);
     }

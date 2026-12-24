@@ -143,8 +143,8 @@ impl State {
 
     /// Saves `ui` and wears its theme. A headless render saves nothing.
     pub fn save_ui(&mut self) {
-        crate::theme::wear(crate::theme::Look::chosen(&self.ui));
-        if self.prefs.frozen {
+        crate::areas::system::wear(self);
+        if self.prefs.frozen || crate::mode::mocked() {
             return;
         }
         let ui = self.ui.clone();
@@ -157,9 +157,10 @@ impl State {
 
     pub fn load_ui(&mut self) {
         self.ui = ui_prefs::prefs_path()
+            .filter(|_| !crate::mode::mocked())
             .map(|path| ui_prefs::load_prefs(&path))
             .unwrap_or_default();
-        crate::theme::wear(crate::theme::Look::chosen(&self.ui));
+        crate::areas::system::adopt(self);
     }
 
     pub fn back(&mut self) {
@@ -285,6 +286,7 @@ pub fn poll(state: &mut State, now: f64, tx: &mut Tx) -> bool {
     changed |= carousel::tick(state, now, tx);
     changed |= state.listen(now, tx);
     changed |= state.read_records();
+    crate::areas::system::tick(state, now, tx);
     // The media tab owns the network and the players only while it is showing.
     match state.page {
         Page::Game(index) if state.tab == Tab::Media => {

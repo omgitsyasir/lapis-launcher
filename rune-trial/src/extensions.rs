@@ -15,7 +15,11 @@ pub struct Extension {
 }
 
 /// The installed launcher's data folder. Debug builds follow `LAPIS_DATA_DIR`, as the engine does.
+/// With `--portable` it lies beside the program.
 pub fn data_dir() -> Option<PathBuf> {
+    if let Some(dir) = crate::logic::prefs::portable_dir() {
+        return Some(dir.to_path_buf());
+    }
     let other = std::env::var_os("LAPIS_DATA_DIR").filter(|dir| !dir.is_empty());
     if let Some(dir) = other.filter(|_| cfg!(debug_assertions)) {
         return Some(PathBuf::from(dir));
@@ -45,7 +49,7 @@ fn query(con: &Connection) -> rusqlite::Result<Vec<Extension>> {
 }
 
 pub fn load() -> Vec<Extension> {
-    if std::env::var_os("LAPIS_TRIAL_MOCK").is_some() {
+    if crate::mode::mocked() {
         return Vec::new();
     }
     data_dir()

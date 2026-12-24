@@ -2,8 +2,11 @@
 //!
 //! Nothing here blocks the window. A command given before the engine is open waits for it.
 
+mod close;
 mod events;
-mod source;
+pub mod source;
+
+pub use close::leave_running;
 
 use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, Sender, channel};
@@ -12,7 +15,7 @@ use std::sync::{Arc, Mutex};
 use lapis_domain::TransferState;
 use lapis_engine::{EngineError, EngineEvent, GameEntity, LaunchRequestDto};
 use lapis_launcher_core::{Backend, LiveBackendOptions};
-use rune::{QuitCleanup, Waker};
+use rune::Waker;
 use tokio::runtime::Runtime;
 use tokio::sync::watch;
 use uuid::Uuid;
@@ -20,6 +23,7 @@ use uuid::Uuid;
 use crate::activity::Activity;
 use crate::data::Entry;
 use crate::extensions::Extension;
+use crate::mode::Library;
 
 /// What an install would do, for the player to agree to first.
 pub struct Offer {
@@ -85,29 +89,45 @@ pub struct Engine {
     news: Mutex<Receiver<News>>,
 }
 
-fn mocked() -> bool {
-    std::env::var_os("LAPIS_TRIAL_MOCK").is_some()
-}
+/// Why nothing opens while another Lapis holds the library.
+pub const HELD: &str = "Lapis is already open in another window. Close it there, then try again.";
 
-fn why(error: &EngineError) -> String {
+pub fn why(error: &EngineError) -> String {
     if error.code == "engine.alreadyRunning" {
-        "Lapis is already open in another window. Close it there, then try again.".into()
+        HELD.into()
     } else {
         error.message.clone()
+    }
+}
+
+/// The library this run is about. The command line opens it the same way.
+pub async fn open_backend(library: Library) -> Backend {
+    match library {
+        Library::Mock => Backend::mock(),
+        Library::MockEmpty => Backend::mock_empty(),
+        Library::Real => {
+            // A failed copy is reported there and does not stop the engine.
+            let _ = tokio::task::spawn_blocking(crate::backup::once).await;
+            Backend::open_live(LiveBackendOptions {
+                data_dir_override: crate::logic::prefs::portable_dir().map(PathBuf::from),
+                ..LiveBackendOptions::default()
+            })
+            .await
+        }
     }
 }
 
 impl Engine {
     pub fn start(waker: Waker) -> Result<Engine, String> {
         let engine = Engine::unopened(waker)?;
-        engine.open(mocked());
+        engine.open(crate::mode::now().library);
         Ok(engine)
     }
 
     #[cfg(test)]
     pub fn mock(waker: Waker) -> Result<Engine, String> {
         let engine = Engine::unopened(waker)?;
-        engine.open(true);
+        engine.open(Library::Mock);
         Ok(engine)
     }
 
@@ -129,16 +149,11 @@ impl Engine {
 
     /// Opens the player's library, as the installed launcher does. Only one engine can hold
     /// it, so this fails while that launcher runs; call `reopen` to retry.
-    fn open(&self, mock: bool) {
+    fn open(&self, library: Library) {
         let (slot, outbox) = (self.backend.clone(), self.outbox.clone());
         slot.send_replace(None);
         self.runtime.spawn(async move {
-            let backend = if mock {
-                Backend::mock()
-            } else {
-                let _ = tokio::task::spawn_blocking(crate::backup::once).await;
-                Backend::open_live(LiveBackendOptions::default()).await
-            };
+            let backend = open_backend(library).await;
             let status = backend.get_engine_status().await;
             let opened = match status {
                 Ok(status) => status.error.as_ref().map_or(Ok(()), |e| Err(why(e))),
@@ -153,7 +168,7 @@ impl Engine {
     }
 
     pub fn reopen(&self) {
-        self.open(mocked());
+        self.open(crate::mode::now().library);
     }
 
     pub fn news(&self) -> Vec<News> {
@@ -289,22 +304,6 @@ impl Engine {
         self.runtime.spawn_blocking(move || {
             let answer = work();
             outbox.tell(News::Answer(Box::new(move |s| then(s, answer))));
-        });
-    }
-
-    /// Closes the engine, then lets the app quit.
-    pub fn close(&self, done: QuitCleanup) {
-        let mut ready = self.backend.subscribe();
-        self.runtime.spawn(async move {
-            let backend = match ready.wait_for(Option::is_some).await {
-                Ok(backend) => backend.clone(),
-                Err(_) => None,
-            };
-            if let Some(backend) = backend {
-                backend.shutdown().await;
-                eprintln!("the engine closed");
-            }
-            done.finish();
         });
     }
 }

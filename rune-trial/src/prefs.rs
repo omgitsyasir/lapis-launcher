@@ -1,4 +1,4 @@
-//! The trial's own settings and favourites, kept apart from the installed launcher's data.
+//! Settings and favourites that only this app has, kept apart from the shared data.
 
 use std::collections::HashSet;
 use std::path::PathBuf;
@@ -38,8 +38,7 @@ impl Default for Prefs {
 }
 
 fn file() -> Option<PathBuf> {
-    let local = std::env::var_os("LOCALAPPDATA")?;
-    Some(PathBuf::from(local).join("dev.lapis.rune-trial/prefs.json"))
+    Some(crate::mode::own_dir()?.join("prefs.json"))
 }
 
 impl Prefs {
@@ -96,7 +95,8 @@ impl Prefs {
     /// Written aside and moved into place, so a crash cannot leave half a file.
     /// A failed write only means the choice is forgotten on the next start.
     pub fn save(&self) {
-        if self.frozen {
+        // A pretended library keeps nothing.
+        if self.frozen || crate::mode::mocked() {
             return;
         }
         let Some(path) = file() else { return };

@@ -17,14 +17,25 @@ pub fn registration_matches(query_output: &str, exe: &Path) -> bool {
         .trim_matches('"');
     let lower = query_output.to_ascii_lowercase();
     lower.contains(STARTUP_VALUE_NAME.to_ascii_lowercase().as_str())
-        && (needle.is_empty() || lower.contains(needle))
+        && !needle.is_empty()
+        && lower.contains(needle)
+}
+
+/// `reg.exe` without the console window it would otherwise flash.
+#[cfg(target_os = "windows")]
+fn reg() -> std::process::Command {
+    use std::os::windows::process::CommandExt;
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    let mut command = std::process::Command::new("reg");
+    command.creation_flags(CREATE_NO_WINDOW);
+    command
 }
 
 /// Queries whether Lapis Launcher is registered to start with the OS.
 pub fn query_registered(exe: &Path) -> bool {
     #[cfg(target_os = "windows")]
     {
-        let output = std::process::Command::new("reg")
+        let output = reg()
             .args(["query", STARTUP_REG_KEY, "/v", STARTUP_VALUE_NAME])
             .output();
         output
@@ -44,7 +55,7 @@ pub fn query_registered(exe: &Path) -> bool {
 pub fn set_registered(enabled: bool, exe: &Path) -> Result<bool, String> {
     #[cfg(target_os = "windows")]
     {
-        let mut cmd = std::process::Command::new("reg");
+        let mut cmd = reg();
         if enabled {
             let quoted = format!("\"{}\"", exe.display());
             cmd.args([
@@ -103,6 +114,7 @@ mod tests {
             out,
             Path::new(r"D:\Other\lapis-launcher.exe")
         ));
+        assert!(!registration_matches(out, Path::new("")));
         assert!(!registration_matches(
             "ERROR: not found",
             Path::new("x.exe")

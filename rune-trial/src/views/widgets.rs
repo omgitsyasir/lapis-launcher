@@ -27,7 +27,7 @@ pub fn action(key: impl Into<String>, glyph: &'static Icon, label: &str, p: Pale
         .h(42.0)
         .px(22.0)
         .gap(9.0)
-        .radius(10.0)
+        .radius(round(10.0))
         .center()
         .fill(p.accent())
         .shadow(6.0, 24.0, p.accent().alpha(0.35))
@@ -48,11 +48,11 @@ pub fn outline(key: &str, glyph: &'static Icon, label: &str, tint: Color) -> El 
         .h(36.0)
         .px(12.0)
         .gap(8.0)
-        .radius(9.0)
+        .radius(round(9.0))
         .center()
         .fill(tint.alpha(0.07))
         .border(1.0, tint.alpha(0.22))
-        .hover(Color::WHITE.alpha(0.07))
+        .hover(veil(0.07))
         .press_scale(0.95)
         .child(icon(glyph, 15.0).color(tint));
     if label.is_empty() {
@@ -71,7 +71,7 @@ pub fn tab_chip(key: &'static str, glyph: &'static Icon, label: &'static str, on
         .focusable(true)
         .h(32.0)
         .px(13.0)
-        .radius(9.0)
+        .radius(round(9.0))
         .center()
         .fill(if on { blue().alpha(0.12) } else { surface() })
         .border(
@@ -83,7 +83,7 @@ pub fn tab_chip(key: &'static str, glyph: &'static Icon, label: &'static str, on
             },
         )
         .gap(8.0)
-        .hover(Color::WHITE.alpha(0.05))
+        .hover(veil(0.05))
         .child(icon(glyph, 14.0).color(if on { blue() } else { muted() }))
         .child(
             text(label)
@@ -112,23 +112,23 @@ pub fn game_card(s: &State, index: usize, slot: &str, width: f32, tall: bool) ->
     let frame = el()
         .key("frame")
         .size(width, height)
-        .radius(12.0)
+        .radius(round(12.0))
         .shadow(10.0, 28.0, p.accent().alpha(0.18))
         .child(
             fill(picture(pixels))
-                .radius(12.0)
+                .radius(round(12.0))
                 .matched(format!("{slot}-{}", game.id)),
         )
         .child(
             fill(el())
-                .radius(12.0)
+                .radius(round(12.0))
                 .border(1.5, p.accent())
                 .group_opacity(0.0, 1.0),
         )
         .child(
             el().pin(None, None, Some(9.0), Some(9.0))
                 .size(34.0, 34.0)
-                .radius(9.0)
+                .radius(round(9.0))
                 .center()
                 .fill(p.accent())
                 .group_opacity(0.0, 1.0)
@@ -211,7 +211,7 @@ pub fn arrive(el: El, place: usize) -> El {
 pub fn panel() -> El {
     // Thin enough for the artwork glow to show through.
     col()
-        .radius(14.0)
-        .fill(rune::Color::WHITE.alpha(0.012))
+        .radius(round(14.0))
+        .fill(veil(0.012))
         .border(1.0, edge())
 }

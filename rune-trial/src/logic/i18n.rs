@@ -447,6 +447,17 @@ pub fn tr(key: &'static str) -> &'static str {
     lookup(active_language(), key)
 }
 
+/// `english` as written, or the catalogue's words in another language.
+pub fn or<'a>(english: &'a str, key: &'static str) -> &'a str
+where
+    'static: 'a,
+{
+    match active_language() {
+        Lang::English => english,
+        _ => tr(key),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

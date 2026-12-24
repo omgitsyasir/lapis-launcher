@@ -2,7 +2,7 @@
 
 use rune::Color;
 
-use crate::theme::rgb;
+use crate::theme::{one_accent, rgb};
 
 #[derive(Clone, Copy)]
 pub struct Palette {
@@ -64,20 +64,25 @@ impl Palette {
             let [r, g, b] = c.map(|v| (f32::from(v) * 0.62) as u8);
             rgb(r, g, b)
         };
-        (dim(self.a), dim(self.b))
+        (
+            dim(self.accent_bytes()),
+            dim(one_accent().unwrap_or(self.b)),
+        )
     }
 
+    /// The game's colour, or the player's own accent for every game.
     pub fn accent_bytes(&self) -> [u8; 3] {
-        self.a
+        one_accent().unwrap_or(self.a)
     }
 
     pub fn accent(&self) -> Color {
-        rgb(self.a[0], self.a[1], self.a[2])
+        let [r, g, b] = self.accent_bytes();
+        rgb(r, g, b)
     }
 
     /// Text that stays readable on top of the accent.
     pub fn on_accent(&self) -> Color {
-        let [r, g, b] = self.a.map(f32::from);
+        let [r, g, b] = self.accent_bytes().map(f32::from);
         if 0.299 * r + 0.587 * g + 0.114 * b > 140.0 {
             rgb(10, 10, 16)
         } else {

@@ -4,13 +4,8 @@ use std::path::PathBuf;
 
 const LIMIT: u64 = 16 << 20;
 
-fn folder() -> Option<PathBuf> {
-    let local = std::env::var_os("LOCALAPPDATA")?;
-    Some(
-        PathBuf::from(local)
-            .join("dev.lapis.rune-trial")
-            .join("media"),
-    )
+pub fn folder() -> Option<PathBuf> {
+    Some(crate::mode::own_dir()?.join("media"))
 }
 
 /// FNV-1a, so a URL always names the same file.

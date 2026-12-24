@@ -7,10 +7,12 @@ use chrono::Utc;
 use lapis_engine::LaunchRequestDto;
 use lapis_launcher_core::Backend;
 use lapis_launcher_core::automation;
+use lapis_launcher_core::updates::CURRENT_VERSION;
 
+use crate::engine::source;
 use crate::logic::diagnostics::redact;
-use crate::logic::diagnostics_export::write_bundle_zip;
-use crate::maintenance;
+use crate::logic::diagnostics_export::{crash_reports, manifest, write_bundle_zip};
+use crate::logic::maintenance;
 
 /// Parsed headless CLI command.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -94,13 +96,19 @@ pub fn parse_command(args: &[String]) -> Result<Option<CliCommand>, String> {
 
 /// Runs a headless CLI command and returns the process exit code.
 pub async fn run_command(command: CliCommand, backend: Backend) -> i32 {
+    // Without this a command would run on an empty library and call it a success.
+    if let Ok(status) = backend.get_engine_status().await
+        && let Some(error) = &status.error
+    {
+        return fail(&crate::engine::why(error));
+    }
     let code = match command {
         CliCommand::Help => {
             print!("{USAGE}");
             0
         }
         CliCommand::Version => {
-            println!("lapis-launcher {}", env!("CARGO_PKG_VERSION"));
+            println!("lapis-launcher {}", CURRENT_VERSION);
             0
         }
         CliCommand::Install(selector) => run_install(&backend, &selector).await,
@@ -121,28 +129,15 @@ async fn run_install(backend: &Backend, selector: &str) -> i32 {
         Ok(g) => g,
         Err(err) => return fail(&err.message),
     };
-    let data_dir = backend
-        .data_dir()
-        .unwrap_or_else(|| PathBuf::from("lapis-data"));
-    let request = match automation::install_request_for_game(&game, &data_dir) {
-        Ok(r) => r,
-        Err(err) => return fail(&err.message),
-    };
-    match backend.enqueue_transfer(request).await {
-        Ok(result) => {
+    match source::install(backend, game.id).await {
+        Ok(Some(job)) => {
             println!(
-                "Queued install for {} ({}) · job {} · {}",
-                game.title,
-                game.canonical_id,
-                result.job.id,
-                if result.already_active {
-                    "already active"
-                } else {
-                    "new transfer"
-                }
+                "Queued install for {} ({}) · job {}",
+                game.title, game.canonical_id, job.id
             );
             0
         }
+        Ok(None) => fail(source::NO_SERVER),
         Err(err) => fail(&format!("Install failed: {}", err.message)),
     }
 }
@@ -216,7 +211,7 @@ async fn run_diagnostics(backend: &Backend, path: Option<&str>) -> i32 {
     let mut lines = vec![
         "Lapis Launcher CLI diagnostics".to_owned(),
         format!("Generated: {}", now.to_rfc3339()),
-        format!("Version: {}", env!("CARGO_PKG_VERSION")),
+        format!("Version: {}", CURRENT_VERSION),
         format!(
             "Backend: {}",
             if backend.is_mock() { "mock" } else { "live" }
@@ -255,43 +250,9 @@ async fn run_diagnostics(backend: &Backend, path: Option<&str>) -> i32 {
         ),
     ];
     if let Some(dir) = backend.data_dir() {
-        let crash_dir = maintenance::crash_logs_dir(&dir);
-        if let Ok(read) = std::fs::read_dir(&crash_dir) {
-            let mut crash_files: Vec<PathBuf> = read
-                .flatten()
-                .map(|e| e.path())
-                .filter(|p| {
-                    p.file_name()
-                        .and_then(|n| n.to_str())
-                        .is_some_and(|n| n.starts_with("crash-") && n.ends_with(".log"))
-                })
-                .collect();
-            crash_files.sort();
-            crash_files.reverse();
-            for p in crash_files.into_iter().take(3) {
-                if let Ok(text) = std::fs::read_to_string(&p) {
-                    let name = p
-                        .file_name()
-                        .and_then(|n| n.to_str())
-                        .unwrap_or("crash.log")
-                        .to_owned();
-                    files.push((format!("logs/{name}"), redact(&text).into_bytes()));
-                }
-            }
-        }
+        files.extend(crash_reports(&maintenance::crash_logs_dir(&dir)));
     }
-    let manifest = serde_json::json!({
-        "schema": "lapis-diagnostics-v1",
-        "generatedAt": now.to_rfc3339(),
-        "version": env!("CARGO_PKG_VERSION"),
-        "source": "cli",
-        "redacted": true,
-        "files": files.iter().map(|(n, b)| serde_json::json!({ "name": n, "bytes": b.len() })).collect::<Vec<_>>(),
-    });
-    files.push((
-        "manifest.json".to_owned(),
-        manifest.to_string().into_bytes(),
-    ));
+    files.push(manifest(&files, now));
 
     let target = match path {
         Some(p) => PathBuf::from(p),
@@ -318,71 +279,5 @@ fn fail(message: &str) -> i32 {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn args(list: &[&str]) -> Vec<String> {
-        list.iter().map(|s| (*s).to_owned()).collect()
-    }
-
-    #[test]
-    fn parses_headless_flags_and_usage_errors() {
-        assert_eq!(parse_command(&args(&[])), Ok(None));
-        assert_eq!(parse_command(&args(&["--mock"])), Ok(None));
-        assert_eq!(
-            parse_command(&args(&["--install", "steam:123"])),
-            Ok(Some(CliCommand::Install("steam:123".to_owned())))
-        );
-        assert_eq!(
-            parse_command(&args(&["--help"])),
-            Ok(Some(CliCommand::Help))
-        );
-        assert_eq!(
-            parse_command(&args(&["--export-library", "out.json"])),
-            Ok(Some(CliCommand::ExportLibrary(Some("out.json".to_owned()))))
-        );
-        assert_eq!(
-            parse_command(&args(&["--diagnostics"])),
-            Ok(Some(CliCommand::Diagnostics(None)))
-        );
-        assert!(parse_command(&args(&["--launch"])).is_err());
-    }
-
-    #[tokio::test]
-    async fn headless_commands_work_against_mock() {
-        let backend = Backend::mock();
-        assert_eq!(run_command(CliCommand::Version, backend.clone()).await, 0);
-        let path = std::env::temp_dir().join(format!("lapis-cli-lib-{}.json", std::process::id()));
-        assert_eq!(
-            run_command(
-                CliCommand::ExportLibrary(Some(path.to_string_lossy().into_owned())),
-                backend.clone()
-            )
-            .await,
-            0
-        );
-        assert!(path.is_file());
-        let _ = std::fs::remove_file(&path);
-
-        let games = backend.list_games().await.unwrap_or_default();
-        if let Some(installed) = games.iter().find(|g| g.state.has_files()).cloned() {
-            let launch_backend = Backend::mock();
-            assert_eq!(
-                run_command(CliCommand::Launch(installed.id.to_string()), launch_backend).await,
-                0
-            );
-        }
-        let diag_path =
-            std::env::temp_dir().join(format!("lapis-cli-diag-{}.zip", std::process::id()));
-        assert_eq!(
-            run_command(
-                CliCommand::Diagnostics(Some(diag_path.to_string_lossy().into_owned())),
-                Backend::mock()
-            )
-            .await,
-            0
-        );
-        assert!(diag_path.is_file());
-        let _ = std::fs::remove_file(&diag_path);
-    }
-}
+#[path = "cli_tests.rs"]
+mod tests;
