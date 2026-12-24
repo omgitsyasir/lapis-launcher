@@ -16,7 +16,7 @@ pub fn button(s: &State, index: usize, key: &str) -> El {
         return match run {
             Run::Starting => action(key, &icons::CLOCK, "Starting…", p).opacity(0.6),
             Run::Stopping => action(key, &icons::CLOCK, "Stopping…", p).opacity(0.6),
-            Run::Running => {
+            Run::Running | Run::Paused => {
                 action(key, &icons::STOP, "Stop", p).on_press(move |s: &mut State| s.stop(index))
             }
         };

@@ -20,6 +20,7 @@ use uuid::Uuid;
 use crate::activity::Activity;
 use crate::data::Entry;
 use crate::extensions::Extension;
+use crate::live::PlayAs;
 
 /// What an install would do, for the player to agree to first.
 pub struct Offer {
@@ -186,13 +187,32 @@ impl Engine {
         });
     }
 
-    pub fn play(&self, game: &str) {
-        self.command(game, |backend, game_id, _| async move {
+    pub fn play(&self, game: &str, how: PlayAs) {
+        let record = game.to_string();
+        self.command(game, |backend, game_id, outbox| async move {
             let request = LaunchRequestDto {
                 game_id,
-                ..LaunchRequestDto::default()
+                ..how.request()
             };
-            backend.launch_game(request).await.map(|_| ())
+            let notices = backend.launch_game(request).await?.notices;
+            if !notices.is_empty() {
+                outbox.tell(News::Answer(Box::new(move |s| {
+                    crate::areas::launch::noticed(s, &record, &notices);
+                })));
+            }
+            Ok(())
+        });
+    }
+
+    pub fn suspend(&self, game: &str) {
+        self.command(game, |backend, id, _| async move {
+            backend.suspend_game(id).await
+        });
+    }
+
+    pub fn resume(&self, game: &str) {
+        self.command(game, |backend, id, _| async move {
+            backend.resume_game(id).await
         });
     }
 

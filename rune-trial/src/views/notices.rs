@@ -81,11 +81,18 @@ fn progress(s: &State, job: &Job) -> El {
 
 /// The stack in the bottom right corner.
 pub fn corner(s: &State) -> Option<El> {
-    if s.live.jobs.is_empty() && s.live.notice.is_none() {
+    // Progress would lie on the buttons of a dialog in a small window. A notice still shows,
+    // since it may say why the dialog did not do its work.
+    let jobs: &[Job] = if s.dialog.is_some() {
+        &[]
+    } else {
+        &s.live.jobs
+    };
+    if jobs.is_empty() && s.live.notice.is_none() {
         return None;
     }
     let mut stack = col().pin(None, None, Some(24.0), Some(24.0)).gap(12.0);
-    for job in s.live.jobs.iter().take(SHOWN) {
+    for job in jobs.iter().take(SHOWN) {
         stack = stack.child(progress(s, job));
     }
     if let Some(notice) = &s.live.notice {

@@ -1,6 +1,7 @@
 //! Playing, stopping and installing: what the buttons ask of the engine.
 
 mod hear;
+mod play;
 
 use std::time::Duration;
 
@@ -10,12 +11,16 @@ use crate::data::Game;
 use crate::engine::{Engine, Job, Offer};
 use crate::state::State;
 
+pub use play::PlayAs;
+
 const NOTICE_SECONDS: f64 = 6.0;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Run {
     Starting,
     Running,
+    /// Suspended: its processes are frozen.
+    Paused,
     Stopping,
 }
 
@@ -155,34 +160,6 @@ impl State {
             engine.reopen();
         }
         Some(engine)
-    }
-
-    pub fn play(&mut self, game: usize) {
-        let Some(played) = self.games.get(game) else {
-            return;
-        };
-        let record = played.record().to_string();
-        if !played.installed || self.live.runs.contains_key(&record) {
-            return;
-        }
-        if let Some(engine) = self.engine() {
-            engine.play(&record);
-            self.live.runs.insert(record, Run::Starting);
-            let title = self.titled("Starting", Some(game));
-            self.say(Some(game), title, "Preparing saves and overlays", false);
-        }
-    }
-
-    pub fn stop(&mut self, game: usize) {
-        let Some(record) = self.games.get(game).map(|g| g.record().to_string()) else {
-            return;
-        };
-        if self.live.runs.get(&record) == Some(&Run::Running)
-            && let Some(engine) = self.engine()
-        {
-            engine.stop(&record);
-            self.live.runs.insert(record, Run::Stopping);
-        }
     }
 
     /// Asks where the game could come from; the answer opens the dialog.

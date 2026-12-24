@@ -123,6 +123,7 @@ fn actions(s: &State, game: &Game, index: usize) -> El {
         .gap(12.0)
         .center_y()
         .child(main)
+        .children(crate::areas::launch::run_menu(s, index))
         .child(favourite)
         .child(spacer())
         .child(
