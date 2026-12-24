@@ -3,6 +3,7 @@ name: release
 on:
   push:
     tags: ['v*', 'gpui-v*']
+  # A run started by hand builds and tests everything and publishes nothing.
   workflow_dispatch:
 
 permissions:
@@ -35,13 +36,37 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
 
       - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            .
+            rune-trial
+            rune-trial/hud
 
       - name: Fetch bundled extensions
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: cargo run -p xtask -- fetch-extensions
 
-      - name: Build release binary
+      # Windows ships the Rune launcher; Linux still ships the GPUI one.
+      - name: Build launcher (Windows)
+        if: runner.os == 'Windows'
+        working-directory: rune-trial
+        env:
+          CARGO_INCREMENTAL: "0"
+          LAPIS_OAUTH_GDRIVE_CLIENT_ID: ${{ vars.LAPIS_OAUTH_GDRIVE_CLIENT_ID }}
+          LAPIS_OAUTH_GDRIVE_CLIENT_SECRET: ${{ secrets.LAPIS_OAUTH_GDRIVE_CLIENT_SECRET }}
+          LAPIS_DISCORD_APP_ID: ${{ vars.LAPIS_DISCORD_APP_ID }}
+        run: cargo build --release --locked
+
+      - name: Build HUD (Windows)
+        if: runner.os == 'Windows'
+        working-directory: rune-trial/hud
+        env:
+          CARGO_INCREMENTAL: "0"
+        run: cargo build --release --locked
+
+      - name: Build launcher (Linux)
+        if: runner.os == 'Linux'
         env:
           CARGO_INCREMENTAL: "0"
           LAPIS_OAUTH_GDRIVE_CLIENT_ID: ${{ vars.LAPIS_OAUTH_GDRIVE_CLIENT_ID }}
@@ -55,7 +80,9 @@ jobs:
         run: |
           $stage = "release-stage"
           New-Item -ItemType Directory -Path "$stage/extensions" -Force | Out-Null
-          Copy-Item target/release/lapis-launcher.exe "$stage/"
+          # The old name, so that shortcuts and start-up entries of installed copies keep working.
+          Copy-Item rune-trial/target/release/lapis-launcher-rune.exe "$stage/lapis-launcher.exe"
+          Copy-Item rune-trial/hud/target/release/lapis-rune-hud.exe "$stage/"
           Copy-Item resources/extensions/* "$stage/extensions/" -Recurse -Force
           Compress-Archive -Path "$stage/*" -DestinationPath "lapis-launcher-${{ github.ref_name }}-windows-x64.zip" -Force
 
@@ -69,7 +96,10 @@ jobs:
               $iscc = $defaultIscc
             }
           }
-          $ver = "${{ github.ref_name }}" -replace '^(gpui-v|v)', ''
+          $ver = [regex]::Match((Get-Content Cargo.toml -Raw), '(?m)^version = "([^"]+)"').Groups[1].Value
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and "$env:GITHUB_REF_NAME" -ne "gpui-v$ver") {
+            throw "Tag $env:GITHUB_REF_NAME does not match version $ver"
+          }
           & $iscc `
             "/DAppVersion=$ver" `
             "/DStageDir=$(Resolve-Path $stage)" `
@@ -77,6 +107,13 @@ jobs:
             "/DOutputBaseFilename=lapis-launcher-${{ github.ref_name }}-windows-x64-setup" `
             "installer/windows/lapis-launcher.iss"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Update over the last release keeps the player's files (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: ./scripts/test-update.ps1 -NewSetup (Resolve-Path lapis-launcher-*-setup.exe)
 
       - name: Stage archive (Linux)
         if: runner.os == 'Linux'
@@ -87,6 +124,7 @@ jobs:
           tar -czf "lapis-launcher-${{ github.ref_name }}-linux-x64.tar.gz" -C release-stage .
 
       - name: Upload release asset
+        if: github.ref_type == 'tag'
         uses: softprops/action-gh-release@v2
         with:
           prerelease: ${{ startsWith(github.ref_name, 'gpui-v') || contains(github.ref_name, '-pre.') || contains(github.ref_name, '-rc.') }}
@@ -95,6 +133,7 @@ jobs:
   checksums:
     name: SHA256SUMS manifest
     needs: build
+    if: github.ref_type == 'tag'
     runs-on: ubuntu-22.04
     steps:
       - name: Generate and publish combined SHA256SUMS

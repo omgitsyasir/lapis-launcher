@@ -1,4 +1,7 @@
-; Inno Setup script for Lapis Launcher (GPUI prerelease series).
+; Inno Setup script for Lapis Launcher.
+; It only ever writes the program folder. Libraries, settings, saves and installed extensions live in
+; %LOCALAPPDATA%\dev.lapis.launcher-gpui and games in folders of their own: never add an
+; [InstallDelete] or [UninstallDelete] entry. scripts/test-update.ps1 checks this before a release.
 ; Build with:
 ;   ISCC /DAppVersion=0.1.0-gpui.1 /DStageDir=release-stage /DOutputDir=dist installer\windows\lapis-launcher.iss
 
@@ -51,6 +54,7 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 
 [Files]
 Source: "{#StageDir}\lapis-launcher.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#StageDir}\lapis-rune-hud.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#StageDir}\extensions\*"; DestDir: "{app}\extensions"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
