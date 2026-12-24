@@ -237,11 +237,13 @@ fn main() {
             areas::system::resized(s, geometry.physical_size, geometry.scale_factor)
         })
         .on_close(|s, tx| {
+            areas::discord::window_closed(s, tx);
             // The tray was turned off since the start, so closing means leaving.
             if !s.prefs.to_tray {
                 tx.quit();
             }
         })
+        .on_visibility(areas::discord::window_seen)
         // The engine finishes its writes before the process ends.
         .on_quit_cleanup(CLOSING, |s, done, _| {
             hud::hide();
@@ -254,6 +256,9 @@ fn main() {
         });
     if kiosk && !headless {
         app = app.full_screen(true);
+    }
+    if !headless {
+        areas::discord::watch_window(app.handle());
     }
     if prefs.low_power && !headless {
         app = app.cpu_first(rune::CpuFirst::Only);

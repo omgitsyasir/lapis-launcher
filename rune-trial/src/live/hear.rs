@@ -14,6 +14,7 @@ impl State {
                 self.live.closed = None;
                 crate::areas::system::opened(self);
                 crate::areas::sync::opened(self);
+                crate::areas::discord::opened(self);
             }
             News::Opened(Err(reason)) => {
                 self.live.runs.clear();

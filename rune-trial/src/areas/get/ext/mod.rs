@@ -20,6 +20,11 @@ use lapis_engine::{EngineEvent, ExtensionProcessDto, ExtensionUpdate, RegistryDt
 pub use install::review_path;
 pub use view::view;
 
+/// For areas that need one of the extensions Lapis comes with.
+pub fn turn_on(s: &mut crate::state::State, id: &str) {
+    actions::flip(s, id, true);
+}
+
 use crate::state::State;
 
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
