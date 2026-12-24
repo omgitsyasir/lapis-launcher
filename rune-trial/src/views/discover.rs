@@ -33,7 +33,7 @@ fn group(s: &State, title: &'static str, tags: &[(String, usize)]) -> El {
     col()
         .w_full()
         .gap(10.0)
-        .child(text(title).font(STRONG).color(MUTED))
+        .child(text(title).font(STRONG).color(muted()))
         .child(line)
 }
 
@@ -65,12 +65,12 @@ pub fn view(s: &State, width: f32) -> El {
         .px(PAD)
         .py(24.0)
         .gap(18.0)
-        .child(text("Discover").font(TITLE).color(TEXT));
+        .child(text("Discover").font(TITLE).color(ink()));
     if genres.is_empty() && moods.is_empty() {
         page = page.child(
             text("No store tags are cached for this library yet.")
                 .font(BODY)
-                .color(MUTED),
+                .color(muted()),
         );
     } else {
         page = page
@@ -82,7 +82,7 @@ pub fn view(s: &State, width: f32) -> El {
         .h_full()
         .scroll(ScrollSpec::default())
         .child(
-            page.child(text(heading).font(HEADING).color(TEXT))
+            page.child(text(heading).font(HEADING).color(ink()))
                 .child(grid),
         )
 }

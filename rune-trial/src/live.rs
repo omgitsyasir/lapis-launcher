@@ -59,6 +59,49 @@ impl State {
         });
     }
 
+    /// A line in the corner that something worked.
+    pub fn toast(&mut self, title: impl Into<String>, detail: impl Into<String>) {
+        self.say(None, title.into(), detail, false);
+    }
+
+    /// A line in the corner that something did not work.
+    pub fn toast_bad(&mut self, title: impl Into<String>, detail: impl Into<String>) {
+        self.say(None, title.into(), detail, true);
+    }
+
+    /// Asks the engine something; `then` runs on the window's thread with the answer.
+    pub fn ask<T, F, W>(
+        &mut self,
+        work: W,
+        then: impl FnOnce(&mut State, Result<T, String>) + Send + 'static,
+    ) where
+        T: Send + 'static,
+        F: Future<Output = Result<T, lapis_engine::EngineError>> + Send,
+        W: FnOnce(lapis_launcher_core::Backend) -> F + Send + 'static,
+    {
+        match self.engine() {
+            Some(engine) => engine.ask(work, then),
+            None => then(self, Err("The Lapis engine is not running.".into())),
+        }
+    }
+
+    /// Runs slow work that needs no engine off the window's thread.
+    pub fn aside<T: Send + 'static>(
+        &mut self,
+        work: impl FnOnce() -> T + Send + 'static,
+        then: impl FnOnce(&mut State, T) + Send + 'static,
+    ) {
+        match &self.live.engine {
+            Some(engine) => engine.aside(work, then),
+            None => then(self, work()),
+        }
+    }
+
+    /// The engine's own record of a game on the page.
+    pub fn entity(&self, game: usize) -> Option<&lapis_engine::GameEntity> {
+        self.entities.get(self.games.get(game)?.record())
+    }
+
     /// The dialog, a running install and a notice at once, for a headless render.
     pub fn sample_install(&mut self) {
         let Some(record) = self.games.get(self.focus).map(|g| g.record().to_string()) else {
@@ -181,14 +224,20 @@ impl State {
         huds.any(|e| e.enabled && e.problem.is_none())
     }
 
+    /// Takes in what the engine said since the last call; whether it said anything.
+    pub fn take_news(&mut self) -> bool {
+        let news = self.live.engine.as_ref().map(Engine::news);
+        let news = news.unwrap_or_default();
+        let any = !news.is_empty();
+        for item in news {
+            self.hear(item);
+        }
+        any
+    }
+
     /// Takes in what the engine said since the last frame, and retires an old notice.
     pub fn listen(&mut self, now: f64, tx: &mut Tx) -> bool {
-        let news = self.live.engine.as_ref().map(Engine::news);
-        let mut changed = false;
-        for item in news.into_iter().flatten() {
-            self.hear(item);
-            changed = true;
-        }
+        let mut changed = self.take_news();
         let starting = self.live.runs.values().any(|r| *r == Run::Starting);
         if let Some(notice) = &mut self.live.notice {
             let until = *notice.until.get_or_insert(now + NOTICE_SECONDS);

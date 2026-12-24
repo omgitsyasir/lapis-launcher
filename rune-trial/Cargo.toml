@@ -12,8 +12,14 @@ rune = { git = "https://github.com/anomalyco/rune", rev = "6e57ad774e94b3409cd24
 lapis-launcher-core = { path = "../crates/lapis-launcher-core" }
 lapis-domain = { git = "https://github.com/omgitsyasir/lapis-core", tag = "gpui-v0.1.5-gpui.1" }
 lapis-engine = { git = "https://github.com/omgitsyasir/lapis-core", tag = "gpui-v0.1.5-gpui.1" }
-tokio = { version = "1", features = ["rt-multi-thread", "sync"] }
-uuid = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "sync", "time", "net", "io-util", "process", "macros", "fs"] }
+uuid = { version = "1", features = ["serde", "v4"] }
+lapis-extensions = { git = "https://github.com/omgitsyasir/lapis-core", tag = "gpui-v0.1.5-gpui.1" }
+chrono = { version = "0.4", default-features = false, features = ["std", "serde", "clock"] }
+serde = { version = "1", features = ["derive"] }
+semver = "1"
+tempfile = "3"
+zip = { version = "4.6", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
 
 rusqlite = { version = "0.44", features = ["bundled"] }

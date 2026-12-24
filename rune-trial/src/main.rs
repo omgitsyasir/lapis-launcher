@@ -3,16 +3,19 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod activity;
+mod areas;
 mod art;
 mod backup;
 mod carousel;
 mod data;
 mod engine;
 mod extensions;
+mod form;
 mod hud;
 mod icons;
 mod installed;
 mod live;
+mod logic;
 mod media;
 mod meta;
 mod mock;
@@ -44,6 +47,7 @@ fn on_key(s: &mut State, event: &KeyEvent, tx: &mut Tx) -> bool {
     match event.key {
         Key::Function(11) => tx.toggle_full_screen(),
         Key::Command('k') => shell::open_palette(s, tx),
+        Key::Escape if s.dialog.is_some() => s.close_dialog(),
         Key::Escape if s.palette_open => s.palette_open = false,
         Key::Escape if matches!(s.page, Page::Game(_)) => s.back(),
         Key::Escape if s.full_screen => tx.set_full_screen(false),
@@ -59,6 +63,30 @@ fn loaded(s: &mut State) {
     s.prefs.carousel = false;
     s.prefs.frozen = true;
     state::apply(s, data::load());
+    s.load_ui();
+    // `LAPIS_TRIAL_ENGINE=1` renders pages with an engine behind them: the mock one, or a real
+    // one on the copy of the library that `LAPIS_DATA_DIR` names. Never on the player's own.
+    let own = std::env::var_os("LAPIS_TRIAL_MOCK").is_none()
+        && (std::env::var_os("LAPIS_DATA_DIR").is_none() || !cfg!(debug_assertions));
+    if std::env::var_os("LAPIS_TRIAL_ENGINE").is_some() && !own {
+        s.live.engine = engine::Engine::start(std::sync::Arc::new(|| {})).ok();
+        settle(s);
+    }
+}
+
+/// Gives the engine a moment to answer before a headless scene is drawn.
+fn settle(s: &mut State) {
+    if s.live.engine.is_none() {
+        return;
+    }
+    let mut quiet = 0;
+    for _ in 0..200 {
+        std::thread::sleep(std::time::Duration::from_millis(25));
+        quiet = if s.take_news() { 0 } else { quiet + 1 };
+        if quiet > 40 {
+            break;
+        }
+    }
 }
 
 /// The game a headless scene is about.
@@ -105,6 +133,28 @@ fn main() {
             ("settings", |s| {
                 loaded(s);
                 s.go(Page::Settings);
+                // `LAPIS_TRIAL_TAB=Discord` renders that part.
+                let tab = std::env::var("LAPIS_TRIAL_TAB").unwrap_or_default();
+                let mut parts = areas::Section::ALL.iter();
+                if let Some((part, _)) = parts.find(|(_, name)| *name == tab) {
+                    part.enter(s);
+                    settle(s);
+                }
+            }),
+            ("add", |s| {
+                loaded(s);
+                s.visit(Page::Add);
+                settle(s);
+            }),
+            ("transfers", |s| {
+                loaded(s);
+                s.visit(Page::Transfers);
+                settle(s);
+            }),
+            ("saves", |s| {
+                loaded(s);
+                s.visit(Page::Saves);
+                settle(s);
             }),
             ("install", |s| {
                 loaded(s);
@@ -116,11 +166,18 @@ fn main() {
                 s.open(chosen(s), "none");
                 s.read_records();
                 // `LAPIS_TRIAL_TAB=achievements` or `activity` renders that tab.
-                match std::env::var("LAPIS_TRIAL_TAB").as_deref() {
-                    Ok("achievements") => s.tab = state::Tab::Achievements,
-                    Ok("activity") => s.tab = state::Tab::Activity,
+                let tab = std::env::var("LAPIS_TRIAL_TAB").unwrap_or_default();
+                let at = chosen(s);
+                match tab.as_str() {
+                    "achievements" => s.show_tab(at, state::Tab::Achievements),
+                    "activity" => s.show_tab(at, state::Tab::Activity),
+                    "saves" => s.show_tab(at, state::Tab::Saves),
+                    "launch" => s.show_tab(at, state::Tab::Launch),
+                    "discord" => s.show_tab(at, state::Tab::Discord),
+                    "edit" => s.show_tab(at, state::Tab::Edit),
                     _ => {}
                 }
+                settle(s);
             }),
         ],
         ..AppSpec::new("Lapis", (1390.0, 870.0), State::default, shell::view)

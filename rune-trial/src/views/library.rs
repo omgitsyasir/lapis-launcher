@@ -51,11 +51,11 @@ pub fn view(s: &State, width: f32) -> El {
                 .py(80.0)
                 .center_y()
                 .gap(8.0)
-                .child(text("Nothing here yet").font(HEADING).color(TEXT))
+                .child(text("Nothing here yet").font(HEADING).color(ink()))
                 .child(
                     text("Try another filter or search.")
                         .font(BODY)
-                        .color(MUTED),
+                        .color(muted()),
                 ),
         );
     }
@@ -79,20 +79,20 @@ fn header(s: &State, count: usize) -> El {
         .py(18.0)
         .gap(10.0)
         .center_y()
-        .child(text("Library").font(HEADING).color(TEXT))
+        .child(text("Library").font(HEADING).color(ink()))
         .child(
             row()
                 .h(22.0)
                 .px(9.0)
                 .radius(7.0)
                 .center()
-                .fill(BLUE.alpha(0.14))
-                .child(text(count.to_string()).font(LABEL).color(BLUE)),
+                .fill(blue().alpha(0.14))
+                .child(text(count.to_string()).font(LABEL).color(blue())),
         )
         .child(
             text(format!("of {} titles", s.games.len()))
                 .font(BODY)
-                .color(MUTED),
+                .color(muted()),
         )
         .child(spacer())
         .child(
@@ -127,8 +127,8 @@ fn filters(s: &State) -> El {
         .label("Search library")
         .single_line()
         .w(250.0)
-        .color(TEXT)
-        .placeholder("Search title or genre", MUTED)
+        .color(ink())
+        .placeholder("Search title or genre", muted())
         .on_edit(|s: &mut State| &mut s.query);
     bar.child(spacer()).child(
         row()
@@ -136,8 +136,8 @@ fn filters(s: &State) -> El {
             .px(12.0)
             .radius(9.0)
             .center_y()
-            .fill(SURFACE)
-            .border(1.0, LINE)
+            .fill(surface())
+            .border(1.0, edge())
             .child(search),
     )
 }

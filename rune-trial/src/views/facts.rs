@@ -13,11 +13,11 @@ fn line(name: &'static str, value: String) -> El {
     row()
         .w_full()
         .gap(12.0)
-        .child(text(name).font(BODY).color(MUTED).w(92.0))
+        .child(text(name).font(BODY).color(muted()).w(92.0))
         .child(
             text(value)
                 .font(STRONG)
-                .color(TEXT)
+                .color(ink())
                 .grow(1.0)
                 .shrink()
                 .wrap(),
@@ -35,12 +35,12 @@ fn button(key: String, glyph: &'static rune::Icon, label: &str) -> El {
         .gap(8.0)
         .radius(8.0)
         .center_y()
-        .fill(SURFACE)
-        .border(1.0, LINE)
+        .fill(surface())
+        .border(1.0, edge())
         .hover(Color::WHITE.alpha(0.05))
         .press_scale(0.97)
-        .child(icon(glyph, 14.0).color(TEXT))
-        .child(text(label.to_string()).font(STRONG).color(TEXT))
+        .child(icon(glyph, 14.0).color(ink()))
+        .child(text(label.to_string()).font(STRONG).color(ink()))
 }
 
 fn card(title: &'static str, glyph: &'static rune::Icon, tint: Color) -> El {
@@ -49,7 +49,7 @@ fn card(title: &'static str, glyph: &'static rune::Icon, tint: Color) -> El {
             .gap(10.0)
             .center_y()
             .child(icon(glyph, 16.0).color(tint))
-            .child(text(title).font(STRONG).color(TEXT)),
+            .child(text(title).font(STRONG).color(ink())),
     )
 }
 
@@ -104,8 +104,8 @@ pub fn view(game: &Game) -> El {
             saves = saves.child(
                 recess()
                     .child(text(rule.root.clone()).font(LABEL).color(tint))
-                    .child(text(rule.path.clone()).font(BODY).color(TEXT).wrap())
-                    .child(text(rule.pattern.clone()).font(LABEL).color(MUTED)),
+                    .child(text(rule.path.clone()).font(BODY).color(ink()).wrap())
+                    .child(text(rule.pattern.clone()).font(LABEL).color(muted())),
             );
         }
         side = side.child(saves);
@@ -115,8 +115,8 @@ pub fn view(game: &Game) -> El {
         for dlc in details.dlc.iter().take(8) {
             extra = extra.child(
                 recess()
-                    .child(text(dlc.name.clone()).font(STRONG).color(TEXT).wrap())
-                    .child(text(dlc.kind.clone()).font(LABEL).color(MUTED)),
+                    .child(text(dlc.name.clone()).font(STRONG).color(ink()).wrap())
+                    .child(text(dlc.kind.clone()).font(LABEL).color(muted())),
             );
         }
         side = side.child(extra);

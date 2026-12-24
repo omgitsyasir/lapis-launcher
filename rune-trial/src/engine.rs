@@ -10,7 +10,7 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};
 
 use lapis_domain::TransferState;
-use lapis_engine::{EngineError, LaunchRequestDto};
+use lapis_engine::{EngineError, EngineEvent, GameEntity, LaunchRequestDto};
 use lapis_launcher_core::{Backend, LiveBackendOptions};
 use rune::{QuitCleanup, Waker};
 use tokio::runtime::Runtime;
@@ -53,7 +53,16 @@ pub enum News {
     Library(Vec<Entry>, Activity),
     Extensions(Vec<Extension>),
     ExtensionRefused(String),
+    /// Every game as the engine knows it.
+    Entities(Vec<GameEntity>),
+    /// Something a page asked for, on its way back to the window.
+    Answer(Answer),
+    /// An engine event no other news covers, for the pages that follow it.
+    Event(EngineEvent),
 }
+
+/// What to do with an answer, run on the window's thread.
+pub type Answer = Box<dyn FnOnce(&mut crate::state::State) + Send>;
 
 #[derive(Clone)]
 struct Outbox {
@@ -244,6 +253,42 @@ impl Engine {
             }
             let read = tokio::task::spawn_blocking(crate::extensions::load).await;
             outbox.tell(News::Extensions(read.unwrap_or_default()));
+        });
+    }
+
+    /// Runs `work` once the engine is open and sends its answer back to the window.
+    pub fn ask<T, F, W>(
+        &self,
+        work: W,
+        then: impl FnOnce(&mut crate::state::State, Result<T, String>) + Send + 'static,
+    ) where
+        T: Send + 'static,
+        F: Future<Output = Result<T, EngineError>> + Send,
+        W: FnOnce(Backend) -> F + Send + 'static,
+    {
+        let outbox = self.outbox.clone();
+        let mut ready = self.backend.subscribe();
+        self.runtime.spawn(async move {
+            let backend = match ready.wait_for(Option::is_some).await {
+                Ok(backend) => backend.clone(),
+                Err(_) => return,
+            };
+            let Some(backend) = backend else { return };
+            let answer = work(backend).await.map_err(|e| why(&e));
+            outbox.tell(News::Answer(Box::new(move |s| then(s, answer))));
+        });
+    }
+
+    /// Runs slow work that needs no engine (files, hashing, decoding) off the window's thread.
+    pub fn aside<T: Send + 'static>(
+        &self,
+        work: impl FnOnce() -> T + Send + 'static,
+        then: impl FnOnce(&mut crate::state::State, T) + Send + 'static,
+    ) {
+        let outbox = self.outbox.clone();
+        self.runtime.spawn_blocking(move || {
+            let answer = work();
+            outbox.tell(News::Answer(Box::new(move |s| then(s, answer))));
         });
     }
 

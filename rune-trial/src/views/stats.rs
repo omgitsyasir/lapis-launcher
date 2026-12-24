@@ -29,9 +29,9 @@ fn tile(glyph: &'static Icon, name: &'static str, value: String, note: String, t
             .child(
                 col()
                     .gap(12.0)
-                    .child(text(name).font(STRONG).color(MUTED))
-                    .child(text(value).font(TITLE).color(TEXT))
-                    .child(text(note).font(LABEL).color(MUTED)),
+                    .child(text(name).font(STRONG).color(muted()))
+                    .child(text(value).font(TITLE).color(ink()))
+                    .child(text(note).font(LABEL).color(muted())),
             )
             .child(spacer())
             .child(
@@ -54,28 +54,28 @@ fn totals(s: &State, room: f32) -> El {
             "Total playtime",
             span(seconds),
             format!("Across {} games", s.games.len()),
-            BLUE,
+            blue(),
         ),
         tile(
             &icons::CONTROLLER,
             "Installed games",
             installed.to_string(),
             format!("{} in the library", s.games.len()),
-            GREEN,
+            green(),
         ),
         tile(
             &icons::DRIVE,
             "Size on disk",
             format!("{disk:.0} GB"),
             "Installed here".into(),
-            BLUE,
+            blue(),
         ),
         tile(
             &icons::CLOUD,
             "Sync remotes",
             s.activity.remotes.to_string(),
             "Set up in Lapis".into(),
-            GREEN,
+            green(),
         ),
     ];
     let mut line = row().w_full().gap(14.0);
@@ -100,9 +100,9 @@ fn ranking(s: &State, room: f32) -> El {
     let mut card = panel()
         .padding(18.0)
         .gap(6.0)
-        .child(text("Top games").font(HEADING).color(TEXT));
+        .child(text("Top games").font(HEADING).color(ink()));
     if ranked.is_empty() {
-        card = card.child(text("Nothing played yet.").font(BODY).color(MUTED));
+        card = card.child(text("Nothing played yet.").font(BODY).color(muted()));
     }
     for (place, &index) in ranked.iter().enumerate() {
         let game = &s.games[index];
@@ -124,14 +124,14 @@ fn ranking(s: &State, room: f32) -> El {
                 .child(
                     text(format!("#{}", place + 1))
                         .font(LABEL)
-                        .color(MUTED)
+                        .color(muted())
                         .w(24.0),
                 )
                 .child(picture(&game.art.thumb).size(46.0, 26.0).radius(5.0))
                 .child(
                     text(game.title.clone())
                         .font(STRONG)
-                        .color(TEXT)
+                        .color(ink())
                         .w(172.0)
                         .truncate(),
                 )
@@ -147,7 +147,7 @@ fn ranking(s: &State, room: f32) -> El {
                                 .fill(game.art.palette.accent()),
                         ),
                 )
-                .child(text(span(game.seconds)).font(STRONG).color(TEXT)),
+                .child(text(span(game.seconds)).font(STRONG).color(ink())),
         );
     }
     card
@@ -179,13 +179,13 @@ fn cadence(s: &State, room: f32) -> El {
             }
         }
         if played.is_empty() {
-            bar = bar.child(el().w(wide).h(2.0).fill(LINE));
+            bar = bar.child(el().w(wide).h(2.0).fill(edge()));
         }
         chart = chart.child(bar);
     }
     let mut axis = row().w_full().justify_between();
     for label in &s.activity.labels {
-        axis = axis.child(text(label.clone()).font(LABEL).color(MUTED));
+        axis = axis.child(text(label.clone()).font(LABEL).color(muted()));
     }
     panel()
         .padding(18.0)
@@ -194,7 +194,7 @@ fn cadence(s: &State, room: f32) -> El {
             row()
                 .w_full()
                 .center_y()
-                .child(text("Last 90 days").font(HEADING).color(TEXT))
+                .child(text("Last 90 days").font(HEADING).color(ink()))
                 .child(spacer())
                 .child(
                     text(format!(
@@ -203,7 +203,7 @@ fn cadence(s: &State, room: f32) -> El {
                         span(if active > 0 { peak as u64 } else { 0 }),
                     ))
                     .font(LABEL)
-                    .color(MUTED),
+                    .color(muted()),
                 ),
         )
         .child(chart)
@@ -223,7 +223,7 @@ pub fn view(s: &State, width: f32) -> El {
                 .px(PAD)
                 .py(24.0)
                 .gap(18.0)
-                .child(text("Stats & Playtime").font(TITLE).color(TEXT))
+                .child(text("Stats & Playtime").font(TITLE).color(ink()))
                 .child(totals(s, room))
                 .child(ranking(s, room))
                 .child(cadence(s, room)),

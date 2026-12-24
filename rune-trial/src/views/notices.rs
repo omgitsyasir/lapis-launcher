@@ -48,7 +48,7 @@ fn amount(job: &Job) -> String {
 
 fn progress(s: &State, job: &Job) -> El {
     let game = s.games.iter().find(|g| g.record() == job.game);
-    let tint = game.map_or(BLUE, |g| g.art.palette.accent());
+    let tint = game.map_or(blue(), |g| g.art.palette.accent());
     let share = match job.total.filter(|&t| t > 0) {
         Some(total) => (job.done as f32 / total as f32).min(1.0),
         None => 0.0,
@@ -61,10 +61,10 @@ fn progress(s: &State, job: &Job) -> El {
                 .grow(1.0)
                 .shrink()
                 .gap(7.0)
-                .child(text(title.to_string()).font(STRONG).color(TEXT).truncate())
-                .child(text(amount(job)).font(LABEL).color(MUTED))
+                .child(text(title.to_string()).font(STRONG).color(ink()).truncate())
+                .child(text(amount(job)).font(LABEL).color(muted()))
                 .child(
-                    el().w(BAR).h(5.0).radius(2.5).fill(LINE).child(
+                    el().w(BAR).h(5.0).radius(2.5).fill(edge()).child(
                         el().h(5.0)
                             .radius(2.5)
                             .fill(tint)
@@ -73,7 +73,7 @@ fn progress(s: &State, job: &Job) -> El {
                 ),
         )
         .child(
-            outline(&format!("cancel-{id}"), &icons::STOP, "", MUTED)
+            outline(&format!("cancel-{id}"), &icons::STOP, "", muted())
                 .label("Cancel install")
                 .on_press(move |s: &mut State| s.cancel_job(id)),
         )
@@ -93,7 +93,7 @@ pub fn corner(s: &State) -> Option<El> {
         let tint = match game {
             _ if notice.bad => rgb(251, 113, 133),
             Some(game) => game.art.palette.accent(),
-            None => BLUE,
+            None => blue(),
         };
         stack = stack.child(
             shell("notice", game, tint).child(
@@ -104,10 +104,15 @@ pub fn corner(s: &State) -> Option<El> {
                     .child(
                         text(notice.title.clone())
                             .font(STRONG)
-                            .color(TEXT)
+                            .color(ink())
                             .truncate(),
                     )
-                    .child(text(notice.detail.clone()).font(LABEL).color(MUTED).wrap()),
+                    .child(
+                        text(notice.detail.clone())
+                            .font(LABEL)
+                            .color(muted())
+                            .wrap(),
+                    ),
             ),
         );
     }
@@ -118,8 +123,8 @@ fn line(name: &'static str, value: String) -> El {
     col()
         .w_full()
         .gap(5.0)
-        .child(text(name).font(LABEL).color(MUTED))
-        .child(text(value).font(BODY).color(TEXT).wrap())
+        .child(text(name).font(LABEL).color(muted()))
+        .child(text(value).font(BODY).color(ink()).wrap())
 }
 
 /// Asks before a download starts.
@@ -141,7 +146,7 @@ pub fn offer(s: &State) -> Option<El> {
         .child(
             text(format!("Install {}", game.title))
                 .font(HEADING)
-                .color(TEXT),
+                .color(ink()),
         )
         .child(line("From", offer.server.clone()))
         .child(line("Into", offer.destination.display().to_string()))
@@ -152,7 +157,7 @@ pub fn offer(s: &State) -> Option<El> {
                 .center_y()
                 .child(spacer())
                 .child(
-                    outline("install-no", &icons::BACK, "Not now", MUTED)
+                    outline("install-no", &icons::BACK, "Not now", muted())
                         .h(42.0)
                         .on_press(|s: &mut State| s.live.offer = None),
                 )

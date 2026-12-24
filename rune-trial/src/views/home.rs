@@ -37,11 +37,11 @@ pub fn view(s: &State, width: f32, height: f32) -> El {
                 .px(PAD)
                 .py(24.0)
                 .gap(20.0)
-                .child(text("Home").font(TITLE).color(TEXT))
+                .child(text("Home").font(TITLE).color(ink()))
                 .child(top)
-                .child(text("Now playing").font(HEADING).color(TEXT))
+                .child(text("Now playing").font(HEADING).color(ink()))
                 .child(now_playing(s, room))
-                .child(text("Your library").font(HEADING).color(TEXT))
+                .child(text("Your library").font(HEADING).color(ink()))
                 .child(shelf(s, room)),
         )
 }
@@ -124,7 +124,7 @@ fn featured(s: &State, width: f32) -> El {
                     row()
                         .gap(10.0)
                         .center_y()
-                        .child(text(by).font(STRONG).color(TEXT).truncate())
+                        .child(text(by).font(STRONG).color(ink()).truncate())
                         .child(super::badges::marks(&game.meta)),
                 )
                 .child(
@@ -134,13 +134,13 @@ fn featured(s: &State, width: f32) -> El {
                         game.last_played()
                     ))
                     .font(LABEL)
-                    .color(MUTED)
+                    .color(muted())
                     .truncate(),
                 ),
         )
         .child(main)
         .child(
-            outline("Details", &icons::INFO, "", TEXT)
+            outline("Details", &icons::INFO, "", ink())
                 .on_press(move |s: &mut State| s.open(index, "featured")),
         )
         .child(
@@ -148,7 +148,7 @@ fn featured(s: &State, width: f32) -> El {
                 "Favourite",
                 &icons::STAR,
                 "",
-                if favourite { p.accent() } else { MUTED },
+                if favourite { p.accent() } else { muted() },
             )
             .on_press(move |s: &mut State| s.toggle_favourite(index)),
         );
@@ -185,7 +185,7 @@ fn recent(s: &State, height: f32) -> El {
                 .gap(12.0)
                 .radius(10.0)
                 .center_y()
-                .fill(if on { ELEVATED } else { Color::TRANSPARENT })
+                .fill(if on { elevated() } else { Color::TRANSPARENT })
                 .hover(Color::WHITE.alpha(0.05))
                 .press_scale(0.98)
                 .on_hover(move |s: &mut State| s.focus = i)
@@ -202,8 +202,13 @@ fn describe(game: &Game, detail: String) -> El {
         .grow(1.0)
         .shrink()
         .gap(5.0)
-        .child(text(game.title.clone()).font(STRONG).color(TEXT).truncate())
-        .child(text(detail).font(LABEL).color(MUTED).truncate())
+        .child(
+            text(game.title.clone())
+                .font(STRONG)
+                .color(ink())
+                .truncate(),
+        )
+        .child(text(detail).font(LABEL).color(muted()).truncate())
 }
 
 /// Rows of recently played games, two abreast when there is room.
@@ -251,13 +256,13 @@ fn playing(i: usize, game: &Game, width: f32) -> El {
         .gap(14.0)
         .radius(10.0)
         .center_y()
-        .fill(SURFACE)
+        .fill(surface())
         .hover(Color::WHITE.alpha(0.04))
         .on_press(move |s: &mut State| s.open(i, "playing"))
         .child(picture(&game.art.thumb).size(70.0, 40.0).radius(7.0))
         .child(describe(game, detail))
         .child(spacer())
-        .child(text("Open").font(BODY).color(MUTED))
+        .child(text("Open").font(BODY).color(muted()))
 }
 
 /// One row of wide cards, as many as fit.

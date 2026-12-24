@@ -5,13 +5,13 @@ use rune::Icon;
 
 macro_rules! own {
     ($($name:ident = $file:literal),* $(,)?) => {
-        $(pub static $name: Icon = Icon::svg($file, include_str!(concat!("../icons/", $file, ".svg")));)*
+        $(#[allow(dead_code)] pub static $name: Icon = Icon::svg($file, include_str!(concat!("../icons/", $file, ".svg")));)*
     };
 }
 
 macro_rules! shipped {
     ($($name:ident = $file:literal),* $(,)?) => {
-        $(pub static $name: Icon = Icon::svg(
+        $(#[allow(dead_code)] pub static $name: Icon = Icon::svg(
             $file,
             include_str!(concat!("../../crates/lapis-launcher-app/assets/icons/", $file, ".svg")),
         );)*
@@ -19,6 +19,24 @@ macro_rules! shipped {
 }
 
 own!(
+    ADD = "add",
+    EDIT = "edit",
+    TRASH = "trash",
+    MORE = "more",
+    CLOSE = "close",
+    REFRESH = "refresh",
+    FILTER = "filter",
+    PIN = "pin",
+    COPY = "copy",
+    USER = "user",
+    SHIELD = "shield",
+    WARNING = "warning",
+    DOWN = "down",
+    UP = "up",
+    TERMINAL = "terminal",
+    DEVICE = "device",
+    KEY = "key",
+    LINK = "link",
     BACK = "back",
     CLOUD = "cloud",
     CALENDAR = "calendar",
@@ -60,4 +78,13 @@ shipped!(
     STEAM = "brand-steam",
     STEAM_DECK = "brand-steamdeck",
     GOOGLE_DRIVE = "brand-google",
+    DISCORD = "discord",
+    S3 = "brand-s3",
+    SERVER = "server-node",
+    EMULATOR = "emulator-shield",
+    LOCK = "lock",
+    CLOUD_ALERT = "cloud-alert",
+    CLOUD_SYNC = "cloud-sync",
+    PACKAGE = "package",
+    MOD = "mod-chip",
 );

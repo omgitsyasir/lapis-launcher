@@ -5,7 +5,7 @@ use lapis_domain::TransferState;
 use super::Run;
 use crate::data::Entry;
 use crate::engine::{Job, News};
-use crate::state::State;
+use crate::state::{Page, State};
 
 impl State {
     pub(super) fn hear(&mut self, news: News) {
@@ -61,6 +61,9 @@ impl State {
                 self.activity = activity;
             }
             News::Extensions(list) => self.extensions = list,
+            News::Entities(games) => self.take_entities(games),
+            News::Answer(answer) => answer(self),
+            News::Event(event) => crate::areas::hear(self, &event),
             News::ExtensionRefused(reason) => {
                 self.say(None, "The extension did not change".into(), reason, true);
             }
@@ -109,6 +112,51 @@ impl State {
         );
         let title = self.titled(verb, game);
         self.say(game, title, detail, bad);
+    }
+
+    fn take_entities(&mut self, games: Vec<lapis_engine::GameEntity>) {
+        self.entities = games.into_iter().map(|g| (g.id.to_string(), g)).collect();
+        let shown = |id: &String| self.games.iter().any(|g| g.record() == id);
+        let gone = self
+            .games
+            .iter()
+            .any(|g| !self.entities.contains_key(g.record()));
+        if gone || !self.entities.keys().all(shown) {
+            self.reload_library();
+        }
+    }
+
+    /// Reads the library and its artwork again after games came, went or changed looks.
+    /// Pages keep showing the game they were about.
+    pub fn reload_library(&mut self) {
+        self.aside(crate::data::load, |s, loaded| match loaded {
+            Ok(games) => s.replace_games(games),
+            Err(error) => s.toast_bad("Could not read the library", error),
+        });
+    }
+
+    fn replace_games(&mut self, games: Vec<crate::data::Game>) {
+        let ids: Vec<String> = self.games.iter().map(|g| g.id.clone()).collect();
+        self.games = games;
+        let place = |old: usize| {
+            let id = ids.get(old)?;
+            self.games.iter().position(|g| &g.id == id)
+        };
+        let moved = |page: Page| match page {
+            Page::Game(old) => place(old).map_or(Page::Library, Page::Game),
+            other => other,
+        };
+        let focus = place(self.focus).unwrap_or(0);
+        let page = moved(self.page);
+        let history = self.history.iter().map(|p| moved(*p)).collect();
+        let future = self.future.iter().map(|p| moved(*p)).collect();
+        if let Some(notice) = &mut self.live.notice {
+            notice.game = None;
+        }
+        (self.focus, self.page) = (focus, page);
+        (self.history, self.future) = (history, future);
+        self.carousel = Default::default();
+        self.records = Default::default();
     }
 
     /// Takes new playtime and install facts. The order stays, since pages point into it.

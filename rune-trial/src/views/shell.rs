@@ -4,6 +4,7 @@ use rune::{Color, Cx, El, Icon, Spring, Transition, col, el, icon, row, spacer, 
 
 use super::widgets::*;
 use super::{discover, extensions, game, home, library, overlay, settings, stats};
+use crate::areas;
 use crate::icons;
 use crate::state::{Page, State};
 use crate::theme::*;
@@ -15,7 +16,7 @@ const CAPTION_W: f32 = 150.0;
 
 pub fn view(s: &State, cx: &mut Cx<State>) -> El {
     let (width, height) = cx.window_size();
-    if s.prefs.motion {
+    if s.prefs.motion && !s.ui.reduce_motion {
         cx.reduced_motion(false);
     }
     let full = cx.is_full_screen();
@@ -28,12 +29,15 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
         Page::Stats => ("page-stats", stats::view(s, inner)),
         Page::Extensions => ("page-extensions", extensions::view(s, inner)),
         Page::Settings => ("page-settings", settings::view(s, inner)),
+        Page::Add => ("page-add", areas::get::add(s, inner)),
+        Page::Transfers => ("page-transfers", areas::get::transfers(s, inner)),
+        Page::Saves => ("page-saves", areas::launch::saves(s, inner)),
         Page::Game(index) => ("page-game", game::view(s, index, inner, tall)),
     };
     let body = match &s.error {
         Some(error) => col()
             .padding(32.0)
-            .child(text(error.clone()).font(BODY).color(TEXT)),
+            .child(text(error.clone()).font(BODY).color(ink())),
         None => col()
             .key(key)
             .child(page)
@@ -42,14 +46,14 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
     };
     let frame = fill(col())
         .child(titlebar(s, width, full))
-        .child(el().w_full().h(1.0).fill(LINE))
+        .child(el().w_full().h(1.0).fill(edge()))
         .child(
             row()
                 .w_full()
                 .grow(1.0)
                 .min_h(0.0)
                 .child(rail(s))
-                .child(el().w(1.0).h_full().fill(LINE))
+                .child(el().w(1.0).h_full().fill(edge()))
                 .child(
                     el().grow(1.0)
                         .h_full()
@@ -58,7 +62,7 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
                         .child(fill(body)),
                 ),
         );
-    let mut root = el().w_full().h_full().fill(BG);
+    let mut root = el().w_full().h_full().fill(bg());
     // The colours of the game being shown light the window behind it.
     let shown = match s.page {
         Page::Home => s.games.get(s.focus),
@@ -74,6 +78,9 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
         );
     }
     root = root.child(frame);
+    if let Some(dialog) = super::controls::dialog(s) {
+        root = root.child(dialog);
+    }
     if s.palette_open {
         root = root.child(overlay::palette(s));
     }
@@ -94,6 +101,9 @@ fn titlebar(s: &State, width: f32, full: bool) -> El {
         Page::Stats => "Stats & Playtime",
         Page::Extensions => "Extensions",
         Page::Settings => "Settings",
+        Page::Add => "Add a Game",
+        Page::Transfers => "Downloads",
+        Page::Saves => "Saves",
         Page::Game(_) => "Game Details",
     };
     let button = |key: &'static str, glyph: &'static Icon, live: bool| {
@@ -105,7 +115,7 @@ fn titlebar(s: &State, width: f32, full: bool) -> El {
             .radius(8.0)
             .center()
             .hover(Color::WHITE.alpha(0.07))
-            .child(icon(glyph, 15.0).color(if live { TEXT } else { MUTED.alpha(0.35) }))
+            .child(icon(glyph, 15.0).color(if live { ink() } else { muted().alpha(0.35) }))
     };
     let search_w = (width * 0.28).clamp(240.0, 440.0);
     let search = row()
@@ -119,14 +129,14 @@ fn titlebar(s: &State, width: f32, full: bool) -> El {
         .gap(10.0)
         .radius(10.0)
         .center_y()
-        .fill(SURFACE)
-        .border(1.0, LINE)
+        .fill(surface())
+        .border(1.0, edge())
         .hover(Color::WHITE.alpha(0.04))
         .on_press(open_palette)
-        .child(icon(&icons::SEARCH, 14.0).color(MUTED))
-        .child(text("Search games & actions…").font(BODY).color(MUTED))
+        .child(icon(&icons::SEARCH, 14.0).color(muted()))
+        .child(text("Search games & actions…").font(BODY).color(muted()))
         .child(spacer())
-        .child(text("Ctrl+K").font(LABEL).color(MUTED));
+        .child(text("Ctrl+K").font(LABEL).color(muted()));
     let mut bar = row()
         .w_full()
         .h_full()
@@ -140,7 +150,7 @@ fn titlebar(s: &State, width: f32, full: bool) -> El {
                     .pixels_fit(&s.gem, rune::SurfaceFit::Fit),
             ),
         )
-        .child(el().w(1.0).h(18.0).fill(LINE))
+        .child(el().w(1.0).h(18.0).fill(edge()))
         .child(
             button("Back", &icons::BACK, !s.history.is_empty()).on_press(|s: &mut State| s.back()),
         )
@@ -148,7 +158,7 @@ fn titlebar(s: &State, width: f32, full: bool) -> El {
             button("Forward", &icons::FORWARD, !s.future.is_empty())
                 .on_press(|s: &mut State| s.forward()),
         )
-        .child(text(name).font(BODY).color(TEXT))
+        .child(text(name).font(BODY).color(ink()))
         .child(spacer())
         .child(
             button("Full screen (F11)", &icons::EXPAND, true)
@@ -168,10 +178,10 @@ fn rail(s: &State) -> El {
             .size(44.0, 44.0)
             .radius(11.0)
             .center()
-            .fill(if on { SURFACE } else { Color::TRANSPARENT })
+            .fill(if on { surface() } else { Color::TRANSPARENT })
             .hover(Color::WHITE.alpha(0.06))
             .press_scale(0.9)
-            .child(icon(glyph, 19.0).color(if on { BLUE } else { MUTED }))
+            .child(icon(glyph, 19.0).color(if on { blue() } else { muted() }))
     };
     col()
         .w(RAIL_W)
@@ -214,7 +224,24 @@ fn rail(s: &State) -> El {
             )
             .on_press(|s: &mut State| s.go(Page::Extensions)),
         )
+        .child(
+            item("nav-saves", &icons::SAVE, "Saves", s.page == Page::Saves)
+                .on_press(|s: &mut State| s.visit(Page::Saves)),
+        )
+        .child(
+            item(
+                "nav-transfers",
+                &icons::DOWNLOAD,
+                "Downloads",
+                s.page == Page::Transfers,
+            )
+            .on_press(|s: &mut State| s.visit(Page::Transfers)),
+        )
         .child(el().grow(1.0))
+        .child(
+            item("nav-add", &icons::ADD, "Add a game", s.page == Page::Add)
+                .on_press(|s: &mut State| s.visit(Page::Add)),
+        )
         .child(sync_state(s))
         .child(
             item(
@@ -223,16 +250,16 @@ fn rail(s: &State) -> El {
                 "Settings",
                 s.page == Page::Settings,
             )
-            .on_press(|s: &mut State| s.go(Page::Settings)),
+            .on_press(|s: &mut State| s.visit(Page::Settings)),
         )
 }
 
 /// Where saves sync to, at the foot of the rail.
 fn sync_state(s: &State) -> El {
     let (glyph, label, color) = if s.drive {
-        (&icons::GOOGLE_DRIVE, "Syncing to Google Drive", BLUE)
+        (&icons::GOOGLE_DRIVE, "Syncing to Google Drive", blue())
     } else {
-        (&icons::CLOUD, "No sync remote", MUTED)
+        (&icons::CLOUD, "No sync remote", muted())
     };
     el().key("sync-state")
         .label(label)

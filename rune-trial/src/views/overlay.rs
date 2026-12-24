@@ -15,8 +15,8 @@ pub fn palette(s: &State) -> El {
         .label("Find a game")
         .single_line()
         .w_full()
-        .color(TEXT)
-        .placeholder("Find a game…", MUTED)
+        .color(ink())
+        .placeholder("Find a game…", muted())
         .on_edit(|s: &mut State| {
             s.palette_pick = 0;
             &mut s.palette_query
@@ -47,7 +47,7 @@ pub fn palette(s: &State) -> El {
         .gap(4.0)
         .radius(24.0)
         .fill(Color::srgba_u8(18, 18, 30, 215))
-        .border(1.0, LINE)
+        .border(1.0, edge())
         .backdrop_blur(40.0)
         .shadow(30.0, 80.0, Color::BLACK.alpha(0.6))
         .transition(
@@ -79,9 +79,9 @@ pub fn palette(s: &State) -> El {
                 .on_hover(move |s: &mut State| s.palette_pick = position)
                 .on_press(move |s: &mut State| s.open(index, "palette"))
                 .child(picture(&game.art.thumb).size(70.0, 40.0).radius(6.0))
-                .child(text(game.title.clone()).font(STRONG).color(TEXT))
+                .child(text(game.title.clone()).font(STRONG).color(ink()))
                 .child(spacer())
-                .child(text(game.genres.clone()).font(LABEL).color(MUTED)),
+                .child(text(game.genres.clone()).font(LABEL).color(muted())),
         );
     }
     fill(el())

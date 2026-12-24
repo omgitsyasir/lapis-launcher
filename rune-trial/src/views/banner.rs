@@ -31,7 +31,7 @@ fn logo(game: &Game, width: f32, height: f32) -> El {
     let Some((pixels, ratio)) = &game.art.logo else {
         return el()
             .pin(Some(left), None, None, Some(52.0))
-            .child(text(game.title.clone()).font(HUGE).color(TEXT));
+            .child(text(game.title.clone()).font(HUGE).color(ink()));
     };
     let fitted = (area_w * spot.width).min(area_h * spot.height * ratio);
     let size = (fitted, fitted / ratio);
@@ -55,7 +55,7 @@ fn hero(s: &State, game: &Game, width: f32, height: f32) -> El {
     el().w_full()
         .h(height)
         .clip_rounded(16.0)
-        .fill(BG)
+        .fill(bg())
         .child(
             fill(picture(&game.art.hero))
                 .matched(format!("{}-{}", s.flight, game.id))
@@ -73,14 +73,14 @@ fn hero(s: &State, game: &Game, width: f32, height: f32) -> El {
         ))
         .child(fill(el()).linear_gradient(
             0.0,
-            [(0.0, BG), (0.45, BG.alpha(0.0)), (1.0, BG.alpha(0.0))],
+            [(0.0, bg()), (0.45, bg().alpha(0.0)), (1.0, bg().alpha(0.0))],
         ))
         .child(logo(game, width, height))
         .child(
             el().pin(Some(24.0), None, None, Some(16.0)).child(
                 text(game.developer.clone())
                     .font(BODY)
-                    .color(TEXT.alpha(0.8)),
+                    .color(ink().alpha(0.8)),
             ),
         )
 }
@@ -89,12 +89,12 @@ fn fact(glyph: &'static Icon, value: String, label: &'static str) -> El {
     row()
         .gap(10.0)
         .center_y()
-        .child(icon(glyph, 18.0).color(MUTED))
+        .child(icon(glyph, 18.0).color(muted()))
         .child(
             col()
                 .gap(3.0)
-                .child(text(value).font(STRONG).color(TEXT))
-                .child(text(label).font(LABEL).color(MUTED)),
+                .child(text(value).font(STRONG).color(ink()))
+                .child(text(label).font(LABEL).color(muted())),
         )
 }
 
@@ -104,7 +104,7 @@ fn actions(s: &State, game: &Game, index: usize) -> El {
     let tint = if s.prefs.favourites.contains(&game.id) {
         p.accent()
     } else {
-        MUTED
+        muted()
     };
     let favourite = outline("favourite", &icons::STAR, "", tint)
         .h(42.0)
@@ -136,14 +136,14 @@ fn actions(s: &State, game: &Game, index: usize) -> El {
 
 fn chips(s: &State, game: &Game) -> El {
     let installed = if game.installed {
-        super::badges::pill(&icons::CHECK, "Installed", GREEN)
+        super::badges::pill(&icons::CHECK, "Installed", green())
     } else {
-        super::badges::pill(&icons::DOWNLOAD, "Not installed", MUTED)
+        super::badges::pill(&icons::DOWNLOAD, "Not installed", muted())
     };
     let sync = if s.drive {
-        super::badges::pill(&icons::GOOGLE_DRIVE, "Google Drive", GREEN)
+        super::badges::pill(&icons::GOOGLE_DRIVE, "Google Drive", green())
     } else {
-        super::badges::pill(&icons::CLOUD, "Not synced", MUTED)
+        super::badges::pill(&icons::CLOUD, "Not synced", muted())
     };
     row().w_full().gap(8.0).child(installed).child(sync)
 }

@@ -23,7 +23,7 @@ pub fn marks(meta: &Meta) -> El {
                 el().key(name)
                     .label(name)
                     .help(name)
-                    .child(icon(glyph, 13.0).color(MUTED)),
+                    .child(icon(glyph, 13.0).color(muted())),
             );
         }
     }
@@ -48,23 +48,27 @@ pub fn pill(glyph: &'static Icon, label: impl Into<String>, color: Color) -> El 
 pub fn all(meta: &Meta) -> El {
     let mut line = row().w_full().gap(8.0).flex_wrap();
     if meta.steam {
-        line = line.child(pill(&icons::STEAM, "Steam", TEXT));
+        line = line.child(pill(&icons::STEAM, "Steam", ink()));
     }
     if meta.windows {
-        line = line.child(pill(&icons::WINDOWS, "Windows", TEXT));
+        line = line.child(pill(&icons::WINDOWS, "Windows", ink()));
     }
     if meta.mac {
-        line = line.child(pill(&icons::APPLE, "macOS", TEXT));
+        line = line.child(pill(&icons::APPLE, "macOS", ink()));
     }
     if meta.linux {
-        line = line.child(pill(&icons::LINUX, "Linux", TEXT));
+        line = line.child(pill(&icons::LINUX, "Linux", ink()));
     }
     if let Some(level) = &meta.deck {
-        let color = if level == "verified" { GREEN } else { MUTED };
+        let color = if level == "verified" {
+            green()
+        } else {
+            muted()
+        };
         line = line.child(pill(&icons::STEAM_DECK, format!("Deck {level}"), color));
     }
     if meta.controller {
-        line = line.child(pill(&icons::CONTROLLER, "Controller", TEXT));
+        line = line.child(pill(&icons::CONTROLLER, "Controller", ink()));
     }
     line
 }

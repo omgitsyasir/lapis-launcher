@@ -3,6 +3,7 @@
 use rune::{El, ScrollSpec, Spring, Transition, col, el, icon, row, text};
 
 use super::widgets::*;
+use crate::areas;
 use crate::data::Game;
 use crate::icons;
 use crate::state::{State, Tab};
@@ -21,20 +22,20 @@ pub fn view(s: &State, index: usize, width: f32, height: f32) -> El {
         .h_full()
         .scroll(ScrollSpec::default())
         .child(super::banner::view(s, game, index, room, height + 51.0))
-        .child(tabs(s, game))
-        .child(body(s, game, room, height))
+        .child(tabs(s, index, game))
+        .child(body(s, index, game, room, height))
         .child(
             col()
                 .w_full()
                 .px(PAD)
                 .py(8.0)
                 .gap(16.0)
-                .child(text("More from your library").font(HEADING).color(TEXT))
+                .child(text("More from your library").font(HEADING).color(ink()))
                 .child(super::home::shelf(s, room)),
         )
 }
 
-fn tabs(s: &State, game: &Game) -> El {
+fn tabs(s: &State, index: usize, game: &Game) -> El {
     let p = game.art.palette;
     let mut bar = row().w_full().px(PAD).gap(24.0);
     for (tab, key, glyph, label) in [
@@ -52,6 +53,10 @@ fn tabs(s: &State, game: &Game) -> El {
             "Trailers & screenshots",
         ),
         (Tab::Activity, "tab-activity", &icons::CLOCK, "Activity"),
+        (Tab::Saves, "tab-saves", &icons::SAVE, "Saves"),
+        (Tab::Launch, "tab-launch", &icons::CONTROLLER, "Launch"),
+        (Tab::Discord, "tab-discord", &icons::DISCORD, "Discord"),
+        (Tab::Edit, "tab-edit", &icons::EDIT, "Edit"),
     ] {
         // A game without achievements has no tab for them.
         if tab == Tab::Achievements && s.records.achievements.is_empty() {
@@ -69,16 +74,16 @@ fn tabs(s: &State, game: &Game) -> El {
                 .label(label)
                 .focusable(true)
                 .gap(9.0)
-                .on_press(move |s: &mut State| s.tab = tab)
+                .on_press(move |s: &mut State| s.show_tab(index, tab))
                 .child(
                     row()
                         .gap(8.0)
                         .center_y()
-                        .child(icon(glyph, 15.0).color(if on { p.accent() } else { MUTED }))
+                        .child(icon(glyph, 15.0).color(if on { p.accent() } else { muted() }))
                         .child(
                             text(label)
                                 .font(STRONG)
-                                .color(if on { TEXT } else { MUTED }),
+                                .color(if on { ink() } else { muted() }),
                         ),
                 )
                 .child(line),
@@ -87,18 +92,18 @@ fn tabs(s: &State, game: &Game) -> El {
     col()
         .w_full()
         .child(bar)
-        .child(el().w_full().h(1.0).fill(LINE))
+        .child(el().w_full().h(1.0).fill(edge()))
 }
 
 fn week(game: &Game) -> El {
     panel()
         .padding(22.0)
         .gap(16.0)
-        .child(text("Last 7 days").font(STRONG).color(TEXT))
+        .child(text("Last 7 days").font(STRONG).color(ink()))
         .child(week_chart(&game.week, game.art.palette, 140.0))
 }
 
-fn body(s: &State, game: &Game, room: f32, height: f32) -> El {
+fn body(s: &State, index: usize, game: &Game, room: f32, height: f32) -> El {
     let (key, page) = match s.tab {
         Tab::Overview => ("overview", super::info::overview(game, room, week(game))),
         Tab::Media => ("media", super::media::view(s, game, room, height)),
@@ -110,6 +115,10 @@ fn body(s: &State, game: &Game, room: f32, height: f32) -> El {
                 .child(week(game))
                 .child(super::achievements::sessions(game, &s.records)),
         ),
+        Tab::Saves => ("saves", areas::launch::saves_tab(s, index, room)),
+        Tab::Launch => ("launch", areas::launch::tab(s, index, room)),
+        Tab::Discord => ("discord", areas::discord::tab(s, index, room)),
+        Tab::Edit => ("edit", areas::edit::tab(s, index, room)),
     };
     col().w_full().px(PAD).py(20.0).child(
         page.key(key)

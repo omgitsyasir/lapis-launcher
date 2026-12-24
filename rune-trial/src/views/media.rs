@@ -27,7 +27,7 @@ pub fn view(s: &State, game: &Game, room: f32, height: f32) -> El {
         );
     }
     if game.meta.trailers.is_empty() && game.meta.screenshots.is_empty() {
-        page = page.child(text("No media for this game.").font(BODY).color(MUTED));
+        page = page.child(text("No media for this game.").font(BODY).color(muted()));
     }
     page.child(grid)
 }
@@ -41,7 +41,7 @@ fn stage(s: &State, game: &Game, width: f32) -> El {
         .size(width, height)
         .clip_rounded(14.0)
         .fill(Color::BLACK)
-        .border(1.0, LINE);
+        .border(1.0, edge());
     let screen = match &theatre.picture {
         Some(player) => screen.child(fill(el()).video(player, SurfaceFit::Fit)),
         None => screen.child(fill(poster(game, index, theatre.loading))),
@@ -54,7 +54,7 @@ fn stage(s: &State, game: &Game, width: f32) -> El {
             (&icons::PLAY, "Resume")
         };
         bar = bar.child(
-            outline("trailer-toggle", glyph, label, TEXT)
+            outline("trailer-toggle", glyph, label, ink())
                 .on_press(|s: &mut State| s.theatre.toggle()),
         );
         let (glyph, label) = if theatre.muted {
@@ -63,7 +63,7 @@ fn stage(s: &State, game: &Game, width: f32) -> El {
             (&icons::SOUND, "Mute")
         };
         bar = bar.child(
-            outline("trailer-sound", glyph, label, TEXT)
+            outline("trailer-sound", glyph, label, ink())
                 .on_press(|s: &mut State| s.theatre.toggle_sound()),
         );
     }
@@ -72,7 +72,7 @@ fn stage(s: &State, game: &Game, width: f32) -> El {
         let tint = if i == index {
             game.art.palette.accent()
         } else {
-            MUTED
+            muted()
         };
         let label = format!("Trailer {}", i + 1);
         bar = bar.child(
@@ -83,7 +83,7 @@ fn stage(s: &State, game: &Game, width: f32) -> El {
     }
     if let Some(error) = &theatre.failed {
         let message = format!("Trailer unavailable: {error}");
-        bar = bar.child(text(message).font(LABEL).color(MUTED));
+        bar = bar.child(text(message).font(LABEL).color(muted()));
     }
     col().gap(10.0).child(screen).child(bar)
 }

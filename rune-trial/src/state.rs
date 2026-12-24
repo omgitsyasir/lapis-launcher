@@ -1,13 +1,19 @@
 //! App state and the background load.
 
+use std::collections::HashMap;
+
+use lapis_engine::GameEntity;
 use rune::{TextEdit, Tx, Waker};
 
 use crate::activity::Activity;
+use crate::areas::{Areas, Section};
 use crate::carousel::{self, Carousel};
 use crate::data::{self, Game};
 use crate::engine::Engine;
 use crate::extensions::Extension;
+use crate::form::{Dialog, Form};
 use crate::live::Live;
+use crate::logic::prefs::{self as ui_prefs, UiPrefs};
 use crate::prefs::Prefs;
 use crate::records::{self, Records};
 
@@ -20,6 +26,10 @@ pub enum Page {
     Stats,
     Extensions,
     Settings,
+    /// Adding a game: by search, by folder, or from a server.
+    Add,
+    Transfers,
+    Saves,
     Game(usize),
 }
 
@@ -30,6 +40,10 @@ pub enum Tab {
     Achievements,
     Media,
     Activity,
+    Saves,
+    Launch,
+    Discord,
+    Edit,
 }
 
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
@@ -73,6 +87,17 @@ pub struct State {
     /// Running games, installs and the engine behind them.
     pub live: Live,
     pub error: Option<String>,
+    /// The settings the installed launcher keeps in `ui-prefs.json`; save with `save_ui`.
+    pub ui: UiPrefs,
+    /// Every game as the engine knows it, by record id.
+    pub entities: HashMap<String, GameEntity>,
+    /// The text of every form field, by its key.
+    pub form: Form,
+    /// The dialog over the page.
+    pub dialog: Option<Dialog>,
+    /// Which part of Settings shows.
+    pub section: Section,
+    pub areas: Areas,
 }
 
 impl State {
@@ -83,6 +108,30 @@ impl State {
         self.tab = Tab::Overview;
     }
 
+    /// Goes to a page and asks the engine for what it shows.
+    pub fn visit(&mut self, page: Page) {
+        self.go(page);
+        match page {
+            Page::Add => crate::areas::get::enter_add(self),
+            Page::Transfers => crate::areas::get::enter_transfers(self),
+            Page::Saves => crate::areas::launch::enter_saves(self),
+            Page::Settings => self.section.enter(self),
+            _ => {}
+        }
+    }
+
+    pub fn show_tab(&mut self, game: usize, tab: Tab) {
+        self.tab = tab;
+        self.form.open = None;
+        match tab {
+            Tab::Saves => crate::areas::launch::enter_saves_tab(self, game),
+            Tab::Launch => crate::areas::launch::enter_game(self, game),
+            Tab::Discord => crate::areas::discord::enter_game(self, game),
+            Tab::Edit => crate::areas::edit::enter_game(self, game),
+            _ => {}
+        }
+    }
+
     pub fn go(&mut self, page: Page) {
         if page != self.page {
             self.history.push(self.page);
@@ -90,6 +139,27 @@ impl State {
             self.page = page;
         }
         self.palette_open = false;
+    }
+
+    /// Saves `ui` and wears its theme. A headless render saves nothing.
+    pub fn save_ui(&mut self) {
+        crate::theme::wear(crate::theme::Look::chosen(&self.ui));
+        if self.prefs.frozen {
+            return;
+        }
+        let ui = self.ui.clone();
+        if let Some(path) = ui_prefs::prefs_path()
+            && let Err(error) = ui_prefs::save_prefs(&path, &ui)
+        {
+            self.toast_bad("The settings were not saved", error.to_string());
+        }
+    }
+
+    pub fn load_ui(&mut self) {
+        self.ui = ui_prefs::prefs_path()
+            .map(|path| ui_prefs::load_prefs(&path))
+            .unwrap_or_default();
+        crate::theme::wear(crate::theme::Look::chosen(&self.ui));
     }
 
     pub fn back(&mut self) {
@@ -197,6 +267,7 @@ pub fn start(state: &mut State, waker: Waker) {
     if state.games.is_empty() && state.error.is_none() {
         state.gem = crate::art::gem();
         state.prefs = Prefs::load();
+        state.load_ui();
         apply(state, data::load());
         // A headless render only looks.
         if !crate::headless() {

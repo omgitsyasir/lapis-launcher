@@ -18,8 +18,14 @@ pub fn job(job: TransferJob) -> Option<Job> {
     })
 }
 
-/// Reads again what a session or an install changed.
-fn reread(outbox: &Outbox) {
+/// Reads again what a session, an edit or an install changed.
+fn reread(backend: &Backend, outbox: &Outbox) {
+    let (backend, news) = (backend.clone(), outbox.clone());
+    tokio::spawn(async move {
+        if let Ok(games) = backend.list_games().await {
+            news.tell(News::Entities(games));
+        }
+    });
     let outbox = outbox.clone();
     tokio::task::spawn_blocking(move || {
         if let Some(entries) = crate::installed::library() {
@@ -31,11 +37,11 @@ fn reread(outbox: &Outbox) {
 pub async fn listen(backend: Backend, outbox: Outbox) {
     let events = backend.subscribe_events();
     // What was already going on when the engine opened.
-    for game in backend.list_games().await.unwrap_or_default() {
-        if game.state.is_running() {
-            outbox.tell(News::Started(game.id.to_string()));
-        }
+    let games = backend.list_games().await.unwrap_or_default();
+    for game in games.iter().filter(|g| g.state.is_running()) {
+        outbox.tell(News::Started(game.id.to_string()));
     }
+    outbox.tell(News::Entities(games));
     for found in backend.list_transfers(20).await.unwrap_or_default() {
         if found.state.is_active()
             && let Some(job) = job(found)
@@ -50,7 +56,7 @@ pub async fn listen(backend: Backend, outbox: Outbox) {
             }
             EngineEvent::GameExited { game_id, summary } => {
                 outbox.tell(News::Exited(game_id.to_string(), summary.played_seconds));
-                reread(&outbox);
+                reread(&backend, &outbox);
             }
             EngineEvent::TransferChanged { job: changed } => {
                 let finished = changed.state == TransferState::Completed;
@@ -58,13 +64,13 @@ pub async fn listen(backend: Backend, outbox: Outbox) {
                     outbox.tell(News::Job(job));
                 }
                 if finished {
-                    reread(&outbox);
+                    reread(&backend, &outbox);
                 }
             }
             EngineEvent::TransferRemoved { id } => outbox.tell(News::JobGone(id)),
-            EngineEvent::GameChanged { .. } | EngineEvent::Resync => reread(&outbox),
+            EngineEvent::GameChanged { .. } | EngineEvent::Resync => reread(&backend, &outbox),
             EngineEvent::ShutDown => break,
-            _ => {}
+            other => outbox.tell(News::Event(other)),
         }
     }
 }

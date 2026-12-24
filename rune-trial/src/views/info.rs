@@ -19,14 +19,14 @@ fn titled(glyph: &'static Icon, title: &str, tint: Color) -> El {
             .gap(10.0)
             .center_y()
             .child(icon(glyph, 16.0).color(tint))
-            .child(text(title.to_string()).font(HEADING).color(TEXT)),
+            .child(text(title.to_string()).font(HEADING).color(ink())),
     )
 }
 
 fn paragraph(line: &str) -> El {
     text(line.to_string())
         .font(BODY.lh(22.0))
-        .color(TEXT)
+        .color(ink())
         .wrap()
 }
 
@@ -70,7 +70,7 @@ fn news(game: &Game) -> El {
             .gap(8.0)
             .radius(10.0)
             .fill(Color::WHITE.alpha(0.025))
-            .border(1.0, LINE)
+            .border(1.0, edge())
             .hover(Color::WHITE.alpha(0.03))
             .on_press(move |_: &mut State| system::open_url(&url))
             .child(text(item.title.clone()).font(STRONG).color(tint).wrap())
@@ -81,9 +81,9 @@ fn news(game: &Game) -> El {
                     .child(
                         text(format!("{}  ·  {}", item.feed, item.date))
                             .font(LABEL)
-                            .color(MUTED),
+                            .color(muted()),
                     )
-                    .child(icon(&icons::EXTERNAL, 12.0).color(MUTED)),
+                    .child(icon(&icons::EXTERNAL, 12.0).color(muted())),
             );
         if !item.summary.is_empty() {
             entry = entry.child(paragraph(&item.summary));
@@ -102,7 +102,7 @@ fn requirements(game: &Game, room: f32) -> El {
             .padding(14.0)
             .radius(10.0)
             .fill(Color::WHITE.alpha(0.025))
-            .child(text(title).font(STRONG).color(MUTED));
+            .child(text(title).font(STRONG).color(muted()));
         for line in lines {
             col = col.child(paragraph(line));
         }

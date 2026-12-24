@@ -17,11 +17,11 @@ const CARD_W: f32 = 420.0;
 /// What a kind of extension is called, its icon and its colour.
 fn kind(name: &str) -> (&'static str, &'static Icon, Color) {
     match name {
-        "Acquisition" => ("Downloads", &icons::DOWNLOAD, BLUE),
+        "Acquisition" => ("Downloads", &icons::DOWNLOAD, blue()),
         "Overlay" => ("Emulator overlay", &icons::LIBRARY, rgb(167, 139, 250)),
         "Companion" => ("In-game companion", &icons::CONTROLLER, rgb(244, 114, 182)),
         "MetadataProvider" => ("Metadata", &icons::NEWS, rgb(251, 191, 36)),
-        "Remote" => ("Cloud sync", &icons::CLOUD, GREEN),
+        "Remote" => ("Cloud sync", &icons::CLOUD, green()),
         _ => ("Service", &icons::EXTENSIONS, rgb(34, 211, 238)),
     }
 }
@@ -40,9 +40,9 @@ fn card(extension: &Extension, width: f32, live: bool) -> El {
     let state = if extension.problem.is_some() {
         pill(&icons::INFO, "Needs attention", rgb(251, 113, 133))
     } else if extension.enabled {
-        pill(&icons::CHECK, "Enabled", GREEN)
+        pill(&icons::CHECK, "Enabled", green())
     } else {
-        pill(&icons::PAUSE, "Disabled", MUTED)
+        pill(&icons::PAUSE, "Disabled", muted())
     };
     let mut touches = row().w_full().flex_wrap().gap(8.0);
     for permission in &extension.permissions {
@@ -54,12 +54,12 @@ fn card(extension: &Extension, width: f32, live: bool) -> El {
                 .child(
                     text(access(permission).to_string())
                         .font(LABEL)
-                        .color(MUTED),
+                        .color(muted()),
                 ),
         );
     }
     if extension.permissions.is_empty() {
-        touches = touches.child(text("No special access").font(LABEL).color(MUTED));
+        touches = touches.child(text("No special access").font(LABEL).color(muted()));
     }
     let id = extension.id.clone();
     let mut flip = super::settings::switch(extension.enabled)
@@ -98,13 +98,13 @@ fn card(extension: &Extension, width: f32, live: bool) -> El {
                         .child(
                             text(extension.name.clone())
                                 .font(HEADING)
-                                .color(TEXT)
+                                .color(ink())
                                 .truncate(),
                         )
                         .child(
                             text(format!("{label}  ·  {}", extension.version))
                                 .font(LABEL)
-                                .color(MUTED),
+                                .color(muted()),
                         ),
                 ),
         )
@@ -118,7 +118,7 @@ fn card(extension: &Extension, width: f32, live: bool) -> El {
                 .child(flip),
         );
     if let Some(problem) = &extension.problem {
-        card = card.child(text(problem.clone()).font(BODY).color(MUTED).wrap());
+        card = card.child(text(problem.clone()).font(BODY).color(muted()).wrap());
     }
     card
 }
@@ -147,16 +147,16 @@ pub fn view(s: &State, width: f32) -> El {
         .gap(8.0)
         .radius(9.0)
         .center_y()
-        .fill(SURFACE)
-        .border(1.0, LINE)
+        .fill(surface())
+        .border(1.0, edge())
         .hover(Color::WHITE.alpha(0.05))
         .on_press(|_: &mut State| {
             if let Some(dir) = extensions::data_dir() {
                 system::open_folder(&dir.join("extensions"));
             }
         })
-        .child(icon(&icons::FOLDER, 14.0).color(TEXT))
-        .child(text("Open folder").font(STRONG).color(TEXT));
+        .child(icon(&icons::FOLDER, 14.0).color(ink()))
+        .child(text("Open folder").font(STRONG).color(ink()));
     el().key("extensions")
         .w_full()
         .h_full()
@@ -171,11 +171,11 @@ pub fn view(s: &State, width: f32) -> El {
                     row()
                         .w_full()
                         .center_y()
-                        .child(text("Extensions").font(TITLE).color(TEXT))
+                        .child(text("Extensions").font(TITLE).color(ink()))
                         .child(spacer())
                         .child(folder),
                 )
-                .child(text(note).font(BODY).color(MUTED))
+                .child(text(note).font(BODY).color(muted()))
                 .child(grid),
         )
 }

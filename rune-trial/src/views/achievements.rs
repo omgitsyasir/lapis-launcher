@@ -15,8 +15,8 @@ fn tier(rarity: f32) -> (&'static str, Color) {
     match rarity {
         r if r < 5.0 => ("Very rare", rgb(251, 191, 36)),
         r if r < 20.0 => ("Rare", rgb(167, 139, 250)),
-        r if r < 50.0 => ("Uncommon", BLUE),
-        _ => ("Common", MUTED),
+        r if r < 50.0 => ("Uncommon", blue()),
+        _ => ("Common", muted()),
     }
 }
 
@@ -32,14 +32,14 @@ fn card(item: &Achievement, width: f32) -> El {
             .size(52.0, 52.0)
             .radius(10.0)
             .center()
-            .fill(SURFACE)
-            .child(icon(&icons::STAR, 20.0).color(MUTED)),
+            .fill(surface())
+            .child(icon(&icons::STAR, 20.0).color(muted())),
     };
     let mut words = col()
         .grow(1.0)
         .shrink()
         .gap(5.0)
-        .child(text(item.name.clone()).font(STRONG).color(TEXT).truncate())
+        .child(text(item.name.clone()).font(STRONG).color(ink()).truncate())
         .child(
             text(if secret {
                 "Hidden achievement".to_string()
@@ -47,7 +47,7 @@ fn card(item: &Achievement, width: f32) -> El {
                 item.description.clone()
             })
             .font(LABEL)
-            .color(MUTED)
+            .color(muted())
             .wrap(),
         );
     if let Some(rarity) = item.rarity {
@@ -64,7 +64,7 @@ fn card(item: &Achievement, width: f32) -> El {
         .gap(12.0)
         .radius(12.0)
         .fill(Color::WHITE.alpha(0.015))
-        .border(1.0, LINE)
+        .border(1.0, edge())
         .hover(Color::WHITE.alpha(0.03))
         .child(art)
         .child(words)
@@ -87,7 +87,7 @@ pub fn view(records: &Records, room: f32) -> El {
                 records.achievements.len()
             ))
             .font(BODY)
-            .color(MUTED),
+            .color(muted()),
         )
         .child(grid)
 }
@@ -96,9 +96,9 @@ pub fn sessions(game: &Game, records: &Records) -> El {
     let mut card = panel()
         .padding(22.0)
         .gap(8.0)
-        .child(text("Recent sessions").font(STRONG).color(TEXT));
+        .child(text("Recent sessions").font(STRONG).color(ink()));
     if records.sessions.is_empty() {
-        card = card.child(text("No sessions recorded.").font(BODY).color(MUTED));
+        card = card.child(text("No sessions recorded.").font(BODY).color(muted()));
     }
     for (place, session) in records.sessions.iter().enumerate() {
         let length = match session.seconds {
@@ -113,9 +113,9 @@ pub fn sessions(game: &Game, records: &Records) -> El {
             .gap(10.0)
             .center_y()
             .child(icon(&icons::CLOCK, 14.0).color(game.art.palette.accent()))
-            .child(text(session.started.clone()).font(BODY).color(TEXT))
+            .child(text(session.started.clone()).font(BODY).color(ink()))
             .child(spacer())
-            .child(text(length).font(STRONG).color(TEXT));
+            .child(text(length).font(STRONG).color(ink()));
         card = card.child(arrive(line, place));
     }
     card

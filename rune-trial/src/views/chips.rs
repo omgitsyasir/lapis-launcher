@@ -67,7 +67,7 @@ pub fn chip(name: &str, count: Option<usize>, on: bool) -> El {
         .child(text(emoji(name)).font(BODY))
         .child(text(name.to_string()).font(STRONG).color(tint));
     if let Some(count) = count {
-        chip = chip.child(text(format!("({count})")).font(LABEL).color(MUTED));
+        chip = chip.child(text(format!("({count})")).font(LABEL).color(muted()));
     }
     chip
 }

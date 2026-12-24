@@ -58,7 +58,7 @@ pub fn outline(key: &str, glyph: &'static Icon, label: &str, tint: Color) -> El 
     if label.is_empty() {
         button
     } else {
-        button.child(text(label.to_string()).font(STRONG).color(TEXT))
+        button.child(text(label.to_string()).font(STRONG).color(ink()))
     }
 }
 
@@ -73,19 +73,23 @@ pub fn tab_chip(key: &'static str, glyph: &'static Icon, label: &'static str, on
         .px(13.0)
         .radius(9.0)
         .center()
-        .fill(if on { BLUE.alpha(0.12) } else { SURFACE })
+        .fill(if on { blue().alpha(0.12) } else { surface() })
         .border(
             1.0,
             if on {
-                BLUE.alpha(0.55)
+                blue().alpha(0.55)
             } else {
                 Color::TRANSPARENT
             },
         )
         .gap(8.0)
         .hover(Color::WHITE.alpha(0.05))
-        .child(icon(glyph, 14.0).color(if on { BLUE } else { MUTED }))
-        .child(text(label).font(STRONG).color(if on { BLUE } else { TEXT }))
+        .child(icon(glyph, 14.0).color(if on { blue() } else { muted() }))
+        .child(
+            text(label)
+                .font(STRONG)
+                .color(if on { blue() } else { ink() }),
+        )
 }
 
 /// A library tile: the wide capsule, or the tall poster.
@@ -143,7 +147,12 @@ pub fn game_card(s: &State, index: usize, slot: &str, width: f32, tall: bool) ->
         .press_scale(0.97)
         .on_press(move |s: &mut State| s.open(index, &slot_name))
         .child(frame)
-        .child(text(game.title.clone()).font(STRONG).color(TEXT).truncate())
+        .child(
+            text(game.title.clone())
+                .font(STRONG)
+                .color(ink())
+                .truncate(),
+        )
         .child(
             row()
                 .w_full()
@@ -156,7 +165,7 @@ pub fn game_card(s: &State, index: usize, slot: &str, width: f32, tall: bool) ->
                         "Not installed".into()
                     })
                     .font(LABEL)
-                    .color(MUTED),
+                    .color(muted()),
                 )
                 .child(el().grow(1.0))
                 .child(super::badges::marks(&game.meta)),
@@ -186,7 +195,7 @@ pub fn week_chart(week: &[f32; 7], p: Palette, height: f32) -> El {
                         .radius(5.0)
                         .gradient(p.accent(), p.accent().alpha(0.35)),
                 )
-                .child(text(name).font(LABEL).color(MUTED)),
+                .child(text(name).font(LABEL).color(muted())),
         );
     }
     chart
@@ -204,5 +213,5 @@ pub fn panel() -> El {
     col()
         .radius(14.0)
         .fill(rune::Color::WHITE.alpha(0.012))
-        .border(1.0, LINE)
+        .border(1.0, edge())
 }
