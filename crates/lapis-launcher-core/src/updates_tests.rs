@@ -268,6 +268,12 @@ fn legacy_tauri_releases_never_show_up_for_gpui_builds() {
 
 #[test]
 fn parses_asset_digest_and_manifest_url() {
+    // Each system only takes its own download.
+    let asset = if cfg!(windows) {
+        "windows-x64-setup.exe"
+    } else {
+        "linux-x64.tar.gz"
+    };
     let digest = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
     let body = json!([{
         "tag_name": "gpui-v0.1.7-pre.1",
@@ -277,8 +283,8 @@ fn parses_asset_digest_and_manifest_url() {
         "html_url": "https://example.invalid/rel",
         "assets": [
             {
-                "name": "lapis-launcher-gpui-v0.1.7-pre.1-windows-x64-setup.exe",
-                "browser_download_url": "https://example.invalid/setup.exe",
+                "name": format!("lapis-launcher-gpui-v0.1.7-pre.1-{asset}"),
+                "browser_download_url": "https://example.invalid/setup",
                 "digest": format!("sha256:{digest}"),
                 "size": 42
             },
