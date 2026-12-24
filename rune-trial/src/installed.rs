@@ -49,7 +49,7 @@ pub fn drive_linked() -> bool {
         let db = data_dir()?.join("records.db");
         let con = Connection::open_with_flags(db, OpenFlags::SQLITE_OPEN_READ_ONLY).ok()?;
         let sql = "SELECT COUNT(*) FROM sync_remotes
-                   WHERE extension_id LIKE '%drive%' OR extension_id LIKE '%google%'";
+                   WHERE json_extract(config, '$.backend') = 'gdrive'";
         con.query_row(sql, [], |r| r.get::<_, i64>(0)).ok()
     };
     !crate::mode::mocked() && find().is_some_and(|n| n > 0)

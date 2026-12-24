@@ -68,7 +68,11 @@ pub async fn listen(backend: Backend, outbox: Outbox) {
                 }
             }
             EngineEvent::TransferRemoved { id } => outbox.tell(News::JobGone(id)),
-            EngineEvent::GameChanged { .. } | EngineEvent::Resync => reread(&backend, &outbox),
+            EngineEvent::GameChanged { .. } => reread(&backend, &outbox),
+            EngineEvent::Resync => {
+                reread(&backend, &outbox);
+                outbox.tell(News::Event(EngineEvent::Resync));
+            }
             EngineEvent::ShutDown => break,
             other => outbox.tell(News::Event(other)),
         }

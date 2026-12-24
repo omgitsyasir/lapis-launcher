@@ -109,28 +109,13 @@ pub fn rail(s: &State, width: f32, height: f32) -> El {
     ))
     .child(el().grow(1.0))
     .child(to("nav-add", &icons::ADD, "Add a game", Page::Add))
-    .child(sync_state(s))
+    .child(crate::areas::sync::rail(s))
     .child(to(
         "nav-settings",
         &icons::SETTINGS,
         settings,
         Page::Settings,
     ))
-}
-
-/// Where saves sync to, at the foot of the rail.
-fn sync_state(s: &State) -> El {
-    let (glyph, label, color) = if s.drive {
-        (&icons::GOOGLE_DRIVE, "Syncing to Google Drive", blue())
-    } else {
-        (&icons::CLOUD, "No sync remote", muted())
-    };
-    el().key("sync-state")
-        .label(label)
-        .help(label)
-        .size(BUTTON, BUTTON)
-        .center()
-        .child(icon(glyph, 19.0).color(color))
 }
 
 /// The list in Settings: order, and what is hidden.

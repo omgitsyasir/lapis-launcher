@@ -101,14 +101,18 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
         );
     }
     root = root.child(frame);
+    if let Some(welcome) = areas::sync::welcome(s) {
+        root = root.child(welcome);
+    }
+    // Under a dialog, whose buttons they would cover in a small window.
+    if let Some(notices) = super::notices::corner(s) {
+        root = root.child(notices);
+    }
     if let Some(dialog) = super::controls::dialog(s) {
         root = root.child(dialog);
     }
     if s.palette_open {
         root = root.child(overlay::palette(s));
-    }
-    if let Some(notices) = super::notices::corner(s) {
-        root = root.child(notices);
     }
     if let Some(offer) = super::notices::offer(s) {
         root = root.child(offer);

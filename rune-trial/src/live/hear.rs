@@ -13,6 +13,7 @@ impl State {
             News::Opened(Ok(())) => {
                 self.live.closed = None;
                 crate::areas::system::opened(self);
+                crate::areas::sync::opened(self);
             }
             News::Opened(Err(reason)) => {
                 self.live.runs.clear();

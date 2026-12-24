@@ -1,0 +1,92 @@
+{
+  "properties": {
+    "accessKeyId": {
+      "description": "S3 only.",
+      "title": "Access key id",
+      "type": "string"
+    },
+    "backend": {
+      "description": "Where the data lives: s3 (Amazon S3 or an S3-compatible store), gdrive, onedrive, dropbox, webdav, or fs (a local or network folder).",
+      "enum": [
+        "s3",
+        "gdrive",
+        "onedrive",
+        "dropbox",
+        "webdav",
+        "fs"
+      ],
+      "title": "Storage",
+      "type": "string"
+    },
+    "bucket": {
+      "description": "S3 only.",
+      "title": "Bucket",
+      "type": "string"
+    },
+    "clientId": {
+      "description": "Google Drive, OneDrive, Dropbox: overrides the host's client. Leave empty normally.",
+      "maxLength": 256,
+      "title": "OAuth client id (advanced)",
+      "type": "string"
+    },
+    "clientSecret": {
+      "description": "Only with your own client id.",
+      "format": "secret",
+      "maxLength": 512,
+      "title": "OAuth client secret (advanced)",
+      "type": "string"
+    },
+    "encryption": {
+      "default": "xchacha20poly1305-argon2id",
+      "description": "Client-side encryption with a passphrase (default). none stores plaintext.",
+      "enum": [
+        "xchacha20poly1305-argon2id",
+        "none"
+      ],
+      "title": "Encryption",
+      "type": "string"
+    },
+    "endpoint": {
+      "description": "S3 (optional) and WebDAV (required): an https URL (http only for localhost).",
+      "title": "Endpoint",
+      "type": "string"
+    },
+    "password": {
+      "description": "WebDAV only.",
+      "format": "secret",
+      "title": "Password",
+      "type": "string"
+    },
+    "region": {
+      "description": "S3 only; auto for Cloudflare R2, us-east-1 for MinIO.",
+      "title": "Region",
+      "type": "string"
+    },
+    "root": {
+      "description": "Optional folder in the storage; required for fs.",
+      "title": "Folder",
+      "type": "string"
+    },
+    "secretAccessKey": {
+      "description": "S3 only.",
+      "format": "secret",
+      "title": "Secret access key",
+      "type": "string"
+    },
+    "username": {
+      "description": "WebDAV only.",
+      "title": "User name",
+      "type": "string"
+    },
+    "virtualHostStyle": {
+      "default": false,
+      "description": "S3 only.",
+      "title": "Virtual-host style",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "backend"
+  ],
+  "type": "object"
+}

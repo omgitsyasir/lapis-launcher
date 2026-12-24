@@ -97,7 +97,8 @@ pub fn load() -> Result<Vec<Game>, String> {
     let entries = match installed::library() {
         Some(entries) => entries,
         None if crate::mode::now().library == crate::mode::Library::MockEmpty => Vec::new(),
-        None => mock_library()?,
+        None if crate::mode::mocked() => mock_library()?,
+        None => Vec::new(),
     };
     dress(entries)
 }
