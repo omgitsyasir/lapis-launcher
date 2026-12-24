@@ -11,7 +11,7 @@ pub const MAX_ART_URL_BYTES: usize = 512;
 pub const MAX_ART_NAME_CHARS: usize = 64;
 
 /// Hint shown next to external URL inputs.
-pub const EXTERNAL_ART_HINT: &str = "Direct https image URL, max 512 characters. Discord fetches it itself, so no portal upload is needed. Use a PNG/JPG/WebP under ~2 MB; 1024×1024 (or 512×512) works well for large images and 512×512 for badges. To make a URL the actual large image for a game, set it as that game's artwork (open the game → Artwork); lapis-discord sends remote https artwork URLs and ignores local files.";
+pub const EXTERNAL_ART_HINT: &str = "Addresses you want to keep, up to 512 characters each. They change nothing by themselves: to show one on Discord, set it as a game's artwork on that game's Edit tab. PNG, JPG or WebP below 2 MB works best, 1024×1024 for the large picture.";
 
 /// One user-saved external image URL (stored in preferences, not in the extension config).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

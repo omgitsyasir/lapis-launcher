@@ -198,6 +198,8 @@ fn main() {
             s.full_screen = geometry.full_screen;
             false
         })
+        .on_visibility(areas::discord::window_seen)
+        .on_close(areas::discord::window_closed)
         // The engine finishes its writes before the process ends.
         .on_quit_cleanup(std::time::Duration::from_secs(10), |s, done, _| {
             hud::hide();
@@ -205,6 +207,9 @@ fn main() {
                 engine.close(done);
             }
         });
+    if !headless {
+        areas::discord::watch_window(app.handle());
+    }
     if prefs.low_power && !headless {
         app = app.cpu_first(rune::CpuFirst::Only);
     }

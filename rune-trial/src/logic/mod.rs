@@ -4,13 +4,21 @@
 
 pub mod api_host;
 pub mod diagnostics;
+pub mod discord_activity;
 pub mod discord_art;
+pub mod discord_checks;
 pub mod discord_config;
 pub mod discord_diag;
-pub mod discord_preview_model;
+pub mod discord_facts;
+pub mod discord_health;
+pub mod discord_options;
+pub mod discord_preview;
+pub mod discord_preview_parts;
 pub mod discord_profiles;
 pub mod discord_template;
 pub mod discord_templates;
+pub mod discord_values;
+pub mod discord_write;
 pub mod filter;
 pub mod i18n;
 pub mod identity_profiles;

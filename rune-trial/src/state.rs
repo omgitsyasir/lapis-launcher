@@ -285,6 +285,7 @@ pub fn poll(state: &mut State, now: f64, tx: &mut Tx) -> bool {
     changed |= carousel::tick(state, now, tx);
     changed |= state.listen(now, tx);
     changed |= state.read_records();
+    changed |= crate::areas::discord::watch(state, tx);
     // The media tab owns the network and the players only while it is showing.
     match state.page {
         Page::Game(index) if state.tab == Tab::Media => {
