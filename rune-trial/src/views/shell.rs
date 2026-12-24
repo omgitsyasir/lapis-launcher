@@ -78,14 +78,18 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
         );
     }
     root = root.child(frame);
+    if let Some(welcome) = areas::sync::welcome(s) {
+        root = root.child(welcome);
+    }
+    // Under a dialog, whose buttons they would cover in a small window.
+    if let Some(notices) = super::notices::corner(s) {
+        root = root.child(notices);
+    }
     if let Some(dialog) = super::controls::dialog(s) {
         root = root.child(dialog);
     }
     if s.palette_open {
         root = root.child(overlay::palette(s));
-    }
-    if let Some(notices) = super::notices::corner(s) {
-        root = root.child(notices);
     }
     if let Some(offer) = super::notices::offer(s) {
         root = root.child(offer);
@@ -242,7 +246,7 @@ fn rail(s: &State) -> El {
             item("nav-add", &icons::ADD, "Add a game", s.page == Page::Add)
                 .on_press(|s: &mut State| s.visit(Page::Add)),
         )
-        .child(sync_state(s))
+        .child(areas::sync::rail(s))
         .child(
             item(
                 "nav-settings",
@@ -252,21 +256,6 @@ fn rail(s: &State) -> El {
             )
             .on_press(|s: &mut State| s.visit(Page::Settings)),
         )
-}
-
-/// Where saves sync to, at the foot of the rail.
-fn sync_state(s: &State) -> El {
-    let (glyph, label, color) = if s.drive {
-        (&icons::GOOGLE_DRIVE, "Syncing to Google Drive", blue())
-    } else {
-        (&icons::CLOUD, "No sync remote", muted())
-    };
-    el().key("sync-state")
-        .label(label)
-        .help(label)
-        .size(44.0, 44.0)
-        .center()
-        .child(icon(glyph, 19.0).color(color))
 }
 
 pub fn open_palette(s: &mut State, tx: &mut rune::Tx) {

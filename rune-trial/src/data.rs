@@ -96,7 +96,8 @@ pub struct Entry {
 pub fn load() -> Result<Vec<Game>, String> {
     let entries = match installed::library() {
         Some(entries) => entries,
-        None => mock_library()?,
+        None if std::env::var_os("LAPIS_TRIAL_MOCK").is_some() => mock_library()?,
+        None => Vec::new(),
     };
     dress(entries)
 }

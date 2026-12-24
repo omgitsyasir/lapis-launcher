@@ -10,7 +10,10 @@ use crate::state::{Page, State};
 impl State {
     pub(super) fn hear(&mut self, news: News) {
         match news {
-            News::Opened(Ok(())) => self.live.closed = None,
+            News::Opened(Ok(())) => {
+                self.live.closed = None;
+                crate::areas::sync::opened(self);
+            }
             News::Opened(Err(reason)) => {
                 self.live.runs.clear();
                 self.say(None, "Playing is off for now".into(), reason.clone(), true);

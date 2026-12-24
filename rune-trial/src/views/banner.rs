@@ -20,7 +20,7 @@ pub fn view(s: &State, game: &Game, index: usize, room: f32, window: f32) -> El 
         .py(12.0)
         .child(hero(s, game, room, tall))
         .child(actions(s, game, index))
-        .child(chips(s, game))
+        .child(chips(s, game, index))
 }
 
 /// The logo, contained in its share of the band and held at its pin.
@@ -134,16 +134,13 @@ fn actions(s: &State, game: &Game, index: usize) -> El {
         )
 }
 
-fn chips(s: &State, game: &Game) -> El {
+fn chips(s: &State, game: &Game, index: usize) -> El {
     let installed = if game.installed {
         super::badges::pill(&icons::CHECK, "Installed", green())
     } else {
         super::badges::pill(&icons::DOWNLOAD, "Not installed", muted())
     };
-    let sync = if s.drive {
-        super::badges::pill(&icons::GOOGLE_DRIVE, "Google Drive", green())
-    } else {
-        super::badges::pill(&icons::CLOUD, "Not synced", muted())
-    };
+    let (glyph, label, color) = crate::areas::sync::game_mark(s, index);
+    let sync = super::badges::pill(glyph, label, color);
     row().w_full().gap(8.0).child(installed).child(sync)
 }

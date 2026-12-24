@@ -99,5 +99,7 @@ impl State {
     pub fn close_dialog(&mut self) {
         self.dialog = None;
         self.form.open = None;
+        // What was typed in a dialog goes with it, passphrases above all.
+        self.form.forget("dialog.");
     }
 }
