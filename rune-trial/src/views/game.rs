@@ -58,8 +58,9 @@ fn tabs(s: &State, index: usize, game: &Game) -> El {
         (Tab::Discord, "tab-discord", &icons::DISCORD, "Discord"),
         (Tab::Edit, "tab-edit", &icons::EDIT, "Edit"),
     ] {
-        // A game without achievements has no tab for them.
-        if tab == Tab::Achievements && s.records.achievements.is_empty() {
+        // Steam may know of some that were not fetched yet; the tab has the button for that.
+        if tab == Tab::Achievements && s.records.achievements.is_empty() && game.meta.app.is_none()
+        {
             continue;
         }
         let on = s.tab == tab;

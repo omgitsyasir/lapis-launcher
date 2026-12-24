@@ -2,7 +2,7 @@
 
 use rune::{El, col, el, row, text};
 
-use super::{rail, themes, ui_toggle, wrap};
+use super::{themes, ui_toggle, wrap};
 use crate::logic::i18n::{self, Lang};
 use crate::logic::prefs::{UI_SCALE_DEFAULT, UI_SCALE_MAX, UI_SCALE_MIN};
 use crate::logic::theme::{CornerRadiusPreset, LapisThemePreset};
@@ -286,12 +286,6 @@ pub fn view(s: &State) -> El {
         .child(folding(s, "system.themes", own, || themes::view(s)))
         .child(sizes(s))
         .child(movement(s))
-        .child(folding(
-            s,
-            "system.rail",
-            i18n::or("Side rail", "appearance.sidebar"),
-            || rail::editor(s),
-        ))
         .child(overlay(s))
         .child(folding(
             s,

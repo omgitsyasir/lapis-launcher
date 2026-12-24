@@ -108,6 +108,9 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
     if let Some(notices) = super::notices::corner(s) {
         root = root.child(notices);
     }
+    if let Some(drawer) = super::drawer::view(s) {
+        root = root.child(drawer);
+    }
     if let Some(dialog) = super::controls::dialog(s) {
         root = root.child(dialog);
     }
@@ -198,6 +201,10 @@ fn titlebar(s: &State, width: f32, end: f32) -> El {
     }
     bar = bar
         .child(bell(s, button("Notifications", &icons::BELL, true)))
+        .child(
+            button("Activity", &icons::ACTIVITY, true)
+                .on_press(|s: &mut State| areas::library::log::toggle(s)),
+        )
         .child(
             button("Full screen (F11)", &icons::EXPAND, true)
                 .on_press(|_: &mut State, tx: &mut rune::Tx| tx.toggle_full_screen()),

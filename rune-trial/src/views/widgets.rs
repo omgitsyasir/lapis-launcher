@@ -2,11 +2,10 @@
 
 use rune::{Color, El, Icon, Spring, Transition, col, el, icon, row, text};
 
-use crate::art::{CARD, POSTER, Palette};
-use crate::data::Game;
-use crate::icons;
-use crate::state::State;
+use crate::art::Palette;
 use crate::theme::*;
+
+pub use super::card::{game_card, marked, marks, searched, size_text, state_line};
 
 pub fn fill(el: El) -> El {
     el.pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
@@ -89,86 +88,6 @@ pub fn tab_chip(key: &'static str, glyph: &'static Icon, label: &'static str, on
             text(label)
                 .font(STRONG)
                 .color(if on { blue() } else { ink() }),
-        )
-}
-
-/// A library tile: the wide capsule, or the tall poster.
-pub fn game_card(s: &State, index: usize, slot: &str, width: f32, tall: bool) -> El {
-    let game: &Game = &s.games[index];
-    let p = game.art.palette;
-    let (pixels, size) = if tall {
-        (&game.art.poster, POSTER)
-    } else {
-        (&game.art.card, CARD)
-    };
-    let height = width * size.1 as f32 / size.0 as f32;
-    let slot_name = slot.to_string();
-    let glyph = if game.installed {
-        &icons::PLAY
-    } else {
-        &icons::DOWNLOAD
-    };
-    // Hovering the tile brings up its play button and an accent rim.
-    let frame = el()
-        .key("frame")
-        .size(width, height)
-        .radius(round(12.0))
-        .shadow(10.0, 28.0, p.accent().alpha(0.18))
-        .child(
-            fill(picture(pixels))
-                .radius(round(12.0))
-                .matched(format!("{slot}-{}", game.id)),
-        )
-        .child(
-            fill(el())
-                .radius(round(12.0))
-                .border(1.5, p.accent())
-                .group_opacity(0.0, 1.0),
-        )
-        .child(
-            el().pin(None, None, Some(9.0), Some(9.0))
-                .size(34.0, 34.0)
-                .radius(round(9.0))
-                .center()
-                .fill(p.accent())
-                .group_opacity(0.0, 1.0)
-                .group_scale(1.08)
-                .child(icon(glyph, 14.0).color(p.on_accent())),
-        );
-    col()
-        .key(game.id.clone())
-        .role("button")
-        .label(game.title.clone())
-        .focusable(true)
-        .w(width)
-        .gap(8.0)
-        .hover_group()
-        .hover_scale(1.035)
-        .press_scale(0.97)
-        .on_press(move |s: &mut State| s.open(index, &slot_name))
-        .child(frame)
-        .child(
-            text(game.title.clone())
-                .font(STRONG)
-                .color(ink())
-                .truncate(),
-        )
-        .child(
-            row()
-                .w_full()
-                .gap(8.0)
-                .center_y()
-                .child(
-                    text(if game.installed {
-                        game.played()
-                    } else {
-                        "Not installed".into()
-                    })
-                    .font(LABEL)
-                    .color(muted()),
-                )
-                .child(el().grow(1.0))
-                .child(super::badges::marks(&game.meta)),
         )
 }
 

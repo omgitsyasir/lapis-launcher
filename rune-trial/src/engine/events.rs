@@ -1,5 +1,9 @@
 //! Turns the engine's events into news for the window.
 
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
+
 use lapis_domain::TransferState;
 use lapis_engine::{EngineEvent, TransferJob};
 use lapis_launcher_core::Backend;
@@ -18,24 +22,34 @@ pub fn job(job: TransferJob) -> Option<Job> {
     })
 }
 
+/// Changes this close together, such as one edit of many games, share one read.
+const GATHER: Duration = Duration::from_millis(60);
+
 /// Reads again what a session, an edit or an install changed.
-fn reread(backend: &Backend, outbox: &Outbox) {
-    let (backend, news) = (backend.clone(), outbox.clone());
+fn reread(backend: &Backend, outbox: &Outbox, waiting: &Arc<AtomicBool>) {
+    if waiting.swap(true, Ordering::AcqRel) {
+        return;
+    }
+    let (backend, outbox, waiting) = (backend.clone(), outbox.clone(), waiting.clone());
     tokio::spawn(async move {
+        tokio::time::sleep(GATHER).await;
+        // Lowered before the read, so that a change during it is read as well.
+        waiting.store(false, Ordering::Release);
+        let news = outbox.clone();
+        tokio::task::spawn_blocking(move || {
+            if let Some(entries) = crate::installed::library() {
+                news.tell(News::Library(entries, crate::activity::load()));
+            }
+        });
         if let Ok(games) = backend.list_games().await {
-            news.tell(News::Entities(games));
-        }
-    });
-    let outbox = outbox.clone();
-    tokio::task::spawn_blocking(move || {
-        if let Some(entries) = crate::installed::library() {
-            outbox.tell(News::Library(entries, crate::activity::load()));
+            outbox.tell(News::Entities(games));
         }
     });
 }
 
 pub async fn listen(backend: Backend, outbox: Outbox) {
     let events = backend.subscribe_events();
+    let waiting = Arc::new(AtomicBool::new(false));
     // What was already going on when the engine opened.
     let games = backend.list_games().await.unwrap_or_default();
     for game in games.iter().filter(|g| g.state.is_running()) {
@@ -65,7 +79,7 @@ pub async fn listen(backend: Backend, outbox: Outbox) {
             }
             EngineEvent::GameExited { game_id, summary } => {
                 outbox.tell(News::Exited(game_id.to_string(), summary.played_seconds));
-                reread(&backend, &outbox);
+                reread(&backend, &outbox, &waiting);
             }
             EngineEvent::TransferChanged { job: changed } => {
                 let finished = changed.state == TransferState::Completed;
@@ -73,13 +87,13 @@ pub async fn listen(backend: Backend, outbox: Outbox) {
                     outbox.tell(News::Job(job));
                 }
                 if finished {
-                    reread(&backend, &outbox);
+                    reread(&backend, &outbox, &waiting);
                 }
             }
             EngineEvent::TransferRemoved { id } => outbox.tell(News::JobGone(id)),
-            EngineEvent::GameChanged { .. } => reread(&backend, &outbox),
+            EngineEvent::GameChanged { .. } => reread(&backend, &outbox, &waiting),
             EngineEvent::Resync => {
-                reread(&backend, &outbox);
+                reread(&backend, &outbox, &waiting);
                 outbox.tell(News::Event(EngineEvent::Resync));
             }
             EngineEvent::ShutDown => break,

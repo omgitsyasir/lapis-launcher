@@ -21,6 +21,7 @@ pub mod discord_template;
 pub mod discord_templates;
 pub mod discord_values;
 pub mod discord_write;
+pub mod facts;
 pub mod filter;
 pub mod i18n;
 pub mod identity_profiles;

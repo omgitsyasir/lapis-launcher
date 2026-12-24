@@ -1,9 +1,11 @@
 mod achievements;
 pub mod badges;
 mod banner;
+pub mod card;
 mod chips;
 pub mod controls;
 mod discover;
+mod drawer;
 pub mod emoji;
 pub mod extensions;
 mod facts;

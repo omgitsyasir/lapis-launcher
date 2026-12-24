@@ -55,9 +55,10 @@ fn on_key(s: &mut State, event: &KeyEvent, tx: &mut Tx) -> bool {
         Key::Command('k') => shell::open_palette(s, tx),
         Key::Escape if s.dialog.is_some() => s.close_dialog(),
         Key::Escape if s.palette_open => s.palette_open = false,
+        Key::Escape if s.areas.library.log.open.is_some() => s.areas.library.log.open = None,
         Key::Escape if matches!(s.page, Page::Game(_)) => s.back(),
         Key::Escape if s.full_screen => tx.set_full_screen(false),
-        _ => return areas::system::on_key(s, event, tx),
+        _ => return areas::library::keys::key(s, event, tx) || areas::system::on_key(s, event, tx),
     }
     true
 }
@@ -133,7 +134,8 @@ fn main() {
             }),
             ("stats", |s| {
                 loaded(s);
-                s.go(Page::Stats);
+                s.visit(Page::Stats);
+                settle(s);
             }),
             ("extensions", |s| {
                 loaded(s);

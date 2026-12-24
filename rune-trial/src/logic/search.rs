@@ -1,7 +1,8 @@
 //! Fuzzy library search, scopes, and visible match highlighting helpers.
 
-use lapis_domain::{EffectiveDetails, GameEntity};
 use serde::{Deserialize, Serialize};
+
+use super::facts::Facts;
 
 /// Which game fields a library search query is matched against.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -86,6 +87,20 @@ pub fn fuzzy_match(needle: &str, haystack: &str) -> Option<(i32, Vec<usize>)> {
     if hay.is_empty() {
         return None;
     }
+    // The word as written beats the same letters picked out from left to right.
+    let whole = hay.windows(needle.len()).enumerate().filter(|(_, run)| {
+        run.iter()
+            .zip(&needle)
+            .all(|(have, want)| fold_char(*have) == *want)
+    });
+    let starts = |at: usize| at == 0 || !hay[at - 1].is_alphanumeric();
+    if let Some((at, _)) = whole.max_by_key(|(at, _)| (starts(*at), std::cmp::Reverse(*at))) {
+        let run = needle.len() as i32;
+        let score = run + (run - 1) * 5 + if starts(at) { 3 } else { 0 };
+        return Some((score, (at..at + needle.len()).collect()));
+    }
+    // So few letters fit almost anything unless they are initials or a word's beginning.
+    let short = needle.len() <= 3;
     let mut cursor = 0usize;
     let mut last_match: Option<usize> = None;
     let mut score = 0i32;
@@ -104,6 +119,9 @@ pub fn fuzzy_match(needle: &str, haystack: &str) -> Option<(i32, Vec<usize>)> {
         let idx = found?;
         let consecutive = last_match.is_some_and(|prev| prev + 1 == idx);
         let word_start = idx == 0 || !hay[idx - 1].is_alphanumeric();
+        if short && !consecutive && !word_start {
+            return None;
+        }
         score += 1;
         if consecutive {
             score += 5;
@@ -119,78 +137,64 @@ pub fn fuzzy_match(needle: &str, haystack: &str) -> Option<(i32, Vec<usize>)> {
     Some((score, indices))
 }
 
-fn best_in_fields(fields: &[&str], token: &str, weight: i32) -> Option<i32> {
-    fields
-        .iter()
-        .filter_map(|field| fuzzy_match(token, field).map(|(score, _)| score * weight))
-        .max()
+/// The best score among the titles. Letters scattered so far apart that the gaps outweigh
+/// them are no match: otherwise three letters find half the library.
+fn best_title(titles: &[&String], token: &str) -> Option<i32> {
+    let scores = titles.iter().filter_map(|title| fuzzy_match(token, title));
+    let best = scores.map(|(score, _)| score).max()?;
+    (best > 0).then_some(best * 3)
 }
 
-fn title_fields(details: &EffectiveDetails, title: &str) -> Vec<String> {
-    let mut out = vec![title.to_string()];
-    if !details.sort_title.eq_ignore_ascii_case(title) {
-        out.push(details.sort_title.clone());
+/// The score of `needle`, already folded, where it stands unbroken in `field`. Nothing shows
+/// why a tag or a studio fits, so scattered letters do not count there.
+fn written_in(field: &str, needle: &[char]) -> Option<i32> {
+    let run = needle.len() as i32;
+    let mut before = None;
+    let mut best = None;
+    for (at, first) in field.char_indices() {
+        let starts = !before.replace(first).is_some_and(char::is_alphanumeric);
+        if best.is_some() && !starts {
+            continue;
+        }
+        let mut have = field[at..].chars().map(fold_char);
+        if needle.iter().all(|want| have.next() == Some(*want)) {
+            if starts {
+                return Some(run + (run - 1) * 5 + 3);
+            }
+            best = Some(run + (run - 1) * 5);
+        }
     }
-    out
+    best
 }
 
-/// Scores how well `query` matches `game` under `scope`. Tokens are AND-ed; each token may
-/// match any field allowed by the scope.
-pub fn score_game(game: &GameEntity, query: &str, scope: SearchScope) -> Option<i32> {
-    let tokens: Vec<&str> = query.split_whitespace().collect();
-    if tokens.is_empty() {
-        return Some(0);
-    }
-    let details = EffectiveDetails::of(game);
-    let title = title_fields(&details, &game.title);
-    let mut total = 0i32;
-    for token in tokens {
-        let score = match scope {
-            SearchScope::Title => {
-                let fields: Vec<&str> = title.iter().map(String::as_str).collect();
-                best_in_fields(&fields, token, 3)
-            }
-            SearchScope::Tags => {
-                let mut values: Vec<&str> = details.tags.iter().map(String::as_str).collect();
-                values.extend(game.metadata.collections.iter().map(String::as_str));
-                best_in_fields(&values, token, 2)
-            }
-            SearchScope::Developer => {
-                let values: Vec<&str> = details.developers.iter().map(String::as_str).collect();
-                best_in_fields(&values, token, 2)
-            }
-            SearchScope::Genre => {
-                let values: Vec<&str> = details.genres.iter().map(String::as_str).collect();
-                best_in_fields(&values, token, 2)
-            }
-            SearchScope::Publisher => {
-                let values: Vec<&str> = details.publishers.iter().map(String::as_str).collect();
-                best_in_fields(&values, token, 2)
-            }
-            SearchScope::All => {
-                let mut best = {
-                    let fields: Vec<&str> = title.iter().map(String::as_str).collect();
-                    best_in_fields(&fields, token, 3)
-                };
-                let devs: Vec<&str> = details.developers.iter().map(String::as_str).collect();
-                let pubs: Vec<&str> = details.publishers.iter().map(String::as_str).collect();
-                let genres: Vec<&str> = details.genres.iter().map(String::as_str).collect();
-                let mut tags: Vec<&str> = details.tags.iter().map(String::as_str).collect();
-                tags.extend(game.metadata.collections.iter().map(String::as_str));
-                for (fields, weight) in [
-                    (devs.as_slice(), 2),
-                    (pubs.as_slice(), 2),
-                    (genres.as_slice(), 2),
-                    (tags.as_slice(), 1),
-                ] {
-                    if let Some(s) = best_in_fields(fields, token, weight) {
-                        best = Some(best.map_or(s, |current| current.max(s)));
-                    }
-                }
-                best
-            }
-        };
-        total += score?;
+fn best_written(fields: &[String], needle: &[char], weight: i32) -> Option<i32> {
+    let scores = fields.iter().filter_map(|field| written_in(field, needle));
+    scores.max().map(|score| score * weight)
+}
+
+/// How well a game fits every word of `query`; `None` when a word fits nothing.
+pub fn score_game(facts: &Facts, query: &str, scope: SearchScope) -> Option<i32> {
+    let mut titles = vec![&facts.title];
+    titles.extend(&facts.sort_title);
+    let mut total = 0;
+    for token in query.split_whitespace() {
+        let needle: Vec<char> = token.chars().map(fold_char).collect();
+        let title = || best_title(&titles, token);
+        let tags = |weight| best_written(&facts.tags, &needle, weight);
+        let developers = || best_written(&facts.developers, &needle, 2);
+        let publishers = || best_written(&facts.publishers, &needle, 2);
+        let genres = || best_written(&facts.genres, &needle, 2);
+        total += match scope {
+            SearchScope::Title => title(),
+            SearchScope::Tags => tags(2),
+            SearchScope::Developer => developers(),
+            SearchScope::Genre => genres(),
+            SearchScope::Publisher => publishers(),
+            SearchScope::All => [title(), developers(), publishers(), genres(), tags(1)]
+                .into_iter()
+                .flatten()
+                .max(),
+        }?;
     }
     Some(total)
 }
@@ -199,7 +203,9 @@ pub fn score_game(game: &GameEntity, query: &str, scope: SearchScope) -> Option<
 pub fn title_highlight_indices(title: &str, query: &str) -> Vec<usize> {
     let mut indices: Vec<usize> = Vec::new();
     for token in query.split_whitespace() {
-        if let Some((_, matched)) = fuzzy_match(token, title) {
+        if let Some((score, matched)) = fuzzy_match(token, title)
+            && score > 0
+        {
             indices.extend(matched);
         }
     }
@@ -244,7 +250,7 @@ pub fn push_recent(recents: &mut Vec<String>, query: &str, max: usize) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use lapis_domain::{CanonicalId, GameState};
+    use lapis_domain::{CanonicalId, GameEntity, GameState};
 
     fn game(title: &str) -> GameEntity {
         let mut g = GameEntity::new(CanonicalId::steam(0), title);
@@ -264,11 +270,23 @@ mod tests {
     }
 
     #[test]
+    fn a_whole_word_is_marked_and_scattered_letters_do_not_count() {
+        assert_eq!(
+            title_highlight_indices("Grinding Ring", "ring"),
+            [9, 10, 11, 12]
+        );
+        let far = Facts::of(&game("A very long name with letters far apart indeed"));
+        assert!(score_game(&far, "avd", SearchScope::Title).is_none());
+        assert!(score_game(&far, "letters", SearchScope::Title).is_some());
+    }
+
+    #[test]
     fn scopes_restrict_fields_and_require_all_tokens() {
         let mut g = game("Hollow Knight");
         g.metadata.developers = vec!["Team Cherry".into()];
         g.metadata.genres = vec!["Metroidvania".into()];
         g.metadata.tags = vec!["Indie".into()];
+        let g = Facts::of(&g);
         assert!(score_game(&g, "hkn", SearchScope::Title).is_some());
         assert!(score_game(&g, "cherry", SearchScope::Title).is_none());
         assert!(score_game(&g, "cherry", SearchScope::Developer).is_some());
@@ -307,5 +325,20 @@ mod tests {
         assert_eq!(recents, vec!["celeste".to_string(), "Hades".to_string()]);
         assert_eq!(SearchScope::from_pref("tags"), SearchScope::Tags);
         assert_eq!(SearchScope::from_pref("nope"), SearchScope::All);
+    }
+
+    #[test]
+    fn a_few_letters_need_to_belong_together() {
+        assert!(fuzzy_match("the", "Third Person").is_none());
+        assert!(fuzzy_match("the", "Order of the Sinking Star").is_some());
+        assert!(fuzzy_match("gta", "Grand Theft Auto").is_some());
+    }
+
+    #[test]
+    fn a_tag_or_studio_must_hold_the_word_itself() {
+        let word = |w: &str| w.chars().collect::<Vec<_>>();
+        assert!(written_in("Dark Fantasy", &word("fan")) > written_in("Profane", &word("fan")));
+        assert!(written_in("Strategy RPG", &word("star")).is_none());
+        assert!(written_in("Éclair", &word("éc")).is_some());
     }
 }

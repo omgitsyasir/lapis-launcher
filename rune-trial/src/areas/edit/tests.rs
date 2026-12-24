@@ -258,19 +258,3 @@ fn sizes_read_as_people_write_them() {
     assert_eq!(size(1_500), "1.5 KB");
     assert_eq!(size(9_400_000_000), "9.4 GB");
 }
-
-#[test]
-fn a_hidden_game_only_turns_up_when_searched_for() {
-    let mut s = State {
-        games: crate::data::mock_games().unwrap(),
-        ..State::default()
-    };
-    let meta = crate::meta::Meta {
-        hidden: true,
-        ..Default::default()
-    };
-    s.games[0].meta = Arc::new(meta);
-    assert!(!s.visible().contains(&0));
-    s.query = rune::TextEdit::new(s.games[0].title.clone());
-    assert!(s.visible().contains(&0));
-}

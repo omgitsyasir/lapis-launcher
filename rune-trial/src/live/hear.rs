@@ -1,5 +1,7 @@
 //! What changes when the engine answers.
 
+use std::collections::{HashMap, HashSet};
+
 use lapis_domain::{GameState, TransferState};
 
 use super::Run;
@@ -63,6 +65,7 @@ impl State {
             News::Library(entries, activity) => {
                 self.refresh(entries);
                 self.activity = activity;
+                crate::areas::library::days::draw_sparks(self);
             }
             News::Entities(games) => self.take_entities(games),
             News::Answer(answer) => answer(self),
@@ -104,7 +107,7 @@ impl State {
         self.say(game, title, detail, bad);
     }
 
-    fn take_entities(&mut self, games: Vec<lapis_engine::GameEntity>) {
+    pub fn take_entities(&mut self, games: Vec<lapis_engine::GameEntity>) {
         if self.entities.is_empty() {
             // Games that were already suspended when Lapis opened.
             let paused = games.iter().filter(|g| g.state == GameState::Suspended);
@@ -112,12 +115,11 @@ impl State {
             self.live.runs.extend(paused);
         }
         self.entities = games.into_iter().map(|g| (g.id.to_string(), g)).collect();
-        let shown = |id: &String| self.games.iter().any(|g| g.record() == id);
-        let gone = self
-            .games
-            .iter()
-            .any(|g| !self.entities.contains_key(g.record()));
-        if gone || !self.entities.keys().all(shown) {
+        let shown: HashSet<&str> = self.games.iter().map(|g| g.record()).collect();
+        let gone = shown.iter().any(|&id| !self.entities.contains_key(id));
+        let changed = gone || !self.entities.keys().all(|id| shown.contains(id.as_str()));
+        crate::areas::library::arrived(self);
+        if changed {
             self.reload_library();
         }
         crate::areas::edit::renew(self);
@@ -154,12 +156,14 @@ impl State {
         (self.history, self.future) = (history, future);
         self.carousel = Default::default();
         self.records = Default::default();
+        crate::areas::library::arrived(self);
     }
 
     /// Takes new names, playtime and install facts. The order stays, since pages point into it.
     fn refresh(&mut self, entries: Vec<Entry>) {
-        for entry in entries {
-            for game in self.games.iter_mut().filter(|g| g.record() == entry.id) {
+        let entries: HashMap<&str, &Entry> = entries.iter().map(|e| (e.id.as_str(), e)).collect();
+        for game in &mut self.games {
+            if let Some(entry) = entries.get(game.record()) {
                 game.title = entry.title.clone();
                 game.developer = entry.developer.clone();
                 game.genres = entry.genres.clone();
@@ -177,5 +181,6 @@ impl State {
         }
         // Read again when a game page next needs them; the old ones show until then.
         self.records.stale = true;
+        crate::areas::library::arrived(self);
     }
 }

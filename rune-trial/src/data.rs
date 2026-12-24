@@ -11,6 +11,7 @@ use crate::mock::mock_library;
 /// Extra copies of the library, to judge scrolling: `LAPIS_TRIAL_COPIES=50`.
 const COPIES_VAR: &str = "LAPIS_TRIAL_COPIES";
 
+#[cfg_attr(test, derive(Clone))]
 pub struct Game {
     pub id: String,
     pub title: String,

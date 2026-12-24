@@ -95,7 +95,8 @@ pub(super) fn remove(s: &mut State, at: usize) {
 fn suggestions(s: &State, rules: &[DiscordRule]) -> Vec<String> {
     let kind = s.areas.discord.rule.kind.as_str();
     let names: Vec<String> = if kind == "tag" {
-        s.tag_counts().into_iter().map(|(tag, _)| tag).collect()
+        let index = crate::areas::library::memo::index(s);
+        index.tags().iter().map(|(tag, _)| tag.clone()).collect()
     } else {
         let all = s.entities.values().flat_map(|g| &g.metadata.collections);
         all.cloned().collect::<BTreeSet<_>>().into_iter().collect()

@@ -1,13 +1,12 @@
 //! Advanced library filter model, facet collection, and saved smart filters.
 
-use std::collections::HashSet;
-
 use chrono::Datelike;
-use lapis_domain::{EffectiveDetails, GameEntity, GameState};
+use lapis_domain::GameState;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use super::filter::{LibraryFilter, LibrarySort, game_has_conflict, is_installed_state};
+use super::facts::{Facts, Row};
+use super::filter::{LibraryFilter, LibrarySort, is_installed_state};
 use super::search::SearchScope;
 use super::shelves::SmartShelf;
 
@@ -25,10 +24,10 @@ pub const STATE_FACETS: &[(&str, &str)] = &[
     (STATE_INSTALLED, "Installed"),
     (STATE_RUNNING, "Running"),
     (STATE_NOT_INSTALLED, "Not installed"),
-    (STATE_STAGED, "Staged"),
-    (STATE_QUEUED, "Queued"),
-    (STATE_TRANSFERRING, "Transferring"),
-    (STATE_BROKEN, "Broken"),
+    (STATE_STAGED, "Needs setting up"),
+    (STATE_QUEUED, "Waiting to install"),
+    (STATE_TRANSFERRING, "Downloading"),
+    (STATE_BROKEN, "Needs repair"),
 ];
 
 /// Advanced filter builder state: multi-select facets plus range constraints.
@@ -95,76 +94,43 @@ impl LibraryQuery {
         self.active_count() == 0
     }
 
-    /// Checks a game against every active facet.
-    pub fn matches(&self, game: &GameEntity, conflict_ids: &HashSet<Uuid>) -> bool {
-        let details = EffectiveDetails::of(game);
-        if !self.genres.is_empty() && !any_listed(&self.genres, &details.genres) {
-            return false;
-        }
-        if !self.tags.is_empty() {
-            let mut tags: Vec<&str> = details.tags.iter().map(String::as_str).collect();
-            tags.extend(game.metadata.collections.iter().map(String::as_str));
-            if !any_listed(&self.tags, &tags) {
-                return false;
-            }
-        }
-        if !self.developers.is_empty() && !any_listed(&self.developers, &details.developers) {
-            return false;
-        }
-        if !self.publishers.is_empty() && !any_listed(&self.publishers, &details.publishers) {
-            return false;
-        }
-        if !self.platforms.is_empty() && !any_listed(&self.platforms, &game.metadata.platforms) {
-            return false;
-        }
-        if !self.states.is_empty()
-            && !self
-                .states
-                .iter()
-                .any(|facet| state_facet_matches(facet, game, conflict_ids))
+    /// Whether a game passes every part that is set.
+    pub fn matches(&self, row: &Row) -> bool {
+        let facts = row.facts;
+        let lists = [
+            (&self.genres, &facts.genres),
+            (&self.tags, &facts.tags),
+            (&self.developers, &facts.developers),
+            (&self.publishers, &facts.publishers),
+            (&self.platforms, &facts.platforms),
+        ];
+        if lists
+            .iter()
+            .any(|(wanted, has)| !wanted.is_empty() && !any_listed(wanted, has))
         {
             return false;
         }
-        if self.favorites_only && !details.favorite {
+        if !self.states.is_empty() && !self.states.iter().any(|f| state_facet_matches(f, row)) {
             return false;
         }
-        if self.unplayed_only && details.playtime_seconds > 0 {
+        if (self.favorites_only && !row.favourite) || (self.unplayed_only && facts.seconds > 0) {
             return false;
         }
-        let playtime = details.playtime_seconds;
-        if let Some(min) = self.min_playtime_secs
-            && playtime < min
-        {
-            return false;
-        }
-        if let Some(max) = self.max_playtime_secs
-            && playtime > max
-        {
-            return false;
-        }
-        let year = details.released_on.map(|date| date.year());
-        if let Some(from) = self.year_from
-            && year.is_none_or(|y| y < from)
-        {
-            return false;
-        }
-        if let Some(to) = self.year_to
-            && year.is_none_or(|y| y > to)
-        {
-            return false;
-        }
-        let size = game.install_size_bytes;
-        if let Some(min) = self.min_size_bytes
-            && size.is_none_or(|bytes| bytes < min)
-        {
-            return false;
-        }
-        if let Some(max) = self.max_size_bytes
-            && size.is_none_or(|bytes| bytes > max)
-        {
-            return false;
-        }
-        true
+        let year = facts.released.map(|date| date.year());
+        // A game without a year or size is outside every range of them.
+        let within = |value: Option<u64>, min: Option<u64>, max: Option<u64>| {
+            (min.is_none() && max.is_none())
+                || value.is_some_and(|v| min.is_none_or(|m| v >= m) && max.is_none_or(|m| v <= m))
+        };
+        within(
+            Some(facts.seconds),
+            self.min_playtime_secs,
+            self.max_playtime_secs,
+        ) && within(facts.size, self.min_size_bytes, self.max_size_bytes)
+            && self
+                .year_from
+                .is_none_or(|from| year.is_some_and(|y| y >= from))
+            && self.year_to.is_none_or(|to| year.is_some_and(|y| y <= to))
     }
 }
 
@@ -176,15 +142,16 @@ fn any_listed<T: AsRef<str>>(selected: &[String], values: &[T]) -> bool {
     })
 }
 
-fn state_facet_matches(facet: &str, game: &GameEntity, conflict_ids: &HashSet<Uuid>) -> bool {
+fn state_facet_matches(facet: &str, row: &Row) -> bool {
+    let state = row.facts.state;
     match facet {
-        STATE_INSTALLED => is_installed_state(game.state),
-        STATE_RUNNING => game.state.is_running(),
-        STATE_NOT_INSTALLED => matches!(game.state, GameState::Catalog | GameState::Available),
-        STATE_STAGED => game.state == GameState::Staged,
-        STATE_QUEUED => game.state == GameState::Queued,
-        STATE_TRANSFERRING => game.state == GameState::Transferring,
-        STATE_BROKEN => game.state == GameState::Broken || game_has_conflict(game, conflict_ids),
+        STATE_INSTALLED => is_installed_state(state) || row.running,
+        STATE_RUNNING => row.running,
+        STATE_NOT_INSTALLED => matches!(state, GameState::Catalog | GameState::Available),
+        STATE_STAGED => state == GameState::Staged,
+        STATE_QUEUED => state == GameState::Queued,
+        STATE_TRANSFERRING => state == GameState::Transferring,
+        STATE_BROKEN => state == GameState::Broken || row.conflict,
         _ => false,
     }
 }
@@ -213,20 +180,14 @@ pub struct LibraryFacets {
 
 impl LibraryFacets {
     /// Builds the facet lists from every game, deduplicated and sorted alphabetically.
-    pub fn collect(games: &[GameEntity]) -> Self {
+    pub fn collect<'a>(games: impl Iterator<Item = &'a Facts>) -> Self {
         let mut facets = Self::default();
-        for game in games {
-            let details = EffectiveDetails::of(game);
-            facets.genres.extend(details.genres);
-            facets.tags.extend(details.tags);
-            facets
-                .tags
-                .extend(game.metadata.collections.iter().cloned());
-            facets.developers.extend(details.developers);
-            facets.publishers.extend(details.publishers);
-            facets
-                .platforms
-                .extend(game.metadata.platforms.iter().cloned());
+        for facts in games {
+            facets.genres.extend_from_slice(&facts.genres);
+            facets.tags.extend_from_slice(&facts.tags);
+            facets.developers.extend_from_slice(&facts.developers);
+            facets.publishers.extend_from_slice(&facts.publishers);
+            facets.platforms.extend_from_slice(&facts.platforms);
         }
         for list in [
             &mut facets.genres,
@@ -293,7 +254,7 @@ impl SavedLibraryFilter {
 mod tests {
     use super::*;
     use chrono::{TimeZone, Utc};
-    use lapis_domain::CanonicalId;
+    use lapis_domain::{CanonicalId, GameEntity};
 
     fn sample(title: &str) -> GameEntity {
         let mut g = GameEntity::new(CanonicalId::steam(0), title);
@@ -316,10 +277,11 @@ mod tests {
     #[test]
     fn matches_selected_facets_and_ranges() {
         let g = sample("Test");
-        let conflicts = HashSet::new();
+        let facts = Facts::of(&g);
+        let g = Row::plain(&facts);
         let mut q = LibraryQuery::default();
         assert!(q.is_empty());
-        assert!(q.matches(&g, &conflicts));
+        assert!(q.matches(&g));
 
         q.genres.push("action".into());
         q.developers.push("studio a".into());
@@ -330,25 +292,25 @@ mod tests {
         q.max_playtime_secs = Some(7200);
         q.min_size_bytes = Some(1_000_000_000);
         q.max_size_bytes = Some(10_000_000_000);
-        assert!(q.matches(&g, &conflicts));
+        assert!(q.matches(&g));
         assert!(q.active_count() >= 6);
 
         q.genres = vec!["Puzzle".into()];
-        assert!(!q.matches(&g, &conflicts));
+        assert!(!q.matches(&g));
         q.genres.clear();
         q.favorites_only = true;
-        assert!(!q.matches(&g, &conflicts));
+        assert!(!q.matches(&g));
         q.favorites_only = false;
         q.unplayed_only = true;
-        assert!(!q.matches(&g, &conflicts));
+        assert!(!q.matches(&g));
         q.unplayed_only = false;
         q.year_from = Some(2022);
-        assert!(!q.matches(&g, &conflicts));
+        assert!(!q.matches(&g));
         q.year_from = None;
         q.states.push(STATE_RUNNING.into());
-        assert!(!q.matches(&g, &conflicts));
+        assert!(!q.matches(&g));
         q.states = vec![STATE_INSTALLED.into()];
-        assert!(q.matches(&g, &conflicts));
+        assert!(q.matches(&g));
     }
 
     #[test]
@@ -356,7 +318,7 @@ mod tests {
         let mut a = sample("A");
         a.metadata.genres = vec!["RPG".into(), "Action".into(), "action".into()];
         let b = sample("B");
-        let facets = LibraryFacets::collect(&[a, b]);
+        let facets = LibraryFacets::collect([Facts::of(&a), Facts::of(&b)].iter());
         assert_eq!(facets.genres, vec!["Action".to_string(), "RPG".to_string()]);
         assert_eq!(facets.tags, vec!["Indie".to_string()]);
         assert_eq!(facets.platforms, vec!["Windows".to_string()]);

@@ -105,7 +105,7 @@ fn fact(glyph: &'static Icon, value: String, label: &'static str) -> El {
 fn actions(s: &State, game: &Game, index: usize) -> El {
     let p = game.art.palette;
     let main = super::primary::button(s, index, "primary");
-    let tint = if s.prefs.favourites.contains(&game.id) {
+    let tint = if s.favourite(index) {
         p.accent()
     } else {
         muted()

@@ -14,6 +14,10 @@ pub fn shortcuts() -> El {
         ("Alt + 2", "Library"),
         ("Ctrl + ,", "Settings"),
         ("Ctrl +  /  −  /  0", "Larger, smaller, usual size"),
+        ("Arrows, Enter", "Choose and open a game in the library"),
+        ("Space", "Play or stop the chosen game"),
+        ("F  /  X", "Favourite or tick the chosen game"),
+        ("Ctrl + A", "Tick every game shown"),
         ("F11", "Full screen, or leave kiosk mode"),
         ("Esc", "Close or go back"),
     ];
@@ -38,22 +42,13 @@ pub fn shortcuts() -> El {
     list
 }
 
-/// The shortcuts that work on every page. Whether the key was one.
-pub fn on_key(s: &mut State, event: &rune::KeyEvent, tx: &mut Tx) -> bool {
-    use crate::state::Page;
+/// The size of everything, on any page. `areas::library::keys` has the other shortcuts.
+pub fn on_key(s: &mut State, event: &rune::KeyEvent, _: &mut Tx) -> bool {
     use rune::Key;
-    let alt = event.mods.alt && !event.mods.cmd;
     match &event.key {
         Key::Command('+' | '=') => scale(s, 1),
         Key::Command('-') => scale(s, -1),
         Key::Command('0') => scale(s, 0),
-        Key::Command(',') => s.visit(Page::Settings),
-        Key::Command('f') => {
-            s.go(Page::Library);
-            tx.focus("search", true);
-        }
-        Key::Text(key) if alt && key == "1" => s.go(Page::Home),
-        Key::Text(key) if alt && key == "2" => s.go(Page::Library),
         _ => return false,
     }
     true

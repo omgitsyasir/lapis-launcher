@@ -96,7 +96,7 @@ impl Prefs {
     /// A failed write only means the choice is forgotten on the next start.
     pub fn save(&self) {
         // A pretended library keeps nothing.
-        if self.frozen || crate::mode::mocked() {
+        if self.frozen || cfg!(test) || crate::mode::mocked() {
             return;
         }
         let Some(path) = file() else { return };

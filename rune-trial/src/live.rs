@@ -56,6 +56,7 @@ impl State {
     fn say(&mut self, game: Option<usize>, title: String, detail: impl Into<String>, bad: bool) {
         let detail = detail.into();
         self.remember(&title, &detail, bad);
+        crate::areas::library::log::notice(self, &title, &detail, bad);
         self.live.notice = Some(Notice {
             game,
             title,

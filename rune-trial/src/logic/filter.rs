@@ -1,15 +1,13 @@
 //! Pure filtering, sorting, view-mode, and cover-fallback helpers for the Library view.
 
 use std::cmp::Ordering;
-use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
-use lapis_domain::{ArtworkKind, EffectiveDetails, GameEntity, GameState, GameSyncKind};
+use lapis_domain::{ArtworkKind, GameEntity, GameState};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use super::query::LibraryQuery;
-use super::search::{SearchScope, score_game};
+use super::facts::{Facts, Row};
 
 /// Filter chip selection for the Library toolbar.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -39,7 +37,7 @@ impl LibraryFilter {
     pub fn label(self) -> &'static str {
         match self {
             Self::All => "All",
-            Self::Favorites => "Favorites",
+            Self::Favorites => "Favourites",
             Self::Installed => "Installed",
             Self::Running => "Running",
             Self::Conflicts => "Conflicts",
@@ -105,12 +103,24 @@ impl LibrarySort {
         match self {
             Self::Title => "Title",
             Self::Playtime => "Playtime",
-            Self::LastPlayed => "Last Played",
-            Self::OnDisk => "On Disk",
-            Self::ReleaseDate => "Release Date",
-            Self::RecentlyAdded => "Recently Added",
+            Self::LastPlayed => "Last played",
+            Self::OnDisk => "Size on disk",
+            Self::ReleaseDate => "Release date",
+            Self::RecentlyAdded => "Recently added",
             Self::Publisher => "Publisher",
             Self::Rating => "Rating",
+        }
+    }
+
+    /// What each direction means, the natural one first.
+    pub fn directions(self) -> [&'static str; 2] {
+        match self {
+            Self::Title | Self::Publisher => ["A to Z", "Z to A"],
+            Self::Playtime => ["Most played first", "Least played first"],
+            Self::LastPlayed => ["Latest first", "Longest ago first"],
+            Self::OnDisk => ["Largest first", "Smallest first"],
+            Self::ReleaseDate | Self::RecentlyAdded => ["Newest first", "Oldest first"],
+            Self::Rating => ["Best first", "Lowest first"],
         }
     }
 
@@ -175,6 +185,8 @@ pub enum LibraryViewMode {
     Steam,
     /// Compact table rows.
     List,
+    /// Wide store capsules in a grid. New here: the GPUI app reads it as `Grid`.
+    Wide,
 }
 
 impl LibraryViewMode {
@@ -184,6 +196,7 @@ impl LibraryViewMode {
             Self::Grid => "grid",
             Self::Steam => "steam",
             Self::List => "list",
+            Self::Wide => "wide",
         }
     }
 
@@ -192,118 +205,49 @@ impl LibraryViewMode {
         match raw {
             "steam" => Self::Steam,
             "list" => Self::List,
+            "wide" => Self::Wide,
             _ => Self::Grid,
         }
     }
 }
 
-/// Returns `true` when the game has an active conflict either in sync state or conflict list.
-pub fn game_has_conflict(game: &GameEntity, conflict_game_ids: &HashSet<Uuid>) -> bool {
-    game.sync.state == GameSyncKind::Conflict || conflict_game_ids.contains(&game.id)
-}
-
-/// Filters and sorts games according to the active chip, search query, and sort order.
-#[allow(dead_code)]
-pub fn filter_and_sort_games<'a>(
-    games: &'a [GameEntity],
-    conflict_game_ids: &HashSet<Uuid>,
-    filter: LibraryFilter,
-    sort: LibrarySort,
-    query: &str,
-) -> Vec<&'a GameEntity> {
-    filter_and_sort_games_scoped(
-        games,
-        conflict_game_ids,
-        filter,
-        sort,
-        query,
-        SearchScope::All,
-        &LibraryQuery::default(),
-        filter == LibraryFilter::Hidden,
-    )
-}
-
-/// Full library filter: chip, fuzzy search scope, advanced query, hidden inclusion, and sort.
-#[allow(clippy::too_many_arguments)]
-pub fn filter_and_sort_games_scoped<'a>(
-    games: &'a [GameEntity],
-    conflict_game_ids: &HashSet<Uuid>,
-    filter: LibraryFilter,
-    sort: LibrarySort,
-    query: &str,
-    scope: SearchScope,
-    advanced: &LibraryQuery,
-    include_hidden: bool,
-) -> Vec<&'a GameEntity> {
-    let trimmed = query.trim();
-    let mut out: Vec<&'a GameEntity> = games
-        .iter()
-        .filter(|g| {
-            let details = EffectiveDetails::of(g);
-            if !include_hidden && details.hidden {
-                return false;
-            }
-            match filter {
-                LibraryFilter::All => true,
-                LibraryFilter::Favorites => details.favorite,
-                LibraryFilter::Installed => is_installed_state(g.state),
-                LibraryFilter::Running => g.state.is_running(),
-                LibraryFilter::Conflicts => game_has_conflict(g, conflict_game_ids),
-                LibraryFilter::Hidden => details.hidden,
-            }
-        })
-        .filter(|g| advanced.matches(g, conflict_game_ids))
-        .filter(|g| trimmed.is_empty() || score_game(g, trimmed, scope).is_some())
-        .collect();
-
-    out.sort_by(|a, b| compare_games(a, b, sort));
-    out
-}
-
-fn compare_games(a: &GameEntity, b: &GameEntity, sort: LibrarySort) -> Ordering {
-    let by_title = || a.title.to_lowercase().cmp(&b.title.to_lowercase());
-    match sort {
-        LibrarySort::Title => by_title(),
-        LibrarySort::Playtime => b
-            .playtime
-            .total_seconds()
-            .cmp(&a.playtime.total_seconds())
-            .then_with(by_title),
-        LibrarySort::LastPlayed => b
-            .playtime
-            .last_played()
-            .cmp(&a.playtime.last_played())
-            .then_with(by_title),
-        LibrarySort::OnDisk => b
-            .install_size_bytes
-            .unwrap_or(0)
-            .cmp(&a.install_size_bytes.unwrap_or(0))
-            .then_with(by_title),
-        LibrarySort::ReleaseDate => b
-            .metadata
-            .released_on
-            .cmp(&a.metadata.released_on)
-            .then_with(by_title),
-        LibrarySort::RecentlyAdded => b
-            .metadata
-            .fetched_on
-            .cmp(&a.metadata.fetched_on)
-            .then_with(by_title),
-        LibrarySort::Publisher => {
-            let publisher = |g: &GameEntity| {
-                EffectiveDetails::of(g)
-                    .publishers
-                    .first()
-                    .map(|s| s.to_lowercase())
-                    .unwrap_or_default()
-            };
-            publisher(a).cmp(&publisher(b)).then_with(by_title)
-        }
-        LibrarySort::Rating => game_rating_score(b)
-            .unwrap_or(0)
-            .cmp(&game_rating_score(a).unwrap_or(0))
-            .then_with(by_title),
+/// Whether a library filter lets a game through. Hidden games show only under `Hidden`.
+pub fn admits(filter: LibraryFilter, row: &Row) -> bool {
+    match filter {
+        LibraryFilter::All => true,
+        LibraryFilter::Favorites => row.favourite,
+        LibraryFilter::Installed => is_installed_state(row.facts.state) || row.running,
+        LibraryFilter::Running => row.running,
+        LibraryFilter::Conflicts => row.conflict,
+        LibraryFilter::Hidden => row.facts.hidden,
     }
+}
+
+/// Orders two games. `natural` is the way round people expect first: A to Z, most played,
+/// newest. Games without a value come last either way, and ties go by title.
+pub fn compare(a: &Facts, b: &Facts, sort: LibrarySort, natural: bool) -> Ordering {
+    let by_title = || a.sort_key.cmp(&b.sort_key);
+    let turned = |order: Ordering| if natural { order } else { order.reverse() };
+    // Biggest first is the natural way round for everything that is counted or dated.
+    fn first<T: Ord>(a: Option<T>, b: Option<T>, natural: bool) -> Ordering {
+        match (a, b) {
+            (Some(a), Some(b)) if natural => b.cmp(&a),
+            (Some(a), Some(b)) => a.cmp(&b),
+            (a, b) => b.is_some().cmp(&a.is_some()),
+        }
+    }
+    let name = |facts: &Facts| facts.publishers.first().map(|p| p.to_lowercase());
+    match sort {
+        LibrarySort::Title => turned(by_title()),
+        LibrarySort::Playtime => first(Some(a.seconds), Some(b.seconds), natural),
+        LibrarySort::LastPlayed => first(a.last_played, b.last_played, natural),
+        LibrarySort::OnDisk => first(a.size, b.size, natural),
+        LibrarySort::ReleaseDate => first(a.released, b.released, natural),
+        LibrarySort::RecentlyAdded => first(a.fetched, b.fetched, natural),
+        LibrarySort::Publisher => first(name(a), name(b), !natural),
+        LibrarySort::Rating => first(a.rating, b.rating, natural),
+    }
+    .then_with(by_title)
 }
 
 /// Resolves the first local artwork file among `kinds` that exists on disk.
@@ -378,8 +322,8 @@ pub fn cover_hue(id: Uuid) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::{Duration, Utc};
-    use lapis_domain::CanonicalId;
+    use chrono::Utc;
+    use lapis_domain::{CanonicalId, GameSyncKind};
 
     fn sample_game(
         title: &str,
@@ -403,119 +347,73 @@ mod tests {
         g
     }
 
-    #[test]
-    fn filters_by_chip_and_query() {
-        let mut g_conflict = sample_game("Celeste", GameState::Installed, 3600, Some(100), "Maddy");
-        g_conflict.sync.state = GameSyncKind::Conflict;
-        let g_running = sample_game("Hades", GameState::Running, 7200, Some(500), "Supergiant");
-        let g_catalog = sample_game("Hollow Knight", GameState::Catalog, 0, None, "Team Cherry");
-        let games = vec![g_conflict.clone(), g_running.clone(), g_catalog];
-        let conflicts = HashSet::new();
+    fn kept(games: &[GameEntity], filter: LibraryFilter) -> Vec<String> {
+        let facts: Vec<Facts> = games.iter().map(Facts::of).collect();
+        let kept = facts.iter().filter(|f| admits(filter, &Row::plain(f)));
+        kept.map(|f| f.title.clone()).collect()
+    }
 
+    #[test]
+    fn each_filter_lets_its_games_through() {
+        let mut torn = sample_game("Celeste", GameState::Installed, 3600, Some(100), "Maddy");
+        torn.sync.state = GameSyncKind::Conflict;
+        let running = sample_game("Hades", GameState::Running, 7200, Some(500), "Supergiant");
+        let absent = sample_game("Hollow Knight", GameState::Catalog, 0, None, "Team Cherry");
+        let games = [torn, running, absent];
+        assert_eq!(kept(&games, LibraryFilter::All).len(), 3);
+        assert_eq!(kept(&games, LibraryFilter::Installed), ["Celeste", "Hades"]);
+        assert_eq!(kept(&games, LibraryFilter::Running), ["Hades"]);
+        assert_eq!(kept(&games, LibraryFilter::Conflicts), ["Celeste"]);
+        assert!(kept(&games, LibraryFilter::Hidden).is_empty());
+    }
+
+    #[test]
+    fn sorting_turns_round_but_keeps_ties_by_title_and_gaps_last() {
+        let sorted = |sort, natural| {
+            let games = [
+                sample_game("Beta", GameState::Installed, 60, Some(5), ""),
+                sample_game("Alpha", GameState::Installed, 60, Some(9), ""),
+                sample_game("Gamma", GameState::Installed, 3600, None, ""),
+            ];
+            let mut facts: Vec<Facts> = games.iter().map(Facts::of).collect();
+            facts.sort_by(|a, b| compare(a, b, sort, natural));
+            facts.into_iter().map(|f| f.title).collect::<Vec<_>>()
+        };
+        assert_eq!(sorted(LibrarySort::Title, true), ["Alpha", "Beta", "Gamma"]);
         assert_eq!(
-            filter_and_sort_games(
-                &games,
-                &conflicts,
-                LibraryFilter::All,
-                LibrarySort::Title,
-                ""
-            )
-            .len(),
-            3
+            sorted(LibrarySort::Title, false),
+            ["Gamma", "Beta", "Alpha"]
         );
         assert_eq!(
-            filter_and_sort_games(
-                &games,
-                &conflicts,
-                LibraryFilter::Installed,
-                LibrarySort::Title,
-                ""
-            )
-            .len(),
-            2
+            sorted(LibrarySort::Playtime, true),
+            ["Gamma", "Alpha", "Beta"]
         );
         assert_eq!(
-            filter_and_sort_games(
-                &games,
-                &conflicts,
-                LibraryFilter::Running,
-                LibrarySort::Title,
-                ""
-            )[0]
-            .title,
-            "Hades"
+            sorted(LibrarySort::Playtime, false),
+            ["Alpha", "Beta", "Gamma"]
         );
         assert_eq!(
-            filter_and_sort_games(
-                &games,
-                &conflicts,
-                LibraryFilter::Conflicts,
-                LibrarySort::Title,
-                ""
-            )[0]
-            .title,
-            "Celeste"
+            sorted(LibrarySort::OnDisk, true),
+            ["Alpha", "Beta", "Gamma"]
         );
         assert_eq!(
-            filter_and_sort_games(
-                &games,
-                &conflicts,
-                LibraryFilter::All,
-                LibrarySort::Title,
-                "supergiant"
-            )[0]
-            .title,
-            "Hades"
+            sorted(LibrarySort::OnDisk, false),
+            ["Beta", "Alpha", "Gamma"]
         );
     }
 
     #[test]
-    fn sorts_by_playtime_last_played_and_size() {
-        let now = Utc::now();
-        let mut a = sample_game("Alpha", GameState::Installed, 600, Some(2_000), "");
-        let mut b = sample_game("Beta", GameState::Installed, 3600, Some(500), "");
-        a.playtime.devices.clear();
-        b.playtime.devices.clear();
-        a.playtime
-            .record_session("d1", now - Duration::hours(1), 600);
-        b.playtime
-            .record_session("d1", now - Duration::days(2), 3600);
-        let games = vec![a, b];
-        let conflicts = HashSet::new();
-
-        assert_eq!(
-            filter_and_sort_games(
-                &games,
-                &conflicts,
-                LibraryFilter::All,
-                LibrarySort::Playtime,
-                ""
-            )[0]
-            .title,
-            "Beta"
+    fn the_players_sorting_title_decides_the_order() {
+        let mut the = sample_game("The Witness", GameState::Installed, 0, None, "");
+        the.user.sort_title = Some("Witness".into());
+        let zelda = sample_game("Unrailed", GameState::Installed, 0, None, "");
+        let order = compare(
+            &Facts::of(&the),
+            &Facts::of(&zelda),
+            LibrarySort::Title,
+            true,
         );
-        assert_eq!(
-            filter_and_sort_games(
-                &games,
-                &conflicts,
-                LibraryFilter::All,
-                LibrarySort::LastPlayed,
-                ""
-            )[0]
-            .title,
-            "Alpha"
-        );
-        assert_eq!(
-            filter_and_sort_games(
-                &games,
-                &conflicts,
-                LibraryFilter::All,
-                LibrarySort::OnDisk,
-                ""
-            )[0]
-            .title,
-            "Alpha"
-        );
+        assert_eq!(order, Ordering::Greater);
     }
 
     #[test]
@@ -536,6 +434,7 @@ mod tests {
             LibraryViewMode::Grid,
             LibraryViewMode::Steam,
             LibraryViewMode::List,
+            LibraryViewMode::Wide,
         ] {
             assert_eq!(LibraryViewMode::from_pref(mode.as_str()), mode);
         }
