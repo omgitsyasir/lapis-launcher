@@ -20,6 +20,7 @@ macro_rules! shipped {
 
 own!(
     ADD = "add",
+    MINUS = "minus",
     EDIT = "edit",
     TRASH = "trash",
     MORE = "more",

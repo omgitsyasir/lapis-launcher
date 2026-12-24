@@ -3,7 +3,11 @@
 
 use rune::{El, Icon, Spring, Transition, col, el, icon, row, spacer, text};
 
+use lapis_domain::{GameEntity, GameState};
+
+use super::badges::pill;
 use super::widgets::*;
+use crate::areas::edit::{self, Part};
 use crate::data::Game;
 use crate::icons;
 use crate::state::State;
@@ -109,6 +113,11 @@ fn actions(s: &State, game: &Game, index: usize) -> El {
     let favourite = outline("favourite", &icons::STAR, "", tint)
         .h(42.0)
         .on_press(move |s: &mut State| s.toggle_favourite(index));
+    let remove = outline("uninstall", &icons::TRASH, "", muted())
+        .h(42.0)
+        .label("Uninstall or remove")
+        .help("Uninstall or remove")
+        .on_press(move |s: &mut State| edit::go(s, index, Part::Removal));
     let played = match game.seconds {
         0 => "None yet".into(),
         t if t < 3600 => format!("{}m", (t / 60).max(1)),
@@ -124,6 +133,8 @@ fn actions(s: &State, game: &Game, index: usize) -> El {
         .center_y()
         .child(main)
         .child(favourite)
+        .child(edit::refresh_button(s, index).h(42.0))
+        .child(remove)
         .child(spacer())
         .child(
             row()
@@ -134,13 +145,53 @@ fn actions(s: &State, game: &Game, index: usize) -> El {
         )
 }
 
+/// What the engine says of the game now, when that is more than installed or not.
+fn standing(s: &State, game: &Game, entity: Option<&GameEntity>) -> El {
+    if s.run(game).is_some() {
+        return pill(&icons::PLAY, "Running", green());
+    }
+    if s.job(game).is_some() {
+        return pill(&icons::DOWNLOAD, "Downloading", blue());
+    }
+    match entity.map(|e| e.state) {
+        Some(GameState::Running) => pill(&icons::PLAY, "Running", green()),
+        Some(GameState::Suspended) => pill(&icons::PAUSE, "Suspended", amber()),
+        Some(GameState::Staged) => pill(&icons::WARNING, "Needs setup", amber()),
+        Some(GameState::Broken) => pill(&icons::WARNING, "Needs repair", red()),
+        _ if game.installed => pill(&icons::CHECK, "Installed", green()),
+        _ => pill(&icons::DOWNLOAD, "Not installed", muted()),
+    }
+}
+
 fn chips(s: &State, game: &Game, index: usize) -> El {
-    let installed = if game.installed {
-        super::badges::pill(&icons::CHECK, "Installed", green())
-    } else {
-        super::badges::pill(&icons::DOWNLOAD, "Not installed", muted())
-    };
+    let entity = s.entity(index);
+    let mut line = row()
+        .w_full()
+        .gap(8.0)
+        .flex_wrap()
+        .child(standing(s, game, entity));
     let (glyph, label, color) = crate::areas::sync::game_mark(s, index);
-    let sync = super::badges::pill(glyph, label, color);
-    row().w_full().gap(8.0).child(installed).child(sync)
+    let sync = pill(glyph, label, color);
+    let last = entity.and_then(|e| e.sync.last_synced_at);
+    line = line.child(match last {
+        Some(at) => sync.help(format!("Last synced {}", edit::moment(at))),
+        None => sync,
+    });
+    if let Some(entity) = entity {
+        if edit::newer_version(entity) {
+            line = line.child(
+                pill(&icons::DOWNLOAD, "Update available", amber())
+                    .key("banner-update")
+                    .role("button")
+                    .label("Update available")
+                    .focusable(true)
+                    .on_press(move |s: &mut State| edit::go(s, index, Part::Version)),
+            );
+        }
+        // Why it needs attention, when the engine knows.
+        if let Some(why) = entity.state_detail.as_deref().filter(|w| !w.is_empty()) {
+            line = line.child(text(why.to_string()).font(LABEL).color(amber()).wrap());
+        }
+    }
+    line
 }

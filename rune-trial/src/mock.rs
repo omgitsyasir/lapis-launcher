@@ -126,7 +126,9 @@ pub fn mock_library() -> Result<Vec<Entry>, String> {
     let mut entries: Vec<Entry> = entities
         .into_iter()
         .map(|e| {
-            sample(
+            let facts = e.metadata.clone();
+            let install_dir = e.install_dir.clone();
+            let mut entry = sample(
                 e.id.to_string(),
                 e.title,
                 e.metadata.developers.join(", "),
@@ -137,7 +139,12 @@ pub fn mock_library() -> Result<Vec<Entry>, String> {
                     .unwrap_or_default(),
                 e.install_dir.is_some(),
                 e.install_size_bytes.map(|b| b as f64 / 1e9),
-            )
+            );
+            if let Some(meta) = Arc::get_mut(&mut entry.meta) {
+                meta.facts = facts;
+                meta.install_dir = install_dir;
+            }
+            entry
         })
         .collect();
     entries.extend(

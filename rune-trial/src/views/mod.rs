@@ -20,4 +20,5 @@ pub mod settings;
 pub mod shell;
 mod slide;
 mod stats;
+mod traits;
 pub mod widgets;

@@ -12,6 +12,11 @@ use crate::theme::*;
 
 /// Two columns once the side one can be this wide.
 const WIDE: f32 = 1100.0;
+/// Folds of this page, in `s.form`.
+const ABOUT: &str = "about-full";
+const NEWS: &str = "news-all";
+/// Articles shown before the rest are asked for.
+const FIRST: usize = 3;
 
 fn titled(glyph: &'static Icon, title: &str, tint: Color) -> El {
     panel().padding(20.0).gap(14.0).child(
@@ -30,7 +35,7 @@ fn paragraph(line: &str) -> El {
         .wrap()
 }
 
-fn about(game: &Game) -> El {
+fn about(s: &State, index: usize, game: &Game) -> El {
     let mut card = panel().padding(22.0).gap(12.0);
     let mut tags = row().w_full().flex_wrap().gap(8.0);
     for name in &game.meta.tags {
@@ -49,16 +54,83 @@ fn about(game: &Game) -> El {
         tags = tags.child(text(game.genres.clone()).font(LABEL).color(tint));
     }
     card = card.child(tags).child(super::badges::all(&game.meta));
-    for line in game.description.lines().filter(|l| !l.trim().is_empty()) {
-        card = card.child(paragraph(line));
+    let facts = &game.meta.facts;
+    // The store's short text first; the player's own is shown whole.
+    let own = s
+        .entity(index)
+        .is_some_and(|e| e.user.description.is_some());
+    let short = facts.short_description.as_deref().map(str::trim);
+    let short = short.filter(|t| !own && !t.is_empty() && *t != game.description.trim());
+    let open = s.form.unfolded.contains(ABOUT);
+    if let Some(short) = short {
+        card = card.child(paragraph(short));
+    }
+    if short.is_none() || open {
+        let lines = game.description.lines();
+        for line in lines.filter(|l| !l.trim().is_empty()) {
+            card = card.child(paragraph(line).selectable(true));
+        }
+    }
+    if short.is_some() {
+        let label = if open {
+            "Show less"
+        } else {
+            "Read the full description"
+        };
+        let glyph = if open { &icons::UP } else { &icons::DOWN };
+        card = card.child(
+            row().child(
+                outline(ABOUT, glyph, label, muted())
+                    .h(32.0)
+                    .on_press(|s: &mut State| s.form.fold(ABOUT)),
+            ),
+        );
     }
     card
 }
 
-fn news(game: &Game) -> El {
+/// What the game offers, as the store sorts it, and any notes on it.
+fn features(game: &Game) -> Option<El> {
+    let facts = &game.meta.facts;
+    let notes = facts.notes.as_deref().filter(|n| !n.trim().is_empty());
+    if facts.categories.is_empty() && notes.is_none() {
+        return None;
+    }
+    let mut card = titled(&icons::CHECK, "Features", game.art.palette.accent());
+    if !facts.categories.is_empty() {
+        let mut line = row().w_full().flex_wrap().gap(8.0);
+        let mut shown: Vec<&String> = Vec::new();
+        for name in &facts.categories {
+            // The store lists some twice.
+            if shown.contains(&name) {
+                continue;
+            }
+            shown.push(name);
+            line = line.child(
+                row()
+                    .h(28.0)
+                    .px(11.0)
+                    .radius(8.0)
+                    .center()
+                    .fill(veil(0.04))
+                    .child(text(name.clone()).font(LABEL).color(ink())),
+            );
+        }
+        card = card.child(line);
+    }
+    match notes {
+        Some(notes) => Some(card.child(paragraph(notes.trim()))),
+        None => Some(card),
+    }
+}
+
+fn news(s: &State, game: &Game) -> El {
     let tint = game.art.palette.accent();
     let mut card = titled(&icons::NEWS, "Latest patch notes & news", tint);
-    for (i, item) in game.meta.details.news.iter().enumerate() {
+    let all = s.form.unfolded.contains(NEWS);
+    let items = &game.meta.details.news;
+    let shown = if all { items.len() } else { FIRST };
+    for (i, item) in items.iter().take(shown).enumerate() {
         let url = item.url.clone();
         let mut entry = col()
             .key(format!("news-{i}"))
@@ -86,9 +158,24 @@ fn news(game: &Game) -> El {
                     .child(icon(&icons::EXTERNAL, 12.0).color(muted())),
             );
         if !item.summary.is_empty() {
-            entry = entry.child(paragraph(&item.summary));
+            entry = entry.child(paragraph(&item.summary).max_lines(6));
         }
         card = card.child(entry);
+    }
+    if items.len() > FIRST {
+        let label = if all {
+            "Show fewer".to_string()
+        } else {
+            format!("Show all {}", items.len())
+        };
+        let glyph = if all { &icons::UP } else { &icons::DOWN };
+        card = card.child(
+            row().child(
+                outline(NEWS, glyph, &label, muted())
+                    .h(32.0)
+                    .on_press(|s: &mut State| s.form.fold(NEWS)),
+            ),
+        );
     }
     card
 }
@@ -129,11 +216,14 @@ fn requirements(game: &Game, room: f32) -> El {
     titled(&icons::CPU, "System requirements (PC)", tint).child(pair)
 }
 
-fn main_column(game: &Game, room: f32) -> El {
+fn main_column(s: &State, index: usize, game: &Game, room: f32) -> El {
     let details = &game.meta.details;
-    let mut column = col().gap(20.0).child(about(game));
+    let mut column = col().gap(20.0).child(about(s, index, game));
+    if let Some(features) = features(game) {
+        column = column.child(features);
+    }
     if !details.news.is_empty() {
-        column = column.child(news(game));
+        column = column.child(news(s, game));
     }
     if !details.minimum.is_empty() || !details.recommended.is_empty() {
         column = column.child(requirements(game, room));
@@ -142,26 +232,26 @@ fn main_column(game: &Game, room: f32) -> El {
 }
 
 /// `week` is the playtime chart, which heads the side column.
-pub fn overview(game: &Game, room: f32, week: El) -> El {
+pub fn overview(s: &State, index: usize, game: &Game, room: f32, week: El) -> El {
     if room < WIDE {
         return col()
             .w_full()
             .gap(20.0)
-            .child(main_column(game, room))
+            .child(main_column(s, index, game, room))
             .child(week)
-            .child(super::facts::view(game));
+            .child(super::facts::view(s, index, game));
     }
     let side = (room * 0.3).clamp(340.0, 520.0);
     let main = room - side - 20.0;
     row()
         .w_full()
         .gap(20.0)
-        .child(main_column(game, main).w(main))
+        .child(main_column(s, index, game, main).w(main))
         .child(
             col()
                 .w(side)
                 .gap(20.0)
                 .child(week)
-                .child(super::facts::view(game)),
+                .child(super::facts::view(s, index, game)),
         )
 }
