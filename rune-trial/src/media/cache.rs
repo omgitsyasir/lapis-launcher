@@ -1,8 +1,11 @@
 //! Pictures from the store are downloaded once and kept; video never is.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 const LIMIT: u64 = 16 << 20;
+/// A server that never answers must not hold a thread for good.
+const PATIENCE: Duration = Duration::from_secs(20);
 
 fn folder() -> Option<PathBuf> {
     let local = std::env::var_os("LOCALAPPDATA")?;
@@ -21,18 +24,45 @@ fn name(url: &str) -> String {
     format!("{hash:016x}.img")
 }
 
+/// The file a picture was kept in, if it was fetched before.
+pub fn held(url: &str) -> Option<PathBuf> {
+    let path = folder()?.join(name(url));
+    path.is_file().then_some(path)
+}
+
 /// The cached bytes, downloading them on the first request. Blocks, so call it off the UI.
 pub fn fetch(url: &str) -> Option<Vec<u8>> {
     let path = folder()?.join(name(url));
     if let Ok(bytes) = std::fs::read(&path) {
         return Some(bytes);
     }
-    let mut response = ureq::get(url).call().ok()?;
+    let request = ureq::get(url)
+        .config()
+        .timeout_global(Some(PATIENCE))
+        .build();
+    let mut response = request.call().ok()?;
     let body = response.body_mut().with_config().limit(LIMIT);
     let bytes = body.read_to_vec().ok()?;
-    if std::fs::create_dir_all(path.parent()?).is_ok() {
-        // A failed write only means downloading again next time.
-        let _ = std::fs::write(&path, &bytes);
-    }
+    // A failed write only means downloading again next time.
+    let _ = keep(&path, &bytes);
     Some(bytes)
+}
+
+/// Written beside its place first, so that a half-written picture is never read.
+fn keep(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    let folder = path.parent().unwrap_or(Path::new("."));
+    std::fs::create_dir_all(folder)?;
+    let mut part = tempfile::NamedTempFile::new_in(folder)?;
+    std::io::Write::write_all(&mut part, bytes)?;
+    part.persist(path).map_err(|e| e.error)?;
+    Ok(())
+}
+
+/// The bytes of a picture that is a web address or a file here. Blocks.
+pub fn read(source: &str) -> Option<Vec<u8>> {
+    if crate::logic::user_details::is_web_url(source) {
+        fetch(source)
+    } else {
+        std::fs::read(source).ok()
+    }
 }

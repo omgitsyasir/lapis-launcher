@@ -30,8 +30,8 @@ pub struct Art {
     /// The game's transparent title art and its width over height.
     pub logo: Option<(Pixels, f32)>,
     pub palette: Palette,
-    /// The trailers' opening stills, from the launcher's cache.
-    pub stills: Vec<Pixels>,
+    /// The first trailers' opening stills, in their order; `None` where there is none.
+    pub stills: Vec<Option<Pixels>>,
 }
 
 /// Where each picture comes from.

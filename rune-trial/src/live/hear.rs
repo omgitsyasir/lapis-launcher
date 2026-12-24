@@ -8,7 +8,7 @@ use crate::engine::{Job, News};
 use crate::state::{Page, State};
 
 impl State {
-    pub(super) fn hear(&mut self, news: News) {
+    pub fn hear(&mut self, news: News) {
         match news {
             News::Opened(Ok(())) => self.live.closed = None,
             News::Opened(Err(reason)) => {
@@ -124,6 +124,7 @@ impl State {
         if gone || !self.entities.keys().all(shown) {
             self.reload_library();
         }
+        crate::areas::edit::renew(self);
     }
 
     /// Reads the library and its artwork again after games came, went or changed looks.
@@ -159,10 +160,15 @@ impl State {
         self.records = Default::default();
     }
 
-    /// Takes new playtime and install facts. The order stays, since pages point into it.
+    /// Takes new names, playtime and install facts. The order stays, since pages point into it.
     fn refresh(&mut self, entries: Vec<Entry>) {
         for entry in entries {
             for game in self.games.iter_mut().filter(|g| g.record() == entry.id) {
+                game.title = entry.title.clone();
+                game.developer = entry.developer.clone();
+                game.genres = entry.genres.clone();
+                game.description = entry.description.clone();
+                game.year = entry.year.clone();
                 game.installed = entry.installed;
                 game.size_gb = entry.size_gb;
                 game.seconds = entry.seconds;

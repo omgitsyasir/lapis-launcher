@@ -1,8 +1,8 @@
 //! Form controls: fields, switches, choices, foldable sections and dialogs.
 
 use rune::{
-    Color, El, Icon, Key, KeyEvent, Spring, Transition, Tx, col, el, icon, row, spacer, text,
-    text_input,
+    Color, El, Icon, Key, KeyEvent, ScrollSpec, Spring, Transition, Tx, col, el, icon, row, spacer,
+    text, text_input,
 };
 
 use super::settings::switch;
@@ -60,22 +60,27 @@ fn input(s: &State, key: &str, hint: &str, hidden: bool, enter: Option<Enter>) -
     boxed(inner).h(38.0).center_y()
 }
 
-/// A text field of several lines.
+/// A text field of several lines; longer text scrolls inside it.
 pub fn area(s: &State, key: &str, hint: &str, height: f32) -> El {
+    const PAD: f32 = 9.0;
     let empty = rune::TextEdit::default();
     let at = key.to_string();
-    boxed(
-        text_input(s.form.field(key).unwrap_or(&empty), BODY.lh(20.0))
-            .key(key.to_string())
-            .label(hint.to_string())
-            .w_full()
-            .h_full()
-            .color(ink())
-            .placeholder(hint.to_string(), muted())
-            .on_edit(move |s: &mut State| s.form.edit(&at)),
-    )
-    .h(height)
-    .py(9.0)
+    let input = text_input(s.form.field(key).unwrap_or(&empty), BODY.lh(20.0))
+        .key(key.to_string())
+        .label(hint.to_string())
+        .w_full()
+        .min_h(height - PAD * 2.0)
+        .wrap()
+        .color(ink())
+        .placeholder(hint.to_string(), muted())
+        .on_edit(move |s: &mut State| s.form.edit(&at));
+    let page = col()
+        .key(format!("{key}-scroll"))
+        .w_full()
+        .h_full()
+        .scroll(ScrollSpec::default())
+        .child(input);
+    boxed(page).h(height).py(PAD)
 }
 
 fn boxed(inner: El) -> El {

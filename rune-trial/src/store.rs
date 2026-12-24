@@ -1,14 +1,16 @@
 //! What the launcher's Steam caches say about a game: news, requirements, saves and tags.
 
 use std::collections::HashMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
+
+use lapis_launcher_core::host_scan::resolve_ufs_path;
 
 use serde_json::Value;
 
 use crate::data::Entry;
 
-/// Articles shown on a game page.
-const NEWS: usize = 4;
+/// Articles kept for a game page.
+const NEWS: usize = 12;
 /// Tags kept per game.
 const TAGS: usize = 14;
 
@@ -25,11 +27,18 @@ pub struct SaveRule {
     pub root: String,
     pub path: String,
     pub pattern: String,
+    /// The folder on this computer, when the root is one of its own.
+    pub folder: Option<PathBuf>,
 }
 
 pub struct Dlc {
+    /// The store's number of it.
+    pub id: String,
     pub name: String,
     pub kind: String,
+    pub about: Option<String>,
+    pub header: Option<String>,
+    pub released: String,
 }
 
 #[derive(Default)]
@@ -77,7 +86,7 @@ fn lines(value: &Value) -> Vec<String> {
 }
 
 impl Details {
-    fn read(cache: &Value) -> Details {
+    fn read(cache: &Value, install: Option<&Path>) -> Details {
         let text = |v: &Value| v.as_str().unwrap_or_default().to_string();
         let list = |key: &str| cache[key].as_array().into_iter().flatten();
         Details {
@@ -98,12 +107,17 @@ impl Details {
                     root: text(&r["root"]),
                     path: text(&r["path"]),
                     pattern: text(&r["pattern"]),
+                    folder: resolve_ufs_path(&text(&r["root"]), &text(&r["path"]), install),
                 })
                 .collect(),
             dlc: list("dlc")
                 .map(|d| Dlc {
+                    id: text(&d["id"]),
                     name: text(&d["name"]),
                     kind: text(&d["kind"]),
+                    about: d["shortDescription"].as_str().map(String::from),
+                    header: d["headerImage"].as_str().map(String::from),
+                    released: text(&d["releaseDate"]),
                 })
                 .collect(),
         }
@@ -149,15 +163,16 @@ pub fn enrich(entries: &mut [Entry], data: &Path) {
         let Some(app) = meta.app else { continue };
         if let Some(record) = records.get(&app) {
             meta.logo = record.logo.unwrap_or_default();
-            meta.tags = record
-                .tags
-                .iter()
-                .filter_map(|id| names.get(id).cloned())
-                .take(TAGS)
-                .collect();
+            if !meta.own_tags {
+                let tags = record.tags.iter();
+                meta.tags = tags
+                    .filter_map(|id| names.get(id).cloned())
+                    .take(TAGS)
+                    .collect();
+            }
         }
         if let Some(cache) = json(&data.join(format!("steam-cache/{app}.json"))) {
-            meta.details = Details::read(&cache);
+            meta.details = Details::read(&cache, meta.install_dir.as_deref());
         }
     }
 }

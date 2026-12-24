@@ -37,7 +37,7 @@ pub fn view(s: &State, index: usize, width: f32, height: f32) -> El {
 
 fn tabs(s: &State, index: usize, game: &Game) -> El {
     let p = game.art.palette;
-    let mut bar = row().w_full().px(PAD).gap(24.0);
+    let mut bar = row().w_full().px(PAD).gap(21.0);
     for (tab, key, glyph, label) in [
         (Tab::Overview, "tab-overview", &icons::INFO, "Overview"),
         (
@@ -105,8 +105,11 @@ fn week(game: &Game) -> El {
 
 fn body(s: &State, index: usize, game: &Game, room: f32, height: f32) -> El {
     let (key, page) = match s.tab {
-        Tab::Overview => ("overview", super::info::overview(game, room, week(game))),
-        Tab::Media => ("media", super::media::view(s, game, room, height)),
+        Tab::Overview => (
+            "overview",
+            super::info::overview(s, index, game, room, week(game)),
+        ),
+        Tab::Media => ("media", super::media::view(s, index, game, room, height)),
         Tab::Achievements => ("achievements", super::achievements::view(&s.records, room)),
         Tab::Activity => (
             "activity",

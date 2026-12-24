@@ -1,5 +1,5 @@
 mod achievements;
-mod badges;
+pub mod badges;
 mod banner;
 mod chips;
 pub mod controls;
@@ -20,4 +20,5 @@ pub mod settings;
 pub mod shell;
 mod slide;
 mod stats;
+mod traits;
 pub mod widgets;

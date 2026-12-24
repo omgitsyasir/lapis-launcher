@@ -187,11 +187,17 @@ impl State {
                 Filter::Installed => self.games[i].installed,
                 Filter::Favourites => self.prefs.favourites.contains(&self.games[i].id),
             })
+            // A hidden game still turns up when it is searched for.
+            .filter(|&i| !self.games[i].meta.hidden || !self.query.text.trim().is_empty())
             .filter(|&i| self.matches(i, &self.query.text))
             .collect();
         // The library arrives most recently played first.
         if self.by_title {
-            shown.sort_by_key(|&i| self.games[i].title.to_lowercase());
+            shown.sort_by_key(|&i| {
+                let game = &self.games[i];
+                let name = game.meta.sort_title.as_ref().unwrap_or(&game.title);
+                name.to_lowercase()
+            });
         }
         shown
     }
@@ -275,6 +281,7 @@ pub fn start(state: &mut State, waker: Waker) {
                 Ok(engine) => state.live.engine = Some(engine),
                 Err(error) => state.live.closed = Some(error),
             }
+            crate::areas::edit::fetch_missing(state);
         }
     }
 }

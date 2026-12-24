@@ -94,7 +94,8 @@ pub struct Entry {
 }
 
 pub fn load() -> Result<Vec<Game>, String> {
-    let entries = match installed::library() {
+    let entries = match (!cfg!(test)).then(installed::library).flatten() {
+        // A test never reads the library of the person who runs it.
         Some(entries) => entries,
         None => mock_library()?,
     };
@@ -129,7 +130,7 @@ fn dress(entries: Vec<Entry>) -> Result<Vec<Game>, String> {
                         );
                         let posters = e.meta.trailers.iter().take(6);
                         art.stills = posters
-                            .filter_map(|t| art::still(t.poster.as_deref()?))
+                            .map(|t| t.poster.as_deref().and_then(art::still))
                             .collect();
                         std::sync::Arc::new(art)
                     })

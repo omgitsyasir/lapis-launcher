@@ -19,6 +19,7 @@ mod logic;
 mod media;
 mod meta;
 mod mock;
+mod own_layer;
 mod prefs;
 mod records;
 mod state;
@@ -174,7 +175,16 @@ fn main() {
                     "saves" => s.show_tab(at, state::Tab::Saves),
                     "launch" => s.show_tab(at, state::Tab::Launch),
                     "discord" => s.show_tab(at, state::Tab::Discord),
-                    "edit" => s.show_tab(at, state::Tab::Edit),
+                    "media" => s.show_tab(at, state::Tab::Media),
+                    "lightbox" => {
+                        s.show_tab(at, state::Tab::Media);
+                        areas::edit::lightbox::open(s, 0);
+                    }
+                    // `LAPIS_TRIAL_TAB=edit-artwork` renders that part.
+                    tab if tab.starts_with("edit") => {
+                        let part = tab.trim_start_matches("edit").trim_start_matches('-');
+                        areas::edit::go(s, at, areas::edit::part_named(part));
+                    }
                     _ => {}
                 }
                 settle(s);

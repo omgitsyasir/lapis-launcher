@@ -8,6 +8,7 @@ use serde_json::Value;
 use crate::data::Entry;
 use crate::extensions::data_dir;
 use crate::meta::Meta;
+use crate::own_layer;
 
 /// The installed library, most recently played first. `None` when there is none to read.
 pub fn library() -> Option<Vec<Entry>> {
@@ -55,18 +56,6 @@ pub fn drive_linked() -> bool {
     std::env::var_os("LAPIS_TRIAL_MOCK").is_none() && find().is_some_and(|n| n > 0)
 }
 
-/// The cached image of exactly this size: the double-size art is not listed by kind.
-fn sized(folder: &Path, size: (u32, u32)) -> Option<PathBuf> {
-    let files = std::fs::read_dir(folder).ok()?;
-    files.flatten().map(|f| f.path()).find(|path| {
-        image::ImageReader::open(path)
-            .ok()
-            .and_then(|r| r.with_guessed_format().ok())
-            .and_then(|r| r.into_dimensions().ok())
-            == Some(size)
-    })
-}
-
 fn query(con: &Connection, media: &Path) -> rusqlite::Result<Vec<Entry>> {
     let mut games = con.prepare(
         "SELECT g.id, g.title, g.document,
@@ -108,7 +97,11 @@ fn query(con: &Connection, media: &Path) -> rusqlite::Result<Vec<Entry>> {
     for row in rows {
         let (id, title, document, state, bytes, seconds, sessions, last_day, days_ago, folder) =
             row?;
-        let document: Value = serde_json::from_str(&document).unwrap_or_default();
+        let mut document: Value = serde_json::from_str(&document).unwrap_or_default();
+        let unfetched = own_layer::apply(&mut document);
+        let [feature, hero] = own_layer::doubles(&media.join(&id));
+        let played = own_layer::Played::of(&document["user"]);
+        let (days_ago, last_day) = played.last.unwrap_or((days_ago, last_day));
         let meta = &document["metadata"];
         let list = |key: &str, take: usize, gap: &str| {
             let items = meta[key].as_array().into_iter().flatten();
@@ -118,9 +111,14 @@ fn query(con: &Connection, media: &Path) -> rusqlite::Result<Vec<Entry>> {
                 .collect::<Vec<_>>()
                 .join(gap)
         };
-        let image = |kind: &str| {
+        let picture = |kind: &str| {
             let images = document["artwork"]["images"].as_array()?;
-            let found = images.iter().find(|i| i["kind"] == kind)?;
+            images.iter().find(|i| i["kind"] == kind)
+        };
+        // The player's own picture is not in the double size of the store's.
+        let own = |kind: &str| picture(kind).is_some_and(|i| i[own_layer::OWN] == true);
+        let image = |kind: &str| {
+            let found = picture(kind)?;
             Some(media.join(found["localPath"].as_str()?))
         };
         let logo = document["artwork"]["logo"]["localPath"]
@@ -136,6 +134,7 @@ fn query(con: &Connection, media: &Path) -> rusqlite::Result<Vec<Entry>> {
         }
         let mut details = Meta::read(&document, media);
         details.install_dir = folder.map(PathBuf::from);
+        details.unfetched = unfetched;
         entries.push(Entry {
             meta: std::sync::Arc::new(details),
             developer: list("developers", 2, ", "),
@@ -145,10 +144,12 @@ fn query(con: &Connection, media: &Path) -> rusqlite::Result<Vec<Entry>> {
                 .or_else(|| meta["shortDescription"].as_str())
                 .unwrap_or("No description yet.")
                 .into(),
-            installed: matches!(state.as_str(), "Installed" | "Running"),
+            installed: matches!(state.as_str(), "Installed" | "Running" | "Suspended"),
             size_gb: bytes.map(|b| b as f64 / 1e9),
-            seconds: seconds.unwrap_or(0).max(0) as u64,
-            sessions: sessions.unwrap_or(0).max(0) as u32,
+            seconds: played.seconds.unwrap_or(seconds.unwrap_or(0).max(0) as u64),
+            sessions: played
+                .sessions
+                .unwrap_or(sessions.unwrap_or(0).max(0) as u32),
             days_ago,
             last_day,
             year: meta["releasedOn"]
@@ -156,9 +157,9 @@ fn query(con: &Connection, media: &Path) -> rusqlite::Result<Vec<Entry>> {
                 .map_or_else(String::new, |d| d.chars().take(4).collect()),
             week: days,
             card: image("Header"),
-            feature: sized(&media.join(&id), (1232, 706)),
+            feature: feature.filter(|_| !own("Header")),
             poster: image("Poster"),
-            hero: sized(&media.join(&id), (3840, 1240)).or_else(|| image("Hero")),
+            hero: hero.filter(|_| !own("Hero")).or_else(|| image("Hero")),
             logo,
             id,
             title,
