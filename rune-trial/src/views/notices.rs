@@ -20,16 +20,20 @@ fn shell(key: &str, game: Option<&Game>, tint: Color) -> El {
         .w(360.0)
         .padding(12.0)
         .gap(14.0)
-        .radius(20.0)
+        .radius(round(20.0))
         .center_y()
-        .fill(Color::srgba_u8(18, 18, 30, 225))
+        .fill(elevated().alpha(0.92))
         .border(1.0, tint.alpha(0.4))
         .backdrop_blur(30.0)
         .shadow(16.0, 50.0, tint.alpha(0.35))
         .transition(Transition::offset(0.0, 40.0).combined(Transition::opacity()))
         .transition_motion(Spring::new(0.45, 0.3), Spring::new(0.3, 0.0));
     if let Some(game) = game {
-        card = card.child(picture(&game.art.thumb).size(84.0, 48.0).radius(10.0));
+        card = card.child(
+            picture(&game.art.thumb)
+                .size(84.0, 48.0)
+                .radius(round(10.0)),
+        );
     }
     card
 }
@@ -91,7 +95,7 @@ pub fn corner(s: &State) -> Option<El> {
     if let Some(notice) = &s.live.notice {
         let game = notice.game.and_then(|g| s.games.get(g));
         let tint = match game {
-            _ if notice.bad => rgb(251, 113, 133),
+            _ if notice.bad => red(),
             Some(game) => game.art.palette.accent(),
             None => blue(),
         };
@@ -139,7 +143,7 @@ pub fn offer(s: &State) -> Option<El> {
         .w(480.0)
         .padding(24.0)
         .gap(18.0)
-        .fill(Color::srgba_u8(18, 18, 30, 235))
+        .fill(elevated().alpha(0.94))
         .backdrop_blur(40.0)
         .transition(Transition::scale(0.95).combined(Transition::opacity()))
         .transition_motion(Spring::new(0.35, 0.2), Spring::new(0.18, 0.0))

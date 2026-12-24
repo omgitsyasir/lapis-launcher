@@ -10,7 +10,10 @@ use crate::state::{Page, State};
 impl State {
     pub(super) fn hear(&mut self, news: News) {
         match news {
-            News::Opened(Ok(())) => self.live.closed = None,
+            News::Opened(Ok(())) => {
+                self.live.closed = None;
+                crate::areas::system::opened(self);
+            }
             News::Opened(Err(reason)) => {
                 self.live.runs.clear();
                 self.say(None, "Playing is off for now".into(), reason.clone(), true);
@@ -78,7 +81,7 @@ impl State {
                 crate::system::steam_install(app);
                 "Continue in Steam, which installs the games you own"
             }
-            None => "Add a Lapis server that has it, in the installed launcher",
+            None => "Add a Lapis server that has it, under Sync & servers in Settings",
         };
         let title = self.titled("Install", game);
         self.say(game, title, detail, app.is_none());

@@ -65,7 +65,7 @@ fn query(con: &Connection) -> rusqlite::Result<Activity> {
 
 /// Empty when there is no installed launcher to read.
 pub fn load() -> Activity {
-    if std::env::var_os("LAPIS_TRIAL_MOCK").is_some() {
+    if crate::mode::mocked() {
         return Activity::default();
     }
     open().and_then(|c| query(&c).ok()).unwrap_or_default()

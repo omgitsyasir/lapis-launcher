@@ -37,8 +37,8 @@ pub fn portable_dir() -> Option<&'static Path> {
 }
 
 pub const UI_SCALE_MIN: f32 = 0.85;
-pub const UI_SCALE_MAX: f32 = 1.40;
-/// Default interface scale: 125% (100% felt too small at typical 1440p/4K displays).
+pub const UI_SCALE_MAX: f32 = 1.875;
+/// The scale this app is drawn for, shown as 100%. The older launcher calls it 125%.
 pub const UI_SCALE_DEFAULT: f32 = 1.25;
 
 pub const POSTER_SCALE_MIN: f32 = 0.65;
@@ -244,7 +244,7 @@ impl UiPrefs {
     }
 }
 
-/// Clamp `scale` to `0.85..=1.40`, falling back to `1.0` for non-finite values.
+/// Keeps `scale` within the limits, falling back to the default for non-finite values.
 pub fn clamp_ui_scale(scale: f32) -> f32 {
     if scale.is_finite() {
         scale.clamp(UI_SCALE_MIN, UI_SCALE_MAX)

@@ -79,11 +79,9 @@ pub fn load(game: &str) -> Records {
         game: game.into(),
         ..Records::default()
     };
-    let con = data_dir()
-        .filter(|_| std::env::var_os("LAPIS_TRIAL_MOCK").is_none())
-        .and_then(|d| {
-            Connection::open_with_flags(d.join("records.db"), OpenFlags::SQLITE_OPEN_READ_ONLY).ok()
-        });
+    let con = data_dir().filter(|_| !crate::mode::mocked()).and_then(|d| {
+        Connection::open_with_flags(d.join("records.db"), OpenFlags::SQLITE_OPEN_READ_ONLY).ok()
+    });
     // A game id carries the copy number that `LAPIS_TRIAL_COPIES` adds.
     let id = game.rsplit_once('-').map_or(game, |(id, _)| id);
     if let Some(con) = con {

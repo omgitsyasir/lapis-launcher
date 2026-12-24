@@ -24,6 +24,7 @@ own!(
     TRASH = "trash",
     MORE = "more",
     CLOSE = "close",
+    BELL = "bell",
     REFRESH = "refresh",
     FILTER = "filter",
     PIN = "pin",

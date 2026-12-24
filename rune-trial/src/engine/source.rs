@@ -8,8 +8,11 @@ use lapis_launcher_core::Backend;
 use lapis_launcher_core::automation::install_request_for_game;
 use uuid::Uuid;
 
+pub const NO_SERVER: &str =
+    "No Lapis server has this game. Add a server in Settings, or install the game with Steam.";
+
 /// Lapis servers only. The depot driver takes games without checking who owns them, so the
-/// trial leaves those to the Steam client.
+/// launcher leaves those to the Steam client.
 fn from_server(mut game: GameEntity) -> Option<GameEntity> {
     game.sources.retain(|s| s.kind == GameSourceKind::Server);
     (!game.sources.is_empty()).then_some(game)

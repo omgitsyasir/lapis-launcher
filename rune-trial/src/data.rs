@@ -96,6 +96,7 @@ pub struct Entry {
 pub fn load() -> Result<Vec<Game>, String> {
     let entries = match installed::library() {
         Some(entries) => entries,
+        None if crate::mode::now().library == crate::mode::Library::MockEmpty => Vec::new(),
         None => mock_library()?,
     };
     dress(entries)

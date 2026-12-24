@@ -1,23 +1,34 @@
-//! Starts the HUD overlay beside a game, when it has been built.
+//! Starts the HUD overlay beside a game, when it is there.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command};
 use std::sync::Mutex;
 
 /// The overlay last started.
 static RUNNING: Mutex<Option<Child>> = Mutex::new(None);
 
-/// `hud/target/<profile>/` beside the trial's own `target`; the release build is preferred.
+const NAME: &str = "lapis-rune-hud.exe";
+
+/// Beside the launcher when it is installed; else `hud/target/<profile>/` beside the source
+/// tree's own `target`, where the release build is preferred.
 fn exe() -> Option<PathBuf> {
     let own = std::env::current_exe().ok()?;
+    find(&own)
+}
+
+fn find(own: &Path) -> Option<PathBuf> {
+    let beside = own.with_file_name(NAME);
+    if beside.is_file() {
+        return Some(beside);
+    }
     let trial = own.ancestors().nth(3)?;
     ["release", "debug"]
         .into_iter()
-        .map(|profile| trial.join(format!("hud/target/{profile}/lapis-rune-hud.exe")))
+        .map(|profile| trial.join(format!("hud/target/{profile}/{NAME}")))
         .find(|path| path.is_file())
 }
 
-pub fn built() -> bool {
+pub fn present() -> bool {
     exe().is_some()
 }
 
@@ -52,5 +63,25 @@ pub fn hide() {
         // It may have been closed already.
         let _ = child.kill();
         let _ = child.wait();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_installed_overlay_comes_before_a_built_one() {
+        let dir = tempfile::tempdir().unwrap();
+        let own = dir.path().join("target/debug/lapis.exe");
+        let built = dir.path().join("hud/target/release").join(NAME);
+        for file in [&own, &built] {
+            std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+            std::fs::write(file, "").unwrap();
+        }
+        assert_eq!(find(&own), Some(built));
+        let beside = own.with_file_name(NAME);
+        std::fs::write(&beside, "").unwrap();
+        assert_eq!(find(&own), Some(beside));
     }
 }

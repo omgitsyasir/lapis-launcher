@@ -50,10 +50,12 @@ impl Game {
 
 impl State {
     fn say(&mut self, game: Option<usize>, title: String, detail: impl Into<String>, bad: bool) {
+        let detail = detail.into();
+        self.remember(&title, &detail, bad);
         self.live.notice = Some(Notice {
             game,
             title,
-            detail: detail.into(),
+            detail,
             bad,
             until: None,
         });
