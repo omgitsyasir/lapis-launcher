@@ -5,7 +5,7 @@
 
 use std::path::Path;
 
-#[cfg(any(windows, test))]
+#[cfg(windows)]
 pub const STARTUP_REG_KEY: &str = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run";
 #[cfg(any(windows, test))]
 pub const STARTUP_VALUE_NAME: &str = "LapisLauncher";
